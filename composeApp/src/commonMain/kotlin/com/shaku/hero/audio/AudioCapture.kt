@@ -1,0 +1,72 @@
+package com.shaku.hero.audio
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Interface for audio capture functionality across platforms
+ */
+interface AudioCapture {
+    
+    /**
+     * Audio sample data
+     * @param samples Array of audio samples
+     * @param sampleRate Sample rate in Hz
+     * @param timestamp Timestamp of when the sample was captured
+     */
+    data class AudioSample(
+        val samples: FloatArray,
+        val sampleRate: Int,
+        val timestamp: Long
+    )
+    
+    /**
+     * Current state of audio capture
+     */
+    enum class CaptureState {
+        IDLE,        // Not capturing
+        STARTING,    // Starting capture
+        CAPTURING,   // Actively capturing audio
+        STOPPING,    // Stopping capture
+        ERROR        // Error occurred
+    }
+    
+    /**
+     * Flow that emits audio samples when capturing
+     */
+    val audioSamples: Flow<AudioSample>
+    
+    /**
+     * Flow that emits capture state changes
+     */
+    val captureState: Flow<CaptureState>
+    
+    /**
+     * Start audio capture
+     * @param sampleRate Desired sample rate in Hz
+     * @param bufferSize Desired buffer size in samples
+     * @return true if capture was started successfully, false otherwise
+     */
+    suspend fun startCapture(sampleRate: Int = 44100, bufferSize: Int = 1024): Boolean
+    
+    /**
+     * Stop audio capture
+     */
+    suspend fun stopCapture()
+    
+    /**
+     * Check if microphone permission is granted
+     * @return true if permission is granted, false otherwise
+     */
+    suspend fun hasMicrophonePermission(): Boolean
+    
+    /**
+     * Request microphone permission
+     * @return true if permission was granted, false otherwise
+     */
+    suspend fun requestMicrophonePermission(): Boolean
+    
+    /**
+     * Release all resources
+     */
+    fun release()
+}
