@@ -60,17 +60,10 @@ fun TunerScreen(
     audioCapture: AudioCapture,
     viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) }
 ) {
-    var selectedLength by remember { mutableStateOf(ShakuhachiLength.L_1_8) }
-    var selectedRegister by remember { mutableStateOf(ShakuhachiRegister.OTSU) }
+    val uiState by viewModel.uiState.collectAsState()
+
     var isLengthDropdownExpanded by remember { mutableStateOf(false) }
     var isRegisterDropdownExpanded by remember { mutableStateOf(false) }
-    var isListening by remember { mutableStateOf(false) }
-    var detectedPitch by remember { mutableStateOf<Pair<String, Float>?>(null) }
-    var targetPitch by remember { mutableStateOf<Pair<String, Float>?>(null) }
-    var pitchProximity by remember { mutableStateOf(0.0f) }
-
-    // Get available pitches for selected length and register
-    val availablePitches = ShakuhachiPitchDatabase.getPitches(selectedLength, selectedRegister) ?: emptyList()
 
     Column(
         modifier = Modifier
@@ -124,7 +117,7 @@ fun TunerScreen(
                             ),
                             border = ButtonDefaults.outlinedBorder
                         ) {
-                            Text(selectedLength.displayName)
+                            Text(uiState.selectedLength.displayName)
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                         }
 
@@ -134,8 +127,8 @@ fun TunerScreen(
                         ) {
                             ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
                                 DropdownMenuItem(onClick = {
-                                    selectedLength = length
                                     isLengthDropdownExpanded = false
+                                    viewModel.setLength(length);
                                 }) {
                                     Text(length.displayName)
                                 }
@@ -160,7 +153,7 @@ fun TunerScreen(
                             ),
                             border = ButtonDefaults.outlinedBorder
                         ) {
-                            Text(selectedRegister.displayName)
+                            Text(uiState.selectedRegister.displayName)
                             Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                         }
 
@@ -170,8 +163,8 @@ fun TunerScreen(
                         ) {
                             ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
                                 DropdownMenuItem(onClick = {
-                                    selectedRegister = register
                                     isRegisterDropdownExpanded = false
+                                    viewModel.setRegister(register);
                                 }) {
                                     Text(register.displayName)
                                 }
@@ -185,7 +178,7 @@ fun TunerScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // Available notes
-        if (availablePitches.isNotEmpty()) {
+        if (uiState.availablePitches.isNotEmpty()) {
             Text("Available Notes:", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -196,7 +189,7 @@ fun TunerScreen(
                     .verticalScroll(rememberScrollState())
             ) {
                 Column {
-                    availablePitches.forEachIndexed { index, pitch ->
+                    uiState.availablePitches.forEachIndexed { index, pitch ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -205,7 +198,7 @@ fun TunerScreen(
                         ) {
                             Surface(
                                 shape = MaterialTheme.shapes.small,
-                                color = if (targetPitch?.first == pitch.note.shortName)
+                                color = if (uiState.targetPitch?.first == pitch.note.shortName)
                                     MaterialTheme.colors.primary.copy(alpha = 0.2f)
                                 else MaterialTheme.colors.surface,
                                 modifier = Modifier.weight(1f)
@@ -240,13 +233,7 @@ fun TunerScreen(
                 // Microphone control
                 Button(
                     onClick = {
-                        isListening = !isListening
-                        if (isListening) {
-                            // Start listening logic would go here
-                            // For now, we'll simulate some data
-                            targetPitch = availablePitches.firstOrNull()?.let {
-                                Pair(it.note.shortName, it.frequency)
-                            }
+                        if (!uiState.isListening) {
                             viewModel.startTuning();
                         } else {
                             viewModel.stopTuning();
@@ -256,8 +243,8 @@ fun TunerScreen(
                     shape = CircleShape
                 ) {
                     Icon(
-                        if (isListening) Icons.Default.Mic else Icons.Default.MicOff,
-                        contentDescription = if (isListening) "Stop" else "Start",
+                        if (uiState.isListening) Icons.Default.Mic else Icons.Default.MicOff,
+                        contentDescription = if (uiState.isListening) "Stop" else "Start",
                         modifier = Modifier.size(32.dp)
                     )
                 }
@@ -266,20 +253,22 @@ fun TunerScreen(
 
                 // Status text
                 Text(
-                    if (isListening) "Listening..." else "Press to start tuning",
+                    if (uiState.isListening) "Listening..." else "Press to start tuning",
                     style = MaterialTheme.typography.body1,
-                    color = if (isListening) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+                    color = if (uiState.isListening) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface.copy(
+                        alpha = 0.6f
+                    )
                 )
 
                 Spacer(modifier = Modifier.height(32.dp))
 
                 // Pitch display
-                if (isListening) {
-                    if (detectedPitch != null) {
+                if (uiState.isListening) {
+                    if (uiState.detectedPitch != null) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("Detected:", style = MaterialTheme.typography.body2)
                             Text(
-                                "${detectedPitch?.first} (${detectedPitch?.second?.toInt()} Hz)",
+                                "${uiState.detectedPitch?.first} (${uiState.detectedPitch?.second?.toInt()} Hz)",
                                 style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colors.primary
                             )
@@ -287,7 +276,7 @@ fun TunerScreen(
                             Spacer(modifier = Modifier.height(16.dp))
 
                             // Target pitch
-                            targetPitch?.let { target ->
+                            uiState.targetPitch?.let { target ->
                                 Text("Target:", style = MaterialTheme.typography.body2)
                                 Text(
                                     "${target.first} (${target.second.toInt()} Hz)",
@@ -299,11 +288,11 @@ fun TunerScreen(
 
                                 // Pitch proximity indicator
                                 CircularProgressIndicator(
-                                    progress = pitchProximity,
+                                    progress = uiState.pitchProximity,
                                     modifier = Modifier.size(80.dp),
                                     color = when {
-                                        pitchProximity > 0.8f -> Color.Green
-                                        pitchProximity > 0.5f -> Color.Yellow
+                                        uiState.pitchProximity > 0.8f -> Color.Green
+                                        uiState.pitchProximity > 0.5f -> Color.Yellow
                                         else -> Color.Red
                                     },
                                     strokeWidth = 8.dp
@@ -313,8 +302,8 @@ fun TunerScreen(
 
                                 Text(
                                     when {
-                                        pitchProximity > 0.8f -> "Perfect!"
-                                        pitchProximity > 0.5f -> "Close"
+                                        uiState.pitchProximity > 0.8f -> "Perfect!"
+                                        uiState.pitchProximity > 0.5f -> "Close"
                                         else -> "Off target"
                                     },
                                     style = MaterialTheme.typography.body1

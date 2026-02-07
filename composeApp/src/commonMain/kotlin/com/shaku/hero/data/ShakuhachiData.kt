@@ -182,10 +182,8 @@ object ShakuhachiPitchDatabase {
         length: ShakuhachiLength,
         register: ShakuhachiRegister
     ): Pair<ShakuhachiPitch, Float>? {
-        println("Looking for $length $register")
         val pitches = getPitches(length, register)
         if (pitches == null) {
-            println("No match in pitch DB")
             return null;
         }
 

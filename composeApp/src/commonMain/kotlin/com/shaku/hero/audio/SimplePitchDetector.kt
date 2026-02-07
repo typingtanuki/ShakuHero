@@ -12,8 +12,7 @@ class SimplePitchDetector : PitchDetector {
 
     private var lastPitch: Float? = null
 
-    // private var confidenceThreshold = 0.7f
-    private var confidenceThreshold = 0.2f
+    private var confidenceThreshold = 0.5f
 
     override fun detectPitch(samples: FloatArray, sampleRate: Int): PitchDetector.PitchResult {
         if (samples.isEmpty()) {
