@@ -69,11 +69,11 @@ import androidx.compose.ui.graphics.StrokeCap
 @Composable
 fun HeroScreen(
     onBack: () -> Unit,
-    audioCapture: AudioCapture = createAudioCapture(),
+    audioCapture: AudioCapture,
     viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) }
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -96,9 +96,9 @@ fun HeroScreen(
             )
             Icon(Icons.Default.MusicNote, contentDescription = "Hero", tint = MaterialTheme.colors.primary)
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Song selection section
         if (uiState.showSongSelection) {
             SongSelectionSection(
@@ -112,7 +112,7 @@ fun HeroScreen(
                 }
             )
         }
-        
+
         // Song playback section
         if (uiState.showSongPlayback) {
             SongPlaybackSection(
@@ -132,10 +132,10 @@ fun HeroScreen(
                 }
             )
         }
-        
+
         // Settings section
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         HeroSettingsSection(
             selectedLength = uiState.selectedLength,
             selectedRegister = uiState.selectedRegister,
@@ -146,7 +146,7 @@ fun HeroScreen(
                 viewModel.setRegister(register)
             }
         )
-        
+
         // Permission dialog
         if (uiState.showPermissionDialog) {
             PermissionDialog(
@@ -178,9 +178,9 @@ fun SongSelectionSection(
             "Select a Song",
             style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
         )
-        
+
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         // Song list
         LazyColumn(
             modifier = Modifier
@@ -196,9 +196,9 @@ fun SongSelectionSection(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Selected song details
         selectedSong?.let { song ->
             Column(
@@ -210,25 +210,25 @@ fun SongSelectionSection(
                     song.title,
                     style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
                 )
-                
+
                 Spacer(modifier = Modifier.height(4.dp))
-                
+
                 Text(
                     song.description,
                     style = MaterialTheme.typography.body2,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
                 )
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     "Difficulty: ${"★".repeat(song.difficulty)}${"☆".repeat(5 - song.difficulty)}",
                     style = MaterialTheme.typography.caption,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
                 )
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     "Notation: ${song.notation}",
                     style = MaterialTheme.typography.body2.copy(fontSize = 12.sp),
@@ -237,9 +237,9 @@ fun SongSelectionSection(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Start playing button
         Button(
             onClick = onStartPlaying,
@@ -270,9 +270,9 @@ fun SongItem(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (isSelected) 
+        color = if (isSelected)
             MaterialTheme.colors.primary.copy(alpha = 0.1f)
-            else MaterialTheme.colors.surface,
+        else MaterialTheme.colors.surface,
         shape = MaterialTheme.shapes.small,
         modifier = Modifier
             .fillMaxWidth()
@@ -289,9 +289,9 @@ fun SongItem(
                 tint = if (song.traditional) MaterialTheme.colors.secondary else MaterialTheme.colors.primary,
                 modifier = Modifier.size(20.dp)
             )
-            
+
             Spacer(modifier = Modifier.width(8.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.title,
@@ -303,7 +303,7 @@ fun SongItem(
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
                 )
             }
-            
+
             Text(
                 "★".repeat(song.difficulty),
                 style = MaterialTheme.typography.caption,
@@ -340,15 +340,15 @@ fun SongPlaybackSection(
             IconButton(onClick = onBackToSelection) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Back to selection")
             }
-            
+
             Spacer(modifier = Modifier.width(8.dp))
-            
+
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song?.title ?: "Playing Song",
                     style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
                 )
-                
+
                 if (song != null) {
                     Text(
                         "${currentNoteIndex + 1}/$totalNotes notes",
@@ -358,9 +358,9 @@ fun SongPlaybackSection(
                 }
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Current note display
         currentNote?.let { note ->
             Column(
@@ -373,15 +373,15 @@ fun SongPlaybackSection(
                     "Current Note:",
                     style = MaterialTheme.typography.body2
                 )
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 Text(
                     note.note.displayName,
                     style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colors.primary
                 )
-                
+
                 if (note.isRegisterChange) {
                     Text(
                         "(Register Change)",
@@ -389,9 +389,9 @@ fun SongPlaybackSection(
                         color = MaterialTheme.colors.secondary
                     )
                 }
-                
+
                 Spacer(modifier = Modifier.height(16.dp))
-                
+
                 // Progress indicator
                 LinearProgressIndicator(
                     progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
@@ -402,9 +402,9 @@ fun SongPlaybackSection(
                 )
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Pitch detection feedback
         if (isListening) {
             Column(
@@ -412,15 +412,15 @@ fun SongPlaybackSection(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Listening for pitch...", style = MaterialTheme.typography.body2)
-                
+
                 Spacer(modifier = Modifier.height(8.dp))
-                
+
                 lastDetectedPitch?.let { (noteName, frequency) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
-                        
+
                         Spacer(modifier = Modifier.height(8.dp))
-                        
+
                         // Pitch proximity indicator
                         CircularProgressIndicator(
                             progress = pitchProximity,
@@ -432,9 +432,9 @@ fun SongPlaybackSection(
                             },
                             strokeWidth = 6.dp
                         )
-                        
+
                         Spacer(modifier = Modifier.height(4.dp))
-                        
+
                         Text(
                             when {
                                 pitchProximity > 0.8f -> "Perfect!"
@@ -450,9 +450,9 @@ fun SongPlaybackSection(
                 }
             }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Control buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -492,16 +492,16 @@ fun HeroSettingsSection(
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             // Shakuhachi length selector
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Length:", modifier = Modifier.width(80.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                
+
                 var expanded by remember { mutableStateOf(false) }
-                
+
                 Box {
                     Button(
                         onClick = { expanded = true },
@@ -514,7 +514,7 @@ fun HeroSettingsSection(
                         Text(selectedLength.displayName)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
-                    
+
                     DropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
@@ -530,16 +530,16 @@ fun HeroSettingsSection(
                     }
                 }
             }
-            
+
             Spacer(modifier = Modifier.height(8.dp))
-            
+
             // Register selector
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Register:", modifier = Modifier.width(80.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                
+
                 var expanded by remember { mutableStateOf(false) }
-                
+
                 Box {
                     Button(
                         onClick = { expanded = true },
@@ -552,7 +552,7 @@ fun HeroSettingsSection(
                         Text(selectedRegister.displayName)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
-                    
+
                     DropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
@@ -581,7 +581,7 @@ fun createMockAudioCapture(): AudioCapture {
         object : AudioCapture {
             override val audioSamples = flowOf<AudioCapture.AudioSample>()
             override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE).asStateFlow()
-            
+
             override suspend fun startCapture(sampleRate: Int, bufferSize: Int): Boolean = true
             override suspend fun stopCapture() {}
             override suspend fun hasMicrophonePermission(): Boolean = true

@@ -8,6 +8,7 @@ import androidx.compose.runtime.setValue
 import com.shaku.hero.ui.screens.HeroScreen
 import com.shaku.hero.ui.screens.MainMenuScreen
 import com.shaku.hero.ui.screens.TunerScreen
+import com.shaku.hero.audio.AudioCapture
 
 /**
  * Navigation routes
@@ -22,19 +23,23 @@ enum class AppRoute {
  * Main navigation component
  */
 @Composable
-fun MainNavigation() {
+fun MainNavigation(audioCapture: AudioCapture) {
     var currentRoute by remember { mutableStateOf(AppRoute.MAIN_MENU) }
-    
+
     when (currentRoute) {
         AppRoute.MAIN_MENU -> MainMenuScreen(
             onNavigateToTuner = { currentRoute = AppRoute.TUNER },
             onNavigateToHero = { currentRoute = AppRoute.HERO }
         )
+
         AppRoute.TUNER -> TunerScreen(
-            onBack = { currentRoute = AppRoute.MAIN_MENU }
+            onBack = { currentRoute = AppRoute.MAIN_MENU; },
+            audioCapture
         )
+
         AppRoute.HERO -> HeroScreen(
-            onBack = { currentRoute = AppRoute.MAIN_MENU }
+            onBack = { currentRoute = AppRoute.MAIN_MENU; },
+            audioCapture
         )
     }
 }

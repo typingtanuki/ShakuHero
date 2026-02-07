@@ -1,6 +1,10 @@
 package com.shaku.hero.data
 
 import kotlin.math.abs
+import kotlin.math.log2
+import kotlin.math.pow
+import kotlin.math.round
+import kotlin.math.roundToInt
 
 /**
  * Shakuhachi length options
@@ -19,12 +23,12 @@ enum class ShakuhachiLength(val value: Float, val displayName: String) {
     L_2_4(2.4f, "2.4 Shaku"),
     L_2_6(2.6f, "2.6 Shaku"),
     L_2_8(2.8f, "2.8 Shaku");
-    
+
     companion object {
         fun fromValue(value: Float): ShakuhachiLength? {
             return values().find { it.value == value }
         }
-        
+
         val allLengths: List<ShakuhachiLength> = values().toList()
     }
 }
@@ -36,7 +40,7 @@ enum class ShakuhachiRegister(val displayName: String) {
     OTSU("Otsu"),
     KAN("Kan"),
     DAI_KAN("Dai Kan");
-    
+
     companion object {
         val allRegisters: List<ShakuhachiRegister> = values().toList()
     }
@@ -47,20 +51,20 @@ enum class ShakuhachiRegister(val displayName: String) {
  */
 enum class ShakuhachiNote(val displayName: String, val shortName: String) {
     RO("Ro", "Ro"),
-    RO_M("Ro (Meru)", "Ro M"),
+    RO_M("Ro (Meri)", "Ro M"),
     TSU("Tsu", "Tsu"),
-    TSU_M("Tsu (Meru)", "Tsu M"),
-    TSU_DM("Tsu (Dai Meru)", "Tsu DM"),
+    TSU_M("Tsu (Meri)", "Tsu M"),
+    TSU_DM("Tsu (Dai Meri)", "Tsu DM"),
     RE("Re", "Re"),
-    RE_M("Re (Meru)", "Re M"),
+    RE_M("Re (Meri)", "Re M"),
     CHI("Chi", "Chi"),
-    CHI_M("Chi (Meru)", "Chi M"),
+    CHI_M("Chi (Meri)", "Chi M"),
     RI("Ri", "Ri"),
-    RI_M("Ri (Meru)", "Ri M"),
-    RI_DM("Ri (Dai Meru)", "Ri DM"),
+    RI_M("Ri (Meri)", "Ri M"),
+    RI_DM("Ri (Dai Meri)", "Ri DM"),
     RO_PRIME("Ro'", "Ro'"),
-    RO_PRIME_M("Ro' (Meru)", "Ro' M");
-    
+    RO_PRIME_M("Ro' (Meri)", "Ro' M");
+
     companion object {
         val allNotes: List<ShakuhachiNote> = values().toList()
     }
@@ -79,113 +83,118 @@ data class ShakuhachiPitch(
  * Shakuhachi pitch database based on the pitch guide
  */
 object ShakuhachiPitchDatabase {
-    
-    // Frequency values from the pitch guide
-    private val frequencyMap = mapOf(
-        "G" to 392.00f,
-        "G#" to 415.30f,
-        "A" to 440.00f,
-        "A#" to 466.16f,
-        "Bb" to 466.16f, // Bb is same as A#
-        "B" to 493.88f,
-        "C" to 523.25f,
-        "C#" to 554.37f,
-        "D" to 587.33f,
-        "D#" to 622.25f,
-        "E" to 659.26f,
-        "F" to 698.46f,
-        "F#" to 739.99f,
-        "G'" to 783.99f,
-        "F#'" to 739.99f,
-        "F'" to 698.46f,
-        "E'" to 659.26f,
-        "Eb'" to 622.25f,
-        "D'" to 587.33f,
-        "C'" to 523.25f,
-        "B'" to 493.88f,
-        "Bb'" to 466.16f,
-        "A'" to 440.00f
-    )
-    
-    // Pitch data from the pitch guide table
-    private val pitchData = mapOf(
-        ShakuhachiLength.L_1_3 to mapOf(
-            ShakuhachiRegister.OTSU to listOf(
-                ShakuhachiPitch(ShakuhachiNote.RO, frequencyMap["G"]!!, "G"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_DM, frequencyMap["G#"]!!, "G#"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_M, frequencyMap["A"]!!, "A"),
-                ShakuhachiPitch(ShakuhachiNote.TSU, frequencyMap["Bb"]!!, "Bb"),
-                ShakuhachiPitch(ShakuhachiNote.RE_M, frequencyMap["B"]!!, "B"),
-                ShakuhachiPitch(ShakuhachiNote.RE, frequencyMap["C"]!!, "C"),
-                ShakuhachiPitch(ShakuhachiNote.CHI_M, frequencyMap["C#"]!!, "C#"),
-                ShakuhachiPitch(ShakuhachiNote.CHI, frequencyMap["D"]!!, "D"),
-                ShakuhachiPitch(ShakuhachiNote.RI_DM, frequencyMap["D#"]!!, "D#"),
-                ShakuhachiPitch(ShakuhachiNote.RI_M, frequencyMap["E"]!!, "E"),
-                ShakuhachiPitch(ShakuhachiNote.RI, frequencyMap["F"]!!, "F"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME_M, frequencyMap["F#"]!!, "F#"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME, frequencyMap["G'"]!!, "G'")
-            )
-        ),
-        // Add more lengths and registers as needed...
-        // For now, we'll use the same pattern for other lengths
-        ShakuhachiLength.L_1_4 to mapOf(
-            ShakuhachiRegister.OTSU to listOf(
-                ShakuhachiPitch(ShakuhachiNote.RO, frequencyMap["F#"]!!, "F#"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_DM, frequencyMap["G"]!!, "G"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_M, frequencyMap["G#"]!!, "G#"),
-                ShakuhachiPitch(ShakuhachiNote.TSU, frequencyMap["A"]!!, "A"),
-                ShakuhachiPitch(ShakuhachiNote.RE_M, frequencyMap["Bb"]!!, "Bb"),
-                ShakuhachiPitch(ShakuhachiNote.RE, frequencyMap["B"]!!, "B"),
-                ShakuhachiPitch(ShakuhachiNote.CHI_M, frequencyMap["C"]!!, "C"),
-                ShakuhachiPitch(ShakuhachiNote.CHI, frequencyMap["C#"]!!, "C#"),
-                ShakuhachiPitch(ShakuhachiNote.RI_DM, frequencyMap["D"]!!, "D"),
-                ShakuhachiPitch(ShakuhachiNote.RI_M, frequencyMap["D#"]!!, "D#"),
-                ShakuhachiPitch(ShakuhachiNote.RI, frequencyMap["E"]!!, "E"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME_M, frequencyMap["F"]!!, "F"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME, frequencyMap["F#'"]!!, "F#'")
-            )
-        ),
-        // Continue with other lengths...
-        // This is a simplified version - in a real app, you'd complete all the data
-        ShakuhachiLength.L_1_5 to mapOf(
-            ShakuhachiRegister.OTSU to listOf(
-                ShakuhachiPitch(ShakuhachiNote.RO, frequencyMap["F"]!!, "F"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_DM, frequencyMap["F#"]!!, "F#"),
-                ShakuhachiPitch(ShakuhachiNote.TSU_M, frequencyMap["G"]!!, "G"),
-                ShakuhachiPitch(ShakuhachiNote.TSU, frequencyMap["G#"]!!, "G#"),
-                ShakuhachiPitch(ShakuhachiNote.RE_M, frequencyMap["A"]!!, "A"),
-                ShakuhachiPitch(ShakuhachiNote.RE, frequencyMap["Bb"]!!, "Bb"),
-                ShakuhachiPitch(ShakuhachiNote.CHI_M, frequencyMap["B"]!!, "B"),
-                ShakuhachiPitch(ShakuhachiNote.CHI, frequencyMap["C"]!!, "C"),
-                ShakuhachiPitch(ShakuhachiNote.RI_DM, frequencyMap["C#"]!!, "C#"),
-                ShakuhachiPitch(ShakuhachiNote.RI_M, frequencyMap["D"]!!, "D"),
-                ShakuhachiPitch(ShakuhachiNote.RI, frequencyMap["D#"]!!, "D#"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME_M, frequencyMap["E"]!!, "E"),
-                ShakuhachiPitch(ShakuhachiNote.RO_PRIME, frequencyMap["F'"]!!, "F'")
-            )
+
+    fun getPitches(lengthShaku: Double, register: ShakuhachiRegister): List<ShakuhachiPitch> {
+        val registerShifts = mapOf(
+            ShakuhachiRegister.OTSU to 0,
+            ShakuhachiRegister.KAN to 12,
+            ShakuhachiRegister.DAI_KAN to 19,
         )
-        // Add more as needed...
-    )
-    
+        val registerShift = registerShifts[register]!!;
+
+        // Reference: 1.8 shaku is D4
+        val refLength = 1.8
+        val refFrequency = 293.66 // Frequency of D4
+
+        // Calculate frequency: f1 * L1 = f2 * L2
+        val targetFrequency = (refFrequency * refLength) / lengthShaku
+
+        // Convert frequency to MIDI note number
+        // Formula: n = 12 * log2(f / 440) + 69
+        val midiNote = (12 * log2(targetFrequency / 440.0) + 69).roundToInt()
+
+        val intervals = mapOf(
+            "Ro" to 0,
+            "Tsu" to 3,
+            "Re" to 5,
+            "Chi" to 7,
+            "Ri" to 10,
+            "I" to 12
+        )
+
+        return listOf(
+            makePitch(ShakuhachiNote.RO, midiNote, 0, registerShift),
+            makePitch(ShakuhachiNote.TSU, midiNote, 3, registerShift),
+            makePitch(ShakuhachiNote.RE, midiNote, 5, registerShift),
+            makePitch(ShakuhachiNote.CHI, midiNote, 7, registerShift),
+            makePitch(ShakuhachiNote.RI, midiNote, 10, registerShift),
+            makePitch(ShakuhachiNote.RO_PRIME, midiNote, 12, registerShift),
+        )
+    }
+
+    fun makePitch(shakuhachiNote: ShakuhachiNote, midiNote: Int, semitones: Int, registerShift: Int): ShakuhachiPitch {
+        val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+        val currentMidi = midiNote + semitones + registerShift
+        val noteName = noteNames[currentMidi % 12]
+        val octave = (currentMidi / 12) - 1
+        val frequency = getFrequency(noteName, octave)
+
+        return ShakuhachiPitch(
+            shakuhachiNote,
+            frequency,
+            "$noteName$octave"
+        )
+    }
+
+    fun getFrequency(noteName: String, octave: Int): Float {
+        val notes = mapOf(
+            "C" to 0, "C#" to 1, "Db" to 1,
+            "D" to 2, "D#" to 3, "Eb" to 3,
+            "E" to 4,
+            "F" to 5, "F#" to 6, "Gb" to 6,
+            "G" to 7, "G#" to 8, "Ab" to 8,
+            "A" to 9, "A#" to 10, "Bb" to 10,
+            "B" to 11
+        )
+
+        val noteOffset = notes[noteName]!!
+        // Calculate the distance in semitones from A4 (which is Octave 4, Offset 9)
+        // The formula for the index of a note is: (12 * octave) + noteOffset
+        // A4 index is (12 * 4) + 9 = 57
+        val n = (octave * 12 + noteOffset) - 57
+
+        // Frequency formula: f = 440 * 2^(n/12)
+        val frequency = 440.0 * 2.0.pow(n / 12.0)
+
+        // Rounding to 2 decimal places for cleaner output
+        return (round(frequency * 100) / 100.0).toFloat()
+    }
+
+    private val pitchData = ShakuhachiLength.entries.associateWith { length ->
+        ShakuhachiRegister.entries.associateWith { register ->
+            getPitches(length.value.toDouble(), register)
+        }
+    }
+
     /**
      * Get all pitches for a given Shakuhachi length and register
      */
     fun getPitches(length: ShakuhachiLength, register: ShakuhachiRegister): List<ShakuhachiPitch>? {
         return pitchData[length]?.get(register)
     }
-    
+
     /**
      * Get the closest Shakuhachi pitch for a detected frequency
      */
-    fun findClosestPitch(frequency: Float, length: ShakuhachiLength, register: ShakuhachiRegister): Pair<ShakuhachiPitch, Float>? {
-        val pitches = getPitches(length, register) ?: return null
-        
+    fun findClosestPitch(
+        frequency: Float,
+        length: ShakuhachiLength,
+        register: ShakuhachiRegister
+    ): Pair<ShakuhachiPitch, Float>? {
+        println("Looking for $length $register")
+        val pitches = getPitches(length, register)
+        if (pitches == null) {
+            println("No match in pitch DB")
+            return null;
+        }
+
         if (pitches.isEmpty()) return null
-        
+
         // Find the closest pitch by frequency difference
         var closestPitch = pitches[0]
         var minDifference = abs(frequency - closestPitch.frequency)
-        
+
         for (pitch in pitches) {
             val difference = abs(frequency - pitch.frequency)
             if (difference < minDifference) {
@@ -193,18 +202,18 @@ object ShakuhachiPitchDatabase {
                 closestPitch = pitch
             }
         }
-        
+
         // Calculate how close we are (0 = exact, 1 = far away)
         val proximity = 1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
-        
+
         return Pair(closestPitch, proximity.coerceIn(0.0f, 1.0f))
     }
-    
+
     /**
      * Get all available Shakuhachi lengths
      */
     fun getAllLengths(): List<ShakuhachiLength> = ShakuhachiLength.allLengths
-    
+
     /**
      * Get all available registers
      */
