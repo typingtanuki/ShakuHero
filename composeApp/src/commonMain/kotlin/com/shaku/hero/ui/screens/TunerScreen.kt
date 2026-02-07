@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +62,13 @@ fun TunerScreen(
     viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    
+    // Clean up when screen is disposed (e.g., navigating away)
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.cleanup()
+        }
+    }
 
     var isLengthDropdownExpanded by remember { mutableStateOf(false) }
     var isRegisterDropdownExpanded by remember { mutableStateOf(false) }

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,13 @@ fun HeroScreen(
     viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    
+    // Clean up when screen is disposed (e.g., navigating away)
+    DisposableEffect(Unit) {
+        onDispose {
+            viewModel.cleanup()
+        }
+    }
 
     Column(
         modifier = Modifier
