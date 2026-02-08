@@ -124,7 +124,7 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
             _uiState.value = _uiState.value.copy(
                 showPermissionDialog = !granted,
                 targetPitch = _uiState.value.availablePitches.firstOrNull()?.let {
-                    Pair(it.note.shortName, it.frequency)
+                    Pitch(it.note.shortName, it.frequency)
                 }
             )
 
@@ -220,14 +220,14 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                 val (pitch, proximity) = closestPitch
 
                 _uiState.value = _uiState.value.copy(
-                    detectedPitch = Pair(pitch.note.shortName, pitch.frequency),
-                    targetPitch = Pair(pitch.note.shortName, pitch.frequency),
+                    detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
+                    targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
                     pitchProximity = proximity,
                     statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)"
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
-                    detectedPitch = Pair("Unknown", pitchResult.pitch),
+                    detectedPitch = Pitch("Unknown", pitchResult.pitch),
                     targetPitch = null,
                     pitchProximity = 0.0f,
                     statusMessage = "Detected: ${pitchResult.pitch.toInt()} Hz (Unknown note)"
@@ -255,13 +255,18 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
     }
 }
 
+data class Pitch (
+    val name: String,
+    val frequency: Float
+)
+
 /**
  * UI State for Tuner
  */
 data class TunerUiState(
     val isListening: Boolean = false,
-    val detectedPitch: Pair<String, Float>? = null,
-    val targetPitch: Pair<String, Float>? = null,
+    val detectedPitch: Pitch? = null,
+    val targetPitch: Pitch? = null,
     val pitchProximity: Float = 0.0f,
     val availablePitches: List<ShakuhachiPitch> = emptyList(),
     val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,

@@ -265,6 +265,9 @@ fun TunerScreen(
 
             // Note information display at bottom of scale
             if (uiState.isListening && uiState.detectedPitch != null) {
+                val noteName = uiState.detectedPitch.name;
+                val frequency = uiState.detectedPitch.frequency;
+
                 Surface(
                     elevation = 2.dp,
                     shape = MaterialTheme.shapes.medium,
@@ -279,7 +282,7 @@ fun TunerScreen(
                             Text("Upper:", style = MaterialTheme.typography.caption)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${uiState.detectedPitch.first} (${uiState.detectedPitch.second.toInt()} Hz)",
+                                "$noteName ($frequency Hz)",
                                 style = MaterialTheme.typography.body2,
                                 color = MaterialTheme.colors.primary
                             )
@@ -295,7 +298,7 @@ fun TunerScreen(
                             Text("Current:", style = MaterialTheme.typography.caption)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${uiState.detectedPitch.first} (${uiState.detectedPitch.second.toInt()} Hz)",
+                                "$noteName ($frequency Hz)",
                                 style = MaterialTheme.typography.body2,
                                 color = MaterialTheme.colors.primary
                             )
@@ -311,7 +314,7 @@ fun TunerScreen(
                             Text("Lower:", style = MaterialTheme.typography.caption)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${uiState.detectedPitch.first} (${uiState.detectedPitch.second.toInt()} Hz)",
+                                "${uiState.detectedPitch.name} (${uiState.detectedPitch.frequency.toInt()} Hz)",
                                 style = MaterialTheme.typography.body2,
                                 color = MaterialTheme.colors.primary
                             )
