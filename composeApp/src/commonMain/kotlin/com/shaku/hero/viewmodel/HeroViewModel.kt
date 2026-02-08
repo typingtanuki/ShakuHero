@@ -101,7 +101,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
                     showSongPlayback = true,
                     currentNoteIndex = 0,
                     totalNotes = currentSongNotes.size,
-                    currentNote = currentSongNotes.firstOrNull()
+                    songNotes = currentSongNotes
                 )
                 
                 // Start processing audio samples
@@ -272,14 +272,12 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
             
             if (currentNoteIndex < currentSongNotes.size) {
                 _uiState.value = _uiState.value.copy(
-                    currentNoteIndex = currentNoteIndex,
-                    currentNote = currentSongNotes[currentNoteIndex]
+                    currentNoteIndex = currentNoteIndex
                 )
             } else {
                 // Song completed!
                 _uiState.value = _uiState.value.copy(
                     currentNoteIndex = currentNoteIndex,
-                    currentNote = null,
                     statusMessage = "Song completed! Great job!"
                 )
                 
@@ -331,8 +329,8 @@ data class HeroUiState(
     val showSongPlayback: Boolean = false,
     val availableSongs: List<ShakuhachiSong> = emptyList(),
     val selectedSong: ShakuhachiSong? = null,
-    val currentNote: SongNote? = null,
-    val currentNoteIndex: Int = 0,
+    val songNotes: List<SongNote> = emptyList(), // All notes in the current song
+    val currentNoteIndex: Int = 0, // Index of currently playing note
     val totalNotes: Int = 0,
     val isPlaying: Boolean = false,
     val isListening: Boolean = false,

@@ -1,5 +1,7 @@
 package com.shaku.hero.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.createAudioCapture
+import com.shaku.hero.data.HoleState
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
@@ -74,7 +78,7 @@ fun HeroScreen(
     viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) }
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    
+
     // Clean up when screen is disposed (e.g., navigating away)
     DisposableEffect(Unit) {
         onDispose {
@@ -82,68 +86,11 @@ fun HeroScreen(
         }
     }
 
+    // Main layout: 2 rows - settings at top, song at bottom
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        modifier = Modifier.fillMaxSize()
     ) {
-        // Header with back button
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back")
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                "Hero Mode",
-                style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.weight(1f)
-            )
-            Icon(Icons.Default.MusicNote, contentDescription = "Hero", tint = MaterialTheme.colors.primary)
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Song selection section
-        if (uiState.showSongSelection) {
-            SongSelectionSection(
-                songs = uiState.availableSongs,
-                selectedSong = uiState.selectedSong,
-                onSongSelected = { song ->
-                    viewModel.selectSong(song)
-                },
-                onStartPlaying = {
-                    viewModel.startPlaying()
-                }
-            )
-        }
-
-        // Song playback section
-        if (uiState.showSongPlayback) {
-            SongPlaybackSection(
-                song = uiState.selectedSong,
-                currentNote = uiState.currentNote,
-                currentNoteIndex = uiState.currentNoteIndex,
-                totalNotes = uiState.totalNotes,
-                isPlaying = uiState.isPlaying,
-                isListening = uiState.isListening,
-                lastDetectedPitch = uiState.lastDetectedPitch,
-                pitchProximity = uiState.pitchProximity,
-                onStopPlaying = {
-                    viewModel.stopPlaying()
-                },
-                onBackToSelection = {
-                    viewModel.backToSelection()
-                }
-            )
-        }
-
-        // Settings section
-        Spacer(modifier = Modifier.height(16.dp))
-
+        // TOP ROW: User Settings
         HeroSettingsSection(
             selectedLength = uiState.selectedLength,
             selectedRegister = uiState.selectedRegister,
@@ -155,17 +102,58 @@ fun HeroScreen(
             }
         )
 
-        // Permission dialog
-        if (uiState.showPermissionDialog) {
-            PermissionDialog(
-                onRequestPermission = {
-                    viewModel.requestMicrophonePermission()
-                },
-                onDismiss = {
-                    viewModel.dismissPermissionDialog()
+        // BOTTOM ROW: The Song (horizontal note list)
+        Box(
+            modifier = Modifier.weight(1f)
+        ) {
+            when {
+                uiState.showSongSelection -> {
+                    SongSelectionSection(
+                        songs = uiState.availableSongs,
+                        selectedSong = uiState.selectedSong,
+                        onSongSelected = { song ->
+                            viewModel.selectSong(song)
+                        },
+                        onStartPlaying = {
+                            viewModel.startPlaying()
+                        }
+                    )
                 }
+
+                uiState.showSongPlayback && uiState.selectedSong != null -> {
+                    SongPlaybackSection(
+                        songNotes = uiState.songNotes,
+                        currentNoteIndex = uiState.currentNoteIndex,
+                        isListening = uiState.isListening,
+                        lastDetectedPitch = uiState.lastDetectedPitch,
+                        pitchProximity = uiState.pitchProximity,
+                        onBackToSelection = {
+                            viewModel.backToSelection()
+                        }
+                    )
+                }
+            }
+        }
+
+        // Progress bar at the very bottom
+        if (uiState.showSongPlayback && uiState.selectedSong != null) {
+            SongProgressBar(
+                currentNoteIndex = uiState.currentNoteIndex,
+                totalNotes = uiState.totalNotes
             )
         }
+    }
+
+    // Permission dialog
+    if (uiState.showPermissionDialog) {
+        PermissionDialog(
+            onRequestPermission = {
+                viewModel.requestMicrophonePermission()
+            },
+            onDismiss = {
+                viewModel.dismissPermissionDialog()
+            }
+        )
     }
 }
 
@@ -322,28 +310,26 @@ fun SongItem(
 }
 
 /**
- * Song playback section
+ * Song playback section - horizontal note list
  */
 @Composable
 fun SongPlaybackSection(
-    song: ShakuhachiSong?,
-    currentNote: SongNote?,
+    songNotes: List<SongNote>,
     currentNoteIndex: Int,
-    totalNotes: Int,
-    isPlaying: Boolean,
     isListening: Boolean,
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
-    onStopPlaying: () -> Unit,
     onBackToSelection: () -> Unit
 ) {
     Column(
         modifier = Modifier.fillMaxWidth()
     ) {
-        // Song title and progress
+        // Header with back button and song info
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(8.dp)
         ) {
             IconButton(onClick = onBackToSelection) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Back to selection")
@@ -351,73 +337,32 @@ fun SongPlaybackSection(
 
             Spacer(modifier = Modifier.width(8.dp))
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    song?.title ?: "Playing Song",
-                    style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
-                )
-
-                if (song != null) {
-                    Text(
-                        "${currentNoteIndex + 1}/$totalNotes notes",
-                        style = MaterialTheme.typography.caption,
-                        color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
-                    )
-                }
-            }
+            Text(
+                "${currentNoteIndex + 1}/${songNotes.size} notes",
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+            )
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        // Horizontal note list - fills the available space
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+        ) {
+            HorizontalNoteList(
+                songNotes = songNotes,
+                currentNoteIndex = currentNoteIndex
+            )
+        }
 
-        // Current note display
-        currentNote?.let { note ->
+        // Pitch detection feedback at the bottom of the note list area
+        if (isListening) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
-            ) {
-                Text(
-                    "Current Note:",
-                    style = MaterialTheme.typography.body2
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    note.note.displayName,
-                    style = MaterialTheme.typography.h3.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colors.primary
-                )
-
-                if (note.isRegisterChange) {
-                    Text(
-                        "(Register Change)",
-                        style = MaterialTheme.typography.body2,
-                        color = MaterialTheme.colors.secondary
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Progress indicator
-                LinearProgressIndicator(
-                    progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp),
-                    color = MaterialTheme.colors.primary
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Pitch detection feedback
-        if (isListening) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
             ) {
                 Text("Listening for pitch...", style = MaterialTheme.typography.body2)
 
@@ -458,33 +403,157 @@ fun SongPlaybackSection(
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
+/**
+ * Horizontal list of notes that displays current and next notes larger
+ */
+@Composable
+fun HorizontalNoteList(
+    songNotes: List<SongNote>,
+    currentNoteIndex: Int
+) {
+    // Calculate which notes to show based on current position
+    val visibleNotes = songNotes.drop(currentNoteIndex)
 
-        // Control buttons
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center
-        ) {
-            if (isPlaying) {
-                Button(
-                    onClick = onStopPlaying,
-                    colors = ButtonDefaults.buttonColors(
-                        backgroundColor = MaterialTheme.colors.secondary,
-                        contentColor = Color.White
-                    )
-                ) {
-                    Icon(Icons.Default.MicOff, contentDescription = "Stop")
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Stop Playing")
-                }
-            }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        visibleNotes.forEachIndexed { index, note ->
+            val isCurrent = (index == 1) // Middle position is current
+            val isNext = (index == 2)   // Position after current is next
+
+            NoteCard(
+                note = note,
+                isCurrent = isCurrent,
+                isNext = isNext,
+                modifier = Modifier.weight(1f)
+            )
         }
     }
 }
 
 /**
- * Hero mode settings section
+ * Individual note card with hole states
+ */
+@Composable
+fun NoteCard(
+    note: SongNote,
+    isCurrent: Boolean,
+    isNext: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier.fillMaxSize()
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = modifier
+        ) {
+            // Note name and register indicator
+            Text(
+                note.note.displayName,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    isCurrent -> MaterialTheme.colors.primary
+                    isNext -> MaterialTheme.colors.secondary
+                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                },
+                minLines = 3,
+            )
+        }
+        if (note.isRegisterChange && note.register != null) {
+            Text(
+                "(${note.register.displayName})",
+                fontSize = 12.sp,
+                color = MaterialTheme.colors.secondary
+            )
+        }
+
+        Spacer(modifier = Modifier.size(10.dp))
+
+        // Hole states - displayed vertically
+        val holeStates = ShakuhachiPitchDatabase.getHoleStatesForNote(
+            note.note
+        );
+
+        holeStates.forEach { holeState ->
+            HoleIndicator(holeState)
+            Spacer(modifier = Modifier.height(2.dp))
+        }
+    }
+}
+
+/**
+ * Hole state indicator (circle, filled circle, or partially filled)
+ */
+@Composable
+fun HoleIndicator(state: HoleState) {
+    val color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f)
+    val size = 24.dp
+
+    when (state) {
+        HoleState.OPEN -> {
+            // Open hole - empty circle
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .border(2.dp, color, RoundedCornerShape(50))
+            )
+        }
+
+        HoleState.CLOSED -> {
+            // Closed hole - filled circle
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .background(color, RoundedCornerShape(50))
+            )
+        }
+
+        HoleState.PARTIALLY_CLOSED -> {
+            // Partially closed hole - partially filled circle
+            Box(
+                modifier = Modifier.size(size)
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawArc(
+                        color = color,
+                        startAngle = 0f,
+                        sweepAngle = 180f,
+                        useCenter = true,
+                        size = Size(size.toPx(), size.toPx())
+                    )
+                }
+            }
+        }
+    }
+
+}
+
+/**
+ * Song progress bar at the very bottom of the screen
+ */
+@Composable
+fun SongProgressBar(
+    currentNoteIndex: Int,
+    totalNotes: Int
+) {
+    LinearProgressIndicator(
+        progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(6.dp)
+    )
+}
+
+/**
+ * Hero mode settings section - now at the top of the screen
  */
 @Composable
 fun HeroSettingsSection(

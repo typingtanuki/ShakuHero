@@ -71,12 +71,22 @@ enum class ShakuhachiNote(val displayName: String, val shortName: String) {
 }
 
 /**
- * Data class representing a Shakuhachi note with its frequency
+ * Hole state enum for shakuhachi fingerings
+ */
+enum class HoleState {
+    OPEN,           // Hole is open
+    CLOSED,         // Hole is fully closed
+    PARTIALLY_CLOSED // Hole is partially closed (meri, dai meri)
+}
+
+/**
+ * Data class representing a Shakuhachi note with its frequency and fingerings
  */
 data class ShakuhachiPitch(
     val note: ShakuhachiNote,
     val frequency: Float, // in Hz
-    val westernNote: String // Western note equivalent (e.g., "C", "D#", etc.)
+    val westernNote: String, // Western note equivalent (e.g., "C", "D#", etc.)
+    val holeStates: List<HoleState> // Fingerings for each of the 5 holes
 )
 
 /**
@@ -129,12 +139,143 @@ object ShakuhachiPitchDatabase {
         val noteName = noteNames[currentMidi % 12]
         val octave = (currentMidi / 12) - 1
         val frequency = getFrequency(noteName, octave)
+        val holeStates = getHoleStatesForNote(shakuhachiNote)
 
         return ShakuhachiPitch(
             shakuhachiNote,
             frequency,
-            "$noteName$octave"
+            "$noteName$octave",
+            holeStates
         )
+    }
+
+    /**
+     * Get the hole states (fingerings) for a given Shakuhachi note
+     * Based on traditional shakuhachi fingerings:
+     * Hole 1: Thumb hole
+     * Hole 2: Index finger
+     * Hole 3: Middle finger
+     * Hole 4: Ring finger
+     * Hole 5: Pinky finger
+     */
+    fun getHoleStatesForNote(note: ShakuhachiNote): List<HoleState> {
+        return when (note) {
+            // Basic notes - standard fingerings
+            ShakuhachiNote.RO -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED
+            )
+
+            ShakuhachiNote.TSU -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.RE -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.CHI -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.RI -> listOf(
+                HoleState.CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            // Meri (partially closed) variations
+            ShakuhachiNote.RO_M -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+            )
+
+            ShakuhachiNote.TSU_M -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.RE_M -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.CHI_M -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.RI_M -> listOf(
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            // Dai Meri (partially closed) variations
+            ShakuhachiNote.TSU_DM -> listOf(
+                HoleState.CLOSED,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+            )
+
+            ShakuhachiNote.RI_DM -> listOf(
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+            )
+
+            // Higher register notes
+            ShakuhachiNote.RO_PRIME -> listOf(
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.CLOSED,
+                HoleState.CLOSED
+            )
+
+            ShakuhachiNote.RO_PRIME_M -> listOf(
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.OPEN,
+                HoleState.CLOSED,
+                HoleState.PARTIALLY_CLOSED,
+            )
+        }
     }
 
     fun getFrequency(noteName: String, octave: Int): Float {
