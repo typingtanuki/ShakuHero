@@ -264,9 +264,10 @@ fun TunerScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             // Note information display at bottom of scale
-            if (uiState.isListening && uiState.detectedPitch != null) {
-                val noteName = uiState.detectedPitch.name;
-                val frequency = uiState.detectedPitch.frequency;
+            val detectedPitch = uiState.detectedPitch
+            if (uiState.isListening && detectedPitch != null) {
+                val noteName = detectedPitch.name;
+                val frequency = detectedPitch.frequency;
 
                 Surface(
                     elevation = 2.dp,
@@ -314,7 +315,7 @@ fun TunerScreen(
                             Text("Lower:", style = MaterialTheme.typography.caption)
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                "${uiState.detectedPitch.name} (${uiState.detectedPitch.frequency.toInt()} Hz)",
+                                "${detectedPitch.name} (${detectedPitch.frequency.toInt()} Hz)",
                                 style = MaterialTheme.typography.body2,
                                 color = MaterialTheme.colors.primary
                             )
@@ -334,13 +335,17 @@ fun TunerScaleCanvas(
     uiState: TunerUiState,
     modifier: Modifier = Modifier
 ) {
+    // Extract colors from MaterialTheme before entering drawScope
+    val surfaceColor = MaterialTheme.colors.onSurface
+    val primaryColor = MaterialTheme.colors.primary
+
     Canvas(modifier = modifier) {
         val canvasWidth = size.width
         val canvasHeight = size.height
 
         // Draw the scale line (center horizontal line)
         drawLine(
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.3f),
+            color = surfaceColor.copy(alpha = 0.3f),
             start = Offset(canvasWidth / 2, 0f),
             end = Offset(canvasWidth / 2, canvasHeight),
             strokeWidth = 4f
@@ -358,7 +363,7 @@ fun TunerScaleCanvas(
         val semiToneTickLength = 8f
         val mainNoteTickLength = 20f
 
-        mainNotes.forEachIndexed { index, noteName ->
+        mainNotes.forEachIndexed { index, _ ->
             val yPosition = noteHeight * (index + 1)
 
             // Draw semi-tone ticks between notes (except at the very top and bottom)
@@ -368,7 +373,7 @@ fun TunerScaleCanvas(
                 positionsBetween.forEach { position ->
                     val semiToneY = yPosition - noteHeight * (1 - position)
                     drawLine(
-                        color = MaterialTheme.colors.onSurface.copy(alpha = 0.2f),
+                        color = surfaceColor.copy(alpha = 0.2f),
                         start = Offset(canvasWidth / 2 - semiToneTickLength, semiToneY),
                         end = Offset(canvasWidth / 2 + semiToneTickLength, semiToneY),
                         strokeWidth = 1.5f
@@ -378,19 +383,10 @@ fun TunerScaleCanvas(
 
             // Highlighted tick for main notes
             drawLine(
-                color = MaterialTheme.colors.primary,
+                color = primaryColor,
                 start = Offset(canvasWidth / 2 - mainNoteTickLength, yPosition),
                 end = Offset(canvasWidth / 2 + mainNoteTickLength, yPosition),
                 strokeWidth = 3f
-            )
-
-            // Note label
-            drawContext.canvas.nativeDrawText(
-                noteName,
-                canvasWidth / 2 - 40f,
-                yPosition + 16f,
-                MaterialTheme.colors.primary,
-                fontSize = 16.sp.value
             )
         }
 
@@ -403,7 +399,7 @@ fun TunerScaleCanvas(
             if (availablePitches.isNotEmpty()) {
                 val minFreq = availablePitches.minOf { it.frequency }
                 val maxFreq = availablePitches.maxOf { it.frequency }
-                val detectedFreq = uiState.detectedPitch.second
+                val detectedFreq = uiState.detectedPitch.frequency
 
                 // Map frequency to position (invert so higher frequencies are lower on screen)
                 val pitchPosition = when {
