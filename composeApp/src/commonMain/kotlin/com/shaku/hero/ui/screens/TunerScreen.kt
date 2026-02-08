@@ -47,6 +47,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiLength
@@ -66,6 +68,9 @@ fun TunerScreen(
     viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) }
 ) {
     val uiState by viewModel.uiState.collectAsState()
+
+    // Extract colors for use throughout the screen
+    val primaryColor = MaterialTheme.colors.primary
 
     // Clean up when screen is disposed (e.g., navigating away)
     DisposableEffect(Unit) {
@@ -249,7 +254,7 @@ fun TunerScreen(
             Text("Scale", style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold))
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Scale canvas - this will be implemented in the next step
+            // Scale canvas with note labels overlay
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -261,65 +266,69 @@ fun TunerScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(8.dp))
-
             // Note information display at bottom of scale
             val detectedPitch = uiState.detectedPitch
-            if (uiState.isListening && detectedPitch != null) {
-                val noteName = detectedPitch.name;
-                val frequency = detectedPitch.frequency;
 
-                Surface(
-                    elevation = 2.dp,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(8.dp)) {
-                        // Upper note
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Upper:", style = MaterialTheme.typography.caption)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "$noteName ($frequency Hz)",
-                                style = MaterialTheme.typography.body2,
-                                color = MaterialTheme.colors.primary
-                            )
-                        }
+            val upperNote = if (detectedPitch == null || !uiState.isListening) {
+                "-"
+            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
+            val detectedNote = if (detectedPitch == null || !uiState.isListening) {
+                "-"
+            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
+            val lowerNote = if (detectedPitch == null || !uiState.isListening) {
+                "-"
+            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
 
-                        Spacer(modifier = Modifier.height(4.dp))
+            Surface(
+                elevation = 2.dp,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(8.dp)) {
+                    // Upper note
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Upper:", style = MaterialTheme.typography.caption)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            upperNote,
+                            style = MaterialTheme.typography.body2,
+                            color = MaterialTheme.colors.primary
+                        )
+                    }
 
-                        // Current note
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Current:", style = MaterialTheme.typography.caption)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "$noteName ($frequency Hz)",
-                                style = MaterialTheme.typography.body2,
-                                color = MaterialTheme.colors.primary
-                            )
-                        }
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                    // Current note
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Current:", style = MaterialTheme.typography.caption)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            detectedNote,
+                            style = MaterialTheme.typography.body2,
+                            color = MaterialTheme.colors.primary
+                        )
+                    }
 
-                        // Lower note - for now, same as current until we implement proper note finding
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Lower:", style = MaterialTheme.typography.caption)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                "${detectedPitch.name} (${detectedPitch.frequency.toInt()} Hz)",
-                                style = MaterialTheme.typography.body2,
-                                color = MaterialTheme.colors.primary
-                            )
-                        }
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    // Lower note - for now, same as current until we implement proper note finding
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Lower:", style = MaterialTheme.typography.caption)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            lowerNote,
+                            style = MaterialTheme.typography.body2,
+                            color = MaterialTheme.colors.primary
+                        )
                     }
                 }
             }
@@ -338,6 +347,7 @@ fun TunerScaleCanvas(
     // Extract colors from MaterialTheme before entering drawScope
     val surfaceColor = MaterialTheme.colors.onSurface
     val primaryColor = MaterialTheme.colors.primary
+    val textMeasurer = rememberTextMeasurer()
 
     Canvas(modifier = modifier) {
         val canvasWidth = size.width
@@ -363,7 +373,7 @@ fun TunerScaleCanvas(
         val semiToneTickLength = 8f
         val mainNoteTickLength = 20f
 
-        mainNotes.forEachIndexed { index, _ ->
+        mainNotes.forEachIndexed { index, noteName ->
             val yPosition = noteHeight * (index + 1)
 
             // Draw semi-tone ticks between notes (except at the very top and bottom)
@@ -381,12 +391,25 @@ fun TunerScaleCanvas(
                 }
             }
 
+            val startX = canvasWidth / 2 - mainNoteTickLength
+            val endX = canvasWidth / 2 + mainNoteTickLength
+
             // Highlighted tick for main notes
             drawLine(
                 color = primaryColor,
-                start = Offset(canvasWidth / 2 - mainNoteTickLength, yPosition),
-                end = Offset(canvasWidth / 2 + mainNoteTickLength, yPosition),
+                start = Offset(startX, yPosition),
+                end = Offset(endX, yPosition),
                 strokeWidth = 3f
+            )
+
+            val textLayoutResult = textMeasurer.measure(noteName)
+            drawText(
+                color = primaryColor,
+                textLayoutResult = textLayoutResult,
+                topLeft = Offset(
+                    x = endX + 8f, // Add a small margin (8dp) from the end of the line
+                    y = yPosition - (textLayoutResult.size.height / 2) // Center text vertically to the line
+                )
             )
         }
 
