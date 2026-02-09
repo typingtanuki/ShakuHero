@@ -219,6 +219,13 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
             if (closestPitch != null) {
                 val (pitch, proximity) = closestPitch
 
+                // Find surrounding notes
+                val surroundingPitches = ShakuhachiPitchDatabase.findSurroundingPitches(
+                    rawPitch,
+                    _uiState.value.selectedLength,
+                    _uiState.value.selectedRegister
+                )
+
                 _uiState.value = _uiState.value.copy(
                     detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
                     targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
@@ -274,4 +281,13 @@ data class TunerUiState(
     val statusMessage: String = "Ready to tune",
     val showPermissionDialog: Boolean = false,
     val showError: Boolean = false
+)
+
+/**
+ * Data class for surrounding notes information
+ */
+data class SurroundingNotes(
+    val upperNote: Pitch? = null,
+    val currentNote: Pitch? = null,
+    val lowerNote: Pitch? = null
 )

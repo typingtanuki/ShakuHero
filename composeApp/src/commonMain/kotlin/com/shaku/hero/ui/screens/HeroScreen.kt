@@ -177,19 +177,44 @@ fun SongSelectionSection(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Song list
+        // Song list - separate regular songs and MIDI songs
         LazyColumn(
             modifier = Modifier
                 .height(200.dp)
                 .fillMaxWidth()
                 .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium)
         ) {
-            items(songs) { song ->
-                SongItem(
-                    song = song,
-                    isSelected = song == selectedSong,
-                    onClick = { onSongSelected(song) }
-                )
+            // Regular songs (non-MIDI)
+            val regularSongs = songs.filter { !it.id.startsWith("midi_") }
+            if (regularSongs.isNotEmpty()) {
+                items(regularSongs) { song ->
+                    SongItem(
+                        song = song,
+                        isSelected = song == selectedSong,
+                        onClick = { onSongSelected(song) }
+                    )
+                }
+            }
+            
+            // MIDI songs (at the bottom)
+            val midiSongs = songs.filter { it.id.startsWith("midi_") }
+            if (midiSongs.isNotEmpty()) {
+                item {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        "MIDI Songs",
+                        style = MaterialTheme.typography.caption,
+                        color = MaterialTheme.colors.secondary,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                    )
+                }
+                items(midiSongs) { song ->
+                    SongItem(
+                        song = song,
+                        isSelected = song == selectedSong,
+                        onClick = { onSongSelected(song) }
+                    )
+                }
             }
         }
 

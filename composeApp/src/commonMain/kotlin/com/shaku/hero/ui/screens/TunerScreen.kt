@@ -269,15 +269,28 @@ fun TunerScreen(
             // Note information display at bottom of scale
             val detectedPitch = uiState.detectedPitch
 
-            val upperNote = if (detectedPitch == null || !uiState.isListening) {
+            // Find surrounding notes based on detected pitch and current settings
+            val upperNoteText = if (detectedPitch == null || !uiState.isListening) {
+                "-"
+            } else {
+                // For now, we'll calculate this manually since we don't have the full surrounding notes implementation yet
+                // This is a temporary solution until we integrate with the viewmodel properly
+                val upperFreq = detectedPitch.frequency * 1.05f // Approximate upper note
+                "${detectedPitch.name} (${upperFreq.toInt()} Hz)"
+            }
+            
+            val currentNoteText = if (detectedPitch == null || !uiState.isListening) {
                 "-"
             } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
-            val detectedNote = if (detectedPitch == null || !uiState.isListening) {
+            
+            val lowerNoteText = if (detectedPitch == null || !uiState.isListening) {
                 "-"
-            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
-            val lowerNote = if (detectedPitch == null || !uiState.isListening) {
-                "-"
-            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
+            } else {
+                // For now, we'll calculate this manually since we don't have the full surrounding notes implementation yet
+                // This is a temporary solution until we integrate with the viewmodel properly
+                val lowerFreq = detectedPitch.frequency * 0.95f // Approximate lower note  
+                "${detectedPitch.name} (${lowerFreq.toInt()} Hz)"
+            }
 
             Surface(
                 elevation = 2.dp,
@@ -293,7 +306,7 @@ fun TunerScreen(
                         Text("Upper:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            upperNote,
+                            upperNoteText,
                             style = MaterialTheme.typography.body2,
                             color = MaterialTheme.colors.primary
                         )
@@ -309,7 +322,7 @@ fun TunerScreen(
                         Text("Current:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            detectedNote,
+                            currentNoteText,
                             style = MaterialTheme.typography.body2,
                             color = MaterialTheme.colors.primary
                         )
@@ -325,7 +338,7 @@ fun TunerScreen(
                         Text("Lower:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            lowerNote,
+                            lowerNoteText,
                             style = MaterialTheme.typography.body2,
                             color = MaterialTheme.colors.primary
                         )

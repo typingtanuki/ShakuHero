@@ -44,18 +44,27 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     private var currentNoteIndex: Int = 0
     private var targetPitch: ShakuhachiPitch? = null
     
+    // Timing state
+    private var timingState: NoteTiming = NoteTiming()
+    private var lastUpdateTime: Long = 0
+    
+    // Difficulty filters
+    private var difficultyFilters: DifficultyFilters = DifficultyFilters()
+    
     init {
-        // Load available songs
-        loadSongs()
-        
         // Set up audio capture state monitoring
         setupAudioCaptureMonitoring()
+        
+        // Load available songs (asynchronously)
+        processingScope.launch {
+            loadSongs()
+        }
     }
     
     /**
      * Load available songs
      */
-    private fun loadSongs() {
+    private suspend fun loadSongs() {
         val songs = ShakuhachiSongDatabase.getAllSongs()
         _uiState.value = _uiState.value.copy(
             availableSongs = songs
@@ -140,6 +149,134 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
      */
     fun backToSelection() {
         stopPlaying()
+    }
+    
+    /**
+     * Update Kan register filter setting
+     */
+    fun setKanFilter(enabled: Boolean) {
+        difficultyFilters = difficultyFilters.copy(enableKanFilter = enabled)
+        processingScope.launch {
+            reloadSongsWithFilters()
+        }
+    }
+    
+    /**
+     * Update Dai Kan register filter setting
+     */
+    fun setDaiKanFilter(enabled: Boolean) {
+        difficultyFilters = difficultyFilters.copy(enableDaiKanFilter = enabled)
+        processingScope.launch {
+            reloadSongsWithFilters()
+        }
+    }
+    
+    /**
+     * Update Meri filter setting
+     */
+    fun setMeriFilter(enabled: Boolean) {
+        difficultyFilters = difficultyFilters.copy(enableMeriFilter = enabled)
+        processingScope.launch {
+            reloadSongsWithFilters()
+        }
+    }
+    
+    /**
+     * Update Dai Meri filter setting
+     */
+    fun setDaiMeriFilter(enabled: Boolean) {
+        difficultyFilters = difficultyFilters.copy(enableDaiMeriFilter = enabled)
+        processingScope.launch {
+            reloadSongsWithFilters()
+        }
+    }
+    
+    /**
+     * Reload songs based on current filter settings
+     */
+    private suspend fun reloadSongsWithFilters() {
+        val allSongs = ShakuhachiSongDatabase.getAllSongs()
+        val filteredSongs = filterSongsByDifficulty(allSongs)
+        _uiState.value = _uiState.value.copy(
+            availableSongs = filteredSongs
+        )
+    }
+    
+    /**
+     * Filter songs based on difficulty settings
+     */
+    private fun filterSongsByDifficulty(songs: List<ShakuhachiSong>): List<ShakuhachiSong> {
+        return songs.filter { song -> 
+            // Check if song contains any notes that should be filtered out
+            val notation = song.notation
+            !shouldFilterSong(notation)
+        }
+    }
+    
+    /**
+     * Determine if a song should be filtered based on its notation
+     */
+    private fun shouldFilterSong(notation: String): Boolean {
+        // Parse the notation to check for filtered notes
+        val notes = SongNotationParser.parseNotation(notation)
+        
+        for (note in notes) {
+            if (shouldFilterNote(note.note)) {
+                return true
+            }
+        }
+        
+        return false
+    }
+    
+    /**
+     * Determine if a specific note should be filtered based on current settings
+     */
+    private fun shouldFilterNote(shakuhachiNote: ShakuhachiNote): Boolean {
+        // Check Kan register notes (thumb hole open)
+        if (!difficultyFilters.enableKanFilter && 
+            (shakuhachiNote == ShakuhachiNote.RO_PRIME || shakuhachiNote == ShakuhachiNote.RO_PRIME_M)) {
+            return true
+        }
+        
+        // Check Dai Kan register notes (higher register)
+        if (!difficultyFilters.enableDaiKanFilter && 
+            (shakuhachiNote == ShakuhachiNote.RO_PRIME || shakuhachiNote == ShakuhachiNote.RO_PRIME_M)) {
+            return true
+        }
+        
+        // Check Meri notes (partially closed)
+        if (!difficultyFilters.enableMeriFilter && isMeriNote(shakuhachiNote)) {
+            return true
+        }
+        
+        // Check Dai Meri notes (double partially closed)
+        if (!difficultyFilters.enableDaiMeriFilter && isDaiMeriNote(shakuhachiNote)) {
+            return true
+        }
+        
+        return false
+    }
+    
+    /**
+     * Check if a note is a Meri variation (partially closed)
+     */
+    private fun isMeriNote(note: ShakuhachiNote): Boolean {
+        return when (note) {
+            ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
+            ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.RO_PRIME_M -> true
+            else -> false
+        }
+    }
+    
+    /**
+     * Check if a note is a Dai Meri variation (double partially closed)
+     */
+    private fun isDaiMeriNote(note: ShakuhachiNote): Boolean {
+        return when (note) {
+            ShakuhachiNote.TSU_DM, ShakuhachiNote.RI_DM -> true
+            else -> false
+        }
     }
     
     /**
@@ -237,6 +374,9 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     }
     
     private fun processAudioSample(sample: AudioCapture.AudioSample) {
+        // Update timing information
+        updateTiming()
+        
         // Detect pitch from audio sample
         val pitchResult = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
         
@@ -260,6 +400,27 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
                 checkNoteMatch(pitch.note)
             }
         }
+    }
+    
+    /**
+     * Update timing information for visual progress indicators
+     */
+    private fun updateTiming() {
+        val currentTime = System.currentTimeMillis()
+        
+        if (lastUpdateTime == 0L) {
+            lastUpdateTime = currentTime
+            return
+        }
+        
+        // Calculate time elapsed since last update (in seconds)
+        val deltaTime = (currentTime - lastUpdateTime) / 1000.0f
+        lastUpdateTime = currentTime
+        
+        // Update elapsed time for current note
+        timingState = timingState.copy(
+            elapsedTime = timingState.elapsedTime + deltaTime
+        )
     }
     
     private fun checkNoteMatch(detectedNote: ShakuhachiNote) {
@@ -341,4 +502,25 @@ data class HeroUiState(
     val statusMessage: String = "Ready to play",
     val showPermissionDialog: Boolean = false,
     val showError: Boolean = false
+)
+
+/**
+ * Difficulty filter settings
+ */
+data class DifficultyFilters(
+    val enableKanFilter: Boolean = true,      // Filter out Kan register notes
+    val enableDaiKanFilter: Boolean = true,  // Filter out Dai Kan register notes
+    val enableMeriFilter: Boolean = true,     // Filter out Meri (partially closed) notes
+    val enableDaiMeriFilter: Boolean = true   // Filter out Dai Meri (double partially closed) notes
+)
+
+/**
+ * Data class for timing information
+ */
+data class NoteTiming(
+    val currentNoteDuration: Float = 1.0f, // Duration of current note in beats
+    val nextNoteDuration: Float = 1.0f,   // Duration of next note in beats
+    val pauseDuration: Float = 0.5f,      // Pause duration between notes in beats
+    val elapsedTime: Float = 0.0f,        // Time elapsed since current note started
+    val totalBeatTime: Float = 4.0f       // Total time for one full cycle (4 beats)
 )

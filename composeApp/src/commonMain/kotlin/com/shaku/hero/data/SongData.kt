@@ -19,7 +19,7 @@ data class ShakuhachiSong(
 object ShakuhachiSongDatabase {
     
     // Sample songs - these would be expanded in a real app
-    private val songs = listOf(
+    private val sampleSongs = listOf(
         ShakuhachiSong(
             id = "sample1",
             title = "Sample Song 1",
@@ -54,37 +54,96 @@ object ShakuhachiSongDatabase {
         )
     )
     
-    /**
-     * Get all available songs
-     */
-    fun getAllSongs(): List<ShakuhachiSong> = songs
+    // MIDI songs will be loaded lazily
+    private var midiSongs: List<ShakuhachiSong>? = null
     
     /**
-     * Get song by ID
+     * Get all available songs (including MIDI songs)
      */
-    fun getSongById(id: String): ShakuhachiSong? {
-        return songs.find { it.id == id }
+    suspend fun getAllSongs(): List<ShakuhachiSong> {
+        val allSongs = mutableListOf<ShakuhachiSong>()
+        allSongs.addAll(sampleSongs)
+        
+        // Load MIDI songs lazily
+        if (midiSongs == null) {
+            midiSongs = MidiParser.loadMidiSongs()
+        }
+        
+        if (midiSongs != null) {
+            allSongs.addAll(midiSongs!!)
+        }
+        
+        return allSongs
     }
     
     /**
-     * Get songs by difficulty level
+     * Get song by ID (including MIDI songs)
      */
-    fun getSongsByDifficulty(difficulty: Int): List<ShakuhachiSong> {
-        return songs.filter { it.difficulty == difficulty }
+    suspend fun getSongById(id: String): ShakuhachiSong? {
+        // Check sample songs first
+        val sampleSong = sampleSongs.find { it.id == id }
+        if (sampleSong != null) return sampleSong
+        
+        // Then check MIDI songs
+        if (midiSongs == null) {
+            midiSongs = MidiParser.loadMidiSongs()
+        }
+        
+        return midiSongs?.find { it.id == id }
     }
     
     /**
-     * Get traditional songs only
+     * Get songs by difficulty level (including MIDI songs)
      */
-    fun getTraditionalSongs(): List<ShakuhachiSong> {
-        return songs.filter { it.traditional }
+    suspend fun getSongsByDifficulty(difficulty: Int): List<ShakuhachiSong> {
+        val allSongs = mutableListOf<ShakuhachiSong>()
+        
+        // Add sample songs
+        allSongs.addAll(sampleSongs.filter { it.difficulty == difficulty })
+        
+        // Add MIDI songs
+        if (midiSongs == null) {
+            midiSongs = MidiParser.loadMidiSongs()
+        }
+        
+        if (midiSongs != null) {
+            allSongs.addAll(midiSongs!!.filter { it.difficulty == difficulty })
+        }
+        
+        return allSongs
     }
     
     /**
-     * Get practice songs only
+     * Get traditional songs only (including MIDI songs)
      */
-    fun getPracticeSongs(): List<ShakuhachiSong> {
-        return songs.filter { !it.traditional }
+    suspend fun getTraditionalSongs(): List<ShakuhachiSong> {
+        val allSongs = mutableListOf<ShakuhachiSong>()
+        
+        // Add sample songs
+        allSongs.addAll(sampleSongs.filter { it.traditional })
+        
+        // Add MIDI songs (they are marked as traditional)
+        if (midiSongs == null) {
+            midiSongs = MidiParser.loadMidiSongs()
+        }
+        
+        if (midiSongs != null) {
+            allSongs.addAll(midiSongs!!.filter { it.traditional })
+        }
+        
+        return allSongs
+    }
+    
+    /**
+     * Get practice songs only (excluding MIDI songs)
+     */
+    suspend fun getPracticeSongs(): List<ShakuhachiSong> {
+        val allSongs = mutableListOf<ShakuhachiSong>()
+        
+        // Add sample songs
+        allSongs.addAll(sampleSongs.filter { !it.traditional })
+        
+        return allSongs
     }
 }
 

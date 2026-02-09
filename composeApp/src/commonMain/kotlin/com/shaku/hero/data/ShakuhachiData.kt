@@ -323,10 +323,7 @@ object ShakuhachiPitchDatabase {
         length: ShakuhachiLength,
         register: ShakuhachiRegister
     ): Pair<ShakuhachiPitch, Float>? {
-        val pitches = getPitches(length, register)
-        if (pitches == null) {
-            return null;
-        }
+        val pitches = getPitches(length, register) ?: return null
 
         if (pitches.isEmpty()) return null
 
@@ -346,6 +343,77 @@ object ShakuhachiPitchDatabase {
         val proximity = 1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
 
         return Pair(closestPitch, proximity.coerceIn(0.0f, 1.0f))
+    }
+
+    /**
+     * Get surrounding notes for a detected frequency
+     * Returns upper note (highest ≤ detected), current note, and lower note (lowest ≥ detected)
+     */
+    fun findSurroundingPitches(
+        frequency: Float,
+        length: ShakuhachiLength,
+        register: ShakuhachiRegister
+    ): Triple<ShakuhachiPitch?, ShakuhachiPitch?, ShakuhachiPitch?>? {
+        val pitches = getPitches(length, register) ?: return null
+        if (pitches.isEmpty()) return null
+
+        // Sort pitches by frequency to find surrounding notes
+        val sortedPitches = pitches.sortedBy { it.frequency }
+
+        var currentNote: ShakuhachiPitch? = null // Closest note
+
+        val closestPair = findClosestPair(frequency, sortedPitches)
+        val upperNote = closestPair.first
+        val lowerNote = closestPair.second
+
+        // Find current note (closest overall)
+        var minDifference = Float.MAX_VALUE
+        for (pitch in pitches) {
+            val difference = abs(frequency - pitch.frequency)
+            if (difference < minDifference) {
+                minDifference = difference
+                currentNote = pitch
+            }
+        }
+
+        return Triple(upperNote, currentNote, lowerNote)
+    }
+
+    /**
+     * Find the closest pair of notes surrounding a target frequency
+     */
+    private fun findClosestPair(
+        targetFrequency: Float,
+        sortedPitches: List<ShakuhachiPitch>
+    ): Pair<ShakuhachiPitch?, ShakuhachiPitch?> {
+        var upperNote: ShakuhachiPitch? = null  // Highest note ≤ target
+        var lowerNote: ShakuhachiPitch? = null   // Lowest note ≥ target
+
+        for (pitch in sortedPitches) {
+            if (pitch.frequency <= targetFrequency) {
+                upperNote = pitch
+            } else {
+                lowerNote = pitch
+                break
+            }
+        }
+
+        // If all notes are below target, use the highest one as both upper and current
+        if (lowerNote == null && upperNote != null) {
+            return Pair(upperNote, upperNote)
+        }
+
+        // If all notes are above target, use the lowest one as both lower and current  
+        if (upperNote == null && lowerNote != null) {
+            return Pair(lowerNote, lowerNote)
+        }
+
+        // If no notes found at all
+        if (upperNote == null && lowerNote == null && sortedPitches.isNotEmpty()) {
+            return Pair(sortedPitches[0], sortedPitches[0])
+        }
+
+        return Pair(upperNote, lowerNote)
     }
 
     /**
