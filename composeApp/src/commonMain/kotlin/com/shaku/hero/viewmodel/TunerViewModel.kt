@@ -110,7 +110,10 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                 detectedPitch = null,
                 targetPitch = null,
                 pitchProximity = 0.0f,
-                statusMessage = "Ready to tune"
+                statusMessage = "Ready to tune",
+                upperNote = null,
+                currentNote = null,
+                lowerNote = null
             )
         }
     }
@@ -225,19 +228,29 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                     _uiState.value.selectedLength,
                     _uiState.value.selectedRegister
                 )
+                
+                val upperNote = surroundingPitches?.first?.let { Pitch(it.note.shortName, it.frequency) }
+                val currentNote = surroundingPitches?.second?.let { Pitch(it.note.shortName, it.frequency) }
+                val lowerNote = surroundingPitches?.third?.let { Pitch(it.note.shortName, it.frequency) }
 
                 _uiState.value = _uiState.value.copy(
                     detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
                     targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
                     pitchProximity = proximity,
-                    statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)"
+                    statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)",
+                    upperNote = upperNote,
+                    currentNote = currentNote,
+                    lowerNote = lowerNote
                 )
             } else {
                 _uiState.value = _uiState.value.copy(
                     detectedPitch = Pitch("Unknown", pitchResult.pitch),
                     targetPitch = null,
                     pitchProximity = 0.0f,
-                    statusMessage = "Detected: ${pitchResult.pitch.toInt()} Hz (Unknown note)"
+                    statusMessage = "Detected: ${pitchResult.pitch.toInt()} Hz (Unknown note)",
+                    upperNote = null,
+                    currentNote = null,
+                    lowerNote = null
                 )
             }
         } else {
@@ -245,7 +258,10 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                 detectedPitch = null,
                 targetPitch = null,
                 pitchProximity = 0.0f,
-                statusMessage = "No pitch detected"
+                statusMessage = "No pitch detected",
+                upperNote = null,
+                currentNote = null,
+                lowerNote = null
             )
         }
     }
@@ -262,7 +278,7 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
     }
 }
 
-data class Pitch (
+data class Pitch(
     val name: String,
     val frequency: Float
 )
@@ -280,7 +296,10 @@ data class TunerUiState(
     val selectedRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
     val statusMessage: String = "Ready to tune",
     val showPermissionDialog: Boolean = false,
-    val showError: Boolean = false
+    val showError: Boolean = false,
+    val upperNote: Pitch? = null,
+    val currentNote: Pitch? = null,
+    val lowerNote: Pitch? = null
 )
 
 /**

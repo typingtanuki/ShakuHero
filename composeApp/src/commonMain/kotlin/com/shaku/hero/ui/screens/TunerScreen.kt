@@ -267,29 +267,22 @@ fun TunerScreen(
             }
 
             // Note information display at bottom of scale
-            val detectedPitch = uiState.detectedPitch
-
-            // Find surrounding notes based on detected pitch and current settings
-            val upperNoteText = if (detectedPitch == null || !uiState.isListening) {
+            val upperNoteText = if (!uiState.isListening) {
                 "-"
             } else {
-                // For now, we'll calculate this manually since we don't have the full surrounding notes implementation yet
-                // This is a temporary solution until we integrate with the viewmodel properly
-                val upperFreq = detectedPitch.frequency * 1.05f // Approximate upper note
-                "${detectedPitch.name} (${upperFreq.toInt()} Hz)"
+                uiState.upperNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
             }
             
-            val currentNoteText = if (detectedPitch == null || !uiState.isListening) {
-                "-"
-            } else "${detectedPitch.name} (${detectedPitch.frequency} Hz)";
-            
-            val lowerNoteText = if (detectedPitch == null || !uiState.isListening) {
+            val currentNoteText = if (!uiState.isListening) {
                 "-"
             } else {
-                // For now, we'll calculate this manually since we don't have the full surrounding notes implementation yet
-                // This is a temporary solution until we integrate with the viewmodel properly
-                val lowerFreq = detectedPitch.frequency * 0.95f // Approximate lower note  
-                "${detectedPitch.name} (${lowerFreq.toInt()} Hz)"
+                uiState.currentNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
+            }
+            
+            val lowerNoteText = if (!uiState.isListening) {
+                "-"
+            } else {
+                uiState.lowerNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
             }
 
             Surface(

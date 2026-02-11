@@ -287,6 +287,11 @@ data class MidiNote(
 )
 
 /**
+ * Helper method to get list of MIDI files from resources (platform-specific implementation needed)
+ */
+expect suspend fun getMidiFilesFromResources(): List<String>
+
+/**
  * Helper method to read file as bytes (platform-specific implementation needed)
  */
 expect fun readFileAsBytes(filePath: String): ByteArray
