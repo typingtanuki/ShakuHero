@@ -1,5 +1,7 @@
 package com.shaku.hero.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -195,7 +197,7 @@ fun SongSelectionSection(
                     )
                 }
             }
-            
+
             // MIDI songs (at the bottom)
             val midiSongs = songs.filter { it.id.startsWith("midi_") }
             if (midiSongs.isNotEmpty()) {
@@ -442,20 +444,25 @@ fun HorizontalNoteList(
     // Calculate which notes to show based on current position
     val visibleNotes = songNotes.drop(currentNoteIndex)
 
+    val scrollState = rememberScrollState()
+
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            // 2. Apply the horizontalScroll modifier
+            .horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Bottom
     ) {
         visibleNotes.forEachIndexed { index, note ->
-            val isCurrent = (index == 1) // Middle position is current
-            val isNext = (index == 2)   // Position after current is next
+            val isCurrent = (index == 0) // Middle position is current
+            val isNext = (index == 1)   // Position after current is next
 
             NoteCard(
                 note = note,
                 isCurrent = isCurrent,
                 isNext = isNext,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.width(50.dp)
             )
         }
     }

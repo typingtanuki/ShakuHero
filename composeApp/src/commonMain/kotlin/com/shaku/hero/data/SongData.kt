@@ -62,9 +62,11 @@ object ShakuhachiSongDatabase {
      */
     suspend fun getAllSongs(): List<ShakuhachiSong> {
         val allSongs = mutableListOf<ShakuhachiSong>()
+        
+        // Add sample songs first
         allSongs.addAll(sampleSongs)
         
-        // Load MIDI songs lazily
+        // Load MIDI songs lazily and add them at the end (bottom of list)
         if (midiSongs == null) {
             midiSongs = MidiParser.loadMidiSongs()
         }

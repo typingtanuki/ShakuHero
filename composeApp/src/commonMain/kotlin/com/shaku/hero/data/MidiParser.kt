@@ -6,87 +6,97 @@ import kotlin.math.roundToInt
 
 /**
  * MIDI file parser for Shakuhachi songs
- * 
+ *
  * This parser reads MIDI files and converts them to Shakuhachi notation.
  * The reference is a 1.8 shakuhachi (D4 = 293.66 Hz, MIDI note 50).
  */
 object MidiParser {
-    
+
     // Reference: 1.8 shakuhachi in Otsu register
     private const val REFERENCE_SHAKUHACHI_LENGTH = 1.8f
     private const val REFERENCE_FREQUENCY = 293.66f // D4
-    private const val REFERENCE_MIDI_NOTE = 50 // MIDI note for D4
-    
+    private const val REFERENCE_MIDI_NOTE = 62 // MIDI note for D4
+
     // Shakuhachi note intervals from the reference (RO)
     private val shakuhachiIntervals = mapOf(
-        "Ro" to 0,
-        "Tsu" to 3,
-        "Re" to 5,
-        "Chi" to 7,
-        "Ri" to 10,
-        "Ro'" to 12
+        NoteInfo("-", "乙") to -1,
+        NoteInfo("ロ", "乙") to 0,
+        NoteInfo("ツ", "乙") to 3,
+        NoteInfo("レ", "乙") to 5,
+        NoteInfo("チ", "乙") to 7,
+        NoteInfo("リ", "乙") to 10,
+        NoteInfo("ロ", "甲") to 12,
+        NoteInfo("ツ", "甲") to 15,
+        NoteInfo("レ", "甲") to 17,
+        NoteInfo("チ", "甲") to 19,
+        NoteInfo("リ", "甲") to 22,
+        NoteInfo("ロ", "大甲") to 24,
+        NoteInfo("ツ", "大甲") to 27,
+        NoteInfo("レ", "大甲") to 29,
+        NoteInfo("チ", "大甲") to 31,
+        NoteInfo("リ", "大甲") to 34,
+        NoteInfo("ロ", "大甲") to 36,
+        NoteInfo("-", "大甲") to 37,
     )
-    
+
     // MIDI note names for reference
     private val midiNoteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    
+
     /**
      * Parse MIDI files from the midi directory and create Shakuhachi songs
      */
     suspend fun loadMidiSongs(): List<ShakuhachiSong> = withContext(Dispatchers.IO) {
-        val midiFiles = listOf(
-            "J95000-Banzai-Bushi",
-            "J95000-YanresoHoi",
-            "J95002-Noue-Bushi",
-            "J95002-UmewaSaitaka",
-            "J95004-Doujan",
-            "J95004-Saakorasa",
-            "J95006-ChidoriMeimei",
-            "J95010-NisshinDanpan",
-            "J95014-Shashari",
-            "J95014-Soushi-Bushi",
-            "J95016-Shigin-Cho",
-            "JPM001-GonbeGaTanemaku",
-            "JPM004-Toka-Ebisu",
-            "JPM007-O-Edo-Nihonbashi",
-            "JPM009-Suiryo-Bushi",
-            "JPM013-Riukiu-Bushi",
-            "JPM016-SedoNoDanbatake",
-            "JPM021-Inshu-Inaba",
-            "JPM024-Kappore",
-            "JPM029-YubeYonda"
-        )
-        
+        // Get MIDI files dynamically from resources
+        val midiFiles = getMidiFilesFromResources()
+
         val songs = mutableListOf<ShakuhachiSong>()
-        
+
         midiFiles.forEach { fileName ->
             try {
                 // Parse the MIDI file
                 val midiData = parseMidiFile("$fileName.mid")
-                
-                // Convert MIDI notes to Shakuhachi notation
-                val shakuhachiNotation = convertMidiToShakuhachi(midiData.notes)
-                
-                // Create song object
-                val song = ShakuhachiSong(
-                    id = "midi_$fileName",
-                    title = fileName.replace('-', ' '),
-                    description = "MIDI song: ${fileName}",
-                    notation = shakuhachiNotation,
-                    difficulty = 2, // Default difficulty for MIDI songs
-                    traditional = true,
-                    composer = null
-                )
-                
-                songs.add(song)
+
+                // Create a song for each track in the MIDI file
+                midiData.tracks.forEachIndexed { trackIndex, track ->
+                    // Convert MIDI notes to Shakuhachi notation
+                    val shakuhachiNotation = convertMidiToShakuhachi(track.notes)
+
+                    if (!shakuhachiNotation.contains("-") && shakuhachiNotation.isNotEmpty()) {
+
+                        // Create unique ID for this track
+                        val trackId =
+                            if (midiData.tracks.size > 1) "$fileName-track${trackIndex + 1}" else "midi_$fileName"
+
+                        // Use track name if available, otherwise use file name
+                        val title = if (track.name.isNotBlank()) {
+                            track.name.replace('-', ' ')
+                        } else {
+                            val baseTitle = fileName.replace('-', ' ')
+                            if (midiData.tracks.size > 1) "$baseTitle - Track ${trackIndex + 1}" else baseTitle
+                        }
+
+                        // Create song object for this track
+                        val song = ShakuhachiSong(
+                            id = "midi_${trackId}",
+                            title = title,
+                            description = "MIDI song: ${fileName}",
+                            notation = shakuhachiNotation,
+                            difficulty = 2, // Default difficulty for MIDI songs
+                            traditional = true,
+                            composer = null
+                        )
+
+                        songs.add(song)
+                    }
+                }
             } catch (e: Exception) {
                 println("Error parsing MIDI file $fileName: ${e.message}")
             }
         }
-        
+
         songs
     }
-    
+
     /**
      * Parse a MIDI file and extract note information
      */
@@ -94,82 +104,87 @@ object MidiParser {
         try {
             // Read the MIDI file as bytes
             val midiBytes = readFileAsBytes(filePath)
-            
+
             if (midiBytes.size < 14) {
                 throw Exception("Invalid MIDI file: too short")
             }
-            
-            // Parse MIDI header chunk
-            val headerChunkSize = bytesToInt(midiBytes, 0)
-            val formatType = bytesToShort(midiBytes, 8)
-            val trackCount = bytesToShort(midiBytes, 10)
-            val division = bytesToShort(midiBytes, 12)
-            
+
             // Check MIDI file signature
             if (!isValidMidiSignature(midiBytes)) {
                 throw Exception("Invalid MIDI file: wrong signature")
             }
-            
+
+            // Parse MIDI header chunk
+            val headerChunkSize = bytesToInt(midiBytes, 4)
+            val formatType = bytesToShort(midiBytes, 8)
+            val trackCount = bytesToShort(midiBytes, 10)
+            val division = bytesToShort(midiBytes, 12)
+
             // Parse tracks
             val tracks = mutableListOf<MidiTrack>()
-            var offset = 14 + headerChunkSize
-            
+            var offset = 14
+
             for (i in 0 until trackCount) {
-                if (offset >= midiBytes.size) break
-                
+                if (offset >= midiBytes.size) {
+                    break
+                }
+
                 val chunkType = String(midiBytes.copyOfRange(offset, offset + 4))
                 val chunkSize = bytesToInt(midiBytes, offset + 4)
-                
+
                 // Skip non-MTrk chunks
                 if (chunkType != "MTrk") {
                     offset += 8 + chunkSize
                     continue
                 }
-                
-                val trackNotes = parseTrackEvents(midiBytes, offset + 8, chunkSize)
-                tracks.add(MidiTrack("Track ${i + 1}", trackNotes))
-                
+
+                val (trackNotes, trackName) = parseTrackEvents(midiBytes, offset + 8, chunkSize)
+                // Use extracted track name if available, otherwise use default
+                val finalTrackName = if (trackName.isNotBlank()) trackName else "Track ${i + 1}"
+                tracks.add(MidiTrack(finalTrackName, trackNotes))
+
                 offset += 8 + chunkSize
             }
-            
+
             return MidiData(tracks)
-            
+
         } catch (e: Exception) {
             println("Error parsing MIDI file $filePath: ${e.message}")
             // Fallback to sample data for demonstration
             return createSampleMidiData()
         }
     }
-    
+
     /**
      * Check if the file has valid MIDI signature (MThd)
      */
     private fun isValidMidiSignature(bytes: ByteArray): Boolean {
-        return bytes.size >= 4 && 
-               bytes[0] == 'M'.code.toByte() &&
-               bytes[1] == 'T'.code.toByte() &&
-               bytes[2] == 'h'.code.toByte() &&
-               bytes[3] == 'd'.code.toByte()
+        return bytes.size >= 4 &&
+                bytes[0] == 'M'.code.toByte() &&
+                bytes[1] == 'T'.code.toByte() &&
+                bytes[2] == 'h'.code.toByte() &&
+                bytes[3] == 'd'.code.toByte()
     }
-    
+
     /**
-     * Parse MIDI track events and extract notes
+     * Parse MIDI track events and extract notes and metadata
      */
-    private fun parseTrackEvents(bytes: ByteArray, offset: Int, length: Int): List<MidiNote> {
+    private fun parseTrackEvents(bytes: ByteArray, offset: Int, length: Int): Pair<List<MidiNote>, String> {
         val notes = mutableListOf<MidiNote>()
         var pos = offset
-        
+        var trackName = ""
+
         while (pos < offset + length) {
             // Read MIDI event delta time (variable length quantity)
             val deltaTime = readVariableLengthQuantity(bytes, pos)
             pos += deltaTime.second
-            
+
             if (pos >= offset + length) break
-            
+
             // Read event type
             val eventType = bytes[pos].toInt() and 0xFF
             pos++
-            
+
             // Handle note on/off events
             if ((eventType and 0xF0) == 0x80 || (eventType and 0xF0) == 0x90) {
                 val channel = eventType and 0x0F
@@ -177,16 +192,32 @@ object MidiParser {
                 pos++
                 val velocity = bytes[pos].toInt() and 0xFF
                 pos++
-                
+
                 // Note on with velocity > 0, or note off
                 if (velocity > 0 || (eventType and 0xF0) == 0x80) {
                     notes.add(MidiNote(noteNumber.toInt(), 1.0f)) // Duration placeholder
                 }
             } else if ((eventType and 0xF0) == 0xFF) {
-                // Meta event - skip for now
+                // Meta event - extract metadata
                 val metaType = bytes[pos].toInt() and 0xFF
                 pos++
                 val (metaValue, metaBytesRead) = readVariableLengthQuantity(bytes, pos)
+
+                when (metaType) {
+                    0x03 -> { // Track name meta event
+                        if (trackName.isEmpty()) {
+                            trackName = String(bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue))
+                        }
+                    }
+
+                    0x01 -> { // Text event - could contain song title
+                        val text = String(bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue))
+                        if (trackName.isEmpty()) {
+                            trackName = text
+                        }
+                    }
+                }
+
                 pos += metaBytesRead + metaValue
             } else {
                 // Skip other events (control changes, etc.)
@@ -197,44 +228,43 @@ object MidiParser {
                 }
             }
         }
-        
-        return notes
+
+        return Pair(notes, trackName)
     }
-    
+
     /**
      * Convert MIDI notes to Shakuhachi notation
      */
     fun convertMidiToShakuhachi(midiNotes: List<MidiNote>): String {
         val notationBuilder = StringBuilder()
-        
+
         midiNotes.forEach { note ->
             val shakuhachiNote = midiToShakuhachiNote(note.midiNumber)
-            if (shakuhachiNote != null) {
-                notationBuilder.append(shakuhachiNote)
-            }
+            notationBuilder.append(shakuhachiNote.note)
+            notationBuilder.append(shakuhachiNote.register)
         }
-        
+
         return notationBuilder.toString()
     }
-    
+
     /**
      * Get available tracks from MIDI data
      */
     fun getAvailableTracks(midiData: MidiData): List<MidiTrack> {
         return midiData.tracks
     }
-    
+
     /**
      * Convert a MIDI note number to Shakuhachi note
      */
-    fun midiToShakuhachiNote(midiNumber: Int): String? {
+    fun midiToShakuhachiNote(midiNumber: Int): NoteInfo {
         // Calculate the interval from the reference note (D4 = MIDI 50)
         val interval = midiNumber - REFERENCE_MIDI_NOTE
-        
+
         // Find the closest Shakuhachi note
-        var closestNote: String? = null
+        var closestNote: NoteInfo? = null
         var minDifference = Int.MAX_VALUE
-        
+
         shakuhachiIntervals.forEach { (note, intervalValue) ->
             val difference = kotlin.math.abs(interval - intervalValue)
             if (difference < minDifference) {
@@ -242,19 +272,21 @@ object MidiParser {
                 closestNote = note
             }
         }
-        
-        // Map note names to Japanese characters
-        return when (closestNote) {
-            "Ro" -> "ロ"
-            "Tsu" -> "ツ"
-            "Re" -> "レ"
-            "Chi" -> "チ"
-            "Ri" -> "リ"
-            "Ro'" -> "ロ乙"
-            else -> null
+
+        val foundNote: NoteInfo? = closestNote;
+        if (foundNote === null || foundNote.note === null) {
+            return NoteInfo("-", "otsu");
         }
+
+        // Map note names to Japanese characters
+        return foundNote
     }
 }
+
+data class NoteInfo(
+    val note: String,
+    val register: String,
+)
 
 /**
  * Data class representing MIDI file structure
@@ -262,7 +294,7 @@ object MidiParser {
 data class MidiData(
     val tracks: List<MidiTrack>
 ) {
-    
+
     /**
      * Get all notes from all tracks
      */
@@ -332,18 +364,18 @@ private fun createSampleMidiData(): MidiData {
 private fun readVariableLengthQuantity(bytes: ByteArray, offset: Int): Pair<Int, Int> {
     var value = 0
     var bytesRead = 0
-    
+
     for (i in 0..3) {
         if (offset + i >= bytes.size) break
         val byte = bytes[offset + i].toInt() and 0xFF
         value = (value shl 7) or (byte and 0x7F)
         bytesRead++
-        
+
         if (byte and 0x80 == 0) {
             break
         }
     }
-    
+
     return Pair(value, bytesRead)
 }
 
