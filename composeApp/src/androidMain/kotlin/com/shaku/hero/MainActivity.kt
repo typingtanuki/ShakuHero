@@ -12,8 +12,6 @@ import com.shaku.hero.ui.ShakuHeroApp
 
 class MainActivity : ComponentActivity() {
 
-    private lateinit var tunerViewModel: TunerViewModel
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -28,10 +26,5 @@ class MainActivity : ComponentActivity() {
                 ShakuHeroApp(audioCapture)
             }
         }
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        tunerViewModel.cleanup()
     }
 }

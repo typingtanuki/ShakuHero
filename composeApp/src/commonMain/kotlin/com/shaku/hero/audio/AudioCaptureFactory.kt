@@ -11,10 +11,3 @@ expect fun createAudioCapture(): AudioCapture
 fun createPitchDetector(): PitchDetector {
     return SimplePitchDetector()
 }
-
-/**
- * Desktop implementation of createAudioCapture
- */
-actual fun createAudioCapture(): AudioCapture {
-    return com.shaku.hero.DesktopAudioCapture()
-}
