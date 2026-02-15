@@ -4,6 +4,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlin.time.TimeSource
 
 /**
  * Simple pitch detector using autocorrelation
@@ -14,9 +15,11 @@ class SimplePitchDetector : PitchDetector {
 
     private var confidenceThreshold = 0.5f
 
+    private val timeSource = TimeSource.Monotonic
+
     override fun detectPitch(samples: FloatArray, sampleRate: Int): PitchDetector.PitchResult {
         if (samples.isEmpty()) {
-            return PitchDetector.PitchResult(null, 0.0f, System.currentTimeMillis())
+            return PitchDetector.PitchResult(null, 0.0f, timeSource.markNow().elapsedNow().inWholeMilliseconds)
         }
         // Normalize samples to [-1, 1] range
         val normalizedSamples = normalizeSamples(samples)
@@ -30,7 +33,7 @@ class SimplePitchDetector : PitchDetector {
         // Find pitch from autocorrelation
         val (pitch, confidence) = findPitchFromAutocorrelation(autocorrelation, sampleRate)
 
-        val timestamp = System.currentTimeMillis()
+        val timestamp = timeSource.markNow().elapsedNow().inWholeMilliseconds
 
         // Apply some smoothing
         if (pitch != null && lastPitch != null) {

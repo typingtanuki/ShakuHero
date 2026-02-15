@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 
 /**
  * ViewModel for the Hero mode
@@ -47,6 +48,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     // Timing state
     private var timingState: NoteTiming = NoteTiming()
     private var lastUpdateTime: Long = 0
+    private val timeSource = TimeSource.Monotonic
     
     // Difficulty filters
     private var difficultyFilters: DifficultyFilters = DifficultyFilters()
@@ -406,7 +408,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
      * Update timing information for visual progress indicators
      */
     private fun updateTiming() {
-        val currentTime = System.currentTimeMillis()
+        val currentTime = timeSource.markNow().elapsedNow().inWholeMilliseconds
         
         if (lastUpdateTime == 0L) {
             lastUpdateTime = currentTime
@@ -414,7 +416,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
         }
         
         // Calculate time elapsed since last update (in seconds)
-        val deltaTime = (currentTime - lastUpdateTime) / 1000.0f
+        val deltaTime = (currentTime - lastUpdateTime).toFloat() / 1000.0f
         lastUpdateTime = currentTime
         
         // Update elapsed time for current note

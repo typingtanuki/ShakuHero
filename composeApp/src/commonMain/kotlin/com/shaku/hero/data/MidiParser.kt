@@ -45,7 +45,7 @@ object MidiParser {
     /**
      * Parse MIDI files from the midi directory and create Shakuhachi songs
      */
-    suspend fun loadMidiSongs(): List<ShakuhachiSong> = withContext(Dispatchers.IO) {
+    suspend fun loadMidiSongs(): List<ShakuhachiSong> = withContext(Dispatchers.Default) {
         // Get MIDI files dynamically from resources
         val midiFiles = getMidiFilesFromResources()
 
@@ -129,7 +129,7 @@ object MidiParser {
                     break
                 }
 
-                val chunkType = String(midiBytes.copyOfRange(offset, offset + 4))
+                val chunkType = midiBytes.copyOfRange(offset, offset + 4).decodeToString()
                 val chunkSize = bytesToInt(midiBytes, offset + 4)
 
                 // Skip non-MTrk chunks
@@ -206,12 +206,12 @@ object MidiParser {
                 when (metaType) {
                     0x03 -> { // Track name meta event
                         if (trackName.isEmpty()) {
-                            trackName = String(bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue))
+                            trackName = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
                         }
                     }
 
                     0x01 -> { // Text event - could contain song title
-                        val text = String(bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue))
+                        val text = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
                         if (trackName.isEmpty()) {
                             trackName = text
                         }

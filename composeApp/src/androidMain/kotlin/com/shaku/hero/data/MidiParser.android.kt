@@ -1,6 +1,9 @@
 package com.shaku.hero.data
 
-import java.io.File
+import android.content.Context
+import android.content.res.AssetManager
+import com.shaku.hero.AndroidContextHolder
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -9,20 +12,32 @@ import kotlinx.coroutines.withContext
  */
 actual fun readFileAsBytes(filePath: String): ByteArray {
     try {
-        val file = File(filePath)
-        return file.readBytes()
-    } catch (e: Exception) {
-        throw Exception("Failed to read MIDI file: ${e.message}")
+        // Get the Android context from the context holder
+        val context = AndroidContextHolder.getContext()
+        val assetManager = context.assets
+        return assetManager.open("midi/$filePath").readBytes()
+    } catch (e: IOException) {
+        throw Exception("Failed to read MIDI file from assets: ${e.message}")
     }
 }
 
 /**
  * Android implementation of getting MIDI files from resources
  */
-actual suspend fun getMidiFilesFromResources(): List<String> {
-    return withContext(Dispatchers.IO) {
-        // Return hardcoded list of MIDI files
-        // In a production app, you'd want to access the AssetManager properly
+actual suspend fun getMidiFilesFromResources(): List<String> = withContext(Dispatchers.IO) {
+    try {
+        val context = AndroidContextHolder.getContext()
+        val assetManager = context.assets
+        
+        // List all files in the midi directory
+        val midiFiles = assetManager.list("midi")?.filter { it.endsWith(".mid") }?.map { 
+            it.removeSuffix(".mid")
+        } ?: emptyList()
+        
+        midiFiles
+    } catch (e: IOException) {
+        println("Error listing MIDI files from assets: ${e.message}")
+        // Fallback to hardcoded list if asset listing fails
         listOf(
             "J95000-Banzai-Bushi",
             "J95000-YanresoHoi",

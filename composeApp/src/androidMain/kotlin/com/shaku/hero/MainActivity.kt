@@ -15,6 +15,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
+        // Initialize context holder for MIDI file access
+        AndroidContextHolder.initialize(applicationContext)
+
         // Create audio capture with Android context
         val audioCapture = createAndroidAudioCapture(applicationContext)
 

@@ -48,6 +48,12 @@ kotlin {
             dependsOn(commonMain)
         }
         
+        val commonTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
+        
         val androidMain by getting {
             dependencies {
                 implementation(libs.androidx.activity.compose)
@@ -76,7 +82,7 @@ android {
         versionCode = 1
         versionName = "1.0.0"
     }
-    
+
     buildTypes {
         release {
             isMinifyEnabled = false
