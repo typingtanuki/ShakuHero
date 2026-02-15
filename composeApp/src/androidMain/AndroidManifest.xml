@@ -12,7 +12,7 @@
         android:theme="@style/Theme.ShakuHero">
         
         <activity
-            android:name=".MainActivity"
+            android:name="com.shaku.hero.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/Theme.ShakuHero">
