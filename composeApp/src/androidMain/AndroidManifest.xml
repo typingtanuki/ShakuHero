@@ -12,7 +12,7 @@
         android:theme="@style/Theme.ShakuHero">
         
         <activity
-            android:name="com.shaku.hero.MainActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|keyboardHidden"

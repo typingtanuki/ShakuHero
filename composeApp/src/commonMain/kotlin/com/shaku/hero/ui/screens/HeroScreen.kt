@@ -34,6 +34,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.MicOff
@@ -359,7 +360,7 @@ fun SongPlaybackSection(
                 .padding(8.dp)
         ) {
             IconButton(onClick = onBackToSelection) {
-                Icon(Icons.Default.ArrowBack, contentDescription = "Back to selection")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
             }
 
             Spacer(modifier = Modifier.width(8.dp))

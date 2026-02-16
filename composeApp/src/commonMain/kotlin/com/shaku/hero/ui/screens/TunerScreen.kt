@@ -29,7 +29,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -100,7 +100,7 @@ fun TunerScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -272,13 +272,13 @@ fun TunerScreen(
             } else {
                 uiState.upperNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
             }
-            
+
             val currentNoteText = if (!uiState.isListening) {
                 "-"
             } else {
                 uiState.currentNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
             }
-            
+
             val lowerNoteText = if (!uiState.isListening) {
                 "-"
             } else {

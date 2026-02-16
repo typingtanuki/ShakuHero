@@ -98,111 +98,20 @@ object ShakuhachiPitchDatabase {
      * Pitch data from the pitch guide - exact frequencies for each length in Otsu register
      * This matches the "Enhanced Pitch Table" from the documentation
      */
-    private val otsuPitchData = mapOf(
-        ShakuhachiLength.L_1_3 to mapOf(
-            ShakuhachiNote.RO to 392.0f,      // G4
-            ShakuhachiNote.TSU to 415.0f,     // G#4
-            ShakuhachiNote.RE to 440.0f,      // A4
-            ShakuhachiNote.CHI to 466.0f,     // Bb4
-            ShakuhachiNote.RI to 494.0f,      // B4
-            ShakuhachiNote.RO_PRIME to 523.0f // C5
-        ),
-        ShakuhachiLength.L_1_4 to mapOf(
-            ShakuhachiNote.RO to 370.0f,      // F#4
-            ShakuhachiNote.TSU to 392.0f,     // G4
-            ShakuhachiNote.RE to 415.0f,      // G#4
-            ShakuhachiNote.CHI to 440.0f,     // A4
-            ShakuhachiNote.RI to 466.0f,      // Bb4
-            ShakuhachiNote.RO_PRIME to 494.0f // B4
-        ),
-        ShakuhachiLength.L_1_5 to mapOf(
-            ShakuhachiNote.RO to 349.0f,      // F4
-            ShakuhachiNote.TSU to 370.0f,     // F#4
-            ShakuhachiNote.RE to 392.0f,      // G4
-            ShakuhachiNote.CHI to 415.0f,     // G#4
-            ShakuhachiNote.RI to 440.0f,      // A4
-            ShakuhachiNote.RO_PRIME to 466.0f // Bb4
-        ),
-        ShakuhachiLength.L_1_6 to mapOf(
-            ShakuhachiNote.RO to 330.0f,      // E4
-            ShakuhachiNote.TSU to 349.0f,     // F4
-            ShakuhachiNote.RE to 370.0f,      // F#4
-            ShakuhachiNote.CHI to 392.0f,     // G4
-            ShakuhachiNote.RI to 415.0f,      // G#4
-            ShakuhachiNote.RO_PRIME to 440.0f // A4
-        ),
-        ShakuhachiLength.L_1_7 to mapOf(
-            ShakuhachiNote.RO to 311.0f,      // Eb4
-            ShakuhachiNote.TSU to 330.0f,     // E4
-            ShakuhachiNote.RE to 349.0f,      // F4
-            ShakuhachiNote.CHI to 370.0f,     // F#4
-            ShakuhachiNote.RI to 392.0f,      // G4
-            ShakuhachiNote.RO_PRIME to 415.0f // G#4
-        ),
-        ShakuhachiLength.L_1_8 to mapOf(
-            ShakuhachiNote.RO to 294.0f,      // D4
-            ShakuhachiNote.TSU to 311.0f,     // Eb4
-            ShakuhachiNote.RE to 330.0f,      // E4
-            ShakuhachiNote.CHI to 349.0f,     // F4
-            ShakuhachiNote.RI to 370.0f,      // F#4
-            ShakuhachiNote.RO_PRIME to 392.0f // G4
-        ),
-        ShakuhachiLength.L_1_9 to mapOf(
-            ShakuhachiNote.RO to 277.0f,      // C#4
-            ShakuhachiNote.TSU to 294.0f,     // D4
-            ShakuhachiNote.RE to 311.0f,      // Eb4
-            ShakuhachiNote.CHI to 330.0f,     // E4
-            ShakuhachiNote.RI to 349.0f,      // F4
-            ShakuhachiNote.RO_PRIME to 370.0f // F#4
-        ),
-        ShakuhachiLength.L_2_0 to mapOf(
-            ShakuhachiNote.RO to 262.0f,      // C4
-            ShakuhachiNote.TSU to 277.0f,     // C#4
-            ShakuhachiNote.RE to 294.0f,      // D4
-            ShakuhachiNote.CHI to 311.0f,     // Eb4
-            ShakuhachiNote.RI to 330.0f,      // E4
-            ShakuhachiNote.RO_PRIME to 349.0f // F4
-        ),
-        ShakuhachiLength.L_2_1 to mapOf(
-            ShakuhachiNote.RO to 247.0f,      // B3
-            ShakuhachiNote.TSU to 262.0f,     // C4
-            ShakuhachiNote.RE to 277.0f,      // C#4
-            ShakuhachiNote.CHI to 294.0f,     // D4
-            ShakuhachiNote.RI to 311.0f,      // Eb4
-            ShakuhachiNote.RO_PRIME to 330.0f // E4
-        ),
-        ShakuhachiLength.L_2_3 to mapOf(
-            ShakuhachiNote.RO to 233.0f,      // Bb3
-            ShakuhachiNote.TSU to 247.0f,     // B3
-            ShakuhachiNote.RE to 262.0f,      // C4
-            ShakuhachiNote.CHI to 277.0f,     // C#4
-            ShakuhachiNote.RI to 294.0f,      // D4
-            ShakuhachiNote.RO_PRIME to 311.0f // Eb4
-        ),
-        ShakuhachiLength.L_2_4 to mapOf(
-            ShakuhachiNote.RO to 220.0f,      // A3
-            ShakuhachiNote.TSU to 233.0f,     // Bb3
-            ShakuhachiNote.RE to 247.0f,      // B3
-            ShakuhachiNote.CHI to 262.0f,     // C4
-            ShakuhachiNote.RI to 277.0f,      // C#4
-            ShakuhachiNote.RO_PRIME to 294.0f // D4
-        ),
-        ShakuhachiLength.L_2_6 to mapOf(
-            ShakuhachiNote.RO to 208.0f,      // G#3
-            ShakuhachiNote.TSU to 220.0f,     // A3
-            ShakuhachiNote.RE to 233.0f,      // Bb3
-            ShakuhachiNote.CHI to 247.0f,     // B3
-            ShakuhachiNote.RI to 262.0f,      // C4
-            ShakuhachiNote.RO_PRIME to 277.0f // C#4
-        ),
-        ShakuhachiLength.L_2_8 to mapOf(
-            ShakuhachiNote.RO to 196.0f,      // G3
-            ShakuhachiNote.TSU to 208.0f,     // G#3
-            ShakuhachiNote.RE to 220.0f,      // A3
-            ShakuhachiNote.CHI to 233.0f,     // Bb3
-            ShakuhachiNote.RI to 247.0f,      // B3
-            ShakuhachiNote.RO_PRIME to 262.0f // C4
-        )
+    private val otsuRoFrequency = mapOf(
+        ShakuhachiLength.L_1_3 to 392.0f,      // G4
+        ShakuhachiLength.L_1_4 to 370.0f,      // F#4
+        ShakuhachiLength.L_1_5 to 349.0f,      // F4
+        ShakuhachiLength.L_1_6 to 330.0f,      // E4
+        ShakuhachiLength.L_1_7 to 311.0f,      // Eb4
+        ShakuhachiLength.L_1_8 to 294.0f,      // D4
+        ShakuhachiLength.L_1_9 to 277.0f,      // C#4
+        ShakuhachiLength.L_2_0 to 262.0f,      // C4
+        ShakuhachiLength.L_2_1 to 247.0f,      // B3
+        ShakuhachiLength.L_2_3 to 233.0f,      // Bb3
+        ShakuhachiLength.L_2_4 to 220.0f,      // A3
+        ShakuhachiLength.L_2_6 to 208.0f,      // G#3
+        ShakuhachiLength.L_2_8 to 196.0f,      // G3
     )
 
     fun getPitches(lengthShaku: Double, register: ShakuhachiRegister): List<ShakuhachiPitch> {
@@ -214,7 +123,7 @@ object ShakuhachiPitchDatabase {
         }
 
         // Get the base frequencies from Otsu register
-        val baseFreqs = otsuPitchData[length] ?: return emptyList()
+        val baseFreqs =generateOtsuPitchData(otsuRoFrequency[length] ?: 0.0f)
 
         // Apply register shift
         val registerShift = when (register) {
@@ -439,17 +348,39 @@ object ShakuhachiPitchDatabase {
     private fun getWesternNoteName(frequency: Float): String {
         // Formula: n = 12 * log2(f / 440) + 69
         val midiNote = (12 * log2(frequency.toDouble() / 440.0) + 69).roundToInt()
-        
+
         val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         val noteName = noteNames[midiNote % 12]
         val octave = (midiNote / 12) - 1
-        
+
         return "$noteName$octave"
     }
 
     private val pitchData = ShakuhachiLength.entries.associateWith { length ->
         ShakuhachiRegister.entries.associateWith { register ->
             getPitches(length.value.toDouble(), register)
+        }
+    }
+
+    /**
+     * Utility: Generate Otsu pitch data given the frequency of Otsu RO.
+     * Returns a list of ShakuhachiPitch for the standard Otsu notes.
+     */
+    fun generateOtsuPitchData(roFrequency: Float): List<ShakuhachiPitch> {
+        // Standard intervals (in semitones) for Otsu notes
+        val intervals = listOf(
+            ShakuhachiNote.RO to 0,
+            ShakuhachiNote.TSU to 2,
+            ShakuhachiNote.RE to 4,
+            ShakuhachiNote.CHI to 5,
+            ShakuhachiNote.RI to 7,
+            ShakuhachiNote.RO_PRIME to 12
+        )
+        return intervals.map { (note, semitones) ->
+            val freq = (roFrequency * 2.0.pow(semitones / 12.0)).toFloat()
+            val westernNote = getWesternNoteName(freq)
+            val holeStates = getHoleStatesForNote(note)
+            ShakuhachiPitch(note, freq, westernNote, holeStates)
         }
     }
 
@@ -548,7 +479,7 @@ object ShakuhachiPitchDatabase {
             return Pair(upperNote, upperNote)
         }
 
-        // If all notes are above target, use the lowest one as both lower and current  
+        // If all notes are above target, use the lowest one as both lower and current
         if (upperNote == null && lowerNote != null) {
             return Pair(lowerNote, lowerNote)
         }

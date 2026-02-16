@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.Copy
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -14,13 +15,13 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
-    
+
     jvm("desktop") {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
-    
+
     listOf(
         iosX64(),
         iosArm64(),
@@ -31,7 +32,7 @@ kotlin {
             isStatic = true
         }
     }
-    
+
     sourceSets {
         val commonMain by getting {
             dependencies {
@@ -43,17 +44,17 @@ kotlin {
                 implementation(compose.materialIconsExtended)
             }
         }
-        
+
         val jvmMain by creating {
             dependsOn(commonMain)
         }
-        
+
         val commonTest by getting {
             dependencies {
                 implementation(kotlin("test"))
             }
         }
-        
+
         val androidMain by getting {
             dependencies {
                 implementation(libs.androidx.activity.compose)
@@ -61,7 +62,7 @@ kotlin {
                 implementation(libs.androidx.core.ktx)
             }
         }
-        
+
         val desktopMain by getting {
             dependsOn(jvmMain)
             dependencies {
@@ -73,10 +74,13 @@ kotlin {
 
 android {
     compileSdk = 36
-    namespace = "com.github.typingtanuki.shaku_hero"
-    
+    namespace = "com.shaku.hero"
+
+    // Ensure Android assets include the midi directory
+    sourceSets["main"].assets.srcDir("src/androidMain/assets")
+
     defaultConfig {
-        applicationId = "com.github.typingtanuki.shaku_hero"
+        applicationId = "com.shaku.hero"
         minSdk = 24
         targetSdk = 36
         versionCode = 1
@@ -92,22 +96,33 @@ android {
             )
         }
     }
-    
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
 }
 
+// Task to copy MIDI files from commonMain/resources/midi to androidMain/assets/midi
+tasks.register<Copy>("copyMidiToAndroidAssets") {
+    from("src/commonMain/resources/midi")
+    into("src/androidMain/assets/midi")
+}
+
+// Ensure the copy runs before every Android build
+tasks.named("preBuild") {
+    dependsOn("copyMidiToAndroidAssets")
+}
+
 compose.desktop {
     application {
         mainClass = "com.shaku.hero.MainKt"
-        
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "ShakuHero"
             packageVersion = "1.0.0"
-            
+
             linux {
                 iconFile.set(project.file("src/desktopMain/resources/icon.png"))
             }

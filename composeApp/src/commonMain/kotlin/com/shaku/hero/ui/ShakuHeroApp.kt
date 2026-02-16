@@ -21,6 +21,7 @@ fun ShakuHeroApp(audioCapture: AudioCapture) {
             color = MaterialTheme.colors.background
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
+                // Use platform-specific navigation
                 MainNavigation(audioCapture)
             }
         }

@@ -1,2 +1,5 @@
+build
 composeApp/build
 .gradle
+local.properties
+composeApp/src/androidMain/assets/midi

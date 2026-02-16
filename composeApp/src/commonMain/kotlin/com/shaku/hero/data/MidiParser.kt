@@ -12,6 +12,42 @@ import kotlin.math.roundToInt
  */
 object MidiParser {
 
+    // General MIDI instrument names (program numbers 0-127)
+    private val generalMidiInstruments = listOf(
+        // PIANO
+        "Acoustic Grand", "Bright Acoustic", "Electric Grand", "Honky-Tonk", "Electric Piano 1", "Electric Piano 2", "Harpsichord", "Clavinet",
+        // CHROM. PERCUS.
+        "Celesta", "Glockenspiel", "Music Box", "Vibraphone", "Marimba", "Xylophone", "Tubular Bells", "Dulcimer",
+        // ORGAN
+        "Drawbar Organ", "Percussive Organ", "Rock Organ", "Church Organ", "Reed Organ", "Accoridan", "Harmonica", "Tango Accordian",
+        // GUITAR
+        "Nylon String Guitar", "Steel String Guitar", "Electric Jazz Guitar", "Electric Clean Guitar", "Electric Muted Guitar", "Overdriven Guitar", "Distortion Guitar", "Guitar Harmonics",
+         // BASS
+        "Acoustic Bass", "Electric Bass(finger)", "Electric Bass(pick)", "Fretless Bass", "Slap Bass 1", "Slap Bass 2", "Synth Bass 1", "Synth Bass 2",
+        // SOLO STRINGS
+        "Violin", "Viola", "Cello", "Contrabass", "Tremolo Strings", "Pizzicato Strings", "Orchestral Strings", "Timpani",
+        // ENSEMBLE
+        "String Ensemble 1", "String Ensemble 2", "SynthStrings 1", "SynthStrings 2", "Choir Aahs", "Voice Oohs", "Synth Voice", "Orchestra Hit",
+        // BRASS
+        "Trumpet", "Trombone", "Tuba", "Muted Trumpet", "French Horn", "Brass Section", "SynthBrass 1", "SynthBrass 2",
+        // REED
+        "Soprano Sax", "Alto Sax", "Tenor Sax", "Baritone Sax", "Oboe", "English Horn", "Bassoon", "Clarinet",
+        // PIPE
+        "Piccolo", "Flute", "Recorder", "Pan Flute", "Blown Bottle", "Skakuhachi", "Whistle", "Ocarina",
+        // SYNTH LEAD
+        "Square Wave", "Saw Wave", "Syn. Calliope", "Chiffer Lead", "Charang", "Solo Vox", "5th Saw Wave", "Bass& Lead",
+        // SYNTH PAD
+        "Fantasia", "Warm Pad", "Polysynth", "Space Voice", "Bowed Glass", "Metal Pad", "Halo Pad", "Sweep Pad",
+        // SYNTH EFFECTS
+        "Ice Rain", "Soundtrack", "Crystal", "Atmosphere", "Brightness", "Goblin", "Echo Drops", "Star Theme",
+        // ETHNIC
+        "Sitar", "Banjo", "Shamisen", "Koto", "Kalimba", "Bagpipe", "Fiddle", "Shanai",
+        // PERCUSSIVE
+        "Tinkle Bell", "Agogo", "Steel Drums", "Woodblock", "Taiko Drum", "Melodic Tom", "Synth Drum", "Reverse Cymbal",
+        // SOUND EFFECTS
+        "Guitar Fret Noise", "Breath Noise", "Seashore", "Bird Tweet", "Telephone Ring", "Helicopter", "Applause", "Gunshot",
+    )
+
     // Reference: 1.8 shakuhachi in Otsu register
     private const val REFERENCE_SHAKUHACHI_LENGTH = 1.8f
     private const val REFERENCE_FREQUENCY = 293.66f // D4
@@ -56,6 +92,10 @@ object MidiParser {
                 // Parse the MIDI file
                 val midiData = parseMidiFile("$fileName.mid")
 
+                // Determine song name from MIDI metadata or fallback to file name
+                val baseSongName = midiData.songName?.takeIf { it.isNotBlank() }
+                    ?: fileName.replace('-', ' ')
+
                 // Create a song for each track in the MIDI file
                 midiData.tracks.forEachIndexed { trackIndex, track ->
                     // Convert MIDI notes to Shakuhachi notation
@@ -67,12 +107,21 @@ object MidiParser {
                         val trackId =
                             if (midiData.tracks.size > 1) "$fileName-track${trackIndex + 1}" else "midi_$fileName"
 
-                        // Use track name if available, otherwise use file name
-                        val title = if (track.name.isNotBlank()) {
-                            track.name.replace('-', ' ')
+                        // Prefer instrument name, then track name, then fallback
+                        val trackLabel = when {
+                            track.instrumentName != null && track.instrumentName.isNotBlank() ->
+                                track.instrumentName
+                            track.name.isNotBlank() ->
+                                track.name.replace('-', ' ')
+                            else ->
+                                "Track ${trackIndex + 1}"
+                        }
+
+                        // Compose the title: Song name + track label if multiple tracks
+                        val title = if (midiData.tracks.size > 1) {
+                            "$baseSongName - $trackLabel"
                         } else {
-                            val baseTitle = fileName.replace('-', ' ')
-                            if (midiData.tracks.size > 1) "$baseTitle - Track ${trackIndex + 1}" else baseTitle
+                            baseSongName
                         }
 
                         // Create song object for this track
@@ -124,6 +173,8 @@ object MidiParser {
             val tracks = mutableListOf<MidiTrack>()
             var offset = 14
 
+            var songName: String? = null
+
             for (i in 0 until trackCount) {
                 if (offset >= midiBytes.size) {
                     break
@@ -138,15 +189,19 @@ object MidiParser {
                     continue
                 }
 
-                val (trackNotes, trackName) = parseTrackEvents(midiBytes, offset + 8, chunkSize)
+                val trackParseResult = parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize)
                 // Use extracted track name if available, otherwise use default
-                val finalTrackName = if (trackName.isNotBlank()) trackName else "Track ${i + 1}"
-                tracks.add(MidiTrack(finalTrackName, trackNotes))
+                val finalTrackName = if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
+                tracks.add(MidiTrack(finalTrackName, trackParseResult.notes, trackParseResult.instrumentName))
+
+                if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
+                    songName = trackParseResult.songName
+                }
 
                 offset += 8 + chunkSize
             }
 
-            return MidiData(tracks)
+            return MidiData(tracks, songName)
 
         } catch (e: Exception) {
             println("Error parsing MIDI file $filePath: ${e.message}")
@@ -167,12 +222,22 @@ object MidiParser {
     }
 
     /**
-     * Parse MIDI track events and extract notes and metadata
+     * Parse MIDI track events and extract notes, metadata, and instrument name
      */
-    private fun parseTrackEvents(bytes: ByteArray, offset: Int, length: Int): Pair<List<MidiNote>, String> {
+    private data class TrackParseResult(
+        val notes: List<MidiNote>,
+        val trackName: String,
+        val instrumentName: String?,
+        val songName: String?
+    )
+
+    private fun parseTrackEventsWithInstrument(bytes: ByteArray, offset: Int, length: Int): TrackParseResult {
         val notes = mutableListOf<MidiNote>()
         var pos = offset
         var trackName = ""
+        var instrumentName: String? = null
+        var songName: String? = null
+        var programNumber: Int? = null
 
         while (pos < offset + length) {
             // Read MIDI event delta time (variable length quantity)
@@ -195,7 +260,7 @@ object MidiParser {
 
                 // Note on with velocity > 0, or note off
                 if (velocity > 0 || (eventType and 0xF0) == 0x80) {
-                    notes.add(MidiNote(noteNumber.toInt(), 1.0f)) // Duration placeholder
+                    notes.add(MidiNote(noteNumber, 1.0f)) // Duration placeholder
                 }
             } else if ((eventType and 0xF0) == 0xFF) {
                 // Meta event - extract metadata
@@ -205,8 +270,12 @@ object MidiParser {
 
                 when (metaType) {
                     0x03 -> { // Track name meta event
+                        val name = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
                         if (trackName.isEmpty()) {
-                            trackName = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+                            trackName = name
+                        }
+                        if (songName == null) {
+                            songName = name
                         }
                     }
 
@@ -215,21 +284,29 @@ object MidiParser {
                         if (trackName.isEmpty()) {
                             trackName = text
                         }
+                        if (songName == null) {
+                            songName = text
+                        }
                     }
                 }
 
                 pos += metaBytesRead + metaValue
+            } else if ((eventType and 0xF0) == 0xC0) {
+                // Program change event (instrument)
+                programNumber = bytes[pos].toInt() and 0xFF
+                instrumentName = generalMidiInstruments.getOrNull(programNumber)
+                pos++
             } else {
                 // Skip other events (control changes, etc.)
                 // Read the remaining bytes based on event type
                 when (eventType and 0xF0) {
-                    0xB0, 0xC0, 0xD0 -> pos += 2 // Control change, program change, channel pressure
+                    0xB0, 0xD0 -> pos += 2 // Control change, channel pressure
                     0xE0 -> pos += 3 // Pitch bend
                 }
             }
         }
 
-        return Pair(notes, trackName)
+        return TrackParseResult(notes, trackName, instrumentName, songName)
     }
 
     /**
@@ -274,7 +351,7 @@ object MidiParser {
         }
 
         val foundNote: NoteInfo? = closestNote;
-        if (foundNote === null || foundNote.note === null) {
+        if (foundNote == null) {
             return NoteInfo("-", "otsu");
         }
 
@@ -292,7 +369,8 @@ data class NoteInfo(
  * Data class representing MIDI file structure
  */
 data class MidiData(
-    val tracks: List<MidiTrack>
+    val tracks: List<MidiTrack>,
+    val songName: String? = null
 ) {
 
     /**
@@ -307,7 +385,8 @@ data class MidiData(
  */
 data class MidiTrack(
     val name: String,
-    val notes: List<MidiNote>
+    val notes: List<MidiNote>,
+    val instrumentName: String? = null
 )
 
 /**
