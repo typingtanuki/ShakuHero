@@ -1,86 +1,9 @@
 package com.shaku.hero.data
-
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.round
 import kotlin.math.roundToInt
-
-/**
- * Shakuhachi length options
- */
-enum class ShakuhachiLength(val value: Float, val displayName: String) {
-    L_1_3(1.3f, "1.3"),
-    L_1_4(1.4f, "1.4"),
-    L_1_5(1.5f, "1.5"),
-    L_1_6(1.6f, "1.6"),
-    L_1_7(1.7f, "1.7"),
-    L_1_8(1.8f, "1.8"),
-    L_1_9(1.9f, "1.9"),
-    L_2_0(2.0f, "2.0"),
-    L_2_1(2.1f, "2.1"),
-    L_2_3(2.3f, "2.3"),
-    L_2_4(2.4f, "2.4"),
-    L_2_6(2.6f, "2.6"),
-    L_2_8(2.8f, "2.8"),
-    ;
-
-    companion object {
-        fun fromValue(value: Float): ShakuhachiLength? {
-            return values().find { it.value == value }
-        }
-
-        val allLengths: List<ShakuhachiLength> = values().toList()
-    }
-}
-
-/**
- * Shakuhachi register options
- */
-enum class ShakuhachiRegister(val displayName: String) {
-    OTSU("Otsu"),
-    KAN("Kan"),
-    DAI_KAN("Dai Kan"),
-    ;
-
-    companion object {
-        val allRegisters: List<ShakuhachiRegister> = values().toList()
-    }
-}
-
-/**
- * Shakuhachi note names
- */
-enum class ShakuhachiNote(val displayName: String, val shortName: String) {
-    RO("Ro", "Ro"),
-    RO_M("Ro (Meri)", "Ro M"),
-    TSU("Tsu", "Tsu"),
-    TSU_M("Tsu (Meri)", "Tsu M"),
-    TSU_DM("Tsu (Dai Meri)", "Tsu DM"),
-    RE("Re", "Re"),
-    RE_M("Re (Meri)", "Re M"),
-    CHI("Chi", "Chi"),
-    CHI_M("Chi (Meri)", "Chi M"),
-    RI("Ri", "Ri"),
-    RI_M("Ri (Meri)", "Ri M"),
-    RI_DM("Ri (Dai Meri)", "Ri DM"),
-    RO_PRIME("Ro'", "Ro'"),
-    RO_PRIME_M("Ro' (Meri)", "Ro' M"),
-    ;
-
-    companion object {
-        val allNotes: List<ShakuhachiNote> = values().toList()
-    }
-}
-
-/**
- * Hole state enum for shakuhachi fingerings
- */
-enum class HoleState {
-    OPEN, // Hole is open
-    CLOSED, // Hole is fully closed
-    PARTIALLY_CLOSED, // Hole is partially closed (meri, dai meri)
-}
 
 /**
  * Data class representing a Shakuhachi note with its frequency and fingerings

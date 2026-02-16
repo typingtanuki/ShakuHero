@@ -633,7 +633,7 @@ fun HeroSettingsSection(
                             ),
                         border = ButtonDefaults.outlinedBorder,
                     ) {
-                        Text(selectedLength.displayName)
+                        Text(selectedLength.value.toString())
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
 
@@ -646,7 +646,7 @@ fun HeroSettingsSection(
                                 onLengthChanged(length)
                                 expanded = false
                             }) {
-                                Text(length.displayName)
+                                Text(length.value.toString())
                             }
                         }
                     }

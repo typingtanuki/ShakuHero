@@ -1,8 +1,8 @@
 package com.shaku.hero.audio
 
 import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 import kotlin.test.Test
 
 /**

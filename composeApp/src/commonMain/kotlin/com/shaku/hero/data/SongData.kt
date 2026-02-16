@@ -68,7 +68,7 @@ object ShakuhachiSongDatabase {
 
         // Load MIDI songs lazily and add them at the end (bottom of list)
         if (midiSongs == null) {
-            midiSongs = MidiParser.loadMidiSongs()
+            midiSongs = MidiShakuConverter.loadMidiSongs()
         }
 
         if (midiSongs != null) {
@@ -88,7 +88,7 @@ object ShakuhachiSongDatabase {
 
         // Then check MIDI songs
         if (midiSongs == null) {
-            midiSongs = MidiParser.loadMidiSongs()
+            midiSongs = MidiShakuConverter.loadMidiSongs()
         }
 
         return midiSongs?.find { it.id == id }
@@ -105,7 +105,7 @@ object ShakuhachiSongDatabase {
 
         // Add MIDI songs
         if (midiSongs == null) {
-            midiSongs = MidiParser.loadMidiSongs()
+            midiSongs = MidiShakuConverter.loadMidiSongs()
         }
 
         if (midiSongs != null) {
@@ -126,7 +126,7 @@ object ShakuhachiSongDatabase {
 
         // Add MIDI songs (they are marked as traditional)
         if (midiSongs == null) {
-            midiSongs = MidiParser.loadMidiSongs()
+            midiSongs = MidiShakuConverter.loadMidiSongs()
         }
 
         if (midiSongs != null) {

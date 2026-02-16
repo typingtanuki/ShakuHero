@@ -129,7 +129,7 @@ fun TunerScreen(
                                     ),
                                 border = ButtonDefaults.outlinedBorder,
                             ) {
-                                Text(uiState.selectedLength.displayName)
+                                Text(uiState.selectedLength.value.toString())
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
 
@@ -142,7 +142,7 @@ fun TunerScreen(
                                         isLengthDropdownExpanded = false
                                         viewModel.setLength(length)
                                     }) {
-                                        Text(length.displayName)
+                                        Text(length.value.toString())
                                     }
                                 }
                             }

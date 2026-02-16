@@ -15,7 +15,7 @@ fun main() {
         )
 
     for (length in testLengths) {
-        println("\n--- ${length.displayName} ---")
+        println("\n--- ${length.value} ---")
         val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
         if (pitches != null) {
             for (pitch in pitches) {
