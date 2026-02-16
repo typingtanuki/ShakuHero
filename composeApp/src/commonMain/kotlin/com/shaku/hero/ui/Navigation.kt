@@ -3,7 +3,7 @@ package com.shaku.hero.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.shaku.hero.ui.screens.HeroScreen
 import com.shaku.hero.ui.screens.MainMenuScreen
@@ -24,7 +24,8 @@ enum class AppRoute {
  */
 @Composable
 fun MainNavigation(audioCapture: AudioCapture) {
-    var currentRoute by remember { mutableStateOf(AppRoute.MAIN_MENU) }
+    // Use rememberSaveable to preserve state across configuration changes
+    var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 
     when (currentRoute) {
         AppRoute.MAIN_MENU -> MainMenuScreen(

@@ -1,5 +1,6 @@
 package com.shaku.hero
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -9,8 +10,11 @@ import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.createAndroidAudioCapture
 import com.shaku.hero.ui.ShakuHeroApp
+import com.shaku.hero.viewmodel.AndroidViewModelFactory
 
 class MainActivity : ComponentActivity() {
+
+    private var audioCapture: com.shaku.hero.audio.AudioCapture? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -18,16 +22,27 @@ class MainActivity : ComponentActivity() {
         // Initialize context holder for MIDI file access
         AndroidContextHolder.initialize(applicationContext)
 
-        // Create audio capture with Android context
-        val audioCapture = createAndroidAudioCapture(applicationContext)
+        // Create audio capture with Android context (lazy initialization)
+        audioCapture = createAndroidAudioCapture(applicationContext)
 
         setContent {
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colors.background
             ) {
-                ShakuHeroApp(audioCapture)
+                ShakuHeroApp(audioCapture!!)
             }
         }
+    }
+    
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Handle configuration changes (orientation, screen size, etc.)
+        // The Compose UI will automatically recompose with the new configuration
+    }
+    
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // Save any critical state here if needed
     }
 }

@@ -15,6 +15,7 @@
             android:name="com.shaku.hero.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|keyboardHidden"
             android:theme="@style/Theme.ShakuHero">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
