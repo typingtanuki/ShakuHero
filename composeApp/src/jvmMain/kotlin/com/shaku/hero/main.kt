@@ -1,12 +1,10 @@
 package com.shaku.hero
 
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.createAudioCapture
 import com.shaku.hero.ui.ShakuHeroApp
-import com.shaku.hero.viewmodel.TunerViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,11 +28,11 @@ import javax.sound.sampled.TargetDataLine
  * Uses javax.sound.sampled for real microphone input
  */
 class DesktopAudioCapture : AudioCapture {
-
-    private val _audioSamples = MutableSharedFlow<AudioCapture.AudioSample>(
-        extraBufferCapacity = 1,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
+    private val _audioSamples =
+        MutableSharedFlow<AudioCapture.AudioSample>(
+            extraBufferCapacity = 1,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
     override val audioSamples: SharedFlow<AudioCapture.AudioSample> = _audioSamples.asSharedFlow()
 
     private val _captureState = MutableStateFlow<AudioCapture.CaptureState>(AudioCapture.CaptureState.IDLE)
@@ -46,7 +44,10 @@ class DesktopAudioCapture : AudioCapture {
     private var bufferSize: Int = 1024
     private var sampleRate: Int = 44100
 
-    override suspend fun startCapture(sampleRate: Int, bufferSize: Int): Boolean {
+    override suspend fun startCapture(
+        sampleRate: Int,
+        bufferSize: Int,
+    ): Boolean {
         return withContext(Dispatchers.IO) {
             if (_captureState.value != AudioCapture.CaptureState.IDLE) {
                 return@withContext false
@@ -59,13 +60,14 @@ class DesktopAudioCapture : AudioCapture {
 
             try {
                 // Set up audio format
-                val format = AudioFormat(
-                    sampleRate.toFloat(),
-                    16, // sample size in bits
-                    1,  // channels (mono)
-                    true, // signed
-                    false  // bigEndian
-                )
+                val format =
+                    AudioFormat(
+                        sampleRate.toFloat(),
+                        16, // sample size in bits
+                        1, // channels (mono)
+                        true, // signed
+                        false, // bigEndian
+                    )
 
                 // Get audio input
                 val dataLineInfo = DataLine.Info(TargetDataLine::class.java, format)
@@ -83,12 +85,12 @@ class DesktopAudioCapture : AudioCapture {
 
                 // Start capture coroutine
                 captureScope = CoroutineScope(Dispatchers.IO)
-                captureJob = captureScope?.launch {
-                    captureAudio()
-                }
+                captureJob =
+                    captureScope?.launch {
+                        captureAudio()
+                    }
 
                 true
-
             } catch (e: Exception) {
                 _captureState.value = AudioCapture.CaptureState.ERROR
                 e.printStackTrace()
@@ -151,25 +153,27 @@ class DesktopAudioCapture : AudioCapture {
                 }
 
                 val timestamp = System.currentTimeMillis()
-                val sample = AudioCapture.AudioSample(
-                    samples = floatBuffer.copyOf(bytesRead / 2),
-                    sampleRate = sampleRate,
-                    timestamp = timestamp
-                )
+                val sample =
+                    AudioCapture.AudioSample(
+                        samples = floatBuffer.copyOf(bytesRead / 2),
+                        sampleRate = sampleRate,
+                        timestamp = timestamp,
+                    )
                 _audioSamples.emit(sample)
             }
         }
     }
 }
 
-fun main() = application {
-    Window(
-        onCloseRequest = {
-            exitApplication()
-        },
-        title = "ShakuHero - Desktop"
-    ) {
-        val audioCapture = createAudioCapture();
-        ShakuHeroApp(audioCapture);
+fun main() =
+    application {
+        Window(
+            onCloseRequest = {
+                exitApplication()
+            },
+            title = "ShakuHero - Desktop",
+        ) {
+            val audioCapture = createAudioCapture()
+            ShakuHeroApp(audioCapture)
+        }
     }
-}

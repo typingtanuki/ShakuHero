@@ -1,11 +1,10 @@
 package com.shaku.hero.ui.screens
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.runtime.Composable
@@ -49,27 +48,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.createAudioCapture
 import com.shaku.hero.data.HoleState
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.SongNote
-import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
-import androidx.compose.runtime.collectAsState
-import androidx.compose.ui.graphics.StrokeCap
 
 /**
  * Hero screen with song selection and playback
@@ -78,7 +72,7 @@ import androidx.compose.ui.graphics.StrokeCap
 fun HeroScreen(
     onBack: () -> Unit,
     audioCapture: AudioCapture,
-    viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) }
+    viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) },
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -91,7 +85,7 @@ fun HeroScreen(
 
     // Main layout: 2 rows - settings at top, song at bottom
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         // TOP ROW: User Settings
         HeroSettingsSection(
@@ -102,12 +96,12 @@ fun HeroScreen(
             },
             onRegisterChanged = { register ->
                 viewModel.setRegister(register)
-            }
+            },
         )
 
         // BOTTOM ROW: The Song (horizontal note list)
         Box(
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
         ) {
             when {
                 uiState.showSongSelection -> {
@@ -119,7 +113,7 @@ fun HeroScreen(
                         },
                         onStartPlaying = {
                             viewModel.startPlaying()
-                        }
+                        },
                     )
                 }
 
@@ -132,7 +126,7 @@ fun HeroScreen(
                         pitchProximity = uiState.pitchProximity,
                         onBackToSelection = {
                             viewModel.backToSelection()
-                        }
+                        },
                     )
                 }
             }
@@ -142,7 +136,7 @@ fun HeroScreen(
         if (uiState.showSongPlayback && uiState.selectedSong != null) {
             SongProgressBar(
                 currentNoteIndex = uiState.currentNoteIndex,
-                totalNotes = uiState.totalNotes
+                totalNotes = uiState.totalNotes,
             )
         }
     }
@@ -155,7 +149,7 @@ fun HeroScreen(
             },
             onDismiss = {
                 viewModel.dismissPermissionDialog()
-            }
+            },
         )
     }
 }
@@ -168,24 +162,25 @@ fun SongSelectionSection(
     songs: List<ShakuhachiSong>,
     selectedSong: ShakuhachiSong?,
     onSongSelected: (ShakuhachiSong) -> Unit,
-    onStartPlaying: () -> Unit
+    onStartPlaying: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Text(
             "Select a Song",
-            style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
+            style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         // Song list - separate regular songs and MIDI songs
         LazyColumn(
-            modifier = Modifier
-                .height(200.dp)
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium)
+            modifier =
+                Modifier
+                    .height(200.dp)
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
         ) {
             // Regular songs (non-MIDI)
             val regularSongs = songs.filter { !it.id.startsWith("midi_") }
@@ -194,7 +189,7 @@ fun SongSelectionSection(
                     SongItem(
                         song = song,
                         isSelected = song == selectedSong,
-                        onClick = { onSongSelected(song) }
+                        onClick = { onSongSelected(song) },
                     )
                 }
             }
@@ -208,14 +203,14 @@ fun SongSelectionSection(
                         "MIDI Songs",
                         style = MaterialTheme.typography.caption,
                         color = MaterialTheme.colors.secondary,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp)
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
                     )
                 }
                 items(midiSongs) { song ->
                     SongItem(
                         song = song,
                         isSelected = song == selectedSong,
-                        onClick = { onSongSelected(song) }
+                        onClick = { onSongSelected(song) },
                     )
                 }
             }
@@ -226,13 +221,14 @@ fun SongSelectionSection(
         // Selected song details
         selectedSong?.let { song ->
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
             ) {
                 Text(
                     song.title,
-                    style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
+                    style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
                 )
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -240,7 +236,7 @@ fun SongSelectionSection(
                 Text(
                     song.description,
                     style = MaterialTheme.typography.body2,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -248,7 +244,7 @@ fun SongSelectionSection(
                 Text(
                     "Difficulty: ${"★".repeat(song.difficulty)}${"☆".repeat(5 - song.difficulty)}",
                     style = MaterialTheme.typography.caption,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -257,7 +253,7 @@ fun SongSelectionSection(
                     "Notation: ${song.notation}",
                     style = MaterialTheme.typography.body2.copy(fontSize = 12.sp),
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(4.dp)
+                    modifier = Modifier.padding(4.dp),
                 )
             }
         }
@@ -268,14 +264,16 @@ fun SongSelectionSection(
         Button(
             onClick = onStartPlaying,
             enabled = selectedSong != null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp),
-            colors = ButtonDefaults.buttonColors(
-                backgroundColor = MaterialTheme.colors.primary,
-                contentColor = Color.White,
-                disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f)
-            )
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            colors =
+                ButtonDefaults.buttonColors(
+                    backgroundColor = MaterialTheme.colors.primary,
+                    contentColor = Color.White,
+                    disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f),
+                ),
         ) {
             Icon(Icons.Default.MusicNote, contentDescription = "Play")
             Spacer(modifier = Modifier.width(8.dp))
@@ -291,27 +289,31 @@ fun SongSelectionSection(
 fun SongItem(
     song: ShakuhachiSong,
     isSelected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Surface(
-        color = if (isSelected)
-            MaterialTheme.colors.primary.copy(alpha = 0.1f)
-        else MaterialTheme.colors.surface,
+        color =
+            if (isSelected) {
+                MaterialTheme.colors.primary.copy(alpha = 0.1f)
+            } else {
+                MaterialTheme.colors.surface
+            },
         shape = MaterialTheme.shapes.small,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(4.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(4.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(8.dp)
+            modifier = Modifier.padding(8.dp),
         ) {
             Icon(
                 if (song.traditional) Icons.Default.Star else Icons.Default.MusicNote,
                 contentDescription = if (song.traditional) "Traditional" else "Practice",
                 tint = if (song.traditional) MaterialTheme.colors.secondary else MaterialTheme.colors.primary,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(20.dp),
             )
 
             Spacer(modifier = Modifier.width(8.dp))
@@ -319,19 +321,19 @@ fun SongItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.title,
-                    style = MaterialTheme.typography.body1
+                    style = MaterialTheme.typography.body1,
                 )
                 Text(
                     "Difficulty: ${song.difficulty}/5",
                     style = MaterialTheme.typography.caption,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
                 )
             }
 
             Text(
                 "★".repeat(song.difficulty),
                 style = MaterialTheme.typography.caption,
-                color = Color(0xFFFFD700) // Gold color
+                color = Color(0xFFFFD700), // Gold color
             )
         }
     }
@@ -347,17 +349,18 @@ fun SongPlaybackSection(
     isListening: Boolean,
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
-    onBackToSelection: () -> Unit
+    onBackToSelection: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         // Header with back button and song info
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(8.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(8.dp),
         ) {
             IconButton(onClick = onBackToSelection) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
@@ -368,19 +371,20 @@ fun SongPlaybackSection(
             Text(
                 "${currentNoteIndex + 1}/${songNotes.size} notes",
                 style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f)
+                color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
             )
         }
 
         // Horizontal note list - fills the available space
         Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
         ) {
             HorizontalNoteList(
                 songNotes = songNotes,
-                currentNoteIndex = currentNoteIndex
+                currentNoteIndex = currentNoteIndex,
             )
         }
 
@@ -388,9 +392,10 @@ fun SongPlaybackSection(
         if (isListening) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
             ) {
                 Text("Listening for pitch...", style = MaterialTheme.typography.body2)
 
@@ -406,12 +411,13 @@ fun SongPlaybackSection(
                         CircularProgressIndicator(
                             progress = pitchProximity,
                             modifier = Modifier.size(60.dp),
-                            color = when {
-                                pitchProximity > 0.8f -> Color.Green
-                                pitchProximity > 0.5f -> Color.Yellow
-                                else -> Color.Red
-                            },
-                            strokeWidth = 6.dp
+                            color =
+                                when {
+                                    pitchProximity > 0.8f -> Color.Green
+                                    pitchProximity > 0.5f -> Color.Yellow
+                                    else -> Color.Red
+                                },
+                            strokeWidth = 6.dp,
                         )
 
                         Spacer(modifier = Modifier.height(4.dp))
@@ -422,7 +428,7 @@ fun SongPlaybackSection(
                                 pitchProximity > 0.5f -> "Close"
                                 else -> "Try again"
                             },
-                            style = MaterialTheme.typography.caption
+                            style = MaterialTheme.typography.caption,
                         )
                     }
                 } ?: run {
@@ -440,7 +446,7 @@ fun SongPlaybackSection(
 @Composable
 fun HorizontalNoteList(
     songNotes: List<SongNote>,
-    currentNoteIndex: Int
+    currentNoteIndex: Int,
 ) {
     // Calculate which notes to show based on current position
     val visibleNotes = songNotes.drop(currentNoteIndex)
@@ -448,22 +454,23 @@ fun HorizontalNoteList(
     val scrollState = rememberScrollState()
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            // 2. Apply the horizontalScroll modifier
-            .horizontalScroll(scrollState),
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                // 2. Apply the horizontalScroll modifier
+                .horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Bottom
+        verticalAlignment = Alignment.Bottom,
     ) {
         visibleNotes.forEachIndexed { index, note ->
             val isCurrent = (index == 0) // Middle position is current
-            val isNext = (index == 1)   // Position after current is next
+            val isNext = (index == 1) // Position after current is next
 
             NoteCard(
                 note = note,
                 isCurrent = isCurrent,
                 isNext = isNext,
-                modifier = Modifier.width(50.dp)
+                modifier = Modifier.width(50.dp),
             )
         }
     }
@@ -477,26 +484,27 @@ fun NoteCard(
     note: SongNote,
     isCurrent: Boolean,
     isNext: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.fillMaxSize()
+        modifier = modifier.fillMaxSize(),
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = modifier
+            modifier = modifier,
         ) {
             // Note name and register indicator
             Text(
                 note.note.displayName,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    isCurrent -> MaterialTheme.colors.primary
-                    isNext -> MaterialTheme.colors.secondary
-                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
-                },
+                color =
+                    when {
+                        isCurrent -> MaterialTheme.colors.primary
+                        isNext -> MaterialTheme.colors.secondary
+                        else -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
+                    },
                 minLines = 3,
             )
         }
@@ -504,16 +512,17 @@ fun NoteCard(
             Text(
                 "(${note.register.displayName})",
                 fontSize = 12.sp,
-                color = MaterialTheme.colors.secondary
+                color = MaterialTheme.colors.secondary,
             )
         }
 
         Spacer(modifier = Modifier.size(10.dp))
 
         // Hole states - displayed vertically
-        val holeStates = ShakuhachiPitchDatabase.getHoleStatesForNote(
-            note.note
-        );
+        val holeStates =
+            ShakuhachiPitchDatabase.getHoleStatesForNote(
+                note.note,
+            )
 
         holeStates.forEach { holeState ->
             HoleIndicator(holeState)
@@ -534,25 +543,27 @@ fun HoleIndicator(state: HoleState) {
         HoleState.OPEN -> {
             // Open hole - empty circle
             Box(
-                modifier = Modifier
-                    .size(size)
-                    .border(2.dp, color, RoundedCornerShape(50))
+                modifier =
+                    Modifier
+                        .size(size)
+                        .border(2.dp, color, RoundedCornerShape(50)),
             )
         }
 
         HoleState.CLOSED -> {
             // Closed hole - filled circle
             Box(
-                modifier = Modifier
-                    .size(size)
-                    .background(color, RoundedCornerShape(50))
+                modifier =
+                    Modifier
+                        .size(size)
+                        .background(color, RoundedCornerShape(50)),
             )
         }
 
         HoleState.PARTIALLY_CLOSED -> {
             // Partially closed hole - partially filled circle
             Box(
-                modifier = Modifier.size(size)
+                modifier = Modifier.size(size),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     drawArc(
@@ -560,13 +571,12 @@ fun HoleIndicator(state: HoleState) {
                         startAngle = 0f,
                         sweepAngle = 180f,
                         useCenter = true,
-                        size = Size(size.toPx(), size.toPx())
+                        size = Size(size.toPx(), size.toPx()),
                     )
                 }
             }
         }
     }
-
 }
 
 /**
@@ -575,13 +585,14 @@ fun HoleIndicator(state: HoleState) {
 @Composable
 fun SongProgressBar(
     currentNoteIndex: Int,
-    totalNotes: Int
+    totalNotes: Int,
 ) {
     LinearProgressIndicator(
         progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(6.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(6.dp),
     )
 }
 
@@ -593,12 +604,12 @@ fun HeroSettingsSection(
     selectedLength: ShakuhachiLength,
     selectedRegister: ShakuhachiRegister,
     onLengthChanged: (ShakuhachiLength) -> Unit,
-    onRegisterChanged: (ShakuhachiRegister) -> Unit
+    onRegisterChanged: (ShakuhachiRegister) -> Unit,
 ) {
     Surface(
         elevation = 2.dp,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
             Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
@@ -615,11 +626,12 @@ fun HeroSettingsSection(
                 Box {
                     Button(
                         onClick = { expanded = true },
-                        colors = ButtonDefaults.buttonColors(
-                            backgroundColor = MaterialTheme.colors.surface,
-                            contentColor = MaterialTheme.colors.onSurface
-                        ),
-                        border = ButtonDefaults.outlinedBorder
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                backgroundColor = MaterialTheme.colors.surface,
+                                contentColor = MaterialTheme.colors.onSurface,
+                            ),
+                        border = ButtonDefaults.outlinedBorder,
                     ) {
                         Text(selectedLength.displayName)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -627,7 +639,7 @@ fun HeroSettingsSection(
 
                     DropdownMenu(
                         expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        onDismissRequest = { expanded = false },
                     ) {
                         ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
                             DropdownMenuItem(onClick = {
@@ -653,11 +665,12 @@ fun HeroSettingsSection(
                 Box {
                     Button(
                         onClick = { expanded = true },
-                        colors = ButtonDefaults.buttonColors(
-                            backgroundColor = MaterialTheme.colors.surface,
-                            contentColor = MaterialTheme.colors.onSurface
-                        ),
-                        border = ButtonDefaults.outlinedBorder
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                backgroundColor = MaterialTheme.colors.surface,
+                                contentColor = MaterialTheme.colors.onSurface,
+                            ),
+                        border = ButtonDefaults.outlinedBorder,
                     ) {
                         Text(selectedRegister.displayName)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -665,7 +678,7 @@ fun HeroSettingsSection(
 
                     DropdownMenu(
                         expanded = expanded,
-                        onDismissRequest = { expanded = false }
+                        onDismissRequest = { expanded = false },
                     ) {
                         ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
                             DropdownMenuItem(onClick = {
@@ -692,10 +705,17 @@ fun createMockAudioCapture(): AudioCapture {
             override val audioSamples = flowOf<AudioCapture.AudioSample>()
             override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE).asStateFlow()
 
-            override suspend fun startCapture(sampleRate: Int, bufferSize: Int): Boolean = true
+            override suspend fun startCapture(
+                sampleRate: Int,
+                bufferSize: Int,
+            ): Boolean = true
+
             override suspend fun stopCapture() {}
+
             override suspend fun hasMicrophonePermission(): Boolean = true
+
             override suspend fun requestMicrophonePermission(): Boolean = true
+
             override fun release() {}
         }
     }
@@ -707,7 +727,7 @@ fun createMockAudioCapture(): AudioCapture {
 @Composable
 fun PermissionDialog(
     onRequestPermission: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -726,6 +746,6 @@ fun PermissionDialog(
             OutlinedButton(onClick = onDismiss) {
                 Text("Cancel")
             }
-        }
+        },
     )
 }

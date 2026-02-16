@@ -4,7 +4,6 @@ package com.shaku.hero.audio
  * Interface for pitch detection from audio samples
  */
 interface PitchDetector {
-    
     /**
      * Result of pitch detection
      * @param pitch Detected pitch in Hz, null if no pitch detected
@@ -14,17 +13,20 @@ interface PitchDetector {
     data class PitchResult(
         val pitch: Float?,
         val confidence: Float,
-        val timestamp: Long
+        val timestamp: Long,
     )
-    
+
     /**
      * Detect pitch from audio samples
      * @param samples Audio samples
      * @param sampleRate Sample rate in Hz
      * @return Pitch detection result
      */
-    fun detectPitch(samples: FloatArray, sampleRate: Int): PitchResult
-    
+    fun detectPitch(
+        samples: FloatArray,
+        sampleRate: Int,
+    ): PitchResult
+
     /**
      * Reset any internal state
      */

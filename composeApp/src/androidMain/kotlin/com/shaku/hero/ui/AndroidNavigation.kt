@@ -25,19 +25,26 @@ fun AndroidNavigation(audioCapture: AudioCapture) {
     }
 
     when (currentRoute) {
-        AppRoute.MAIN_MENU -> MainMenuScreen(
-            onNavigateToTuner = { currentRoute = AppRoute.TUNER },
-            onNavigateToHero = { currentRoute = AppRoute.HERO }
-        )
+        AppRoute.MAIN_MENU ->
+            MainMenuScreen(
+                onNavigateToTuner = { currentRoute = AppRoute.TUNER },
+                onNavigateToHero = { currentRoute = AppRoute.HERO },
+            )
 
-        AppRoute.TUNER -> TunerScreen(
-            onBack = { currentRoute = AppRoute.MAIN_MENU; },
-            audioCapture
-        )
+        AppRoute.TUNER ->
+            TunerScreen(
+                onBack = {
+                    currentRoute = AppRoute.MAIN_MENU
+                },
+                audioCapture,
+            )
 
-        AppRoute.HERO -> HeroScreen(
-            onBack = { currentRoute = AppRoute.MAIN_MENU; },
-            audioCapture
-        )
+        AppRoute.HERO ->
+            HeroScreen(
+                onBack = {
+                    currentRoute = AppRoute.MAIN_MENU
+                },
+                audioCapture,
+            )
     }
 }

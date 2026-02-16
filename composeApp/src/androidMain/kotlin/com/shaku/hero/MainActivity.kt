@@ -10,10 +10,8 @@ import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.createAndroidAudioCapture
 import com.shaku.hero.ui.AndroidShakuHeroApp
-import com.shaku.hero.viewmodel.AndroidViewModelFactory
 
 class MainActivity : ComponentActivity() {
-
     private var audioCapture: com.shaku.hero.audio.AudioCapture? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -28,19 +26,19 @@ class MainActivity : ComponentActivity() {
         setContent {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colors.background
+                color = MaterialTheme.colors.background,
             ) {
                 AndroidShakuHeroApp(audioCapture!!)
             }
         }
     }
-    
+
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         // Handle configuration changes (orientation, screen size, etc.)
         // The Compose UI will automatically recompose with the new configuration
     }
-    
+
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         // Save any critical state here if needed

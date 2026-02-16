@@ -22,7 +22,6 @@ import kotlinx.coroutines.launch
  * ViewModel for the Tuner feature
  */
 class TunerViewModel(private val audioCapture: AudioCapture) {
-
     // State for UI
     private val _uiState = MutableStateFlow(TunerUiState())
     val uiState: StateFlow<TunerUiState> = _uiState.asStateFlow()
@@ -42,9 +41,10 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
      */
     fun setLength(length: ShakuhachiLength) {
         processingScope.launch {
-            _uiState.value = _uiState.value.copy(
-                selectedLength = length
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    selectedLength = length,
+                )
             updateAvailablePitches()
         }
     }
@@ -54,9 +54,10 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
      */
     fun setRegister(register: ShakuhachiRegister) {
         processingScope.launch {
-            _uiState.value = _uiState.value.copy(
-                selectedRegister = register
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    selectedRegister = register,
+                )
             updateAvailablePitches()
         }
     }
@@ -71,26 +72,29 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
             // Check microphone permission
             val hasPermission = audioCapture.hasMicrophonePermission()
             if (!hasPermission) {
-                _uiState.value = _uiState.value.copy(
-                    showPermissionDialog = true
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        showPermissionDialog = true,
+                    )
                 return@launch
             }
 
             // Start audio capture
             val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
             if (success) {
-                _uiState.value = _uiState.value.copy(
-                    isListening = true,
-                    statusMessage = "Listening..."
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        isListening = true,
+                        statusMessage = "Listening...",
+                    )
 
                 // Start processing audio samples
                 startAudioProcessing()
             } else {
-                _uiState.value = _uiState.value.copy(
-                    statusMessage = "Failed to start audio capture"
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        statusMessage = "Failed to start audio capture",
+                    )
             }
         }
     }
@@ -105,16 +109,17 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
 
             audioCapture.stopCapture()
 
-            _uiState.value = _uiState.value.copy(
-                isListening = false,
-                detectedPitch = null,
-                targetPitch = null,
-                pitchProximity = 0.0f,
-                statusMessage = "Ready to tune",
-                upperNote = null,
-                currentNote = null,
-                lowerNote = null
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isListening = false,
+                    detectedPitch = null,
+                    targetPitch = null,
+                    pitchProximity = 0.0f,
+                    statusMessage = "Ready to tune",
+                    upperNote = null,
+                    currentNote = null,
+                    lowerNote = null,
+                )
         }
     }
 
@@ -124,12 +129,14 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
     fun requestMicrophonePermission() {
         processingScope.launch {
             val granted = audioCapture.requestMicrophonePermission()
-            _uiState.value = _uiState.value.copy(
-                showPermissionDialog = !granted,
-                targetPitch = _uiState.value.availablePitches.firstOrNull()?.let {
-                    Pitch(it.note.shortName, it.frequency)
-                }
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    showPermissionDialog = !granted,
+                    targetPitch =
+                        _uiState.value.availablePitches.firstOrNull()?.let {
+                            Pitch(it.note.shortName, it.frequency)
+                        },
+                )
 
             if (granted) {
                 startTuning()
@@ -141,9 +148,10 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
      * Dismiss permission dialog
      */
     fun dismissPermissionDialog() {
-        _uiState.value = _uiState.value.copy(
-            showPermissionDialog = false
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                showPermissionDialog = false,
+            )
     }
 
     /**
@@ -161,37 +169,42 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                 when (state) {
                     AudioCapture.CaptureState.IDLE -> {
                         if (_uiState.value.isListening) {
-                            _uiState.value = _uiState.value.copy(
-                                isListening = false,
-                                statusMessage = "Audio capture stopped"
-                            )
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    isListening = false,
+                                    statusMessage = "Audio capture stopped",
+                                )
                         }
                     }
 
                     AudioCapture.CaptureState.STARTING -> {
-                        _uiState.value = _uiState.value.copy(
-                            statusMessage = "Starting audio capture..."
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                statusMessage = "Starting audio capture...",
+                            )
                     }
 
                     AudioCapture.CaptureState.CAPTURING -> {
-                        _uiState.value = _uiState.value.copy(
-                            statusMessage = "Capturing audio"
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                statusMessage = "Capturing audio",
+                            )
                     }
 
                     AudioCapture.CaptureState.STOPPING -> {
-                        _uiState.value = _uiState.value.copy(
-                            statusMessage = "Stopping audio capture..."
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                statusMessage = "Stopping audio capture...",
+                            )
                     }
 
                     AudioCapture.CaptureState.ERROR -> {
-                        _uiState.value = _uiState.value.copy(
-                            isListening = false,
-                            statusMessage = "Audio capture error",
-                            showError = true
-                        )
+                        _uiState.value =
+                            _uiState.value.copy(
+                                isListening = false,
+                                statusMessage = "Audio capture error",
+                                showError = true,
+                            )
                     }
                 }
             }
@@ -199,70 +212,76 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
     }
 
     private fun startAudioProcessing() {
-        audioProcessingJob = audioCapture.audioSamples
-            .onEach { sample ->
-                processAudioSample(sample)
-            }
-            .launchIn(processingScope)
+        audioProcessingJob =
+            audioCapture.audioSamples
+                .onEach { sample ->
+                    processAudioSample(sample)
+                }
+                .launchIn(processingScope)
     }
 
     private fun processAudioSample(sample: AudioCapture.AudioSample) {
         // Detect pitch from audio sample
         val pitchResult = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
-        val rawPitch = pitchResult.pitch;
+        val rawPitch = pitchResult.pitch
 
         if (rawPitch != null) {
             // Find closest Shakuhachi pitch
-            val closestPitch = ShakuhachiPitchDatabase.findClosestPitch(
-                rawPitch,
-                _uiState.value.selectedLength,
-                _uiState.value.selectedRegister,
-            )
+            val closestPitch =
+                ShakuhachiPitchDatabase.findClosestPitch(
+                    rawPitch,
+                    _uiState.value.selectedLength,
+                    _uiState.value.selectedRegister,
+                )
 
             if (closestPitch != null) {
                 val (pitch, proximity) = closestPitch
 
                 // Find surrounding notes
-                val surroundingPitches = ShakuhachiPitchDatabase.findSurroundingPitches(
-                    rawPitch,
-                    _uiState.value.selectedLength,
-                    _uiState.value.selectedRegister
-                )
-                
+                val surroundingPitches =
+                    ShakuhachiPitchDatabase.findSurroundingPitches(
+                        rawPitch,
+                        _uiState.value.selectedLength,
+                        _uiState.value.selectedRegister,
+                    )
+
                 val upperNote = surroundingPitches?.first?.let { Pitch(it.note.shortName, it.frequency) }
                 val currentNote = surroundingPitches?.second?.let { Pitch(it.note.shortName, it.frequency) }
                 val lowerNote = surroundingPitches?.third?.let { Pitch(it.note.shortName, it.frequency) }
 
-                _uiState.value = _uiState.value.copy(
-                    detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
-                    targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
-                    pitchProximity = proximity,
-                    statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)",
-                    upperNote = upperNote,
-                    currentNote = currentNote,
-                    lowerNote = lowerNote
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
+                        targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
+                        pitchProximity = proximity,
+                        statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)",
+                        upperNote = upperNote,
+                        currentNote = currentNote,
+                        lowerNote = lowerNote,
+                    )
             } else {
-                _uiState.value = _uiState.value.copy(
-                    detectedPitch = Pitch("Unknown", pitchResult.pitch),
-                    targetPitch = null,
-                    pitchProximity = 0.0f,
-                    statusMessage = "Detected: ${pitchResult.pitch.toInt()} Hz (Unknown note)",
-                    upperNote = null,
-                    currentNote = null,
-                    lowerNote = null
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        detectedPitch = Pitch("Unknown", pitchResult.pitch),
+                        targetPitch = null,
+                        pitchProximity = 0.0f,
+                        statusMessage = "Detected: ${pitchResult.pitch.toInt()} Hz (Unknown note)",
+                        upperNote = null,
+                        currentNote = null,
+                        lowerNote = null,
+                    )
             }
         } else {
-            _uiState.value = _uiState.value.copy(
-                detectedPitch = null,
-                targetPitch = null,
-                pitchProximity = 0.0f,
-                statusMessage = "No pitch detected",
-                upperNote = null,
-                currentNote = null,
-                lowerNote = null
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    detectedPitch = null,
+                    targetPitch = null,
+                    pitchProximity = 0.0f,
+                    statusMessage = "No pitch detected",
+                    upperNote = null,
+                    currentNote = null,
+                    lowerNote = null,
+                )
         }
     }
 
@@ -270,17 +289,18 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
         val pitches =
             ShakuhachiPitchDatabase.getPitches(
                 _uiState.value.selectedLength,
-                _uiState.value.selectedRegister
+                _uiState.value.selectedRegister,
             ) ?: emptyList()
-        _uiState.value = _uiState.value.copy(
-            availablePitches = pitches
-        )
+        _uiState.value =
+            _uiState.value.copy(
+                availablePitches = pitches,
+            )
     }
 }
 
 data class Pitch(
     val name: String,
-    val frequency: Float
+    val frequency: Float,
 )
 
 /**
@@ -299,7 +319,7 @@ data class TunerUiState(
     val showError: Boolean = false,
     val upperNote: Pitch? = null,
     val currentNote: Pitch? = null,
-    val lowerNote: Pitch? = null
+    val lowerNote: Pitch? = null,
 )
 
 /**
@@ -308,5 +328,5 @@ data class TunerUiState(
 data class SurroundingNotes(
     val upperNote: Pitch? = null,
     val currentNote: Pitch? = null,
-    val lowerNote: Pitch? = null
+    val lowerNote: Pitch? = null,
 )

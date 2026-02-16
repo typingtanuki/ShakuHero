@@ -17,7 +17,7 @@ fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
     ShakuHeroTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colors.background
+            color = MaterialTheme.colors.background,
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Use Android-specific navigation with back button support

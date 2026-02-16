@@ -1,13 +1,11 @@
 package com.shaku.hero.data
 
-import java.io.File
-import java.io.FileInputStream
-import java.util.jar.JarFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.nio.file.Files
-import java.nio.file.Path
 import java.nio.file.Paths
+import java.util.jar.JarFile
 
 /**
  * JVM implementation of file reading for MIDI parser
@@ -17,11 +15,11 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
         // First try to load from classpath (resources)
         val resourcePath = "midi/$filePath"
         val resourceStream = MidiParser::class.java.getResourceAsStream(resourcePath)
-        
+
         if (resourceStream != null) {
             return resourceStream.readBytes()
         }
-        
+
         // Fallback to file system - try multiple locations
         var file = File(filePath)
         if (!file.exists()) {
@@ -33,7 +31,7 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
                     return file.readBytes()
                 }
             }
-            
+
             // Try in the build resources directory
             val buildResourcesDir = File("build/resources/main/midi/")
             if (buildResourcesDir.exists()) {
@@ -43,12 +41,12 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
                 }
             }
         }
-        
+
         // If we get here and file doesn't exist, throw a better error
         if (!file.exists()) {
             throw Exception("File not found: ${file.absolutePath}")
         }
-        
+
         return file.readBytes()
     } catch (e: Exception) {
         throw Exception("Failed to read MIDI file $filePath: ${e.message}")
@@ -61,15 +59,15 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
 actual suspend fun getMidiFilesFromResources(): List<String> {
     return withContext(Dispatchers.IO) {
         val midiFiles = mutableListOf<String>()
-        
+
         // Try to find MIDI files in the classpath using classloader
         try {
             val classLoader = MidiParser::class.java.classLoader
             val resourceUrl = classLoader.getResource("midi/")
-            
+
             if (resourceUrl != null) {
                 val protocol = resourceUrl.protocol
-                
+
                 if ("file" == protocol) {
                     // Running from filesystem - can access as directory
                     val resourcePath = Paths.get(resourceUrl.toURI())
@@ -85,14 +83,14 @@ actual suspend fun getMidiFilesFromResources(): List<String> {
                     // Running from JAR - need to list resources differently
                     val prefix = "midi/"
                     val resourceStream = classLoader.getResources(prefix)
-                    
+
                     while (resourceStream.hasMoreElements()) {
                         val url = resourceStream.nextElement()
                         if ("jar" == url.protocol) {
                             // Extract JAR file path
                             val jarPath = url.path.substring(5, url.path.indexOf("!/"))
                             val jarFile = File(jarPath)
-                            
+
                             try {
                                 JarFile(jarFile).use { jar ->
                                     val entries = jar.entries()
@@ -115,7 +113,7 @@ actual suspend fun getMidiFilesFromResources(): List<String> {
             println("Error reading MIDI resources from classpath: ${e.message}")
             e.printStackTrace()
         }
-        
+
         // Fallback to hardcoded list if no files found
         if (midiFiles.isEmpty()) {
             return@withContext listOf(
@@ -138,10 +136,10 @@ actual suspend fun getMidiFilesFromResources(): List<String> {
                 "JPM016-SedoNoDanbatake",
                 "JPM021-Inshu-Inaba",
                 "JPM024-Kappore",
-                "JPM029-YubeYonda"
+                "JPM029-YubeYonda",
             )
         }
-        
+
         midiFiles
     }
 }

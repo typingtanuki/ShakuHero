@@ -1,23 +1,22 @@
 package com.shaku.hero.audio
 
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.pow
-import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
 /**
  * Simple pitch detector using autocorrelation
  */
 class SimplePitchDetector : PitchDetector {
-
     private var lastPitch: Float? = null
 
     private var confidenceThreshold = 0.5f
 
     private val timeSource = TimeSource.Monotonic
 
-    override fun detectPitch(samples: FloatArray, sampleRate: Int): PitchDetector.PitchResult {
+    override fun detectPitch(
+        samples: FloatArray,
+        sampleRate: Int,
+    ): PitchDetector.PitchResult {
         if (samples.isEmpty()) {
             return PitchDetector.PitchResult(null, 0.0f, timeSource.markNow().elapsedNow().inWholeMilliseconds)
         }
@@ -107,7 +106,10 @@ class SimplePitchDetector : PitchDetector {
         return autocorrelation
     }
 
-    private fun findPitchFromAutocorrelation(autocorrelation: FloatArray, sampleRate: Int): Pair<Float?, Float> {
+    private fun findPitchFromAutocorrelation(
+        autocorrelation: FloatArray,
+        sampleRate: Int,
+    ): Pair<Float?, Float> {
         val n = autocorrelation.size
 
         // Find the first peak after the zero-lag peak
@@ -116,14 +118,13 @@ class SimplePitchDetector : PitchDetector {
 
         // Skip the first few lags (zero-lag and immediate neighbors)
         val minLag = (sampleRate / 1000).coerceAtLeast(10) // Minimum pitch ~100Hz
-        val maxLag = (sampleRate / 50).coerceAtMost(n - 1)  // Maximum pitch ~50Hz
+        val maxLag = (sampleRate / 50).coerceAtMost(n - 1) // Maximum pitch ~50Hz
 
         for (lag in minLag until maxLag) {
             // Simple peak detection: current > previous and current > next
             if (autocorrelation[lag] > autocorrelation[lag - 1] &&
                 autocorrelation[lag] > autocorrelation[lag + 1]
             ) {
-
                 if (autocorrelation[lag] > maxPeak) {
                     maxPeak = autocorrelation[lag]
                     maxPeakLag = lag
@@ -132,11 +133,12 @@ class SimplePitchDetector : PitchDetector {
         }
 
         // Calculate confidence (normalized peak value)
-        val confidence = if (autocorrelation[0] > 0) {
-            maxPeak / autocorrelation[0]
-        } else {
-            0.0f
-        }
+        val confidence =
+            if (autocorrelation[0] > 0) {
+                maxPeak / autocorrelation[0]
+            } else {
+                0.0f
+            }
 
         // Only return pitch if confidence is above threshold
         if (confidence > confidenceThreshold && maxPeakLag > 0) {

@@ -1,13 +1,10 @@
 package com.shaku.hero.ui.screens
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -15,26 +12,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -46,17 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiPitchDatabase
-import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.viewmodel.TunerViewModel
+import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.viewmodel.TunerUiState
+import com.shaku.hero.viewmodel.TunerViewModel
 
 /**
  * Tuner screen
@@ -65,7 +51,7 @@ import com.shaku.hero.viewmodel.TunerUiState
 fun TunerScreen(
     onBack: () -> Unit,
     audioCapture: AudioCapture,
-    viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) }
+    viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) },
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -84,20 +70,22 @@ fun TunerScreen(
 
     // New tuner layout with 2 columns
     Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(16.dp),
     ) {
         // Left column: User settings
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
         ) {
             // Header with back button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -106,7 +94,7 @@ fun TunerScreen(
                 Text(
                     "Tuner Mode",
                     style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
                 )
             }
 
@@ -116,12 +104,12 @@ fun TunerScreen(
             Surface(
                 elevation = 4.dp,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
                     Text(
                         "Shakuhachi Settings",
-                        style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold)
+                        style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -134,11 +122,12 @@ fun TunerScreen(
                         Box {
                             Button(
                                 onClick = { isLengthDropdownExpanded = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    backgroundColor = MaterialTheme.colors.surface,
-                                    contentColor = MaterialTheme.colors.onSurface
-                                ),
-                                border = ButtonDefaults.outlinedBorder
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        backgroundColor = MaterialTheme.colors.surface,
+                                        contentColor = MaterialTheme.colors.onSurface,
+                                    ),
+                                border = ButtonDefaults.outlinedBorder,
                             ) {
                                 Text(uiState.selectedLength.displayName)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -146,12 +135,12 @@ fun TunerScreen(
 
                             DropdownMenu(
                                 expanded = isLengthDropdownExpanded,
-                                onDismissRequest = { isLengthDropdownExpanded = false }
+                                onDismissRequest = { isLengthDropdownExpanded = false },
                             ) {
                                 ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
                                     DropdownMenuItem(onClick = {
                                         isLengthDropdownExpanded = false
-                                        viewModel.setLength(length);
+                                        viewModel.setLength(length)
                                     }) {
                                         Text(length.displayName)
                                     }
@@ -170,11 +159,12 @@ fun TunerScreen(
                         Box {
                             Button(
                                 onClick = { isRegisterDropdownExpanded = true },
-                                colors = ButtonDefaults.buttonColors(
-                                    backgroundColor = MaterialTheme.colors.surface,
-                                    contentColor = MaterialTheme.colors.onSurface
-                                ),
-                                border = ButtonDefaults.outlinedBorder
+                                colors =
+                                    ButtonDefaults.buttonColors(
+                                        backgroundColor = MaterialTheme.colors.surface,
+                                        contentColor = MaterialTheme.colors.onSurface,
+                                    ),
+                                border = ButtonDefaults.outlinedBorder,
                             ) {
                                 Text(uiState.selectedRegister.displayName)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
@@ -182,12 +172,12 @@ fun TunerScreen(
 
                             DropdownMenu(
                                 expanded = isRegisterDropdownExpanded,
-                                onDismissRequest = { isRegisterDropdownExpanded = false }
+                                onDismissRequest = { isRegisterDropdownExpanded = false },
                             ) {
                                 ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
                                     DropdownMenuItem(onClick = {
                                         isRegisterDropdownExpanded = false
-                                        viewModel.setRegister(register);
+                                        viewModel.setRegister(register)
                                     }) {
                                         Text(register.displayName)
                                     }
@@ -204,22 +194,25 @@ fun TunerScreen(
             Button(
                 onClick = {
                     if (!uiState.isListening) {
-                        viewModel.startTuning();
+                        viewModel.startTuning()
                     } else {
-                        viewModel.stopTuning();
+                        viewModel.stopTuning()
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = if (uiState.isListening)
-                        MaterialTheme.colors.error.copy(alpha = 0.8f)
-                    else
-                        MaterialTheme.colors.primary
-                )
+                colors =
+                    ButtonDefaults.buttonColors(
+                        backgroundColor =
+                            if (uiState.isListening) {
+                                MaterialTheme.colors.error.copy(alpha = 0.8f)
+                            } else {
+                                MaterialTheme.colors.primary
+                            },
+                    ),
             ) {
                 Text(
                     if (uiState.isListening) "Stop Recording" else "Start Recording",
-                    modifier = Modifier.padding(vertical = 8.dp)
+                    modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
 
@@ -229,7 +222,7 @@ fun TunerScreen(
             Surface(
                 elevation = 2.dp,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text("Status:", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
@@ -237,7 +230,7 @@ fun TunerScreen(
                     Text(
                         uiState.statusMessage,
                         style = MaterialTheme.typography.body2,
-                        color = if (uiState.isListening) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
+                        color = if (uiState.isListening) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
                     )
                 }
             }
@@ -247,61 +240,66 @@ fun TunerScreen(
 
         // Right column: The scale
         Column(
-            modifier = Modifier
-                .weight(2f)
-                .fillMaxHeight()
+            modifier =
+                Modifier
+                    .weight(2f)
+                    .fillMaxHeight(),
         ) {
             Text("Scale", style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold))
             Spacer(modifier = Modifier.height(8.dp))
 
             // Scale canvas with note labels overlay
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
+                modifier =
+                    Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
             ) {
                 TunerScaleCanvas(
                     uiState = uiState,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
                 )
             }
 
             // Note information display at bottom of scale
-            val upperNoteText = if (!uiState.isListening) {
-                "-"
-            } else {
-                uiState.upperNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-            }
+            val upperNoteText =
+                if (!uiState.isListening) {
+                    "-"
+                } else {
+                    uiState.upperNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
+                }
 
-            val currentNoteText = if (!uiState.isListening) {
-                "-"
-            } else {
-                uiState.currentNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-            }
+            val currentNoteText =
+                if (!uiState.isListening) {
+                    "-"
+                } else {
+                    uiState.currentNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
+                }
 
-            val lowerNoteText = if (!uiState.isListening) {
-                "-"
-            } else {
-                uiState.lowerNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-            }
+            val lowerNoteText =
+                if (!uiState.isListening) {
+                    "-"
+                } else {
+                    uiState.lowerNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
+                }
 
             Surface(
                 elevation = 2.dp,
                 shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(modifier = Modifier.padding(8.dp)) {
                     // Upper note
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Upper:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             upperNoteText,
                             style = MaterialTheme.typography.body2,
-                            color = MaterialTheme.colors.primary
+                            color = MaterialTheme.colors.primary,
                         )
                     }
 
@@ -310,14 +308,14 @@ fun TunerScreen(
                     // Current note
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Current:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             currentNoteText,
                             style = MaterialTheme.typography.body2,
-                            color = MaterialTheme.colors.primary
+                            color = MaterialTheme.colors.primary,
                         )
                     }
 
@@ -326,14 +324,14 @@ fun TunerScreen(
                     // Lower note - for now, same as current until we implement proper note finding
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Lower:", style = MaterialTheme.typography.caption)
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             lowerNoteText,
                             style = MaterialTheme.typography.body2,
-                            color = MaterialTheme.colors.primary
+                            color = MaterialTheme.colors.primary,
                         )
                     }
                 }
@@ -348,7 +346,7 @@ fun TunerScreen(
 @Composable
 fun TunerScaleCanvas(
     uiState: TunerUiState,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     // Extract colors from MaterialTheme before entering drawScope
     val surfaceColor = MaterialTheme.colors.onSurface
@@ -364,7 +362,7 @@ fun TunerScaleCanvas(
             color = surfaceColor.copy(alpha = 0.3f),
             start = Offset(canvasWidth / 2, 0f),
             end = Offset(canvasWidth / 2, canvasHeight),
-            strokeWidth = 4f
+            strokeWidth = 4f,
         )
 
         // Define the main notes (RO, TSU, RE, CHI, RI, RO')
@@ -392,7 +390,7 @@ fun TunerScaleCanvas(
                         color = surfaceColor.copy(alpha = 0.2f),
                         start = Offset(canvasWidth / 2 - semiToneTickLength, semiToneY),
                         end = Offset(canvasWidth / 2 + semiToneTickLength, semiToneY),
-                        strokeWidth = 1.5f
+                        strokeWidth = 1.5f,
                     )
                 }
             }
@@ -405,17 +403,18 @@ fun TunerScaleCanvas(
                 color = primaryColor,
                 start = Offset(startX, yPosition),
                 end = Offset(endX, yPosition),
-                strokeWidth = 3f
+                strokeWidth = 3f,
             )
 
             val textLayoutResult = textMeasurer.measure(noteName)
             drawText(
                 color = primaryColor,
                 textLayoutResult = textLayoutResult,
-                topLeft = Offset(
-                    x = endX + 8f, // Add a small margin (8dp) from the end of the line
-                    y = yPosition - (textLayoutResult.size.height / 2) // Center text vertically to the line
-                )
+                topLeft =
+                    Offset(
+                        x = endX + 8f, // Add a small margin (8dp) from the end of the line
+                        y = yPosition - (textLayoutResult.size.height / 2), // Center text vertically to the line
+                    ),
             )
         }
 
@@ -431,13 +430,14 @@ fun TunerScaleCanvas(
                 val detectedFreq = uiState.detectedPitch.frequency
 
                 // Map frequency to position (invert so higher frequencies are lower on screen)
-                val pitchPosition = when {
-                    minFreq >= maxFreq -> canvasHeight / 2
-                    else -> {
-                        val normalized = (detectedFreq - minFreq) / (maxFreq - minFreq)
-                        canvasHeight * (1f - normalized.coerceIn(0f, 1f))
+                val pitchPosition =
+                    when {
+                        minFreq >= maxFreq -> canvasHeight / 2
+                        else -> {
+                            val normalized = (detectedFreq - minFreq) / (maxFreq - minFreq)
+                            canvasHeight * (1f - normalized.coerceIn(0f, 1f))
+                        }
                     }
-                }
 
                 // Calculate color based on proximity to nearest semi-tone
                 val pitchColor = calculatePitchColor(uiState.pitchProximity)
@@ -447,7 +447,7 @@ fun TunerScaleCanvas(
                     color = pitchColor,
                     start = Offset(canvasWidth / 2 - 40f, pitchPosition),
                     end = Offset(canvasWidth / 2 + 40f, pitchPosition),
-                    strokeWidth = 5f
+                    strokeWidth = 5f,
                 )
             }
         }
