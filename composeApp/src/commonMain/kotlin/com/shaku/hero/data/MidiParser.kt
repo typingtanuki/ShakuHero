@@ -136,6 +136,8 @@ object MidiParser {
                         )
 
                         songs.add(song)
+                    }else{
+                        println("Skipping track '${track.name}' in file '$fileName' due to invalid notation: $shakuhachiNotation")
                     }
                 }
             } catch (e: Exception) {
@@ -315,8 +317,21 @@ object MidiParser {
     fun convertMidiToShakuhachi(midiNotes: List<MidiNote>): String {
         val notationBuilder = StringBuilder()
 
+        var lowest =midiNotes[0].midiNumber ?: 0;
+        var highest =midiNotes[0].midiNumber ?: 0;
+
         midiNotes.forEach { note ->
-            val shakuhachiNote = midiToShakuhachiNote(note.midiNumber)
+            if(note.midiNumber<lowest) lowest = note.midiNumber
+            if(note.midiNumber>highest) highest = note.midiNumber
+        }
+
+        if(highest-lowest>36) {
+            println("Warning: MIDI notes range from $lowest to $highest, which exceeds the 3 octave range of the Shakuhachi. Some notes may not be accurately represented.")
+            return "-";
+        }
+
+        midiNotes.forEach { note ->
+            val shakuhachiNote = midiToShakuhachiNote(note.midiNumber, lowest)
             notationBuilder.append(shakuhachiNote.note)
             notationBuilder.append(shakuhachiNote.register)
         }
@@ -334,9 +349,9 @@ object MidiParser {
     /**
      * Convert a MIDI note number to Shakuhachi note
      */
-    fun midiToShakuhachiNote(midiNumber: Int): NoteInfo {
+    fun midiToShakuhachiNote(midiNumber: Int, reference: Int): NoteInfo {
         // Calculate the interval from the reference note (D4 = MIDI 50)
-        val interval = midiNumber - REFERENCE_MIDI_NOTE
+        val interval = midiNumber - reference
 
         // Find the closest Shakuhachi note
         var closestNote: NoteInfo? = null
@@ -352,9 +367,12 @@ object MidiParser {
 
         val foundNote: NoteInfo? = closestNote;
         if (foundNote == null) {
-            return NoteInfo("-", "otsu");
+            throw Exception("No matching Shakuhachi note found for MIDI note $midiNumber (interval $interval)")
         }
 
+        if(foundNote.note === "-") {
+            println("Warning: MIDI note $midiNumber (interval $interval) does not correspond to a valid Shakuhachi note. Mapped to '-' (rest).")
+        }
         // Map note names to Japanese characters
         return foundNote
     }
