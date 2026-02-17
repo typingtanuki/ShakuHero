@@ -134,7 +134,7 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                     showPermissionDialog = !granted,
                     targetPitch =
                         _uiState.value.availablePitches.firstOrNull()?.let {
-                            Pitch(it.note.shortName, it.frequency)
+                            Pitch(it.note.label, it.frequency)
                         },
                 )
 
@@ -245,16 +245,16 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
                         _uiState.value.selectedRegister,
                     )
 
-                val upperNote = surroundingPitches?.first?.let { Pitch(it.note.shortName, it.frequency) }
-                val currentNote = surroundingPitches?.second?.let { Pitch(it.note.shortName, it.frequency) }
-                val lowerNote = surroundingPitches?.third?.let { Pitch(it.note.shortName, it.frequency) }
+                val upperNote = surroundingPitches?.first?.let { Pitch(it.note.label, it.frequency) }
+                val currentNote = surroundingPitches?.second?.let { Pitch(it.note.label, it.frequency) }
+                val lowerNote = surroundingPitches?.third?.let { Pitch(it.note.label, it.frequency) }
 
                 _uiState.value =
                     _uiState.value.copy(
-                        detectedPitch = Pitch(pitch.note.shortName, pitch.frequency),
-                        targetPitch = Pitch(pitch.note.shortName, pitch.frequency),
+                        detectedPitch = Pitch(pitch.note.label, pitch.frequency),
+                        targetPitch = Pitch(pitch.note.label, pitch.frequency),
                         pitchProximity = proximity,
-                        statusMessage = "Detected: ${pitch.note.shortName} (${pitch.frequency.toInt()} Hz)",
+                        statusMessage = "Detected: ${pitch.note.label} (${pitch.frequency.toInt()} Hz)",
                         upperNote = upperNote,
                         currentNote = currentNote,
                         lowerNote = lowerNote,

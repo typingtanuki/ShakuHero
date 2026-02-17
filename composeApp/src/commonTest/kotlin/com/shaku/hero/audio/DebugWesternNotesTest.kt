@@ -18,7 +18,7 @@ class DebugWesternNotesTest {
 
         val pitches = ShakuhachiPitchDatabase.getPitches(length, register)
         pitches?.forEach { pitch ->
-            println("${pitch.note.shortName}: ${pitch.frequency} Hz -> ${pitch.westernNote}")
+            println("${pitch.note.label}: ${pitch.frequency} Hz -> ${pitch.westernNote}")
         }
 
         // Test the specific frequencies from the test
@@ -28,7 +28,7 @@ class DebugWesternNotesTest {
             val result = ShakuhachiPitchDatabase.findClosestPitch(freq, length, register)
             if (result != null) {
                 val (pitch, proximity) = result
-                println("$freq Hz -> ${pitch.note.shortName} (${pitch.westernNote}, proximity: $proximity)")
+                println("$freq Hz -> ${pitch.note.label} (${pitch.westernNote}, proximity: $proximity)")
             }
         }
     }

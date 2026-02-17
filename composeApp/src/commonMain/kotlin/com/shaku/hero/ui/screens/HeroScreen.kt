@@ -59,7 +59,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
-import com.shaku.hero.data.SongNote
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -344,7 +344,7 @@ fun SongItem(
  */
 @Composable
 fun SongPlaybackSection(
-    songNotes: List<SongNote>,
+    songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
     isListening: Boolean,
     lastDetectedPitch: Pair<String, Float>?,
@@ -445,7 +445,7 @@ fun SongPlaybackSection(
  */
 @Composable
 fun HorizontalNoteList(
-    songNotes: List<SongNote>,
+    songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
     // Calculate which notes to show based on current position
@@ -481,7 +481,7 @@ fun HorizontalNoteList(
  */
 @Composable
 fun NoteCard(
-    note: SongNote,
+    note: ShakuhachiNoteWithRegister,
     isCurrent: Boolean,
     isNext: Boolean,
     modifier: Modifier = Modifier,
@@ -496,7 +496,7 @@ fun NoteCard(
         ) {
             // Note name and register indicator
             Text(
-                note.note.displayName,
+                note.note.label,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color =
@@ -508,9 +508,10 @@ fun NoteCard(
                 minLines = 3,
             )
         }
-        if (note.isRegisterChange && note.register != null) {
+        // Show register if not OTSU
+        if (note.register != com.shaku.hero.data.ShakuhachiRegister.OTSU) {
             Text(
-                "(${note.register.displayName})",
+                "(${note.register.label})",
                 fontSize = 12.sp,
                 color = MaterialTheme.colors.secondary,
             )
@@ -519,12 +520,7 @@ fun NoteCard(
         Spacer(modifier = Modifier.size(10.dp))
 
         // Hole states - displayed vertically
-        val holeStates =
-            ShakuhachiPitchDatabase.getHoleStatesForNote(
-                note.note,
-            )
-
-        holeStates.forEach { holeState ->
+        note.note.holeStates.forEach { holeState ->
             HoleIndicator(holeState)
             Spacer(modifier = Modifier.height(2.dp))
         }
@@ -672,7 +668,7 @@ fun HeroSettingsSection(
                             ),
                         border = ButtonDefaults.outlinedBorder,
                     ) {
-                        Text(selectedRegister.displayName)
+                        Text(selectedRegister.label)
                         Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                     }
 
@@ -685,7 +681,7 @@ fun HeroSettingsSection(
                                 onRegisterChanged(register)
                                 expanded = false
                             }) {
-                                Text(register.displayName)
+                                Text(register.label)
                             }
                         }
                     }

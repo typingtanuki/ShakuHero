@@ -143,7 +143,7 @@ class PitchDetectionTest {
                 330.0f to ShakuhachiNote.RE, // E4 - exact RE frequency from pitch guide
                 349.0f to ShakuhachiNote.CHI, // F4 - exact CHI frequency from pitch guide
                 370.0f to ShakuhachiNote.RI, // F#4 - exact RI frequency from pitch guide
-                392.0f to ShakuhachiNote.RO_PRIME, // G4 - exact RO' frequency from pitch guide
+                392.0f to ShakuhachiNote.HI, // G4 - exact HI frequency from pitch guide
             )
 
         for ((testFrequency, expectedNote) in testCases) {
@@ -275,7 +275,7 @@ class PitchDetectionTest {
                 ShakuhachiNote.RE,
                 ShakuhachiNote.CHI,
                 ShakuhachiNote.RI,
-                ShakuhachiNote.RO_PRIME,
+                ShakuhachiNote.HI,
             )
 
         for (expectedNote in expectedNotes) {

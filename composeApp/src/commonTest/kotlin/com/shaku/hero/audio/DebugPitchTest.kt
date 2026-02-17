@@ -21,11 +21,11 @@ class DebugPitchTest {
             )
 
         for (length in testLengths) {
-            println("\n--- ${length.displayName} ---")
+            println("\n--- ${length.name} ---")
             val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
             if (pitches != null) {
                 for (pitch in pitches) {
-                    println("${pitch.note.shortName}: ${pitch.frequency} Hz (${pitch.westernNote})")
+                    println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
                 }
             }
         }
@@ -36,7 +36,7 @@ class DebugPitchTest {
         val result = ShakuhachiPitchDatabase.findClosestPitch(311.0f, length1_8, ShakuhachiRegister.OTSU)
         if (result != null) {
             val (pitch, proximity) = result
-            println("Found: ${pitch.note.shortName} at ${pitch.frequency} Hz (proximity: $proximity)")
+            println("Found: ${pitch.note.label} at ${pitch.frequency} Hz (proximity: $proximity)")
         } else {
             println("No pitch found")
         }
@@ -45,7 +45,7 @@ class DebugPitchTest {
         println("\n=== All pitches for 1.8 Shaku Otsu ===")
         val allPitches = ShakuhachiPitchDatabase.getPitches(length1_8, ShakuhachiRegister.OTSU)
         allPitches?.forEach { pitch ->
-            println("${pitch.note.shortName}: ${pitch.frequency} Hz (${pitch.westernNote})")
+            println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
         }
     }
 }

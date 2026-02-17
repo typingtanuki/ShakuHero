@@ -1,5 +1,6 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -10,33 +11,14 @@ import kotlinx.coroutines.withContext
  * The reference is a 1.8 shakuhachi (D4 = 293.66 Hz, MIDI note 50).
  */
 object MidiShakuConverter {
-    // Reference: 1.8 shakuhachi in Otsu register
-    private const val REFERENCE_SHAKUHACHI_LENGTH = 1.8f
-    private const val REFERENCE_FREQUENCY = 293.66f // D4
-    private const val REFERENCE_MIDI_NOTE = 62 // MIDI note for D4
-
-    // Shakuhachi note intervals from the reference (RO)
-    private val shakuhachiIntervals =
-        mapOf(
-            NoteInfo("-", "乙") to -1,
-            NoteInfo("ロ", "乙") to 0,
-            NoteInfo("ツ", "乙") to 3,
-            NoteInfo("レ", "乙") to 5,
-            NoteInfo("チ", "乙") to 7,
-            NoteInfo("リ", "乙") to 10,
-            NoteInfo("ロ", "甲") to 12,
-            NoteInfo("ツ", "甲") to 15,
-            NoteInfo("レ", "甲") to 17,
-            NoteInfo("チ", "甲") to 19,
-            NoteInfo("リ", "甲") to 22,
-            NoteInfo("ロ", "大甲") to 24,
-            NoteInfo("ツ", "大甲") to 27,
-            NoteInfo("レ", "大甲") to 29,
-            NoteInfo("チ", "大甲") to 31,
-            NoteInfo("リ", "大甲") to 34,
-            NoteInfo("ロ", "大甲") to 36,
-            NoteInfo("-", "大甲") to 37,
-        )
+    // Dynamically generate Shakuhachi note intervals from the reference (RO)
+    private val shakuhachiIntervals: Map<ShakuhachiNoteWithRegister, Int> =
+        ShakuhachiNote.allNotes.flatMap { note ->
+            ShakuhachiRegister.allRegisters.map { register ->
+                val interval = note.intervalFromRo + register.registerShift
+                ShakuhachiNoteWithRegister(note, register) to interval
+            }
+        }.toMap()
 
     /**
      * Parse MIDI files from the midi directory and create Shakuhachi songs
@@ -148,12 +130,12 @@ object MidiShakuConverter {
     fun midiToShakuhachiNote(
         midiNumber: Int,
         reference: Int,
-    ): NoteInfo {
+    ): ShakuhachiNoteWithRegister {
         // Calculate the interval from the reference note (D4 = MIDI 50)
         val interval = midiNumber - reference
 
         // Find the closest Shakuhachi note
-        var closestNote: NoteInfo? = null
+        var closestNote: ShakuhachiNoteWithRegister? = null
         var minDifference = Int.MAX_VALUE
 
         shakuhachiIntervals.forEach { (note, intervalValue) ->
@@ -164,16 +146,11 @@ object MidiShakuConverter {
             }
         }
 
-        val foundNote: NoteInfo? = closestNote
+        val foundNote: ShakuhachiNoteWithRegister? = closestNote
         if (foundNote == null) {
             throw Exception("No matching Shakuhachi note found for MIDI note $midiNumber (interval $interval)")
         }
 
-        if (foundNote.note === "-") {
-            println(
-                "Warning: MIDI note $midiNumber (interval $interval) does not correspond to a valid Shakuhachi note. Mapped to '-' (rest).",
-            )
-        }
         // Map note names to Japanese characters
         return foundNote
     }

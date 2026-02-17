@@ -11,7 +11,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
-import com.shaku.hero.data.SongNote
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,7 +40,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     private val processingScope = CoroutineScope(Dispatchers.Default)
 
     // Song playback state
-    private var currentSongNotes: List<SongNote> = emptyList()
+    private var currentSongNotes: List<ShakuhachiNoteWithRegister> = emptyList()
     private var currentNoteIndex: Int = 0
     private var targetPitch: ShakuhachiPitch? = null
 
@@ -243,14 +243,14 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     private fun shouldFilterNote(shakuhachiNote: ShakuhachiNote): Boolean {
         // Check Kan register notes (thumb hole open)
         if (!difficultyFilters.enableKanFilter &&
-            (shakuhachiNote == ShakuhachiNote.RO_PRIME || shakuhachiNote == ShakuhachiNote.RO_PRIME_M)
+            (shakuhachiNote == ShakuhachiNote.HI || shakuhachiNote == ShakuhachiNote.HI_M)
         ) {
             return true
         }
 
         // Check Dai Kan register notes (higher register)
         if (!difficultyFilters.enableDaiKanFilter &&
-            (shakuhachiNote == ShakuhachiNote.RO_PRIME || shakuhachiNote == ShakuhachiNote.RO_PRIME_M)
+            (shakuhachiNote == ShakuhachiNote.HI || shakuhachiNote == ShakuhachiNote.HI_M)
         ) {
             return true
         }
@@ -274,7 +274,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     private fun isMeriNote(note: ShakuhachiNote): Boolean {
         return when (note) {
             ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
-            ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.RO_PRIME_M,
+            ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
             -> true
             else -> false
         }
@@ -412,7 +412,7 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
 
                 _uiState.value =
                     _uiState.value.copy(
-                        lastDetectedPitch = Pair(pitch.note.shortName, pitch.frequency),
+                        lastDetectedPitch = Pair(pitch.note.label, pitch.frequency),
                         pitchProximity = proximity,
                     )
 
@@ -521,7 +521,7 @@ data class HeroUiState(
     val showSongPlayback: Boolean = false,
     val availableSongs: List<ShakuhachiSong> = emptyList(),
     val selectedSong: ShakuhachiSong? = null,
-    val songNotes: List<SongNote> = emptyList(), // All notes in the current song
+    val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(), // All notes in the current song
     val currentNoteIndex: Int = 0, // Index of currently playing note
     val totalNotes: Int = 0,
     val isPlaying: Boolean = false,

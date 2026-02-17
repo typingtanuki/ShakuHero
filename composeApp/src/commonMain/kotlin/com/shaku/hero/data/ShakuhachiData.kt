@@ -2,7 +2,6 @@ package com.shaku.hero.data
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
-import kotlin.math.round
 import kotlin.math.roundToInt
 
 /**
@@ -19,27 +18,6 @@ data class ShakuhachiPitch(
  * Shakuhachi pitch database based on the pitch guide
  */
 object ShakuhachiPitchDatabase {
-    /**
-     * Pitch data from the pitch guide - exact frequencies for each length in Otsu register
-     * This matches the "Enhanced Pitch Table" from the documentation
-     */
-    private val otsuRoFrequency =
-        mapOf(
-            ShakuhachiLength.L_1_3 to 392.0f, // G4
-            ShakuhachiLength.L_1_4 to 370.0f, // F#4
-            ShakuhachiLength.L_1_5 to 349.0f, // F4
-            ShakuhachiLength.L_1_6 to 330.0f, // E4
-            ShakuhachiLength.L_1_7 to 311.0f, // Eb4
-            ShakuhachiLength.L_1_8 to 294.0f, // D4
-            ShakuhachiLength.L_1_9 to 277.0f, // C#4
-            ShakuhachiLength.L_2_0 to 262.0f, // C4
-            ShakuhachiLength.L_2_1 to 247.0f, // B3
-            ShakuhachiLength.L_2_3 to 233.0f, // Bb3
-            ShakuhachiLength.L_2_4 to 220.0f, // A3
-            ShakuhachiLength.L_2_6 to 208.0f, // G#3
-            ShakuhachiLength.L_2_8 to 196.0f, // G3
-        )
-
     fun getPitches(
         lengthShaku: Double,
         register: ShakuhachiRegister,
@@ -47,256 +25,17 @@ object ShakuhachiPitchDatabase {
         // Find the closest standard length
         val length = ShakuhachiLength.entries.find { it.value == lengthShaku.toFloat() }
         if (length == null) {
-            // If exact length not found, use the calculation method as fallback
-            return getPitchesFallback(lengthShaku, register)
+            throw IllegalArgumentException("Unsupported length $lengthShaku, cannot get pitches")
         }
 
-        // Get the base frequencies from Otsu register
-        val baseFreqs = generateOtsuPitchData(otsuRoFrequency[length] ?: 0.0f)
-
-        // Apply register shift
-        val registerShift =
-            when (register) {
-                ShakuhachiRegister.OTSU -> 0
-                ShakuhachiRegister.KAN -> 12 // One octave up
-                ShakuhachiRegister.DAI_KAN -> 19 // Approx 1.5 octaves up
-            }
-
-        return baseFreqs.map { (note, freq) ->
-            val shiftedFreq = freq * (2.0f.pow(registerShift / 12.0f))
-            val westernNote = getWesternNoteName(shiftedFreq)
-            val holeStates = getHoleStatesForNote(note)
-            ShakuhachiPitch(note, shiftedFreq, westernNote, holeStates)
+        // Calculate pitches directly using intervals and register shift
+        val roFreq = length.otsuRoFrequency
+        return ShakuhachiNote.values().map { note ->
+            val interval = note.intervalFromRo + register.registerShift
+            val freq = (roFreq * 2.0.pow(interval / 12.0)).toFloat()
+            val westernNote = getWesternNoteName(freq)
+            ShakuhachiPitch(note, freq, westernNote, note.holeStates)
         }
-    }
-
-    /**
-     * Fallback method using calculation for non-standard lengths
-     */
-    private fun getPitchesFallback(
-        lengthShaku: Double,
-        register: ShakuhachiRegister,
-    ): List<ShakuhachiPitch> {
-        val registerShifts =
-            mapOf(
-                ShakuhachiRegister.OTSU to 0,
-                ShakuhachiRegister.KAN to 12,
-                ShakuhachiRegister.DAI_KAN to 19,
-            )
-        val registerShift = registerShifts[register]!!
-
-        // Reference: 1.8 shaku is D4 (294Hz from pitch guide)
-        val refLength = 1.8
-        val refFrequency = 294.0 // Frequency of D4 from pitch guide
-
-        // Calculate frequency: f1 * L1 = f2 * L2
-        val targetFrequency = (refFrequency * refLength) / lengthShaku
-
-        // Convert frequency to MIDI note number
-        // Formula: n = 12 * log2(f / 440) + 69
-        val midiNote = (12 * log2(targetFrequency / 440.0) + 69).roundToInt()
-
-        return listOf(
-            makePitch(ShakuhachiNote.RO, midiNote, 0, registerShift),
-            makePitch(ShakuhachiNote.TSU, midiNote, 2, registerShift), // Minor third
-            makePitch(ShakuhachiNote.RE, midiNote, 4, registerShift), // Major third
-            makePitch(ShakuhachiNote.CHI, midiNote, 5, registerShift), // Fourth
-            makePitch(ShakuhachiNote.RI, midiNote, 7, registerShift), // Fifth
-            makePitch(ShakuhachiNote.RO_PRIME, midiNote, 12, registerShift), // Octave
-        )
-    }
-
-    fun makePitch(
-        shakuhachiNote: ShakuhachiNote,
-        midiNote: Int,
-        semitones: Int,
-        registerShift: Int,
-    ): ShakuhachiPitch {
-        val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-
-        val currentMidi = midiNote + semitones + registerShift
-        val noteName = noteNames[currentMidi % 12]
-        val octave = (currentMidi / 12) - 1
-        val frequency = getFrequency(noteName, octave)
-        val holeStates = getHoleStatesForNote(shakuhachiNote)
-
-        return ShakuhachiPitch(
-            shakuhachiNote,
-            frequency,
-            "$noteName$octave",
-            holeStates,
-        )
-    }
-
-    /**
-     * Get the hole states (fingerings) for a given Shakuhachi note
-     * Based on traditional shakuhachi fingerings:
-     * Hole 1: Thumb hole
-     * Hole 2: Index finger
-     * Hole 3: Middle finger
-     * Hole 4: Ring finger
-     * Hole 5: Pinky finger
-     */
-    fun getHoleStatesForNote(note: ShakuhachiNote): List<HoleState> {
-        return when (note) {
-            // Basic notes - standard fingerings
-            ShakuhachiNote.RO ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                )
-
-            ShakuhachiNote.TSU ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.RE ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.CHI ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.RI ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            // Meri (partially closed) variations
-            ShakuhachiNote.RO_M ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                )
-
-            ShakuhachiNote.TSU_M ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.RE_M ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.CHI_M ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.RI_M ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            // Dai Meri (partially closed) variations
-            ShakuhachiNote.TSU_DM ->
-                listOf(
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                )
-
-            ShakuhachiNote.RI_DM ->
-                listOf(
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                )
-
-            // Higher register notes
-            ShakuhachiNote.RO_PRIME ->
-                listOf(
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.CLOSED,
-                    HoleState.CLOSED,
-                )
-
-            ShakuhachiNote.RO_PRIME_M ->
-                listOf(
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.OPEN,
-                    HoleState.CLOSED,
-                    HoleState.PARTIALLY_CLOSED,
-                )
-        }
-    }
-
-    fun getFrequency(
-        noteName: String,
-        octave: Int,
-    ): Float {
-        val notes =
-            mapOf(
-                "C" to 0, "C#" to 1, "Db" to 1,
-                "D" to 2, "D#" to 3, "Eb" to 3,
-                "E" to 4,
-                "F" to 5, "F#" to 6, "Gb" to 6,
-                "G" to 7, "G#" to 8, "Ab" to 8,
-                "A" to 9, "A#" to 10, "Bb" to 10,
-                "B" to 11,
-            )
-
-        val noteOffset = notes[noteName]!!
-        // Calculate the distance in semitones from A4 (which is Octave 4, Offset 9)
-        // The formula for the index of a note is: (12 * octave) + noteOffset
-        // A4 index is (12 * 4) + 9 = 57
-        val n = (octave * 12 + noteOffset) - 57
-
-        // Frequency formula: f = 440 * 2^(n/12)
-        val frequency = 440.0 * 2.0.pow(n / 12.0)
-
-        // Rounding to 2 decimal places for cleaner output
-        return (round(frequency * 100) / 100.0).toFloat()
     }
 
     /**
@@ -325,21 +64,11 @@ object ShakuhachiPitchDatabase {
      * Returns a list of ShakuhachiPitch for the standard Otsu notes.
      */
     fun generateOtsuPitchData(roFrequency: Float): List<ShakuhachiPitch> {
-        // Standard intervals (in semitones) for Otsu notes
-        val intervals =
-            listOf(
-                ShakuhachiNote.RO to 0,
-                ShakuhachiNote.TSU to 2,
-                ShakuhachiNote.RE to 4,
-                ShakuhachiNote.CHI to 5,
-                ShakuhachiNote.RI to 7,
-                ShakuhachiNote.RO_PRIME to 12,
-            )
-        return intervals.map { (note, semitones) ->
-            val freq = (roFrequency * 2.0.pow(semitones / 12.0)).toFloat()
+        // Use intervalFromRo for each note
+        return ShakuhachiNote.values().map { note ->
+            val freq = (roFrequency * 2.0.pow(note.intervalFromRo / 12.0)).toFloat()
             val westernNote = getWesternNoteName(freq)
-            val holeStates = getHoleStatesForNote(note)
-            ShakuhachiPitch(note, freq, westernNote, holeStates)
+            ShakuhachiPitch(note, freq, westernNote, note.holeStates)
         }
     }
 
@@ -365,22 +94,38 @@ object ShakuhachiPitchDatabase {
 
         if (pitches.isEmpty()) return null
 
-        // Find the closest pitch by frequency difference
-        var closestPitch = pitches[0]
-        var minDifference = abs(frequency - closestPitch.frequency)
+        // Define main notes (non-meri variants)
+        val mainNotes = setOf(
+            ShakuhachiNote.RO,
+            ShakuhachiNote.TSU,
+            ShakuhachiNote.RE,
+            ShakuhachiNote.CHI,
+            ShakuhachiNote.RI,
+            ShakuhachiNote.HI
+        )
+
+        // Find all pitches with the minimum difference
+        var minDifference = Float.MAX_VALUE
+        val closestPitches = mutableListOf<ShakuhachiPitch>()
 
         for (pitch in pitches) {
             val difference = abs(frequency - pitch.frequency)
             if (difference < minDifference) {
                 minDifference = difference
-                closestPitch = pitch
+                closestPitches.clear()
+                closestPitches.add(pitch)
+            } else if (difference == minDifference) {
+                closestPitches.add(pitch)
             }
         }
+
+        // Prefer main notes if available
+        val preferredPitch = closestPitches.firstOrNull { it.note in mainNotes } ?: closestPitches.first()
 
         // Calculate how close we are (0 = exact, 1 = far away)
         val proximity = 1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
 
-        return Pair(closestPitch, proximity.coerceIn(0.0f, 1.0f))
+        return Pair(preferredPitch, proximity.coerceIn(0.0f, 1.0f))
     }
 
     /**
@@ -395,24 +140,39 @@ object ShakuhachiPitchDatabase {
         val pitches = getPitches(length, register) ?: return null
         if (pitches.isEmpty()) return null
 
+        // Define main notes (non-meri variants)
+        val mainNotes = setOf(
+            ShakuhachiNote.RO,
+            ShakuhachiNote.TSU,
+            ShakuhachiNote.RE,
+            ShakuhachiNote.CHI,
+            ShakuhachiNote.RI,
+            ShakuhachiNote.HI
+        )
+
         // Sort pitches by frequency to find surrounding notes
         val sortedPitches = pitches.sortedBy { it.frequency }
 
         var currentNote: ShakuhachiPitch? = null // Closest note
 
-        val closestPair = findClosestPair(frequency, sortedPitches)
+        val closestPair = findClosestPairWithPreference(frequency, sortedPitches, mainNotes)
         val upperNote = closestPair.first
         val lowerNote = closestPair.second
 
-        // Find current note (closest overall)
+        // Find current note (closest overall), prefer main notes if equally close
         var minDifference = Float.MAX_VALUE
+        val equallyClose = mutableListOf<ShakuhachiPitch>()
         for (pitch in pitches) {
             val difference = abs(frequency - pitch.frequency)
             if (difference < minDifference) {
                 minDifference = difference
-                currentNote = pitch
+                equallyClose.clear()
+                equallyClose.add(pitch)
+            } else if (difference == minDifference) {
+                equallyClose.add(pitch)
             }
         }
+        currentNote = equallyClose.firstOrNull { it.note in mainNotes } ?: equallyClose.firstOrNull()
 
         return Triple(upperNote, currentNote, lowerNote)
     }
@@ -420,38 +180,58 @@ object ShakuhachiPitchDatabase {
     /**
      * Find the closest pair of notes surrounding a target frequency
      */
-    private fun findClosestPair(
+    private fun findClosestPairWithPreference(
         targetFrequency: Float,
         sortedPitches: List<ShakuhachiPitch>,
+        mainNotes: Set<ShakuhachiNote>
     ): Pair<ShakuhachiPitch?, ShakuhachiPitch?> {
         var upperNote: ShakuhachiPitch? = null // Highest note ≤ target
         var lowerNote: ShakuhachiPitch? = null // Lowest note ≥ target
 
+        val equallyCloseUpper = mutableListOf<ShakuhachiPitch>()
+        val equallyCloseLower = mutableListOf<ShakuhachiPitch>()
+
         for (pitch in sortedPitches) {
             if (pitch.frequency <= targetFrequency) {
-                upperNote = pitch
+                if (upperNote == null || pitch.frequency > upperNote.frequency) {
+                    upperNote = pitch
+                    equallyCloseUpper.clear()
+                    equallyCloseUpper.add(pitch)
+                } else if (pitch.frequency == upperNote.frequency) {
+                    equallyCloseUpper.add(pitch)
+                }
             } else {
-                lowerNote = pitch
+                if (lowerNote == null || pitch.frequency < lowerNote.frequency) {
+                    lowerNote = pitch
+                    equallyCloseLower.clear()
+                    equallyCloseLower.add(pitch)
+                } else if (pitch.frequency == lowerNote.frequency) {
+                    equallyCloseLower.add(pitch)
+                }
                 break
             }
         }
 
+        // Prefer main notes for upper and lower if available
+        val preferredUpper = equallyCloseUpper.firstOrNull { it.note in mainNotes } ?: upperNote
+        val preferredLower = equallyCloseLower.firstOrNull { it.note in mainNotes } ?: lowerNote
+
         // If all notes are below target, use the highest one as both upper and current
-        if (lowerNote == null && upperNote != null) {
-            return Pair(upperNote, upperNote)
+        if (preferredLower == null && preferredUpper != null) {
+            return Pair(preferredUpper, preferredUpper)
         }
 
         // If all notes are above target, use the lowest one as both lower and current
-        if (upperNote == null && lowerNote != null) {
-            return Pair(lowerNote, lowerNote)
+        if (preferredUpper == null && preferredLower != null) {
+            return Pair(preferredLower, preferredLower)
         }
 
         // If no notes found at all
-        if (upperNote == null && lowerNote == null && sortedPitches.isNotEmpty()) {
+        if (preferredUpper == null && preferredLower == null && sortedPitches.isNotEmpty()) {
             return Pair(sortedPitches[0], sortedPitches[0])
         }
 
-        return Pair(upperNote, lowerNote)
+        return Pair(preferredUpper, preferredLower)
     }
 
     /**

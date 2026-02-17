@@ -166,7 +166,7 @@ fun TunerScreen(
                                     ),
                                 border = ButtonDefaults.outlinedBorder,
                             ) {
-                                Text(uiState.selectedRegister.displayName)
+                                Text(uiState.selectedRegister.label)
                                 Icon(Icons.Default.ArrowDropDown, contentDescription = null)
                             }
 
@@ -179,7 +179,7 @@ fun TunerScreen(
                                         isRegisterDropdownExpanded = false
                                         viewModel.setRegister(register)
                                     }) {
-                                        Text(register.displayName)
+                                        Text(register.label)
                                     }
                                 }
                             }

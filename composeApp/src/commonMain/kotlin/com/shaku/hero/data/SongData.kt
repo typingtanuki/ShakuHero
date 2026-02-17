@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+
 /**
  * Data class representing a Shakuhachi song
  */
@@ -152,13 +154,14 @@ object ShakuhachiSongDatabase {
 /**
  * Utility for parsing song notation
  */
+
 object SongNotationParser {
     /**
      * Parse song notation into individual notes
      * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters
      */
-    fun parseNotation(notation: String): List<SongNote> {
-        val notes = mutableListOf<SongNote>()
+    fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
+        val notes = mutableListOf<ShakuhachiNoteWithRegister>()
         var i = 0
 
         while (i < notation.length) {
@@ -176,55 +179,55 @@ object SongNotationParser {
             when (char) {
                 'ロ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.RO, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.RO, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
                 'ツ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.TSU, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.TSU, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
                 'レ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.RE, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.RE, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
                 'チ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.CHI, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.CHI, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
                 'リ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.RI, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.RI, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
                 'メ' -> {
                     if (registerChange != null) {
-                        notes.add(SongNote(ShakuhachiNote.RE_M, true, registerChange))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, registerChange))
                         i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
                     } else {
-                        notes.add(SongNote(ShakuhachiNote.RE_M, false))
+                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.OTSU))
                         i += 1
                     }
                 }
@@ -234,7 +237,7 @@ object SongNotationParser {
                 }
                 else -> {
                     // Unknown character, skip or add as unknown
-                    notes.add(SongNote(ShakuhachiNote.RO, false)) // Default to Ro
+                    notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU)) // Default to Ro Otsu
                     i += 1
                 }
             }
@@ -243,12 +246,3 @@ object SongNotationParser {
         return notes
     }
 }
-
-/**
- * Data class representing a single note in a song
- */
-data class SongNote(
-    val note: ShakuhachiNote,
-    val isRegisterChange: Boolean, // Whether this note indicates a register change
-    val register: ShakuhachiRegister? = null, // Specific register for this note
-)

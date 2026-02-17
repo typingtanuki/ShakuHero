@@ -1,23 +1,90 @@
 package com.shaku.hero.data
 
-/**
- * Shakuhachi note names
- */
-enum class ShakuhachiNote(val displayName: String, val shortName: String) {
-    RO("Ro", "Ro"),
-    RO_M("Ro (Meri)", "Ro M"),
-    TSU("Tsu", "Tsu"),
-    TSU_M("Tsu (Meri)", "Tsu M"),
-    TSU_DM("Tsu (Dai Meri)", "Tsu DM"),
-    RE("Re", "Re"),
-    RE_M("Re (Meri)", "Re M"),
-    CHI("Chi", "Chi"),
-    CHI_M("Chi (Meri)", "Chi M"),
-    RI("Ri", "Ri"),
-    RI_M("Ri (Meri)", "Ri M"),
-    RI_DM("Ri (Dai Meri)", "Ri DM"),
-    RO_PRIME("Ro'", "Ro'"),
-    RO_PRIME_M("Ro' (Meri)", "Ro' M"),
+fun holeStatesFromString(pattern: String): List<HoleState> =
+    pattern.map {
+        when (it) {
+            '*' -> HoleState.CLOSED
+            'O' -> HoleState.OPEN
+            '/' -> HoleState.PARTIALLY_CLOSED
+            else -> throw IllegalArgumentException("Invalid hole state char: $it")
+        }
+    }
+
+enum class ShakuhachiNote(
+    val label: String,
+    val intervalFromRo: Int,
+    val holeStates: List<HoleState>,
+) {
+    RO(
+        "ロ",
+        0,
+        holeStatesFromString("*****"),
+    ),
+    RO_M(
+        "ロメ",
+        -1,
+        holeStatesFromString("****/"),
+    ),
+    TSU(
+        "ツ",
+        2,
+        holeStatesFromString("****O"),
+    ),
+    TSU_M(
+        "ツメ",
+        1,
+        holeStatesFromString("***/O"),
+    ),
+    TSU_DM(
+        "ツ大メ",
+        0,
+        holeStatesFromString("**//O"),
+    ),
+    RE(
+        "レ",
+        4,
+        holeStatesFromString("***OO"),
+    ),
+    RE_M(
+        "レメ",
+        3,
+        holeStatesFromString("***/O"),
+    ),
+    CHI(
+        "チ",
+        5,
+        holeStatesFromString("**OOO"),
+    ),
+    CHI_M(
+        "チメ",
+        4,
+        holeStatesFromString("**/OO"),
+    ),
+    RI(
+        "リ",
+        7,
+        holeStatesFromString("*OOOO"),
+    ),
+    RI_M(
+        "リメ",
+        6,
+        holeStatesFromString("*/OOO"),
+    ),
+    RI_DM(
+        "リ大メ",
+        5,
+        holeStatesFromString("//OOO"),
+    ),
+    HI(
+        "ヒ",
+        12,
+        holeStatesFromString("OOO**"),
+    ),
+    HI_M(
+        "ヒメ",
+        11,
+        holeStatesFromString("OOO*/"),
+    ),
     ;
 
     companion object {

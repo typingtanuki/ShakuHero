@@ -1,9 +1,9 @@
 package com.shaku.hero.data
 
-enum class ShakuhachiRegister(val displayName: String) {
-    OTSU("Otsu"),
-    KAN("Kan"),
-    DAI_KAN("Dai Kan"),
+enum class ShakuhachiRegister(val label: String, val registerShift: Int) {
+    OTSU("乙", 0),
+    KAN("甲", 12),
+    DAI_KAN("大甲", 19),
     ;
 
     companion object {
