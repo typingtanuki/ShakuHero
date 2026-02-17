@@ -27,52 +27,52 @@ enum class ShakuhachiNote(
     ),
     TSU(
         "ツ",
-        2,
+        3,
         holeStatesFromString("****O"),
     ),
     TSU_M(
         "ツメ",
-        1,
+        2,
         holeStatesFromString("***/O"),
     ),
     TSU_DM(
         "ツ大メ",
-        0,
+        1,
         holeStatesFromString("**//O"),
     ),
     RE(
         "レ",
-        4,
+        5,
         holeStatesFromString("***OO"),
     ),
     RE_M(
         "レメ",
-        3,
+        4,
         holeStatesFromString("***/O"),
     ),
     CHI(
         "チ",
-        5,
+        7,
         holeStatesFromString("**OOO"),
     ),
     CHI_M(
         "チメ",
-        4,
+        6,
         holeStatesFromString("**/OO"),
     ),
     RI(
         "リ",
-        7,
+        10,
         holeStatesFromString("*OOOO"),
     ),
     RI_M(
         "リメ",
-        6,
+        9,
         holeStatesFromString("*/OOO"),
     ),
     RI_DM(
         "リ大メ",
-        5,
+        8,
         holeStatesFromString("//OOO"),
     ),
     HI(

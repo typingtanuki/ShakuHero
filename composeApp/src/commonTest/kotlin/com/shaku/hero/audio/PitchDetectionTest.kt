@@ -138,12 +138,12 @@ class PitchDetectionTest {
         // Test with exact frequencies from the pitch guide for 1.8 Shaku
         val testCases =
             listOf(
-                294.0f to ShakuhachiNote.RO, // D4 - exact RO frequency from pitch guide
-                311.0f to ShakuhachiNote.TSU, // Eb4 - exact TSU frequency from pitch guide
-                330.0f to ShakuhachiNote.RE, // E4 - exact RE frequency from pitch guide
-                349.0f to ShakuhachiNote.CHI, // F4 - exact CHI frequency from pitch guide
-                370.0f to ShakuhachiNote.RI, // F#4 - exact RI frequency from pitch guide
-                392.0f to ShakuhachiNote.HI, // G4 - exact HI frequency from pitch guide
+                294.0f to ShakuhachiNote.RO,   // D4 - RO
+                349.0f to ShakuhachiNote.TSU,  // F4 - TSU
+                392.0f to ShakuhachiNote.RE,   // G4 - RE
+                440.0f to ShakuhachiNote.CHI,  // A4 - CHI
+                523.0f to ShakuhachiNote.RI,   // C5 - RI
+                587.0f to ShakuhachiNote.HI,   // D5 - HI
             )
 
         for ((testFrequency, expectedNote) in testCases) {
@@ -170,18 +170,23 @@ class PitchDetectionTest {
         val result = ShakuhachiPitchDatabase.findSurroundingPitches(testFrequency, length, register)
         assertNotNull(result, "Should find surrounding pitches")
 
-        val (upperNote, currentNote, lowerNote) = result
+        val (lowerNote, currentNote, upperNote) = result
 
-        // Upper note should be RO (lower frequency)
-        assertNotNull(upperNote, "Should have upper note")
-        assertEquals(ShakuhachiNote.RO, upperNote.note, "Upper note should be RO")
+        println("=== Debug: findSurroundingPitches for $testFrequency Hz ===")
+        println("Lower note: ${lowerNote?.note?.name} (${lowerNote?.frequency})")
+        println("Current note: ${currentNote?.note?.name} (${currentNote?.frequency})")
+        println("Upper note: ${upperNote?.note?.name} (${upperNote?.frequency})")
+
+        // Lower note should be RO (just below the frequency)
+        assertNotNull(lowerNote, "Should have lower note")
+        assertEquals(ShakuhachiNote.RO, lowerNote.note, "Lower note should be RO")
 
         // Current note should be the closest (could be either RO or TSU depending on implementation)
         assertNotNull(currentNote, "Should have current note")
 
-        // Lower note should be TSU (higher frequency)
-        assertNotNull(lowerNote, "Should have lower note")
-        assertEquals(ShakuhachiNote.TSU, lowerNote.note, "Lower note should be TSU")
+        // Upper note should be TSU_DM (just above the frequency, as per current pitch table)
+        assertNotNull(upperNote, "Should have upper note")
+        assertEquals(ShakuhachiNote.TSU_DM, upperNote.note, "Upper note should be TSU_DM")
     }
 
     /**
