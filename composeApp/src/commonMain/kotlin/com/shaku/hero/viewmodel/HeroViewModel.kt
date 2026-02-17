@@ -29,7 +29,12 @@ import kotlin.time.TimeSource
 /**
  * ViewModel for the Hero mode
  */
-class HeroViewModel(private val audioCapture: AudioCapture) {
+import com.shaku.hero.audio.TonePlayer
+
+class HeroViewModel(
+    private val audioCapture: AudioCapture,
+    private val tonePlayer: TonePlayer? = null // Injected for listen mode
+) {
     // State for UI
     private val _uiState = MutableStateFlow(HeroUiState())
     val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -140,6 +145,9 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
             // Use song notes directly
             val notes = song.notes
 
+            // Get the selected shakuhachi length (default to 1.8 if not set)
+            val length = _uiState.value.selectedLength ?: ShakuhachiLength.L_1_8
+
             for ((i, noteWithRegister) in notes.withIndex()) {
                 _uiState.value = _uiState.value.copy(
                     currentNoteIndex = i,
@@ -151,12 +159,27 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
                     totalNotes = notes.size,
                 )
 
+                // Find the pitch for this note and register
+                val pitch = try {
+                    ShakuhachiPitchDatabase.getPitches(length, noteWithRegister.register)
+                        ?.find { it.note == noteWithRegister.note }
+                } catch (e: Exception) {
+                    null
+                }
+
+                // Play the tone if possible
+                if (pitch != null && tonePlayer != null) {
+                    tonePlayer.playTone(pitch.frequency, 1000L)
+                }
+
                 // Play note for 1s (or you could add a duration field if needed)
                 delay(1000L)
                 // Pause after note for pauseDuration, unless it's the last note
                 if (noteWithRegister.pauseDuration > 0 && i < notes.size - 1) {
                     delay(noteWithRegister.pauseDuration)
                 }
+                // Stop the tone after the note duration
+                tonePlayer?.stopTone()
             }
 
             // Song finished

@@ -1,0 +1,62 @@
+package com.shaku.hero.audio
+
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.SourceDataLine
+import kotlin.concurrent.thread
+
+/**
+ * Simple tone player for JVM using javax.sound.sampled.
+ * Plays a sine wave at the given frequency and duration.
+ */
+class TonePlayerJvm : TonePlayer {
+    @Volatile
+    private var playThread: Thread? = null
+
+    override fun playTone(frequency: Float, durationMs: Long, volume: Float) {
+        stopTone() // Stop any previous tone
+
+        playThread = thread(start = true) {
+            try {
+                val sampleRate = 44100
+                val numSamples = (durationMs * sampleRate / 1000).toInt()
+                val buffer = ByteArray(numSamples * 2) // 16-bit audio
+
+                // Generate sine wave samples
+                for (i in 0 until numSamples) {
+                    val time = i.toDouble() / sampleRate
+                    val amplitude = (Short.MAX_VALUE * volume).toInt()
+                    val value = (amplitude * kotlin.math.sin(2.0 * Math.PI * frequency * time)).toInt()
+                    // Little endian
+                    buffer[i * 2] = (value and 0xFF).toByte()
+                    buffer[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
+                }
+
+                val format = AudioFormat(
+                    sampleRate.toFloat(),
+                    16, // bits per sample
+                    1,  // mono
+                    true, // signed
+                    false // little endian
+                )
+
+                val line: SourceDataLine = AudioSystem.getSourceDataLine(format)
+                line.open(format)
+                line.start()
+                line.write(buffer, 0, buffer.size)
+                line.drain()
+                line.stop()
+                line.close()
+            } catch (e: InterruptedException) {
+                // Thread interrupted, stop playback
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    override fun stopTone() {
+        playThread?.interrupt()
+        playThread = null
+    }
+}

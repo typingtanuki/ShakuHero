@@ -49,7 +49,8 @@ object MidiParser {
 
                 val trackParseResult = parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize)
                 // Use extracted track name if available, otherwise use default
-                val finalTrackName = if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
+                val finalTrackName =
+                    if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
                 tracks.add(MidiTrack(finalTrackName, trackParseResult.notes, trackParseResult.instrumentName))
 
                 if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
@@ -72,10 +73,10 @@ object MidiParser {
      */
     private fun isValidMidiSignature(bytes: ByteArray): Boolean {
         return bytes.size >= 4 &&
-            bytes[0] == 'M'.code.toByte() &&
-            bytes[1] == 'T'.code.toByte() &&
-            bytes[2] == 'h'.code.toByte() &&
-            bytes[3] == 'd'.code.toByte()
+                bytes[0] == 'M'.code.toByte() &&
+                bytes[1] == 'T'.code.toByte() &&
+                bytes[2] == 'h'.code.toByte() &&
+                bytes[3] == 'd'.code.toByte()
     }
 
     /**
@@ -131,7 +132,8 @@ object MidiParser {
 
                 when (metaType) {
                     0x03 -> { // Track name meta event
-                        val name = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+                        val name =
+                            bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
                         if (trackName.isEmpty()) {
                             trackName = name
                         }
@@ -141,7 +143,8 @@ object MidiParser {
                     }
 
                     0x01 -> { // Text event - could contain song title
-                        val text = bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+                        val text =
+                            bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
                         if (trackName.isEmpty()) {
                             trackName = text
                         }
@@ -253,11 +256,11 @@ private fun bytesToInt(
     offset: Int,
 ): Int {
     return (
-        (bytes[offset].toInt() and 0xFF shl 24) or
-            (bytes[offset + 1].toInt() and 0xFF shl 16) or
-            (bytes[offset + 2].toInt() and 0xFF shl 8) or
-            (bytes[offset + 3].toInt() and 0xFF)
-    )
+            (bytes[offset].toInt() and 0xFF shl 24) or
+                    (bytes[offset + 1].toInt() and 0xFF shl 16) or
+                    (bytes[offset + 2].toInt() and 0xFF shl 8) or
+                    (bytes[offset + 3].toInt() and 0xFF)
+            )
 }
 
 /**
@@ -268,7 +271,7 @@ private fun bytesToShort(
     offset: Int,
 ): Int {
     return (
-        (bytes[offset].toInt() and 0xFF shl 8) or
-            (bytes[offset + 1].toInt() and 0xFF)
-    )
+            (bytes[offset].toInt() and 0xFF shl 8) or
+                    (bytes[offset + 1].toInt() and 0xFF)
+            )
 }

@@ -65,6 +65,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
 
+import com.shaku.hero.audio.TonePlayerFactory
+
 /**
  * Hero screen with song selection and playback
  */
@@ -72,7 +74,7 @@ import kotlinx.coroutines.flow.flowOf
 fun HeroScreen(
     onBack: () -> Unit,
     audioCapture: AudioCapture,
-    viewModel: HeroViewModel = remember { HeroViewModel(audioCapture) },
+    viewModel: HeroViewModel = remember { HeroViewModel(audioCapture, TonePlayerFactory.create()) },
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
@@ -472,8 +474,6 @@ fun HorizontalNoteList(
     Row(
         modifier =
             Modifier
-                .fillMaxWidth()
-                .horizontalScroll(scrollState)
                 .horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Bottom,
