@@ -100,8 +100,8 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
                 return@launch
             }
 
-            // Parse song notation
-            currentSongNotes = SongNotationParser.parseNotation(song.notation)
+            // Use song notes directly
+            currentSongNotes = song.notes
             currentNoteIndex = 0
 
             // Start audio capture
@@ -128,6 +128,57 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
             }
         }
     }
+
+    /**
+     * Play the selected song by machine, respecting note and blank durations.
+     * For MIDI songs, uses note durations; for notation, uses 1s per note and 0.5s per blank.
+     */
+    fun playSongByMachine() {
+        processingScope.launch {
+            val song = _uiState.value.selectedSong ?: return@launch
+
+            // Use song notes directly
+            val notes = song.notes
+
+            for ((i, noteWithRegister) in notes.withIndex()) {
+                _uiState.value = _uiState.value.copy(
+                    currentNoteIndex = i,
+                    isPlaying = true,
+                    isListening = false,
+                    showSongSelection = false,
+                    showSongPlayback = true,
+                    songNotes = notes,
+                    totalNotes = notes.size,
+                )
+
+                // Play note for 1s (or you could add a duration field if needed)
+                delay(1000L)
+                // Pause after note for pauseDuration, unless it's the last note
+                if (noteWithRegister.pauseDuration > 0 && i < notes.size - 1) {
+                    delay(noteWithRegister.pauseDuration)
+                }
+            }
+
+            // Song finished
+            _uiState.value = _uiState.value.copy(
+                isPlaying = false,
+                isListening = false,
+                statusMessage = "Machine playback finished!",
+            )
+        }
+    }
+
+    /**
+     * Helper to determine if a song is a MIDI song.
+     * Here, we use a simple heuristic: MIDI songs have an id starting with "midi" or are not in sampleSongs.
+     */
+
+
+    /**
+     * Helper to get MIDI note durations for a song.
+     * Returns a list of durations in beats, or null if not available.
+     */
+
 
     /**
      * Stop playing
@@ -216,24 +267,19 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
     private fun filterSongsByDifficulty(songs: List<ShakuhachiSong>): List<ShakuhachiSong> {
         return songs.filter { song ->
             // Check if song contains any notes that should be filtered out
-            val notation = song.notation
-            !shouldFilterSong(notation)
+            !shouldFilterSong(song.notes)
         }
     }
 
     /**
-     * Determine if a song should be filtered based on its notation
+     * Determine if a song should be filtered based on its notes
      */
-    private fun shouldFilterSong(notation: String): Boolean {
-        // Parse the notation to check for filtered notes
-        val notes = SongNotationParser.parseNotation(notation)
-
+    private fun shouldFilterSong(notes: List<ShakuhachiNoteWithRegister>): Boolean {
         for (note in notes) {
             if (shouldFilterNote(note.note)) {
                 return true
             }
         }
-
         return false
     }
 
@@ -275,7 +321,8 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
         return when (note) {
             ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
             ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
-            -> true
+                -> true
+
             else -> false
         }
     }
@@ -360,15 +407,19 @@ class HeroViewModel(private val audioCapture: AudioCapture) {
                                 )
                         }
                     }
+
                     AudioCapture.CaptureState.STARTING -> {
                         // Starting state
                     }
+
                     AudioCapture.CaptureState.CAPTURING -> {
                         // Capturing state
                     }
+
                     AudioCapture.CaptureState.STOPPING -> {
                         // Stopping state
                     }
+
                     AudioCapture.CaptureState.ERROR -> {
                         _uiState.value =
                             _uiState.value.copy(

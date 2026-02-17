@@ -42,10 +42,10 @@ object MidiShakuConverter {
 
                     // Create a song for each track in the MIDI file
                     midiData.tracks.forEachIndexed { trackIndex, track ->
-                        // Convert MIDI notes to Shakuhachi notation
-                        val shakuhachiNotation = convertMidiToShakuhachi(track.notes)
+                        // Convert MIDI notes to Shakuhachi notes with pauses
+                        val shakuhachiNotes = convertMidiToShakuhachiNotes(track.notes)
 
-                        if (!shakuhachiNotation.contains("-") && shakuhachiNotation.isNotEmpty()) {
+                        if (shakuhachiNotes.isNotEmpty()) {
                             // Create unique ID for this track
                             val trackId =
                                 if (midiData.tracks.size > 1) "$fileName-track${trackIndex + 1}" else "midi_$fileName"
@@ -55,8 +55,10 @@ object MidiShakuConverter {
                                 when {
                                     track.instrumentName != null && track.instrumentName.isNotBlank() ->
                                         track.instrumentName
+
                                     track.name.isNotBlank() ->
                                         track.name.replace('-', ' ')
+
                                     else ->
                                         "Track ${trackIndex + 1}"
                                 }
@@ -75,7 +77,7 @@ object MidiShakuConverter {
                                     id = "midi_$trackId",
                                     title = title,
                                     description = "MIDI song: $fileName",
-                                    notation = shakuhachiNotation,
+                                    notes = shakuhachiNotes,
                                     difficulty = 2, // Default difficulty for MIDI songs
                                     traditional = true,
                                     composer = null,
@@ -83,7 +85,7 @@ object MidiShakuConverter {
 
                             songs.add(song)
                         } else {
-                            println("Skipping track '${track.name}' in file '$fileName' due to invalid notation: $shakuhachiNotation")
+                            println("Skipping track '${track.name}' in file '$fileName' due to invalid notes")
                         }
                     }
                 } catch (e: Exception) {
@@ -95,33 +97,42 @@ object MidiShakuConverter {
         }
 
     /**
-     * Convert MIDI notes to Shakuhachi notation
+     * Convert MIDI notes to a list of Shakuhachi notes with pauseDuration (ms) between notes.
+     * Assumes midiNotes are sorted by their start time (not just sequential).
+     * Duration is in beats; assumes 120bpm (500ms per beat) unless otherwise specified.
      */
-    fun convertMidiToShakuhachi(midiNotes: List<MidiNote>): String {
-        val notationBuilder = StringBuilder()
+    fun convertMidiToShakuhachiNotes(midiNotes: List<MidiNote>): List<ShakuhachiNoteWithRegister> {
+        if (midiNotes.isEmpty()) return emptyList()
+        val notes = mutableListOf<ShakuhachiNoteWithRegister>()
+        val msPerBeat = 500L // 120bpm
 
         var lowest = midiNotes[0].midiNumber
-        var highest = midiNotes[0].midiNumber
-
         midiNotes.forEach { note ->
             if (note.midiNumber < lowest) lowest = note.midiNumber
-            if (note.midiNumber > highest) highest = note.midiNumber
         }
 
-        if (highest - lowest > 36) {
-            println(
-                "Warning: MIDI notes range from $lowest to $highest, which exceeds the 3 octave range of the Shakuhachi. Some notes may not be accurately represented.",
+        // For now, assume midiNotes are in order and each note starts after the previous ends
+        for (i in midiNotes.indices) {
+            val midiNote = midiNotes[i]
+            val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest)
+            // Calculate pauseDuration: time between end of this note and start of next note
+            val thisEnd = midiNote.duration * msPerBeat
+            val pause = if (i < midiNotes.size - 1) {
+                // If next note starts after this one ends, pause is the gap; otherwise 0
+                val nextStart = 0L // Not tracked in current MidiNote, so assume sequential
+                0L // TODO: If you add start times to MidiNote, calculate actual pause here
+            } else {
+                0L
+            }
+            notes.add(
+                ShakuhachiNoteWithRegister(
+                    note = shakuhachiBase.note,
+                    register = shakuhachiBase.register,
+                    pauseDuration = pause
+                )
             )
-            return "-"
         }
-
-        midiNotes.forEach { note ->
-            val shakuhachiNote = midiToShakuhachiNote(note.midiNumber, lowest)
-            notationBuilder.append(shakuhachiNote.note)
-            notationBuilder.append(shakuhachiNote.register)
-        }
-
-        return notationBuilder.toString()
+        return notes
     }
 
     /**

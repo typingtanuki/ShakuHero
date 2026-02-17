@@ -111,7 +111,10 @@ fun HeroScreen(
                         onSongSelected = { song ->
                             viewModel.selectSong(song)
                         },
-                        onStartPlaying = {
+                        onListen = {
+                            viewModel.playSongByMachine()
+                        },
+                        onPractice = {
                             viewModel.startPlaying()
                         },
                     )
@@ -162,7 +165,8 @@ fun SongSelectionSection(
     songs: List<ShakuhachiSong>,
     selectedSong: ShakuhachiSong?,
     onSongSelected: (ShakuhachiSong) -> Unit,
-    onStartPlaying: () -> Unit,
+    onListen: () -> Unit,
+    onPractice: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -249,35 +253,47 @@ fun SongSelectionSection(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    "Notation: ${song.notation}",
-                    style = MaterialTheme.typography.body2.copy(fontSize = 12.sp),
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f),
-                    modifier = Modifier.padding(4.dp),
-                )
+                // Notation display removed
             }
         }
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        // Start playing button
-        Button(
-            onClick = onStartPlaying,
-            enabled = selectedSong != null,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-            colors =
-                ButtonDefaults.buttonColors(
+        // Listen and Practice buttons side by side
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Button(
+                onClick = onListen,
+                enabled = selectedSong != null,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
                     backgroundColor = MaterialTheme.colors.primary,
                     contentColor = Color.White,
                     disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f),
                 ),
-        ) {
-            Icon(Icons.Default.MusicNote, contentDescription = "Play")
-            Spacer(modifier = Modifier.width(8.dp))
-            Text("Start Playing")
+            ) {
+                Icon(Icons.Default.MusicNote, contentDescription = "Listen")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Listen")
+            }
+            Button(
+                onClick = onPractice,
+                enabled = selectedSong != null,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(
+                    backgroundColor = MaterialTheme.colors.secondary,
+                    contentColor = Color.White,
+                    disabledBackgroundColor = MaterialTheme.colors.secondary.copy(alpha = 0.3f),
+                ),
+            ) {
+                Icon(Icons.Default.Star, contentDescription = "Practice")
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Practice")
+            }
         }
     }
 }
@@ -448,7 +464,7 @@ fun HorizontalNoteList(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
-    // Calculate which notes to show based on current position
+    // Always hide notes that have already been played (both in listen and practice mode)
     val visibleNotes = songNotes.drop(currentNoteIndex)
 
     val scrollState = rememberScrollState()
@@ -457,7 +473,7 @@ fun HorizontalNoteList(
         modifier =
             Modifier
                 .fillMaxWidth()
-                // 2. Apply the horizontalScroll modifier
+                .horizontalScroll(scrollState)
                 .horizontalScroll(scrollState),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.Bottom,

@@ -9,7 +9,7 @@ data class ShakuhachiSong(
     val id: String,
     val title: String,
     val description: String,
-    val notation: String, // Song notation using Japanese characters
+    val notes: List<ShakuhachiNoteWithRegister>,
     val difficulty: Int = 1, // 1-5 scale
     val traditional: Boolean = false, // Whether it's a traditional song
     val composer: String? = null, // Composer name if known
@@ -26,7 +26,7 @@ object ShakuhachiSongDatabase {
                 id = "sample1",
                 title = "Sample Song 1",
                 description = "A simple practice song for beginners",
-                notation = "ロツレチリメロメツメレメチメリ",
+                notes = SongNotationParser.parseNotation("ロツレチリメロメツメレメチメリ"),
                 difficulty = 1,
                 traditional = false,
             ),
@@ -34,7 +34,7 @@ object ShakuhachiSongDatabase {
                 id = "sample2",
                 title = "Sample Song 2",
                 description = "Intermediate song with register changes",
-                notation = "ロツレチリロ乙ツ甲レ大甲チ乙リ甲",
+                notes = SongNotationParser.parseNotation("ロツレチリロ乙ツ甲レ大甲チ乙リ甲"),
                 difficulty = 2,
                 traditional = false,
             ),
@@ -42,7 +42,7 @@ object ShakuhachiSongDatabase {
                 id = "traditional1",
                 title = "Traditional Piece",
                 description = "A traditional Shakuhachi honkyoku",
-                notation = "ロメツメレメチメリロツレチリ",
+                notes = SongNotationParser.parseNotation("ロメツメレメチメリロツレチリ"),
                 difficulty = 3,
                 traditional = true,
             ),
@@ -50,7 +50,7 @@ object ShakuhachiSongDatabase {
                 id = "practice1",
                 title = "Practice Exercise",
                 description = "Exercise for register transitions",
-                notation = "ロツレチリロ乙ツ甲レ大甲チ乙リ甲ロツレチリ",
+                notes = SongNotationParser.parseNotation("ロツレチリロ乙ツ甲レ大甲チ乙リ甲ロツレチリ"),
                 difficulty = 2,
                 traditional = false,
             ),
@@ -163,6 +163,7 @@ object SongNotationParser {
     fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
         val notes = mutableListOf<ShakuhachiNoteWithRegister>()
         var i = 0
+        val defaultPause = 500L
 
         while (i < notation.length) {
             val char = notation[i]
@@ -186,6 +187,7 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 'ツ' -> {
                     if (registerChange != null) {
                         notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, registerChange))
@@ -195,6 +197,7 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 'レ' -> {
                     if (registerChange != null) {
                         notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE, registerChange))
@@ -204,6 +207,7 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 'チ' -> {
                     if (registerChange != null) {
                         notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, registerChange))
@@ -213,6 +217,7 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 'リ' -> {
                     if (registerChange != null) {
                         notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, registerChange))
@@ -222,6 +227,7 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 'メ' -> {
                     if (registerChange != null) {
                         notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, registerChange))
@@ -231,17 +237,30 @@ object SongNotationParser {
                         i += 1
                     }
                 }
+
                 '乙', '甲', '大' -> {
                     // Skip standalone register markers (shouldn't happen in valid notation)
                     i += if (char == '大' && notation.getOrNull(i + 1) == '甲') 2 else 1
                 }
+
                 else -> {
                     // Unknown character, skip or add as unknown
-                    notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU)) // Default to Ro Otsu
+                    notes.add(
+                        ShakuhachiNoteWithRegister(
+                            ShakuhachiNote.RO,
+                            ShakuhachiRegister.OTSU
+                        )
+                    ) // Default to Ro Otsu
                     i += 1
                 }
             }
         }
+
+        // Set pauseDuration for each note except the last
+        for (j in 0 until notes.size - 1) {
+            notes[j] = notes[j].copy(pauseDuration = defaultPause)
+        }
+        // Last note: pauseDuration = 0
 
         return notes
     }
