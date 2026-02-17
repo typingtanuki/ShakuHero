@@ -41,6 +41,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.viewmodel.TunerUiState
 import com.shaku.hero.viewmodel.TunerViewModel
 
@@ -357,63 +358,69 @@ fun TunerScaleCanvas(
         val canvasWidth = size.width
         val canvasHeight = size.height
 
+        // Extend the scale to include 2 blank intervals above HI and below RO
+        val extraIntervals = 2
+        val verticalPadding = 32f
+
         // Draw the scale line (center horizontal line)
         drawLine(
             color = surfaceColor.copy(alpha = 0.3f),
-            start = Offset(canvasWidth / 2, 0f),
-            end = Offset(canvasWidth / 2, canvasHeight),
+            start = Offset(canvasWidth / 2, verticalPadding),
+            end = Offset(canvasWidth / 2, canvasHeight - verticalPadding),
             strokeWidth = 4f,
         )
 
-        // Define the main notes (RO, TSU, RE, CHI, RI, RO')
-        val mainNotes = listOf("Ro", "Tsu", "Re", "Chi", "Ri", "Ro'")
+        // Use all notes (main, meri, dai meri) for ticks and labels
+        val allNotes = ShakuhachiNote.allNotes.sortedBy { it.intervalFromRo }
 
-        // Calculate positions for each note - evenly spaced vertically
-        val totalNotes = 6
-        val noteHeight = canvasHeight / (totalNotes + 1) // Add extra space at top and bottom
+        val minInterval = allNotes.minOf { it.intervalFromRo } - extraIntervals
+        val maxInterval = allNotes.maxOf { it.intervalFromRo } + extraIntervals
+        val intervalRange = maxInterval - minInterval
 
-        // Draw ticks for semi-tones (smaller ticks between main notes)
-        // We'll draw semi-tone ticks at intervals between the main notes
         val semiToneTickLength = 8f
         val mainNoteTickLength = 20f
 
-        mainNotes.forEachIndexed { index, noteName ->
-            val yPosition = noteHeight * (index + 1)
+        // Main notes for highlighting
+        val mainNotesSet = setOf(
+            ShakuhachiNote.RO,
+            ShakuhachiNote.TSU,
+            ShakuhachiNote.RE,
+            ShakuhachiNote.CHI,
+            ShakuhachiNote.RI,
+            ShakuhachiNote.HI
+        )
 
-            // Draw semi-tone ticks between notes (except at the very top and bottom)
-            if (index > 0 && index < totalNotes - 1) {
-                // Add some intermediate semi-tone positions
-                val positionsBetween = listOf(0.3f, 0.7f) // 30% and 70% between notes
-                positionsBetween.forEach { position ->
-                    val semiToneY = yPosition - noteHeight * (1 - position)
-                    drawLine(
-                        color = surfaceColor.copy(alpha = 0.2f),
-                        start = Offset(canvasWidth / 2 - semiToneTickLength, semiToneY),
-                        end = Offset(canvasWidth / 2 + semiToneTickLength, semiToneY),
-                        strokeWidth = 1.5f,
-                    )
-                }
-            }
+        // Draw all notes (main, meri, dai meri)
+        allNotes.forEachIndexed { index, note ->
+            val normalizedInterval = (note.intervalFromRo - minInterval).toFloat() / intervalRange
+            val yPosition = canvasHeight - verticalPadding - (normalizedInterval * (canvasHeight - 2 * verticalPadding))
 
-            val startX = canvasWidth / 2 - mainNoteTickLength
-            val endX = canvasWidth / 2 + mainNoteTickLength
+            val isMain = note in mainNotesSet
 
-            // Highlighted tick for main notes
+            val tickLength = if (isMain) mainNoteTickLength else semiToneTickLength
+            val tickColor = if (isMain) primaryColor else surfaceColor.copy(alpha = 0.7f)
+            val tickStroke = if (isMain) 3f else 1.5f
+
+            val startX = canvasWidth / 2 - tickLength
+            val endX = canvasWidth / 2 + tickLength
+
+            // Draw tick
             drawLine(
-                color = primaryColor,
+                color = tickColor,
                 start = Offset(startX, yPosition),
                 end = Offset(endX, yPosition),
-                strokeWidth = 3f,
+                strokeWidth = tickStroke,
             )
 
-            val textLayoutResult = textMeasurer.measure(noteName)
+            // Draw label for all notes
+            val textLayoutResult = textMeasurer.measure(note.label)
             drawText(
-                color = primaryColor,
+                color = tickColor,
                 textLayoutResult = textLayoutResult,
                 topLeft =
                     Offset(
-                        x = endX + 8f, // Add a small margin (8dp) from the end of the line
-                        y = yPosition - (textLayoutResult.size.height / 2), // Center text vertically to the line
+                        x = endX + 8f,
+                        y = yPosition - (textLayoutResult.size.height / 2),
                     ),
             )
         }
@@ -421,7 +428,6 @@ fun TunerScaleCanvas(
         // Draw pitch mark if listening and pitch detected
         if (uiState.isListening && uiState.detectedPitch != null) {
             // Calculate pitch position based on frequency
-            // We need to map the frequency range to the canvas height
             val availablePitches = uiState.availablePitches
 
             if (availablePitches.isNotEmpty()) {
@@ -430,14 +436,15 @@ fun TunerScaleCanvas(
                 val detectedFreq = uiState.detectedPitch.frequency
 
                 // Map frequency to position (invert so higher frequencies are lower on screen)
-                val pitchPosition =
-                    when {
-                        minFreq >= maxFreq -> canvasHeight / 2
-                        else -> {
-                            val normalized = (detectedFreq - minFreq) / (maxFreq - minFreq)
-                            canvasHeight * (1f - normalized.coerceIn(0f, 1f))
-                        }
-                    }
+                val normalized = if (minFreq >= maxFreq) 0.5f
+                                 else (detectedFreq - minFreq) / (maxFreq - minFreq)
+
+                // Map pitch position to the extended interval range (including extraIntervals)
+                val pitchInterval = minInterval + normalized * intervalRange
+                val pitchNorm = (pitchInterval - minInterval).toFloat() / intervalRange
+                val unclampedPitchPosition = canvasHeight - verticalPadding - (pitchNorm * (canvasHeight - 2 * verticalPadding))
+                // Clamp to canvas
+                val pitchPosition = unclampedPitchPosition.coerceIn(0f, canvasHeight)
 
                 // Calculate color based on proximity to nearest semi-tone
                 val pitchColor = calculatePitchColor(uiState.pitchProximity)
