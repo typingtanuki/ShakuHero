@@ -248,8 +248,8 @@ object SongNotationParser {
                     notes.add(
                         ShakuhachiNoteWithRegister(
                             ShakuhachiNote.RO,
-                            ShakuhachiRegister.OTSU
-                        )
+                            ShakuhachiRegister.OTSU,
+                        ),
                     ) // Default to Ro Otsu
                     i += 1
                 }

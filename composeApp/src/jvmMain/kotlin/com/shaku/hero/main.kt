@@ -92,8 +92,8 @@ class DesktopAudioCapture : AudioCapture {
 
                 true
             } catch (e: Exception) {
-                _captureState.value = AudioCapture.CaptureState.ERROR
                 e.printStackTrace()
+                _captureState.value = AudioCapture.CaptureState.ERROR
                 false
             }
         }
@@ -142,10 +142,15 @@ class DesktopAudioCapture : AudioCapture {
         val audioBuffer = ByteArray(bufferSize)
         val floatBuffer = FloatArray(bufferSize / 2) // 16-bit samples -> 2 bytes per sample
 
+        var frameCount = 0
+
         while (_captureState.value == AudioCapture.CaptureState.CAPTURING) {
             val bytesRead = audioLine?.read(audioBuffer, 0, bufferSize) ?: 0
 
             if (bytesRead > 0) {
+                // Debug: Check actual format of the line
+                val actualFormat = audioLine?.format
+
                 // Convert 16-bit PCM to float
                 for (i in 0 until bytesRead step 2) {
                     val sample = (audioBuffer[i].toInt() and 0xFF) or ((audioBuffer[i + 1].toInt() and 0xFF) shl 8)
@@ -159,7 +164,9 @@ class DesktopAudioCapture : AudioCapture {
                         sampleRate = sampleRate,
                         timestamp = timestamp,
                     )
+
                 _audioSamples.emit(sample)
+                frameCount++
             }
         }
     }

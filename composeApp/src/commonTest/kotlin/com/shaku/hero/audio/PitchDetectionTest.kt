@@ -138,12 +138,12 @@ class PitchDetectionTest {
         // Test with exact frequencies from the pitch guide for 1.8 Shaku
         val testCases =
             listOf(
-                294.0f to ShakuhachiNote.RO,   // D4 - RO
-                349.0f to ShakuhachiNote.TSU,  // F4 - TSU
-                392.0f to ShakuhachiNote.RE,   // G4 - RE
-                440.0f to ShakuhachiNote.CHI,  // A4 - CHI
-                523.0f to ShakuhachiNote.RI,   // C5 - RI
-                587.0f to ShakuhachiNote.HI,   // D5 - HI
+                294.0f to ShakuhachiNote.RO, // D4 - RO
+                349.0f to ShakuhachiNote.TSU, // F4 - TSU
+                392.0f to ShakuhachiNote.RE, // G4 - RE
+                440.0f to ShakuhachiNote.CHI, // A4 - CHI
+                523.0f to ShakuhachiNote.RI, // C5 - RI
+                587.0f to ShakuhachiNote.HI, // D5 - HI
             )
 
         for ((testFrequency, expectedNote) in testCases) {

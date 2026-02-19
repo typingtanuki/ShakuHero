@@ -23,31 +23,33 @@ fun MicrophonePermissionScreen(
     var permissionRequested by remember { mutableStateOf(false) }
     var permissionGranted by remember { mutableStateOf(false) }
 
-    val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        permissionRequested = true
-        permissionGranted = isGranted
-        if (isGranted) {
-            onPermissionGranted()
-        } else {
-            onPermissionDenied?.invoke()
+    val launcher =
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission(),
+        ) { isGranted ->
+            permissionRequested = true
+            permissionGranted = isGranted
+            if (isGranted) {
+                onPermissionGranted()
+            } else {
+                onPermissionDenied?.invoke()
+            }
         }
-    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colors.background
+        color = MaterialTheme.colors.background,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Center,
             ) {
                 Text(
                     text = "Microphone Access Needed",
@@ -62,7 +64,7 @@ fun MicrophonePermissionScreen(
                 Button(
                     onClick = {
                         launcher.launch(Manifest.permission.RECORD_AUDIO)
-                    }
+                    },
                 ) {
                     Text("Access Microphone")
                 }
@@ -71,7 +73,7 @@ fun MicrophonePermissionScreen(
                     Text(
                         text = "Microphone permission is required to use this app.",
                         color = MaterialTheme.colors.error,
-                        style = MaterialTheme.typography.body2
+                        style = MaterialTheme.typography.body2,
                     )
                 }
             }

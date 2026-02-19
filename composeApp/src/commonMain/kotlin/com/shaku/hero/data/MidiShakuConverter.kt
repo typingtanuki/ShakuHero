@@ -97,39 +97,49 @@ object MidiShakuConverter {
         }
 
     /**
-     * Convert MIDI notes to a list of Shakuhachi notes with pauseDuration (ms) between notes.
-     * Assumes midiNotes are sorted by their start time (not just sequential).
-     * Duration is in beats; assumes 120bpm (500ms per beat) unless otherwise specified.
+     * Convert MIDI notes to a list of Shakuhachi notes with proper pause durations.
+     * Uses start times from MidiNote to calculate accurate silences between notes.
      */
     fun convertMidiToShakuhachiNotes(midiNotes: List<MidiNote>): List<ShakuhachiNoteWithRegister> {
         if (midiNotes.isEmpty()) return emptyList()
         val notes = mutableListOf<ShakuhachiNoteWithRegister>()
-        val msPerBeat = 500L // 120bpm
 
-        var lowest = midiNotes[0].midiNumber
-        midiNotes.forEach { note ->
+        // Sort notes by start time to ensure proper ordering
+        val sortedNotes = midiNotes.sortedBy { it.startTime }
+
+        var lowest = sortedNotes[0].midiNumber
+        sortedNotes.forEach { note ->
             if (note.midiNumber < lowest) lowest = note.midiNumber
         }
 
-        // For now, assume midiNotes are in order and each note starts after the previous ends
-        for (i in midiNotes.indices) {
-            val midiNote = midiNotes[i]
+        // Convert MIDI ticks to milliseconds for pause calculation
+        // We need to determine the tempo and division from the MIDI file
+        // For now, use reasonable defaults: 120 BPM (500ms per beat)
+        val msPerBeat = 500L
+
+        for (i in sortedNotes.indices) {
+            val midiNote = sortedNotes[i]
             val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest)
+
             // Calculate pauseDuration: time between end of this note and start of next note
-            val thisEnd = midiNote.duration * msPerBeat
-            val pause = if (i < midiNotes.size - 1) {
-                // If next note starts after this one ends, pause is the gap; otherwise 0
-                val nextStart = 0L // Not tracked in current MidiNote, so assume sequential
-                0L // TODO: If you add start times to MidiNote, calculate actual pause here
-            } else {
-                0L
-            }
+            val thisEndTime = midiNote.startTime + midiNote.duration.toLong()
+            val pause =
+                if (i < sortedNotes.size - 1) {
+                    val nextStartTime = sortedNotes[i + 1].startTime
+                    // Calculate the gap in milliseconds
+                    // Convert ticks to beats, then to milliseconds
+                    // This is a simplification; proper conversion would need tempo info
+                    ((nextStartTime - thisEndTime) * msPerBeat / 240.0).toLong()
+                } else {
+                    0L
+                }
+
             notes.add(
                 ShakuhachiNoteWithRegister(
                     note = shakuhachiBase.note,
                     register = shakuhachiBase.register,
-                    pauseDuration = pause
-                )
+                    pauseDuration = pause,
+                ),
             )
         }
         return notes

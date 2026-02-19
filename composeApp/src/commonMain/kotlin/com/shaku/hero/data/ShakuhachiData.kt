@@ -95,14 +95,15 @@ object ShakuhachiPitchDatabase {
         if (pitches.isEmpty()) return null
 
         // Define main notes (non-meri variants)
-        val mainNotes = setOf(
-            ShakuhachiNote.RO,
-            ShakuhachiNote.TSU,
-            ShakuhachiNote.RE,
-            ShakuhachiNote.CHI,
-            ShakuhachiNote.RI,
-            ShakuhachiNote.HI
-        )
+        val mainNotes =
+            setOf(
+                ShakuhachiNote.RO,
+                ShakuhachiNote.TSU,
+                ShakuhachiNote.RE,
+                ShakuhachiNote.CHI,
+                ShakuhachiNote.RI,
+                ShakuhachiNote.HI,
+            )
 
         // Find all pitches with the minimum difference
         var minDifference = Float.MAX_VALUE
@@ -141,14 +142,15 @@ object ShakuhachiPitchDatabase {
         if (pitches.isEmpty()) return null
 
         // Define main notes (non-meri variants)
-        val mainNotes = setOf(
-            ShakuhachiNote.RO,
-            ShakuhachiNote.TSU,
-            ShakuhachiNote.RE,
-            ShakuhachiNote.CHI,
-            ShakuhachiNote.RI,
-            ShakuhachiNote.HI
-        )
+        val mainNotes =
+            setOf(
+                ShakuhachiNote.RO,
+                ShakuhachiNote.TSU,
+                ShakuhachiNote.RE,
+                ShakuhachiNote.CHI,
+                ShakuhachiNote.RI,
+                ShakuhachiNote.HI,
+            )
 
         // Sort pitches by frequency to find surrounding notes
         val sortedPitches = pitches.sortedBy { it.frequency }
@@ -172,11 +174,11 @@ object ShakuhachiPitchDatabase {
                 equallyClose.add(pitch)
             }
         }
-        
+
         // Current note should be the closest overall, but when all notes are on one side,
         // it should match upper/lower to avoid confusion
         currentNote = equallyClose.firstOrNull { it.note in mainNotes } ?: equallyClose.firstOrNull()
-        
+
         // If all notes are below or above target (upper == lower), ensure current matches
         if (upperNote != null && lowerNote != null && upperNote === lowerNote) {
             currentNote = upperNote
@@ -191,7 +193,7 @@ object ShakuhachiPitchDatabase {
     private fun findClosestPairWithPreference(
         targetFrequency: Float,
         sortedPitches: List<ShakuhachiPitch>,
-        mainNotes: Set<ShakuhachiNote>
+        mainNotes: Set<ShakuhachiNote>,
     ): Pair<ShakuhachiPitch?, ShakuhachiPitch?> {
         var upperNote: ShakuhachiPitch? = null // Highest note ≤ target
         var lowerNote: ShakuhachiPitch? = null // Lowest note ≥ target

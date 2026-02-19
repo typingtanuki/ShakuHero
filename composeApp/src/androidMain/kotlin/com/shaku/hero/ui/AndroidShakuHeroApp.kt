@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.LocalContext
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.ui.theme.ShakuHeroTheme
 
-
 /**
  * Android-specific application entry point that uses Android back button handling
  */
@@ -31,13 +30,14 @@ fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
 
             // Launch a side effect to check permission on first composition
             LaunchedEffect(Unit) {
-                permissionGranted = try {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        audioCapture.hasMicrophonePermission()
+                permissionGranted =
+                    try {
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            audioCapture.hasMicrophonePermission()
+                        }
+                    } catch (e: Exception) {
+                        false
                     }
-                } catch (e: Exception) {
-                    false
-                }
             }
 
             Box(modifier = Modifier.fillMaxSize()) {
@@ -56,7 +56,7 @@ fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
                             },
                             onPermissionDenied = {
                                 permissionGranted = false
-                            }
+                            },
                         )
                     }
                 }

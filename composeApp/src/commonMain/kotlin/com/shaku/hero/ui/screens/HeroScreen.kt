@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.audio.AudioCapture
+import com.shaku.hero.audio.TonePlayerFactory
 import com.shaku.hero.data.HoleState
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -64,8 +65,6 @@ import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
-
-import com.shaku.hero.audio.TonePlayerFactory
 
 /**
  * Hero screen with song selection and playback
@@ -263,20 +262,22 @@ fun SongSelectionSection(
 
         // Listen and Practice buttons side by side
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Button(
                 onClick = onListen,
                 enabled = selectedSong != null,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = MaterialTheme.colors.primary,
-                    contentColor = Color.White,
-                    disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f),
-                ),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        backgroundColor = MaterialTheme.colors.primary,
+                        contentColor = Color.White,
+                        disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f),
+                    ),
             ) {
                 Icon(Icons.Default.MusicNote, contentDescription = "Listen")
                 Spacer(modifier = Modifier.width(8.dp))
@@ -286,11 +287,12 @@ fun SongSelectionSection(
                 onClick = onPractice,
                 enabled = selectedSong != null,
                 modifier = Modifier.weight(1f),
-                colors = ButtonDefaults.buttonColors(
-                    backgroundColor = MaterialTheme.colors.secondary,
-                    contentColor = Color.White,
-                    disabledBackgroundColor = MaterialTheme.colors.secondary.copy(alpha = 0.3f),
-                ),
+                colors =
+                    ButtonDefaults.buttonColors(
+                        backgroundColor = MaterialTheme.colors.secondary,
+                        contentColor = Color.White,
+                        disabledBackgroundColor = MaterialTheme.colors.secondary.copy(alpha = 0.3f),
+                    ),
             ) {
                 Icon(Icons.Default.Star, contentDescription = "Practice")
                 Spacer(modifier = Modifier.width(8.dp))

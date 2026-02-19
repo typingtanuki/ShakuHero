@@ -73,10 +73,10 @@ object MidiParser {
      */
     private fun isValidMidiSignature(bytes: ByteArray): Boolean {
         return bytes.size >= 4 &&
-                bytes[0] == 'M'.code.toByte() &&
-                bytes[1] == 'T'.code.toByte() &&
-                bytes[2] == 'h'.code.toByte() &&
-                bytes[3] == 'd'.code.toByte()
+            bytes[0] == 'M'.code.toByte() &&
+            bytes[1] == 'T'.code.toByte() &&
+            bytes[2] == 'h'.code.toByte() &&
+            bytes[3] == 'd'.code.toByte()
     }
 
     /**
@@ -101,10 +101,20 @@ object MidiParser {
         var songName: String? = null
         var programNumber: Int? = null
 
+        // Track absolute time position in ticks
+        var absoluteTime = 0L
+
+        // Map to store note-on events that need matching note-off
+        val activeNotes = mutableMapOf<Int, Pair<Long, Int>>() // noteNumber -> (startTime, velocity)
+
         while (pos < offset + length) {
             // Read MIDI event delta time (variable length quantity)
             val deltaTime = readVariableLengthQuantity(bytes, pos)
+            val deltaValue = deltaTime.first
             pos += deltaTime.second
+
+            // Update absolute time position
+            absoluteTime += deltaValue.toLong()
 
             if (pos >= offset + length) break
 
@@ -120,9 +130,28 @@ object MidiParser {
                 val velocity = bytes[pos].toInt() and 0xFF
                 pos++
 
-                // Note on with velocity > 0, or note off
-                if (velocity > 0 || (eventType and 0xF0) == 0x80) {
-                    notes.add(MidiNote(noteNumber, 1.0f)) // Duration placeholder
+                if ((eventType and 0xF0) == 0x80 || velocity == 0) {
+                    // Note off event - calculate duration for active note
+                    if (activeNotes.containsKey(noteNumber)) {
+                        val (startTime, startVelocity) = activeNotes[noteNumber]!!
+                        val durationTicks = absoluteTime - startTime
+
+                        // Convert ticks to beats based on division
+                        // For now, assume division is in ticks per quarter note
+                        // We'll calculate this properly later
+                        notes.add(
+                            MidiNote(
+                                midiNumber = noteNumber,
+                                startTime = startTime,
+                                duration = durationTicks.toFloat(),
+                                velocity = startVelocity.toFloat() / 127.0f,
+                            ),
+                        )
+                        activeNotes.remove(noteNumber)
+                    }
+                } else {
+                    // Note on event - store for later matching with note off
+                    activeNotes[noteNumber] = Pair(absoluteTime, velocity)
                 }
             } else if ((eventType and 0xF0) == 0xFF) {
                 // Meta event - extract metadata
@@ -202,21 +231,21 @@ private fun createSampleMidiData(): MidiData {
                     name = "Main Track",
                     notes =
                         listOf(
-                            MidiNote(midiNumber = 50, duration = 1.0f), // Ro
-                            MidiNote(midiNumber = 53, duration = 1.0f), // Tsu
-                            MidiNote(midiNumber = 55, duration = 1.0f), // Re
-                            MidiNote(midiNumber = 57, duration = 1.0f), // Chi
-                            MidiNote(midiNumber = 60, duration = 1.0f), // Ri
+                            MidiNote(midiNumber = 50, startTime = 0L, duration = 1.0f), // Ro
+                            MidiNote(midiNumber = 53, startTime = 200L, duration = 1.0f), // Tsu
+                            MidiNote(midiNumber = 55, startTime = 400L, duration = 1.0f), // Re
+                            MidiNote(midiNumber = 57, startTime = 600L, duration = 1.0f), // Chi
+                            MidiNote(midiNumber = 60, startTime = 800L, duration = 1.0f), // Ri
                         ),
                 ),
                 MidiTrack(
                     name = "Alternative Track",
                     notes =
                         listOf(
-                            MidiNote(midiNumber = 50, duration = 1.0f), // Ro
-                            MidiNote(midiNumber = 55, duration = 1.0f), // Re
-                            MidiNote(midiNumber = 57, duration = 1.0f), // Chi
-                            MidiNote(midiNumber = 60, duration = 1.0f), // Ri
+                            MidiNote(midiNumber = 50, startTime = 0L, duration = 1.0f), // Ro
+                            MidiNote(midiNumber = 55, startTime = 200L, duration = 1.0f), // Re
+                            MidiNote(midiNumber = 57, startTime = 400L, duration = 1.0f), // Chi
+                            MidiNote(midiNumber = 60, startTime = 600L, duration = 1.0f), // Ri
                         ),
                 ),
             ),
@@ -256,11 +285,11 @@ private fun bytesToInt(
     offset: Int,
 ): Int {
     return (
-            (bytes[offset].toInt() and 0xFF shl 24) or
-                    (bytes[offset + 1].toInt() and 0xFF shl 16) or
-                    (bytes[offset + 2].toInt() and 0xFF shl 8) or
-                    (bytes[offset + 3].toInt() and 0xFF)
-            )
+        (bytes[offset].toInt() and 0xFF shl 24) or
+            (bytes[offset + 1].toInt() and 0xFF shl 16) or
+            (bytes[offset + 2].toInt() and 0xFF shl 8) or
+            (bytes[offset + 3].toInt() and 0xFF)
+    )
 }
 
 /**
@@ -271,7 +300,7 @@ private fun bytesToShort(
     offset: Int,
 ): Int {
     return (
-            (bytes[offset].toInt() and 0xFF shl 8) or
-                    (bytes[offset + 1].toInt() and 0xFF)
-            )
+        (bytes[offset].toInt() and 0xFF shl 8) or
+            (bytes[offset + 1].toInt() and 0xFF)
+    )
 }

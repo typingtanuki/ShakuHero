@@ -13,7 +13,11 @@ interface TonePlayer {
      * @param durationMs Duration in milliseconds
      * @param volume Volume (0.0 to 1.0), optional, default 1.0
      */
-    fun playTone(frequency: Float, durationMs: Long, volume: Float = 1.0f)
+    fun playTone(
+        frequency: Float,
+        durationMs: Long,
+        volume: Float = 1.0f,
+    )
 
     /**
      * Stop any currently playing tone.

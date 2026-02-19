@@ -40,8 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.viewmodel.TunerUiState
 import com.shaku.hero.viewmodel.TunerViewModel
 
@@ -381,14 +381,15 @@ fun TunerScaleCanvas(
         val mainNoteTickLength = 20f
 
         // Main notes for highlighting
-        val mainNotesSet = setOf(
-            ShakuhachiNote.RO,
-            ShakuhachiNote.TSU,
-            ShakuhachiNote.RE,
-            ShakuhachiNote.CHI,
-            ShakuhachiNote.RI,
-            ShakuhachiNote.HI
-        )
+        val mainNotesSet =
+            setOf(
+                ShakuhachiNote.RO,
+                ShakuhachiNote.TSU,
+                ShakuhachiNote.RE,
+                ShakuhachiNote.CHI,
+                ShakuhachiNote.RI,
+                ShakuhachiNote.HI,
+            )
 
         // Draw all notes (main, meri, dai meri)
         allNotes.forEachIndexed { index, note ->
@@ -436,8 +437,12 @@ fun TunerScaleCanvas(
                 val detectedFreq = uiState.detectedPitch.frequency
 
                 // Map frequency to position (invert so higher frequencies are lower on screen)
-                val normalized = if (minFreq >= maxFreq) 0.5f
-                                 else (detectedFreq - minFreq) / (maxFreq - minFreq)
+                val normalized =
+                    if (minFreq >= maxFreq) {
+                        0.5f
+                    } else {
+                        (detectedFreq - minFreq) / (maxFreq - minFreq)
+                    }
 
                 // Map pitch position to the extended interval range (including extraIntervals)
                 val pitchInterval = minInterval + normalized * intervalRange

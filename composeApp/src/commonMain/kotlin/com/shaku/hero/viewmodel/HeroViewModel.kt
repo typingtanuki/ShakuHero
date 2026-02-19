@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
+import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.createPitchDetector
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -10,7 +11,6 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
-import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -26,14 +26,9 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
-/**
- * ViewModel for the Hero mode
- */
-import com.shaku.hero.audio.TonePlayer
-
 class HeroViewModel(
     private val audioCapture: AudioCapture,
-    private val tonePlayer: TonePlayer? = null // Injected for listen mode
+    private val tonePlayer: TonePlayer? = null, // Injected for listen mode
 ) {
     // State for UI
     private val _uiState = MutableStateFlow(HeroUiState())
@@ -149,23 +144,25 @@ class HeroViewModel(
             val length = _uiState.value.selectedLength ?: ShakuhachiLength.L_1_8
 
             for ((i, noteWithRegister) in notes.withIndex()) {
-                _uiState.value = _uiState.value.copy(
-                    currentNoteIndex = i,
-                    isPlaying = true,
-                    isListening = false,
-                    showSongSelection = false,
-                    showSongPlayback = true,
-                    songNotes = notes,
-                    totalNotes = notes.size,
-                )
+                _uiState.value =
+                    _uiState.value.copy(
+                        currentNoteIndex = i,
+                        isPlaying = true,
+                        isListening = false,
+                        showSongSelection = false,
+                        showSongPlayback = true,
+                        songNotes = notes,
+                        totalNotes = notes.size,
+                    )
 
                 // Find the pitch for this note and register
-                val pitch = try {
-                    ShakuhachiPitchDatabase.getPitches(length, noteWithRegister.register)
-                        ?.find { it.note == noteWithRegister.note }
-                } catch (e: Exception) {
-                    null
-                }
+                val pitch =
+                    try {
+                        ShakuhachiPitchDatabase.getPitches(length, noteWithRegister.register)
+                            ?.find { it.note == noteWithRegister.note }
+                    } catch (e: Exception) {
+                        null
+                    }
 
                 // Play the tone if possible
                 if (pitch != null && tonePlayer != null) {
@@ -183,11 +180,12 @@ class HeroViewModel(
             }
 
             // Song finished
-            _uiState.value = _uiState.value.copy(
-                isPlaying = false,
-                isListening = false,
-                statusMessage = "Machine playback finished!",
-            )
+            _uiState.value =
+                _uiState.value.copy(
+                    isPlaying = false,
+                    isListening = false,
+                    statusMessage = "Machine playback finished!",
+                )
         }
     }
 
@@ -196,12 +194,10 @@ class HeroViewModel(
      * Here, we use a simple heuristic: MIDI songs have an id starting with "midi" or are not in sampleSongs.
      */
 
-
     /**
      * Helper to get MIDI note durations for a song.
      * Returns a list of durations in beats, or null if not available.
      */
-
 
     /**
      * Stop playing
@@ -344,7 +340,7 @@ class HeroViewModel(
         return when (note) {
             ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
             ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
-                -> true
+            -> true
 
             else -> false
         }
