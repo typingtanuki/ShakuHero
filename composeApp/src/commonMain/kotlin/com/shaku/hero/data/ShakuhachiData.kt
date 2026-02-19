@@ -172,7 +172,15 @@ object ShakuhachiPitchDatabase {
                 equallyClose.add(pitch)
             }
         }
+        
+        // Current note should be the closest overall, but when all notes are on one side,
+        // it should match upper/lower to avoid confusion
         currentNote = equallyClose.firstOrNull { it.note in mainNotes } ?: equallyClose.firstOrNull()
+        
+        // If all notes are below or above target (upper == lower), ensure current matches
+        if (upperNote != null && lowerNote != null && upperNote === lowerNote) {
+            currentNote = upperNote
+        }
 
         return Triple(upperNote, currentNote, lowerNote)
     }
