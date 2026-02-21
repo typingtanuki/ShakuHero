@@ -141,24 +141,4 @@ object ShakuhachiLengthToMidiConverter {
             upperLength
         }
     }
-
-    /**
-     * Get the RO MIDI note for a specific standard Shakuhachi length.
-     *
-     * @param length The Shakuhachi length in cm (must be one of STANDARD_LENGTHS)
-     * @return MIDI note number
-     */
-    fun getRoMidiNoteForStandardLength(length: Float): Int? {
-        return LENGTH_TO_RO_MIDI[length]
-    }
-
-    /**
-     * Get the RO frequency for a specific standard Shakuhachi length.
-     *
-     * @param length The Shakuhachi length in cm (must be one of STANDARD_LENGTHS)
-     * @return Frequency in Hz
-     */
-    fun getRoFrequencyForStandardLength(length: Float): Float {
-        return lengthToRoFrequency(length)
-    }
 }

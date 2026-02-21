@@ -1,4 +1,5 @@
 package com.shaku.hero.data
+
 import kotlin.math.abs
 import kotlin.math.log2
 import kotlin.math.pow
@@ -29,27 +30,14 @@ object ShakuhachiPitchDatabase {
         }
 
         // Calculate pitches directly using intervals and register shift
-        val roFreq = length.otsuRoFrequency
+        val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(length.cm)
         return ShakuhachiNote.values().map { note ->
             val interval = note.intervalFromRo + register.registerShift
-            val freq = (roFreq * 2.0.pow(interval / 12.0)).toFloat()
-            val westernNote = getWesternNoteName(freq)
+            val midi = roMidi + interval
+            val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+            val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
             ShakuhachiPitch(note, freq, westernNote, note.holeStates)
         }
-    }
-
-    /**
-     * Convert frequency to western note name (e.g., "A4", "C#3")
-     */
-    private fun getWesternNoteName(frequency: Float): String {
-        // Formula: n = 12 * log2(f / 440) + 69
-        val midiNote = (12 * log2(frequency.toDouble() / 440.0) + 69).roundToInt()
-
-        val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-        val noteName = noteNames[midiNote % 12]
-        val octave = (midiNote / 12) - 1
-
-        return "$noteName$octave"
     }
 
     private val pitchData =
@@ -58,19 +46,6 @@ object ShakuhachiPitchDatabase {
                 getPitches(length.value.toDouble(), register)
             }
         }
-
-    /**
-     * Utility: Generate Otsu pitch data given the frequency of Otsu RO.
-     * Returns a list of ShakuhachiPitch for the standard Otsu notes.
-     */
-    fun generateOtsuPitchData(roFrequency: Float): List<ShakuhachiPitch> {
-        // Use intervalFromRo for each note
-        return ShakuhachiNote.values().map { note ->
-            val freq = (roFrequency * 2.0.pow(note.intervalFromRo / 12.0)).toFloat()
-            val westernNote = getWesternNoteName(freq)
-            ShakuhachiPitch(note, freq, westernNote, note.holeStates)
-        }
-    }
 
     /**
      * Get all pitches for a given Shakuhachi length and register
