@@ -216,25 +216,6 @@ fun TunerScreen(
                     modifier = Modifier.padding(vertical = 8.dp),
                 )
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Status messages
-            Surface(
-                elevation = 2.dp,
-                shape = MaterialTheme.shapes.medium,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text("Status:", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        uiState.statusMessage,
-                        style = MaterialTheme.typography.body2,
-                        color = if (uiState.isListening) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface,
-                    )
-                }
-            }
         }
 
         Spacer(modifier = Modifier.width(16.dp))
@@ -447,7 +428,8 @@ fun TunerScaleCanvas(
                 // Map pitch position to the extended interval range (including extraIntervals)
                 val pitchInterval = minInterval + normalized * intervalRange
                 val pitchNorm = (pitchInterval - minInterval).toFloat() / intervalRange
-                val unclampedPitchPosition = canvasHeight - verticalPadding - (pitchNorm * (canvasHeight - 2 * verticalPadding))
+                val unclampedPitchPosition =
+                    canvasHeight - verticalPadding - (pitchNorm * (canvasHeight - 2 * verticalPadding))
                 // Clamp to canvas
                 val pitchPosition = unclampedPitchPosition.coerceIn(0f, canvasHeight)
 

@@ -1,0 +1,24 @@
+# AGENTS.md
+
+## Communication
+
+In the chat, never use full sentences. Use bullet points and very short explanations.
+Always use as few words as possible.
+
+## Source code
+
+Write comments to explain complex logic.
+Do not write comments for code that can be understood simply.
+
+## Cost
+
+Reading files and using tools is free.
+Chatting with the user or writing code is very costly.
+Strive to reduce the amount of text in responses and in code.
+
+## After changes
+
+Make sure the project builds properly with `./gradlew assemble`, ignore issues in iOS build.
+Make sure the tests are passing with `./gradlew test`.
+
+If there are issues with build or tests, fix them.
