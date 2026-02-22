@@ -11,7 +11,7 @@ class SimplePitchDetector : PitchDetector {
     private var lastConfidence: Float = 0.0f
     private var pitchVariance: Float = 100.0f // Initial variance for Kalman-like smoothing
 
-    private var confidenceThreshold = 0.85f
+    private var confidenceThreshold = 0.1f
 
     private val timeSource = TimeSource.Monotonic
 
@@ -76,7 +76,7 @@ class SimplePitchDetector : PitchDetector {
         val stabilityWeight = maxOf(0.0f, 1.0f - pitchDiff / 100.0f) // Penalize large jumps
 
         pitchVariance = pitchVariance * 0.9f + // Decay old variance
-            (pitchDiff * pitchDiff) * 0.1f * (1.0f - confidenceWeight) * stabilityWeight
+                (pitchDiff * pitchDiff) * 0.1f * (1.0f - confidenceWeight) * stabilityWeight
 
         // Adaptive smoothing factor based on confidence and stability
         // High confidence = trust current measurement more
@@ -222,7 +222,7 @@ class SimplePitchDetector : PitchDetector {
     ): Boolean {
         val isPeak =
             autocorrelation[lag] > autocorrelation[lag - 1] &&
-                autocorrelation[lag] > autocorrelation[lag + 1]
+                    autocorrelation[lag] > autocorrelation[lag + 1]
 
         return isPeak
     }
@@ -292,7 +292,6 @@ class SimplePitchDetector : PitchDetector {
                     0.0f
                 }
 
-            // Overall score: 60% confidence, 40% quality
             if (peakConfidence > bestConfidence) {
                 bestConfidence = peakConfidence
                 bestCandidate = candidate.copy(confidence = peakConfidence)
