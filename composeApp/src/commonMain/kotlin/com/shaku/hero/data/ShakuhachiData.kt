@@ -30,7 +30,7 @@ object ShakuhachiPitchDatabase {
         }
 
         // Calculate pitches directly using intervals and register shift
-        val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(length.cm)
+        val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(length.cm())
         return ShakuhachiNote.values().map { note ->
             val interval = note.intervalFromRo + register.registerShift
             val midi = roMidi + interval
@@ -153,11 +153,10 @@ object ShakuhachiPitchDatabase {
         // Current note should be the closest overall, but when all notes are on one side,
         // it should match upper/lower to avoid confusion
         currentNote = equallyClose.firstOrNull { it.note in mainNotes } ?: equallyClose.firstOrNull()
-
-        // If all notes are below or above target (upper == lower), ensure current matches
-        if (upperNote != null && lowerNote != null && upperNote === lowerNote) {
-            currentNote = upperNote
+        if (currentNote == null || Math.abs(currentNote.frequency - frequency) > 5) {
+            currentNote = ShakuhachiPitch(ShakuhachiNote.RO, frequency, "-", emptyList())
         }
+
 
         return Triple(upperNote, currentNote, lowerNote)
     }
