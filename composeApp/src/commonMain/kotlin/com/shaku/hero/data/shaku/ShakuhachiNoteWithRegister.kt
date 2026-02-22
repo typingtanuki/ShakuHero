@@ -10,5 +10,6 @@ import com.shaku.hero.data.ShakuhachiRegister
 data class ShakuhachiNoteWithRegister(
     val note: ShakuhachiNote,
     val register: ShakuhachiRegister,
-    val pauseDuration: Long = 0L, // Pause after this note, in milliseconds
+    val noteDuration: Long, // Duration of this note, in milliseconds
+    val pauseDuration: Long, // Pause after this note, in milliseconds
 )

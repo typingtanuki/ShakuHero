@@ -166,13 +166,15 @@ class HeroViewModel(
 
                 // Play the tone if possible
                 if (pitch != null && tonePlayer != null) {
-                    tonePlayer.playTone(pitch.frequency, 1000L)
+                    tonePlayer.playTone(pitch.frequency, noteWithRegister.noteDuration)
+                    delay(noteWithRegister.noteDuration)
+                    tonePlayer.stopTone()
+                } else {
+                    delay(noteWithRegister.noteDuration)
                 }
 
-                // Play note for 1s (or you could add a duration field if needed)
-                delay(1000L)
                 // Pause after note for pauseDuration, unless it's the last note
-                if (noteWithRegister.pauseDuration > 0 && i < notes.size - 1) {
+                if (noteWithRegister.pauseDuration > 0) {
                     delay(noteWithRegister.pauseDuration)
                 }
                 // Stop the tone after the note duration
@@ -340,7 +342,7 @@ class HeroViewModel(
         return when (note) {
             ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
             ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
-            -> true
+                -> true
 
             else -> false
         }

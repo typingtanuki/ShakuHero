@@ -16,7 +16,7 @@ object MidiShakuConverter {
         ShakuhachiNote.allNotes.flatMap { note ->
             ShakuhachiRegister.allRegisters.map { register ->
                 val interval = note.intervalFromRo + register.registerShift
-                ShakuhachiNoteWithRegister(note, register) to interval
+                ShakuhachiNoteWithRegister(note, register, 0, 0) to interval
             }
         }.toMap()
 
@@ -122,14 +122,12 @@ object MidiShakuConverter {
             val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest)
 
             // Calculate pauseDuration: time between end of this note and start of next note
-            val thisEndTime = midiNote.startTime + midiNote.duration.toLong()
+            val thisEndTime = midiNote.startTime * msPerBeat + midiNote.duration.toLong()
             val pause =
                 if (i < sortedNotes.size - 1) {
-                    val nextStartTime = sortedNotes[i + 1].startTime
+                    val nextStartTime = sortedNotes[i + 1].startTime * msPerBeat
                     // Calculate the gap in milliseconds
-                    // Convert ticks to beats, then to milliseconds
-                    // This is a simplification; proper conversion would need tempo info
-                    ((nextStartTime - thisEndTime) * msPerBeat / 240.0).toLong()
+                    (nextStartTime - thisEndTime).toLong()
                 } else {
                     0L
                 }
@@ -138,6 +136,7 @@ object MidiShakuConverter {
                 ShakuhachiNoteWithRegister(
                     note = shakuhachiBase.note,
                     register = shakuhachiBase.register,
+                    noteDuration = midiNote.duration.toLong(),
                     pauseDuration = pause,
                 ),
             )
