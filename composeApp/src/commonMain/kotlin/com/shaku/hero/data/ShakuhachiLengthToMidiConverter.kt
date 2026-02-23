@@ -18,19 +18,20 @@ object ShakuhachiLengthToMidiConverter {
      * Value: RO note as MIDI number
      */
     private val LENGTH_TO_RO_MIDI = mapOf(
-        40.0f to 67,   // 1.3 shaku (40.0 cm) -> G3 (MIDI 67)
-        43.0f to 66,   // 1.4 shaku (43.0 cm) -> F#3 (MIDI 66)
-        46.0f to 65,   // 1.5 shaku (46.0 cm) -> F3 (MIDI 65)
-        48.5f to 64,   // 1.6 shaku (48.5 cm) -> E3 (MIDI 64)
-        52.0f to 63,   // 1.7 shaku (52.0 cm) -> Eb3 (MIDI 63)
-        54.5f to 62,   // 1.8 shaku (54.5 cm) -> D3 (MIDI 62)
-        59.0f to 73,   // 1.9 shaku (59.0 cm) -> C#4 (MIDI 73) - Corrected from C#3
-        62.5f to 72,   // 2.0 shaku (62.5 cm) -> C4 (MIDI 72) - Corrected from C3
-        66.0f to 71,   // 2.1 shaku (66.0 cm) -> B3 (MIDI 71) - Corrected from B2
-        70.0f to 70,   // 2.3 shaku (70.0 cm) -> Bb3 (MIDI 70) - Corrected from Bb2
-        75.0f to 69,   // 2.4 shaku (75.0 cm) -> A3 (MIDI 69) - Corrected from A2
-        79.5f to 70,   // 2.6 shaku (79.5 cm) -> G#3 (MIDI 70) - Corrected from G#2
-        84.0f to 67    // 2.8 shaku (84.0 cm) -> G3 (MIDI 67) - Corrected from G2
+        40.0f to 67,   // 1.3 shaku (40.0 cm) -> G4 (MIDI 67)
+        43.0f to 66,   // 1.4 shaku (43.0 cm) -> F#4 (MIDI 66)
+        46.0f to 65,   // 1.5 shaku (46.0 cm) -> F4 (MIDI 65)
+        48.5f to 64,   // 1.6 shaku (48.5 cm) -> E4 (MIDI 64)
+        52.0f to 63,   // 1.7 shaku (52.0 cm) -> Eb4 (MIDI 63)
+        54.5f to 62,   // 1.8 shaku (54.5 cm) -> D4 (MIDI 62)
+        59.0f to 61,   // 1.9 shaku (59.0 cm) -> C#4 (MIDI 61)
+        62.5f to 60,   // 2.0 shaku (62.5 cm) -> C4 (MIDI 60)
+        66.0f to 59,   // 2.1 shaku (66.0 cm) -> B3 (MIDI 59)
+        70.0f to 58,   // 2.3 shaku (70.0 cm) -> Bb3 (MIDI 58)
+        75.0f to 57,   // 2.4 shaku (75.0 cm) -> A3 (MIDI 57)
+        79.5f to 56,   // 2.6 shaku (79.5 cm) -> G#3 (MIDI 56)
+        82.0f to 55,   // 2.7 shaku (82.0 cm) -> G3 (MIDI 55)
+        84.0f to 54    // 2.8 shaku (84.0 cm) -> F#3 (MIDI 54)
     )
 
     /**

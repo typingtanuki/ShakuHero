@@ -8,11 +8,8 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 data class ShakuhachiSong(
     val id: String,
     val title: String,
-    val description: String,
     val notes: List<ShakuhachiNoteWithRegister>,
     val difficulty: Int = 1, // 1-5 scale
-    val traditional: Boolean = false, // Whether it's a traditional song
-    val composer: String? = null, // Composer name if known
 )
 
 /**
@@ -25,34 +22,26 @@ object ShakuhachiSongDatabase {
             ShakuhachiSong(
                 id = "sample1",
                 title = "Sample Song 1",
-                description = "A simple practice song for beginners",
                 notes = SongNotationParser.parseNotation("ロツレチリメロメツメレメチメリ"),
                 difficulty = 1,
-                traditional = false,
             ),
             ShakuhachiSong(
                 id = "sample2",
                 title = "Sample Song 2",
-                description = "Intermediate song with register changes",
                 notes = SongNotationParser.parseNotation("ロツレチリロ乙ツ甲レ大甲チ乙リ甲"),
                 difficulty = 2,
-                traditional = false,
             ),
             ShakuhachiSong(
                 id = "traditional1",
                 title = "Traditional Piece",
-                description = "A traditional Shakuhachi honkyoku",
                 notes = SongNotationParser.parseNotation("ロメツメレメチメリロツレチリ"),
                 difficulty = 3,
-                traditional = true,
             ),
             ShakuhachiSong(
                 id = "practice1",
                 title = "Practice Exercise",
-                description = "Exercise for register transitions",
                 notes = SongNotationParser.parseNotation("ロツレチリロ乙ツ甲レ大甲チ乙リ甲ロツレチリ"),
                 difficulty = 2,
-                traditional = false,
             ),
         )
 
@@ -113,39 +102,6 @@ object ShakuhachiSongDatabase {
         if (midiSongs != null) {
             allSongs.addAll(midiSongs!!.filter { it.difficulty == difficulty })
         }
-
-        return allSongs
-    }
-
-    /**
-     * Get traditional songs only (including MIDI songs)
-     */
-    suspend fun getTraditionalSongs(): List<ShakuhachiSong> {
-        val allSongs = mutableListOf<ShakuhachiSong>()
-
-        // Add sample songs
-        allSongs.addAll(sampleSongs.filter { it.traditional })
-
-        // Add MIDI songs (they are marked as traditional)
-        if (midiSongs == null) {
-            midiSongs = MidiShakuConverter.loadMidiSongs()
-        }
-
-        if (midiSongs != null) {
-            allSongs.addAll(midiSongs!!.filter { it.traditional })
-        }
-
-        return allSongs
-    }
-
-    /**
-     * Get practice songs only (excluding MIDI songs)
-     */
-    suspend fun getPracticeSongs(): List<ShakuhachiSong> {
-        val allSongs = mutableListOf<ShakuhachiSong>()
-
-        // Add sample songs
-        allSongs.addAll(sampleSongs.filter { !it.traditional })
 
         return allSongs
     }

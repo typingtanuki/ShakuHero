@@ -54,10 +54,10 @@ class PitchDetectionTest {
         val roPitch = pitches.find { it.note == ShakuhachiNote.RO }
         assertNotNull(roPitch, "Should have RO pitch for 1.8 Shaku")
 
-        // Check frequency is close to expected D4 (293.66Hz)
-        val expectedFrequency = 293.66f
+        // Check frequency is close to expected D4 (294Hz)
+        val expectedFrequency = 294f
         val frequencyDifference = abs(roPitch.frequency - expectedFrequency)
-        assertTrue(frequencyDifference < expectedFrequency * 0.02f, "RO frequency should be close to D4 (293.66Hz)")
+        assertTrue(frequencyDifference < expectedFrequency * 0.02f, "RO frequency should be close to D4 (294Hz)")
 
         // Check western note name
         assertTrue(roPitch.westernNote.startsWith("D"), "RO should map to D note")

@@ -77,11 +77,8 @@ object MidiShakuConverter {
                                 ShakuhachiSong(
                                     id = "midi_$trackId",
                                     title = title,
-                                    description = "MIDI song: $fileName",
                                     notes = shakuhachiNotes,
-                                    difficulty = 2, // Default difficulty for MIDI songs
-                                    traditional = true,
-                                    composer = null,
+                                    difficulty = computeSongComplexity(shakuhachiNotes),
                                 )
 
                             songs.add(song)

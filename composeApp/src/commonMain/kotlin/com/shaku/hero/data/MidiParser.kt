@@ -51,7 +51,17 @@ object MidiParser {
                 // Use extracted track name if available, otherwise use default
                 val finalTrackName =
                     if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
-                tracks.add(MidiTrack(finalTrackName, trackParseResult.notes, trackParseResult.instrumentName))
+                
+                // Split notes by channel to create separate tracks for each instrument/channel
+                trackParseResult.notesByChannel.forEach { (channel, notes) ->
+                    val instrumentName = trackParseResult.instrumentNames[channel]
+                    val channelTrackName = if (trackParseResult.notesByChannel.size > 1) {
+                        "$finalTrackName - Channel $channel"
+                    } else {
+                        finalTrackName
+                    }
+                    tracks.add(MidiTrack(channelTrackName, notes, instrumentName))
+                }
 
                 if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
                     songName = trackParseResult.songName
@@ -83,9 +93,9 @@ object MidiParser {
      * Parse MIDI track events and extract notes, metadata, and instrument name
      */
     private data class TrackParseResult(
-        val notes: List<MidiNote>,
+        val notesByChannel: Map<Int, List<MidiNote>>, // channel -> notes
         val trackName: String,
-        val instrumentName: String?,
+        val instrumentNames: Map<Int, String?>, // channel -> instrument name
         val songName: String?,
     )
 
@@ -94,10 +104,10 @@ object MidiParser {
         offset: Int,
         length: Int,
     ): TrackParseResult {
-        val notes = mutableListOf<MidiNote>()
+        val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
         var pos = offset
         var trackName = ""
-        var instrumentName: String? = null
+        var instrumentNames = mutableMapOf<Int, String?>()
         var songName: String? = null
         var programNumber: Int? = null
 
@@ -139,14 +149,19 @@ object MidiParser {
                         // Convert ticks to beats based on division
                         // For now, assume division is in ticks per quarter note
                         // We'll calculate this properly later
-                        notes.add(
-                            MidiNote(
-                                midiNumber = noteNumber,
-                                startTime = startTime,
-                                duration = durationTicks.toFloat(),
-                                velocity = startVelocity.toFloat() / 127.0f,
-                            ),
+                        val note = MidiNote(
+                            midiNumber = noteNumber,
+                            startTime = startTime,
+                            duration = durationTicks.toFloat(),
+                            velocity = startVelocity.toFloat() / 127.0f,
                         )
+                        
+                        // Add note to the appropriate channel
+                        if (!notesByChannel.containsKey(channel)) {
+                            notesByChannel[channel] = mutableListOf()
+                        }
+                        notesByChannel[channel]?.add(note)
+                        
                         activeNotes.remove(noteNumber)
                     }
                 } else {
@@ -186,8 +201,9 @@ object MidiParser {
                 pos += metaBytesRead + metaValue
             } else if ((eventType and 0xF0) == 0xC0) {
                 // Program change event (instrument)
+                val channel = eventType and 0x0F
                 programNumber = bytes[pos].toInt() and 0xFF
-                instrumentName = MidiInstruments.getOrNull(programNumber)
+                instrumentNames[channel] = MidiInstruments.getOrNull(programNumber)
                 pos++
             } else {
                 // Skip other events (control changes, etc.)
@@ -199,7 +215,7 @@ object MidiParser {
             }
         }
 
-        return TrackParseResult(notes, trackName, instrumentName, songName)
+        return TrackParseResult(notesByChannel, trackName, instrumentNames, songName)
     }
 
     /**

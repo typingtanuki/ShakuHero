@@ -239,15 +239,7 @@ fun SongSelectionSection(
                 Spacer(modifier = Modifier.height(4.dp))
 
                 Text(
-                    song.description,
-                    style = MaterialTheme.typography.body2,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    "Difficulty: ${"★".repeat(song.difficulty)}${"☆".repeat(5 - song.difficulty)}",
+                    "Difficulty: ${"★".repeat(song.difficulty)}${"☆".repeat(5 - Math.min(5, song.difficulty))}",
                     style = MaterialTheme.typography.caption,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
                 )
@@ -329,15 +321,6 @@ fun SongItem(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.padding(8.dp),
         ) {
-            Icon(
-                if (song.traditional) Icons.Default.Star else Icons.Default.MusicNote,
-                contentDescription = if (song.traditional) "Traditional" else "Practice",
-                tint = if (song.traditional) MaterialTheme.colors.secondary else MaterialTheme.colors.primary,
-                modifier = Modifier.size(20.dp),
-            )
-
-            Spacer(modifier = Modifier.width(8.dp))
-
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     song.title,
