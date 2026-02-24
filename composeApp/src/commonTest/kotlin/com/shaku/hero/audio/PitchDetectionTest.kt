@@ -75,7 +75,7 @@ class PitchDetectionTest {
                 Triple(ShakuhachiLength.L_1_3, 392.0f, "G"), // G4
                 Triple(ShakuhachiLength.L_1_8, 294.0f, "D"), // D4
                 Triple(ShakuhachiLength.L_2_4, 220.0f, "A"), // A3
-                Triple(ShakuhachiLength.L_2_8, 196.0f, "G"), // G3
+                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#"), // F#3
             )
 
         for ((length, expectedFrequency, expectedNotePrefix) in testCases) {
@@ -201,7 +201,7 @@ class PitchDetectionTest {
                 Triple(ShakuhachiLength.L_1_3, 392.0f, "G4"), // G4 (from pitch guide)
                 Triple(ShakuhachiLength.L_1_8, 294.0f, "D4"), // D4 (from pitch guide)
                 Triple(ShakuhachiLength.L_2_4, 220.0f, "A3"), // A3 (from pitch guide)
-                Triple(ShakuhachiLength.L_2_8, 196.0f, "G3"), // G3 (from pitch guide)
+                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#3"), // F#3 (from pitch guide)
             )
 
         for ((length, expectedFrequency, expectedNote) in testCases) {
