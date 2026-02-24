@@ -21,78 +21,84 @@ object MidiShakuConverter {
             }
         }.toMap()
 
+    fun processTrack(trackIndex: Int, track: MidiTrack, baseSongName: String): List<ShakuhachiSong> {
+        val songs = mutableListOf<ShakuhachiSong>()
+
+        // Convert MIDI notes to Shakuhachi notes with pauses
+        val shakuhachiNotes = convertMidiToShakuhachiNotes(track.notes, baseSongName, track.tempoBPM)
+
+        if (shakuhachiNotes.isNotEmpty()) {
+            // Create unique ID for this track
+            val trackId = "${baseSongName}_track${trackIndex + 1}"
+
+            // Prefer instrument name, then track name, then fallback
+            val trackLabel =
+                when {
+                    track.instrumentName != null && track.instrumentName.isNotBlank() ->
+                        track.instrumentName
+
+                    track.name.isNotBlank() ->
+                        track.name.replace('-', ' ')
+
+                    else ->
+                        "Track ${trackIndex + 1}"
+                }
+
+            // Compose the title: Song name + track label if multiple tracks
+            val title = "$baseSongName - $trackLabel"
+
+            // Create song object for this track
+            val song =
+                ShakuhachiSong(
+                    id = "midi_$trackId",
+                    title = title,
+                    notes = shakuhachiNotes,
+                    difficulty = computeSongComplexity(shakuhachiNotes),
+                )
+
+            songs.add(song)
+        } else {
+            println("Skipping track '${track.name}' in file '$baseSongName' track $trackIndex due to invalid notes")
+        }
+        return songs;
+    }
+
+    fun processFile(fileName: String): List<ShakuhachiSong> {
+        val songs = mutableListOf<ShakuhachiSong>()
+        try {
+            // Parse the MIDI file
+            val midiData = MidiParser.parseMidiFile("$fileName.mid")
+
+            // Determine song name from MIDI metadata or fallback to file name
+            val baseSongName =
+                midiData.songName?.takeIf { it.isNotBlank() }
+                    ?: fileName.replace('-', ' ')
+
+            // Create a song for each track in the MIDI file
+            midiData.tracks.forEachIndexed { trackIndex, track ->
+                songs.addAll(processTrack(trackIndex, track, baseSongName))
+            }
+        } catch (e: Exception) {
+            println("Error parsing MIDI file $fileName: ${e.message}")
+        }
+        return songs;
+    }
+
     /**
      * Parse MIDI files from the midi directory and create Shakuhachi songs
      */
-    suspend fun loadMidiSongs(): List<ShakuhachiSong> =
-        withContext(Dispatchers.Default) {
-            // Get MIDI files dynamically from resources
-            val midiFiles = getMidiFilesFromResources()
+    fun loadMidiSongs(): List<ShakuhachiSong> {
+        // Get MIDI files dynamically from resources
+        val midiFiles = getMidiFilesFromResources()
 
-            val songs = mutableListOf<ShakuhachiSong>()
+        val songs = mutableListOf<ShakuhachiSong>()
 
-            midiFiles.forEach { fileName ->
-                try {
-                    // Parse the MIDI file
-                    val midiData = MidiParser.parseMidiFile("$fileName.mid")
-
-                    // Determine song name from MIDI metadata or fallback to file name
-                    val baseSongName =
-                        midiData.songName?.takeIf { it.isNotBlank() }
-                            ?: fileName.replace('-', ' ')
-
-                    // Create a song for each track in the MIDI file
-                    midiData.tracks.forEachIndexed { trackIndex, track ->
-                        // Convert MIDI notes to Shakuhachi notes with pauses
-                        val shakuhachiNotes = convertMidiToShakuhachiNotes(track.notes, baseSongName)
-
-                        if (shakuhachiNotes.isNotEmpty()) {
-                            // Create unique ID for this track
-                            val trackId =
-                                if (midiData.tracks.size > 1) "$fileName-track${trackIndex + 1}" else "midi_$fileName"
-
-                            // Prefer instrument name, then track name, then fallback
-                            val trackLabel =
-                                when {
-                                    track.instrumentName != null && track.instrumentName.isNotBlank() ->
-                                        track.instrumentName
-
-                                    track.name.isNotBlank() ->
-                                        track.name.replace('-', ' ')
-
-                                    else ->
-                                        "Track ${trackIndex + 1}"
-                                }
-
-                            // Compose the title: Song name + track label if multiple tracks
-                            val title =
-                                if (midiData.tracks.size > 1) {
-                                    "$baseSongName - $trackLabel"
-                                } else {
-                                    baseSongName
-                                }
-
-                            // Create song object for this track
-                            val song =
-                                ShakuhachiSong(
-                                    id = "midi_$trackId",
-                                    title = title,
-                                    notes = shakuhachiNotes,
-                                    difficulty = computeSongComplexity(shakuhachiNotes),
-                                )
-
-                            songs.add(song)
-                        } else {
-                            println("Skipping track '${track.name}' in file '$fileName' due to invalid notes")
-                        }
-                    }
-                } catch (e: Exception) {
-                    println("Error parsing MIDI file $fileName: ${e.message}")
-                }
-            }
-
-            songs
+        midiFiles.forEach { fileName ->
+            songs.addAll(processFile(fileName))
         }
+
+        return songs
+    }
 
     /**
      * Convert MIDI notes to a list of Shakuhachi notes with proper pause durations.
@@ -100,11 +106,11 @@ object MidiShakuConverter {
      */
     fun convertMidiToShakuhachiNotes(
         midiNotes: List<MidiNote>,
-        baseSongName: String
+        baseSongName: String,
+        tempoBPM: Float
     ): List<ShakuhachiNoteWithRegister> {
         if (midiNotes.isEmpty()) return emptyList()
-        val notesDirect = mutableListOf<ShakuhachiNoteWithRegister>()
-        val notesLowest = mutableListOf<ShakuhachiNoteWithRegister>()
+        val notesVariations = mutableListOf<List<ShakuhachiNoteWithRegister>>()
 
         // Sort notes by start time to ensure proper ordering
         val sortedNotes = midiNotes.sortedBy { it.startTime }
@@ -114,60 +120,68 @@ object MidiShakuConverter {
         val referenceMidiNote = 50
 
         var lowest = sortedNotes[0].midiNumber
+        var highest = sortedNotes[0].midiNumber
         sortedNotes.forEach { note ->
             if (note.midiNumber < lowest) lowest = note.midiNumber
+            if (note.midiNumber > highest) highest = note.midiNumber
         }
+        var earliest = sortedNotes[0].startTime;
 
-        // Convert MIDI ticks to milliseconds for pause calculation
-        // We need to determine the tempo and division from the MIDI file
-        // For now, use reasonable defaults: 120 BPM (500ms per beat)
-        val msPerBeat = 500L
+        val shakuhachiRange =
+            ShakuhachiRegister.DAI_KAN.registerShift * ShakuhachiNote.HI.intervalFromRo - ShakuhachiNote.RO_M.intervalFromRo;
+        val songRange = highest - lowest;
+        val start = 0;
+        val end = (shakuhachiRange - songRange);
 
         for (i in sortedNotes.indices) {
             val midiNote = sortedNotes[i]
-            val shakuhachiBaseDirect = midiToShakuhachiNote(midiNote.midiNumber, referenceMidiNote)
-            val shakuhachiBaseLowest = midiToShakuhachiNote(midiNote.midiNumber, lowest + 1)
 
-            // Calculate pauseDuration: time between end of this note and start of next note
-            val thisEndTime = midiNote.startTime * msPerBeat + midiNote.duration.toLong()
+            // Calculate when this note should start (in milliseconds from song beginning)
+            val noteStartMs = (midiNote.startTime - earliest).toLong()
+
+            // Calculate pauseDuration: time to wait after this note ends before playing next note
+            // This is the difference between next note's start time and current note's end time
+            val thisEndTime = midiNote.startTime + midiNote.duration - earliest
             val pause =
                 if (i < sortedNotes.size - 1) {
-                    val nextStartTime = sortedNotes[i + 1].startTime * msPerBeat
-                    // Calculate the gap in milliseconds
-                    Math.max(0, (nextStartTime - thisEndTime).toLong())
+                    val nextStartTime = sortedNotes[i + 1].startTime - earliest
+                    // Calculate the gap in beats, then convert to milliseconds
+                    Math.max(0.0, nextStartTime.toDouble() - thisEndTime.toDouble())
                 } else {
                     0L
                 }
 
-            notesDirect.add(
-                ShakuhachiNoteWithRegister(
-                    note = shakuhachiBaseDirect.note,
-                    register = shakuhachiBaseDirect.register,
-                    noteDuration = midiNote.duration.toLong(),
-                    pauseDuration = pause,
-                ),
-            )
-            notesLowest.add(
-                ShakuhachiNoteWithRegister(
-                    note = shakuhachiBaseLowest.note,
-                    register = shakuhachiBaseLowest.register,
-                    noteDuration = midiNote.duration.toLong(),
-                    pauseDuration = pause,
-                ),
-            )
+            for (i in start..end) {
+                while (notesVariations.size < i + 1) {
+                    notesVariations.add(mutableListOf<ShakuhachiNoteWithRegister>())
+                }
+
+                val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest + i)
+
+                var entry: List<ShakuhachiNoteWithRegister> = notesVariations[i];
+                entry.add(
+                    ShakuhachiNoteWithRegister(
+                        note = shakuhachiBase.note,
+                        register = shakuhachiBase.register,
+                        noteDuration = (midiNote.duration).toLong(),
+                        pauseDuration = pause,
+                    ),
+                )
+            }
         }
 
-        println(baseSongName)
-        var complexityDirect = computeSongComplexity(notesDirect)
-        println(complexityDirect)
-        var complexityLowest = computeSongComplexity(notesLowest)
-        println(complexityLowest)
-
-
-        if (complexityDirect < complexityLowest) {
-            return notesDirect
+        val bestScore = 100000;
+        val best = emptyList();
+        for (entry in notesVariations) {
+            var complexity = computeSongComplexity(entry)
+            if (complexity < bestScore) {
+                bestScore = complexity;
+                best = entry;
+            }
         }
-        return notesLowest
+
+
+        return best
     }
 
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister>): Int {

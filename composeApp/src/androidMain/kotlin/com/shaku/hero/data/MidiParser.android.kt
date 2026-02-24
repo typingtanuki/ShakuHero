@@ -22,7 +22,7 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
 /**
  * Android implementation of getting MIDI files from resources
  */
-actual suspend fun getMidiFilesFromResources(): List<String> =
+actual fun getMidiFilesFromResources(): List<String> =
     withContext(Dispatchers.IO) {
         try {
             val context = AndroidContextHolder.getContext()

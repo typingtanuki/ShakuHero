@@ -8,74 +8,69 @@ object MidiParser {
      * Parse a MIDI file and extract note information
      */
     fun parseMidiFile(filePath: String): MidiData {
-        try {
-            // Read the MIDI file as bytes
-            val midiBytes = readFileAsBytes(filePath)
+        // Read the MIDI file as bytes
+        val midiBytes = readFileAsBytes(filePath)
 
-            if (midiBytes.size < 14) {
-                throw Exception("Invalid MIDI file: too short")
-            }
-
-            // Check MIDI file signature
-            if (!isValidMidiSignature(midiBytes)) {
-                throw Exception("Invalid MIDI file: wrong signature")
-            }
-
-            // Parse MIDI header chunk
-            val headerChunkSize = bytesToInt(midiBytes, 4)
-            val formatType = bytesToShort(midiBytes, 8)
-            val trackCount = bytesToShort(midiBytes, 10)
-            val division = bytesToShort(midiBytes, 12)
-
-            // Parse tracks
-            val tracks = mutableListOf<MidiTrack>()
-            var offset = 14
-
-            var songName: String? = null
-
-            for (i in 0 until trackCount) {
-                if (offset >= midiBytes.size) {
-                    break
-                }
-
-                val chunkType = midiBytes.copyOfRange(offset, offset + 4).decodeToString()
-                val chunkSize = bytesToInt(midiBytes, offset + 4)
-
-                // Skip non-MTrk chunks
-                if (chunkType != "MTrk") {
-                    offset += 8 + chunkSize
-                    continue
-                }
-
-                val trackParseResult = parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize)
-                // Use extracted track name if available, otherwise use default
-                val finalTrackName =
-                    if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
-                
-                // Split notes by channel to create separate tracks for each instrument/channel
-                trackParseResult.notesByChannel.forEach { (channel, notes) ->
-                    val instrumentName = trackParseResult.instrumentNames[channel]
-                    val channelTrackName = if (trackParseResult.notesByChannel.size > 1) {
-                        "$finalTrackName - Channel $channel"
-                    } else {
-                        finalTrackName
-                    }
-                    tracks.add(MidiTrack(channelTrackName, notes, instrumentName))
-                }
-
-                if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
-                    songName = trackParseResult.songName
-                }
-
-                offset += 8 + chunkSize
-            }
-
-            return MidiData(tracks, songName)
-        } catch (e: Exception) {
-            println("Error parsing MIDI file $filePath: ${e.message}")
-            // Fallback to sample data for demonstration
-            return createSampleMidiData()
+        if (midiBytes.size < 14) {
+            throw Exception("Invalid MIDI file: too short")
         }
+
+        // Check MIDI file signature
+        if (!isValidMidiSignature(midiBytes)) {
+            throw Exception("Invalid MIDI file: wrong signature")
+        }
+
+        // Parse MIDI header chunk
+        val headerChunkSize = bytesToInt(midiBytes, 4)
+        val formatType = bytesToShort(midiBytes, 8)
+        val trackCount = bytesToShort(midiBytes, 10)
+        val division = bytesToShort(midiBytes, 12)
+
+        // Parse tracks
+        val tracks = mutableListOf<MidiTrack>()
+        var offset = 14
+
+        var songName: String? = null
+
+        for (i in 0 until trackCount) {
+
+            if (offset >= midiBytes.size) {
+                break
+            }
+
+            val chunkType = midiBytes.copyOfRange(offset, offset + 4).decodeToString()
+            val chunkSize = bytesToInt(midiBytes, offset + 4)
+
+            // Skip non-MTrk chunks
+            if (chunkType != "MTrk") {
+                offset += 8 + chunkSize
+                continue
+            }
+
+            val trackParseResult = parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize, division)
+            // Use extracted track name if available, otherwise use default
+            val finalTrackName =
+                if (trackParseResult.trackName.isNotBlank()) trackParseResult.trackName else "Track ${i + 1}"
+
+            // Split notes by channel to create separate tracks for each instrument/channel
+            trackParseResult.notesByChannel.forEach { (channel, notes) ->
+                val instrumentName = trackParseResult.instrumentNames[channel]
+                val channelTrackName = if (trackParseResult.notesByChannel.size > 1) {
+                    "$finalTrackName - Channel $channel"
+                } else {
+                    finalTrackName
+                }
+                tracks.add(MidiTrack(channelTrackName, notes, instrumentName, trackParseResult.tempoBPM ?: 120.0f))
+            }
+
+            if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
+                songName = trackParseResult.songName
+            }
+
+            offset += 8 + chunkSize
+        }
+
+        return MidiData(tracks.sortedBy { it.name }, songName)
     }
 
     /**
@@ -83,10 +78,10 @@ object MidiParser {
      */
     private fun isValidMidiSignature(bytes: ByteArray): Boolean {
         return bytes.size >= 4 &&
-            bytes[0] == 'M'.code.toByte() &&
-            bytes[1] == 'T'.code.toByte() &&
-            bytes[2] == 'h'.code.toByte() &&
-            bytes[3] == 'd'.code.toByte()
+                bytes[0] == 'M'.code.toByte() &&
+                bytes[1] == 'T'.code.toByte() &&
+                bytes[2] == 'h'.code.toByte() &&
+                bytes[3] == 'd'.code.toByte()
     }
 
     /**
@@ -97,12 +92,14 @@ object MidiParser {
         val trackName: String,
         val instrumentNames: Map<Int, String?>, // channel -> instrument name
         val songName: String?,
+        val tempoBPM: Float?, // Tempo in beats per minute (from meta events)
     )
 
     private fun parseTrackEventsWithInstrument(
         bytes: ByteArray,
         offset: Int,
         length: Int,
+        division: Int,
     ): TrackParseResult {
         val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
         var pos = offset
@@ -110,6 +107,7 @@ object MidiParser {
         var instrumentNames = mutableMapOf<Int, String?>()
         var songName: String? = null
         var programNumber: Int? = null
+        var tempoBPM: Float? = null // Default tempo (120 BPM)
 
         // Track absolute time position in ticks
         var absoluteTime = 0L
@@ -147,21 +145,26 @@ object MidiParser {
                         val durationTicks = absoluteTime - startTime
 
                         // Convert ticks to beats based on division
-                        // For now, assume division is in ticks per quarter note
-                        // We'll calculate this properly later
+                        // Division is ticks per quarter note for format 1 and 2 MIDI files
+                        val durationBeats = if (division > 0) {
+                            durationTicks.toFloat() / division.toFloat()
+                        } else {
+                            durationTicks.toFloat()
+                        }
+
                         val note = MidiNote(
                             midiNumber = noteNumber,
                             startTime = startTime,
-                            duration = durationTicks.toFloat(),
+                            duration = durationBeats, // Duration in beats (quarter notes)
                             velocity = startVelocity.toFloat() / 127.0f,
                         )
-                        
+
                         // Add note to the appropriate channel
                         if (!notesByChannel.containsKey(channel)) {
                             notesByChannel[channel] = mutableListOf()
                         }
                         notesByChannel[channel]?.add(note)
-                        
+
                         activeNotes.remove(noteNumber)
                     }
                 } else {
@@ -196,6 +199,12 @@ object MidiParser {
                             songName = text
                         }
                     }
+
+                    0x51 -> { // Tempo meta event (microseconds per quarter note)
+                        val microsecondsPerBeat = bytesToInt(bytes, pos + metaBytesRead)
+                        // Convert to beats per minute: 60,000,000 microseconds / microsecondsPerBeat
+                        tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
+                    }
                 }
 
                 pos += metaBytesRead + metaValue
@@ -215,7 +224,10 @@ object MidiParser {
             }
         }
 
-        return TrackParseResult(notesByChannel, trackName, instrumentNames, songName)
+        // Default tempo if not specified in meta events (120 BPM is standard)
+        val finalTempoBPM = tempoBPM ?: 120.0f
+
+        return TrackParseResult(notesByChannel, trackName, instrumentNames, songName, finalTempoBPM)
     }
 
     /**
@@ -229,44 +241,12 @@ object MidiParser {
 /**
  * Helper method to get list of MIDI files from resources (platform-specific implementation needed)
  */
-expect suspend fun getMidiFilesFromResources(): List<String>
+expect fun getMidiFilesFromResources(): List<String>
 
 /**
  * Helper method to read file as bytes (platform-specific implementation needed)
  */
 expect fun readFileAsBytes(filePath: String): ByteArray
-
-/**
- * Helper method to create sample MIDI data for fallback
- */
-private fun createSampleMidiData(): MidiData {
-    return MidiData(
-        tracks =
-            listOf(
-                MidiTrack(
-                    name = "Main Track",
-                    notes =
-                        listOf(
-                            MidiNote(midiNumber = 50, startTime = 0L, duration = 1.0f), // Ro
-                            MidiNote(midiNumber = 53, startTime = 200L, duration = 1.0f), // Tsu
-                            MidiNote(midiNumber = 55, startTime = 400L, duration = 1.0f), // Re
-                            MidiNote(midiNumber = 57, startTime = 600L, duration = 1.0f), // Chi
-                            MidiNote(midiNumber = 60, startTime = 800L, duration = 1.0f), // Ri
-                        ),
-                ),
-                MidiTrack(
-                    name = "Alternative Track",
-                    notes =
-                        listOf(
-                            MidiNote(midiNumber = 50, startTime = 0L, duration = 1.0f), // Ro
-                            MidiNote(midiNumber = 55, startTime = 200L, duration = 1.0f), // Re
-                            MidiNote(midiNumber = 57, startTime = 400L, duration = 1.0f), // Chi
-                            MidiNote(midiNumber = 60, startTime = 600L, duration = 1.0f), // Ri
-                        ),
-                ),
-            ),
-    )
-}
 
 /**
  * Read a variable length quantity from MIDI file
@@ -301,11 +281,11 @@ private fun bytesToInt(
     offset: Int,
 ): Int {
     return (
-        (bytes[offset].toInt() and 0xFF shl 24) or
-            (bytes[offset + 1].toInt() and 0xFF shl 16) or
-            (bytes[offset + 2].toInt() and 0xFF shl 8) or
-            (bytes[offset + 3].toInt() and 0xFF)
-    )
+            (bytes[offset].toInt() and 0xFF shl 24) or
+                    (bytes[offset + 1].toInt() and 0xFF shl 16) or
+                    (bytes[offset + 2].toInt() and 0xFF shl 8) or
+                    (bytes[offset + 3].toInt() and 0xFF)
+            )
 }
 
 /**
@@ -316,7 +296,7 @@ private fun bytesToShort(
     offset: Int,
 ): Int {
     return (
-        (bytes[offset].toInt() and 0xFF shl 8) or
-            (bytes[offset + 1].toInt() and 0xFF)
-    )
+            (bytes[offset].toInt() and 0xFF shl 8) or
+                    (bytes[offset + 1].toInt() and 0xFF)
+            )
 }
