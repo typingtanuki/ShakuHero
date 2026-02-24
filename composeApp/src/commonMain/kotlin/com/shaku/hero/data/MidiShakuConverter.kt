@@ -110,7 +110,7 @@ object MidiShakuConverter {
         tempoBPM: Float
     ): List<ShakuhachiNoteWithRegister> {
         if (midiNotes.isEmpty()) return emptyList()
-        val notesVariations = mutableListOf<List<ShakuhachiNoteWithRegister>>()
+        val notesVariations = mutableListOf<MutableList<ShakuhachiNoteWithRegister>>()
 
         // Sort notes by start time to ensure proper ordering
         val sortedNotes = midiNotes.sortedBy { it.startTime }
@@ -158,25 +158,25 @@ object MidiShakuConverter {
 
                 val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest + i)
 
-                var entry: List<ShakuhachiNoteWithRegister> = notesVariations[i];
+                var entry: MutableList<ShakuhachiNoteWithRegister> = notesVariations[i];
                 entry.add(
                     ShakuhachiNoteWithRegister(
                         note = shakuhachiBase.note,
                         register = shakuhachiBase.register,
                         noteDuration = (midiNote.duration).toLong(),
-                        pauseDuration = pause,
+                        pauseDuration = pause.toLong(),
                     ),
                 )
             }
         }
 
-        val bestScore = 100000;
-        val best = emptyList();
+        var bestScore = 100000
+        var best = emptyList<ShakuhachiNoteWithRegister>()
         for (entry in notesVariations) {
-            var complexity = computeSongComplexity(entry)
+            val complexity = computeSongComplexity(entry)
             if (complexity < bestScore) {
-                bestScore = complexity;
-                best = entry;
+                bestScore = complexity
+                best = entry
             }
         }
 
