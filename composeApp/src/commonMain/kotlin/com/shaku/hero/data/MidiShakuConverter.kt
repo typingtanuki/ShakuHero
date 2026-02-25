@@ -114,7 +114,7 @@ object MidiShakuConverter {
         tempoBPM: Float,
     ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
         if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
-        val notesVariations = mutableListOf<MutableList<ShakuhachiNoteWithRegister>>()
+        val notesVariations = mutableListOf<MutableList<ShakuhachiNoteWithRegister?>>()
 
         // Sort notes by start time to ensure proper ordering
         val sortedNotes = midiNotes.sortedBy { it.startTimeMs }
@@ -161,20 +161,24 @@ object MidiShakuConverter {
 
             for (i in start..end) {
                 while (notesVariations.size < i + 1) {
-                    notesVariations.add(mutableListOf<ShakuhachiNoteWithRegister>())
+                    notesVariations.add(mutableListOf<ShakuhachiNoteWithRegister?>())
                 }
 
                 val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest + i)
 
-                var entry: MutableList<ShakuhachiNoteWithRegister> = notesVariations[i]
-                entry.add(
-                    ShakuhachiNoteWithRegister(
-                        note = shakuhachiBase.note,
-                        register = shakuhachiBase.register,
-                        noteDuration = midiNote.durationMs.toLong(),
-                        pauseDuration = pause,
-                    ),
-                )
+                var entry: MutableList<ShakuhachiNoteWithRegister?> = notesVariations[i]
+                if (shakuhachiBase == null) {
+                    entry.add(null)
+                } else {
+                    entry.add(
+                        ShakuhachiNoteWithRegister(
+                            note = shakuhachiBase.note,
+                            register = shakuhachiBase.register,
+                            noteDuration = midiNote.durationMs.toLong(),
+                            pauseDuration = pause,
+                        ),
+                    )
+                }
             }
         }
 
@@ -184,19 +188,22 @@ object MidiShakuConverter {
             val complexity = computeSongComplexity(entry)
             if (complexity < bestScore) {
                 bestScore = complexity
-                best = entry
+                best = entry.filterNotNull()
             }
         }
 
         return Pair(null, best)
     }
 
-    fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister>): Int {
+    fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
         var complexity = 0
         var lastRegister: ShakuhachiRegister? = null
-        var lastMode: String? = null
 
         for (note in notes) {
+            if (note === null) {
+                return 100000
+            }
+
             if (lastRegister == null) {
                 lastRegister = note.register
             }
@@ -209,28 +216,23 @@ object MidiShakuConverter {
                 } else {
                     ""
                 }
-            if (lastMode == null) {
-                lastMode = noteMode
-            }
 
             if (lastRegister != note.register) {
                 if (note.register === ShakuhachiRegister.KAN) {
-                    complexity += 10
+                    complexity += 5
                 } else if (note.register === ShakuhachiRegister.DAI_KAN) {
                     complexity += 100
                 }
             }
 
-            if (lastMode != noteMode) {
-                if (noteMode == "DM") {
-                    complexity += 10
-                } else if (noteMode == "M") {
-                    complexity += 3
-                }
+            if (noteMode == "DM") {
+                complexity += 15
+            } else if (noteMode == "M") {
+                complexity += 3
             }
         }
 
-        return round(complexity.toDouble() / notes.size).toInt()
+        return (complexity.toFloat() / notes.size).toInt()
     }
 
     /**
@@ -239,7 +241,7 @@ object MidiShakuConverter {
     fun midiToShakuhachiNote(
         midiNumber: Int,
         reference: Int,
-    ): ShakuhachiNoteWithRegister {
+    ): ShakuhachiNoteWithRegister? {
         // Calculate the interval from the reference note (D4 = MIDI 50)
         val interval = midiNumber - reference
 
@@ -249,17 +251,11 @@ object MidiShakuConverter {
 
         shakuhachiIntervals.forEach { (note, intervalValue) ->
             val difference = kotlin.math.abs(interval - intervalValue)
-            if (difference < minDifference) {
-                minDifference = difference
-                closestNote = note
+            if (difference == 0) {
+                return note
             }
         }
 
-        val foundNote: ShakuhachiNoteWithRegister =
-            closestNote
-                ?: throw Exception("No matching Shakuhachi note found for MIDI note $midiNumber (interval $interval)")
-
-        // Map note names to Japanese characters
-        return foundNote
+        return null;
     }
 }

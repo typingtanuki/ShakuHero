@@ -1,5 +1,8 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.atan2
+import kotlin.math.ln1p
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -33,8 +36,6 @@ class ParseHatoTest {
         assertEquals("Track 1 - Channel 9", track5.name)
         assertEquals("Electric Piano 1", track5.instrumentName)
         assertEquals(110, track5.notes.size)
-
-        println(track1.notes)
     }
 
     @Test
@@ -47,6 +48,58 @@ class ParseHatoTest {
         assertEquals("Hato - Orchestral Strings", song1.title)
         assertEquals(32, song1.notes.size)
 
-        println(song1.notes)
+
+        printNotes(song1.notes)
+        println("")
+        var notes = listOf(
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
+
+            )
+
+        printNotes(notes)
+
     }
+}
+
+fun printNotes(notes: List<ShakuhachiNoteWithRegister>) {
+    notes.forEach { note ->
+        println("${note.register.label}${note.note.label} ${intervalOf(note, notes[0])}")
+    }
+}
+
+fun intervalOf(note1: ShakuhachiNoteWithRegister, note2: ShakuhachiNoteWithRegister): Int {
+    val semitone1 = note1.register.registerShift + note1.note.intervalFromRo
+    val semitone2 = note2.register.registerShift + note2.note.intervalFromRo
+    return semitone1 - semitone2
 }
