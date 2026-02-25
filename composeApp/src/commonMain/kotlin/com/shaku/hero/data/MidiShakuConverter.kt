@@ -122,6 +122,7 @@ object MidiShakuConverter {
 
         var bestScore = Int.MAX_VALUE
         var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
+        var invalidReason: String? = null
 
         for (startNote in shakuhachiIntervals.keys) {
             val candidate = mutableListOf<ShakuhachiNoteWithRegister>()
@@ -134,6 +135,7 @@ object MidiShakuConverter {
                     1L
                 }
             if (pause0 <= 0L) {
+                invalidReason = "Polyphony detected"
                 continue
             }
             candidate.add(
@@ -142,7 +144,7 @@ object MidiShakuConverter {
                     register = startNote.register,
                     noteDuration = sortedNotes[0].durationMs.toLong(),
                     pauseDuration = pause0,
-                )
+                ),
             )
             var valid = true
             var lastMidi = sortedNotes[0].midiNumber
@@ -154,15 +156,22 @@ object MidiShakuConverter {
                 val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
 
                 // Prefer non-meri notes
-                val preferred = possibleNotes.filter { !it.note.isMeri() && !it.note.isDaiMeri() }
-                    .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
-                    .ifEmpty { possibleNotes }
+                val preferred =
+                    possibleNotes.filter { !it.note.isMeri() && !it.note.isDaiMeri() }
+                        .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
+                        .ifEmpty { possibleNotes }
 
                 val nextNote = preferred.firstOrNull()
                 // Range check: OTSU RO (lowest) to DAI_KAN HI (highest)
                 val minInterval = ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo
                 val maxInterval = ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo
-                if (nextNote == null || nextInterval < minInterval || nextInterval > maxInterval) {
+                if (nextNote == null) {
+                    invalidReason = "No valid Shakuhachi note for interval"
+                    valid = false
+                    break
+                }
+                if (nextInterval < minInterval || nextInterval > maxInterval) {
+                    invalidReason = "Note out of shakuhachi range"
                     valid = false
                     break
                 }
@@ -176,6 +185,7 @@ object MidiShakuConverter {
                         1L
                     }
                 if (pause <= 0L) {
+                    invalidReason = "Polyphony detected"
                     valid = false
                     break
                 }
@@ -186,7 +196,7 @@ object MidiShakuConverter {
                         register = nextNote.register,
                         noteDuration = sortedNotes[i].durationMs.toLong(),
                         pauseDuration = pause,
-                    )
+                    ),
                 )
                 lastMidi = sortedNotes[i].midiNumber
                 lastShakuInterval = nextInterval
@@ -201,7 +211,11 @@ object MidiShakuConverter {
             }
         }
 
-        return Pair(null, bestCandidate)
+        return if (bestCandidate.isNotEmpty()) {
+            Pair(null, bestCandidate)
+        } else {
+            Pair(invalidReason ?: "No valid candidate found", emptyList())
+        }
     }
 
     // Helper function for cartesian product
