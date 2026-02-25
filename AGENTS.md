@@ -18,7 +18,7 @@ Strive to reduce the amount of text in responses and in code.
 
 ## After changes
 
-Make sure the project builds properly with `./gradlew assemble`, ignore issues in iOS build.
-Make sure the tests are passing with `./gradlew test`.
+Make sure the project builds properly with `./gradlew assemble`.
+Make sure the tests are passing with `./gradlew desktoptest --no-daemon --rerun --info`.
 
 If there are issues with build or tests, fix them.

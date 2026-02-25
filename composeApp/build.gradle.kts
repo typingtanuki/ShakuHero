@@ -10,6 +10,15 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
 }
 
+tasks.withType<Test> {
+    testLogging {
+        showStandardStreams = true
+        // Optional: show standard error, events, etc.
+        // showStandardStreams = true
+        // events("passed", "skipped", "failed")
+    }
+}
+
 ktlint {
     filter {
         exclude("**/build/**/*")
@@ -28,8 +37,6 @@ kotlin {
             jvmTarget.set(JvmTarget.JVM_11)
         }
     }
-
-
 
     sourceSets {
         val commonMain by getting {

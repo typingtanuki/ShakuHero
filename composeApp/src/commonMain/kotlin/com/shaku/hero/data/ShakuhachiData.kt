@@ -1,9 +1,6 @@
 package com.shaku.hero.data
 
 import kotlin.math.abs
-import kotlin.math.log2
-import kotlin.math.pow
-import kotlin.math.roundToInt
 
 /**
  * Data class representing a Shakuhachi note with its frequency and fingerings
@@ -156,7 +153,6 @@ object ShakuhachiPitchDatabase {
         if (currentNote == null || Math.abs(currentNote.frequency - frequency) > 5) {
             currentNote = ShakuhachiPitch(ShakuhachiNote.RO, frequency, "-", emptyList())
         }
-
 
         return Triple(upperNote, currentNote, lowerNote)
     }

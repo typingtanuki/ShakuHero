@@ -76,7 +76,7 @@ class SimplePitchDetector : PitchDetector {
         val stabilityWeight = maxOf(0.0f, 1.0f - pitchDiff / 100.0f) // Penalize large jumps
 
         pitchVariance = pitchVariance * 0.9f + // Decay old variance
-                (pitchDiff * pitchDiff) * 0.1f * (1.0f - confidenceWeight) * stabilityWeight
+            (pitchDiff * pitchDiff) * 0.1f * (1.0f - confidenceWeight) * stabilityWeight
 
         // Adaptive smoothing factor based on confidence and stability
         // High confidence = trust current measurement more
@@ -222,7 +222,7 @@ class SimplePitchDetector : PitchDetector {
     ): Boolean {
         val isPeak =
             autocorrelation[lag] > autocorrelation[lag - 1] &&
-                    autocorrelation[lag] > autocorrelation[lag + 1]
+                autocorrelation[lag] > autocorrelation[lag + 1]
 
         return isPeak
     }

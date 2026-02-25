@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import kotlin.math.round
+
 /**
  * MIDI file parser
  */
@@ -33,7 +35,6 @@ object MidiParser {
         var songName: String? = null
 
         for (i in 0 until trackCount) {
-
             if (offset >= midiBytes.size) {
                 break
             }
@@ -55,11 +56,12 @@ object MidiParser {
             // Split notes by channel to create separate tracks for each instrument/channel
             trackParseResult.notesByChannel.forEach { (channel, notes) ->
                 val instrumentName = trackParseResult.instrumentNames[channel]
-                val channelTrackName = if (trackParseResult.notesByChannel.size > 1) {
-                    "$finalTrackName - Channel $channel"
-                } else {
-                    finalTrackName
-                }
+                val channelTrackName =
+                    if (trackParseResult.notesByChannel.size > 1) {
+                        "$finalTrackName - Channel $channel"
+                    } else {
+                        finalTrackName
+                    }
                 tracks.add(MidiTrack(channelTrackName, notes, instrumentName, trackParseResult.tempoBPM ?: 120.0f))
             }
 
@@ -78,10 +80,10 @@ object MidiParser {
      */
     private fun isValidMidiSignature(bytes: ByteArray): Boolean {
         return bytes.size >= 4 &&
-                bytes[0] == 'M'.code.toByte() &&
-                bytes[1] == 'T'.code.toByte() &&
-                bytes[2] == 'h'.code.toByte() &&
-                bytes[3] == 'd'.code.toByte()
+            bytes[0] == 'M'.code.toByte() &&
+            bytes[1] == 'T'.code.toByte() &&
+            bytes[2] == 'h'.code.toByte() &&
+            bytes[3] == 'd'.code.toByte()
     }
 
     /**
@@ -113,7 +115,14 @@ object MidiParser {
         var absoluteTime = 0L
 
         // Map to store note-on events that need matching note-off
-        val activeNotes = mutableMapOf<Int, Pair<Long, Int>>() // noteNumber -> (startTime, velocity)
+        val activeNotes =
+            mutableMapOf<Pair<Int, Int>, Pair<Long, Int>>() // (channel, noteNumber) -> (startTimeTicks, velocity)
+
+        // Track tempo changes: List of Pair(absoluteTick, tempoMicrosecondsPerQuarter)
+        val tempoChanges = mutableListOf<Pair<Long, Int>>()
+        var currentTempoMicrosecondsPerQuarter = 500_000 // Default tempo (120 BPM)
+
+        var lastStatusByte = 0
 
         while (pos < offset + length) {
             // Read MIDI event delta time (variable length quantity)
@@ -126,9 +135,19 @@ object MidiParser {
 
             if (pos >= offset + length) break
 
-            // Read event type
-            val eventType = bytes[pos].toInt() and 0xFF
-            pos++
+            var eventType = bytes[pos].toInt() and 0xFF
+            if (eventType < 0x80) {
+                // Running status: reuse last status byte
+                eventType = lastStatusByte
+            } else {
+                // New status byte
+                lastStatusByte = eventType
+                pos++
+            }
+
+            // Debug logging
+            // Uncomment the following line for debugging
+            // println("EventType: ${eventType.toString(16)}, AbsoluteTime: $absoluteTime, Pos: $pos")
 
             // Handle note on/off events
             if ((eventType and 0xF0) == 0x80 || (eventType and 0xF0) == 0x90) {
@@ -138,26 +157,35 @@ object MidiParser {
                 val velocity = bytes[pos].toInt() and 0xFF
                 pos++
 
+                val noteKey = Pair(channel, noteNumber)
+
                 if ((eventType and 0xF0) == 0x80 || velocity == 0) {
                     // Note off event - calculate duration for active note
-                    if (activeNotes.containsKey(noteNumber)) {
-                        val (startTime, startVelocity) = activeNotes[noteNumber]!!
+                    if (activeNotes.containsKey(noteKey)) {
+                        val (startTime, startVelocity) = activeNotes[noteKey]!!
                         val durationTicks = absoluteTime - startTime
 
-                        // Convert ticks to beats based on division
-                        // Division is ticks per quarter note for format 1 and 2 MIDI files
-                        val durationBeats = if (division > 0) {
-                            durationTicks.toFloat() / division.toFloat()
-                        } else {
-                            durationTicks.toFloat()
+                        // Find the tempo active at the note-on tick
+                        var tempoForNote = currentTempoMicrosecondsPerQuarter
+                        for ((tick, tempo) in tempoChanges) {
+                            if (startTime >= tick) {
+                                tempoForNote = tempo
+                            } else {
+                                break
+                            }
                         }
 
-                        val note = MidiNote(
-                            midiNumber = noteNumber,
-                            startTime = startTime,
-                            duration = durationBeats, // Duration in beats (quarter notes)
-                            velocity = startVelocity.toFloat() / 127.0f,
-                        )
+                        // Convert ticks to ms: ms = (ticks * tempo) / (division * 1000)
+                        val startTimeMs = (startTime * tempoForNote) / (division * 1000)
+                        val durationMs = (durationTicks * tempoForNote) / (division * 1000)
+
+                        val note =
+                            MidiNote(
+                                midiNumber = noteNumber,
+                                startTimeMs = startTimeMs,
+                                durationMs = round(durationMs.toDouble()).toInt(),
+                                velocity = startVelocity.toFloat() / 127.0f,
+                            )
 
                         // Add note to the appropriate channel
                         if (!notesByChannel.containsKey(channel)) {
@@ -165,11 +193,14 @@ object MidiParser {
                         }
                         notesByChannel[channel]?.add(note)
 
-                        activeNotes.remove(noteNumber)
+                        activeNotes.remove(noteKey)
                     }
                 } else {
                     // Note on event - store for later matching with note off
-                    activeNotes[noteNumber] = Pair(absoluteTime, velocity)
+                    activeNotes[noteKey] = Pair(absoluteTime, velocity)
+                    // Debug logging
+                    // Uncomment the following line for debugging
+                    // println("NoteOn: channel=$channel note=$noteNumber time=$absoluteTime velocity=$velocity")
                 }
             } else if ((eventType and 0xF0) == 0xFF) {
                 // Meta event - extract metadata
@@ -202,7 +233,8 @@ object MidiParser {
 
                     0x51 -> { // Tempo meta event (microseconds per quarter note)
                         val microsecondsPerBeat = bytesToInt(bytes, pos + metaBytesRead)
-                        // Convert to beats per minute: 60,000,000 microseconds / microsecondsPerBeat
+                        currentTempoMicrosecondsPerQuarter = microsecondsPerBeat
+                        tempoChanges.add(Pair(absoluteTime, microsecondsPerBeat))
                         tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
                     }
                 }
@@ -281,11 +313,11 @@ private fun bytesToInt(
     offset: Int,
 ): Int {
     return (
-            (bytes[offset].toInt() and 0xFF shl 24) or
-                    (bytes[offset + 1].toInt() and 0xFF shl 16) or
-                    (bytes[offset + 2].toInt() and 0xFF shl 8) or
-                    (bytes[offset + 3].toInt() and 0xFF)
-            )
+        (bytes[offset].toInt() and 0xFF shl 24) or
+            (bytes[offset + 1].toInt() and 0xFF shl 16) or
+            (bytes[offset + 2].toInt() and 0xFF shl 8) or
+            (bytes[offset + 3].toInt() and 0xFF)
+    )
 }
 
 /**
@@ -296,7 +328,7 @@ private fun bytesToShort(
     offset: Int,
 ): Int {
     return (
-            (bytes[offset].toInt() and 0xFF shl 8) or
-                    (bytes[offset + 1].toInt() and 0xFF)
-            )
+        (bytes[offset].toInt() and 0xFF shl 8) or
+            (bytes[offset + 1].toInt() and 0xFF)
+    )
 }

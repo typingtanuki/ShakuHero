@@ -509,14 +509,12 @@ fun NoteCard(
                 minLines = 3,
             )
         }
-        // Show register if not OTSU
-        if (note.register != com.shaku.hero.data.ShakuhachiRegister.OTSU) {
-            Text(
-                "(${note.register.label})",
-                fontSize = 12.sp,
-                color = MaterialTheme.colors.secondary,
-            )
-        }
+        // Show register
+        Text(
+            "(${note.register.label})",
+            fontSize = 12.sp,
+            color = MaterialTheme.colors.secondary,
+        )
 
         Spacer(modifier = Modifier.size(10.dp))
 

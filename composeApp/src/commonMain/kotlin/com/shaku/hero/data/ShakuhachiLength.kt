@@ -24,10 +24,10 @@ enum class ShakuhachiLength(val value: Float) {
     }
 
     fun cm(): Float {
-        return shakuToCm(value);
+        return shakuToCm(value)
     }
 }
 
 fun shakuToCm(shakuLength: Float): Float {
-    return shakuLength * 30.303f;
+    return shakuLength * 30.303f
 }

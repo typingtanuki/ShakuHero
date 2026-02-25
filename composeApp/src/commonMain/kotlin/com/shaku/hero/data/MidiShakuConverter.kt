@@ -1,9 +1,8 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.round
 
 /**
  * MIDI file parser for Shakuhachi songs
@@ -21,46 +20,51 @@ object MidiShakuConverter {
             }
         }.toMap()
 
-    fun processTrack(trackIndex: Int, track: MidiTrack, baseSongName: String): List<ShakuhachiSong> {
-        val songs = mutableListOf<ShakuhachiSong>()
-
+    fun processTrack(
+        trackIndex: Int,
+        track: MidiTrack,
+        baseSongName: String,
+    ): List<ShakuhachiSong> {
         // Convert MIDI notes to Shakuhachi notes with pauses
-        val shakuhachiNotes = convertMidiToShakuhachiNotes(track.notes, baseSongName, track.tempoBPM)
-
-        if (shakuhachiNotes.isNotEmpty()) {
-            // Create unique ID for this track
-            val trackId = "${baseSongName}_track${trackIndex + 1}"
-
-            // Prefer instrument name, then track name, then fallback
-            val trackLabel =
-                when {
-                    track.instrumentName != null && track.instrumentName.isNotBlank() ->
-                        track.instrumentName
-
-                    track.name.isNotBlank() ->
-                        track.name.replace('-', ' ')
-
-                    else ->
-                        "Track ${trackIndex + 1}"
-                }
-
-            // Compose the title: Song name + track label if multiple tracks
-            val title = "$baseSongName - $trackLabel"
-
-            // Create song object for this track
-            val song =
-                ShakuhachiSong(
-                    id = "midi_$trackId",
-                    title = title,
-                    notes = shakuhachiNotes,
-                    difficulty = computeSongComplexity(shakuhachiNotes),
-                )
-
-            songs.add(song)
-        } else {
-            println("Skipping track '${track.name}' in file '$baseSongName' track $trackIndex due to invalid notes")
+        val (cause, shakuhachiNotes) = convertMidiToShakuhachiNotes(track.notes, baseSongName, track.tempoBPM)
+        if (cause != null) {
+            println("Skipping track '${track.name}' in file '$baseSongName': $cause")
+            return emptyList()
         }
-        return songs;
+
+        if (shakuhachiNotes.isEmpty()) {
+            println("Skipping track '${track.name}' in file '$baseSongName': Blank")
+            return emptyList()
+        }
+
+        // Create unique ID for this track
+        val trackId = "${baseSongName}_track${trackIndex + 1}"
+
+        // Prefer instrument name, then track name, then fallback
+        val trackLabel =
+            when {
+                !track.instrumentName.isNullOrBlank() ->
+                    track.instrumentName
+
+                track.name.isNotBlank() ->
+                    track.name.replace('-', ' ')
+
+                else ->
+                    "Track ${trackIndex + 1}"
+            }
+
+        // Compose the title: Song name + track label if multiple tracks
+        val title = "$baseSongName - $trackLabel"
+
+        // Create song object for this track
+        return listOf(
+            ShakuhachiSong(
+                id = "midi_$trackId",
+                title = title,
+                notes = shakuhachiNotes,
+                difficulty = computeSongComplexity(shakuhachiNotes),
+            ),
+        )
     }
 
     fun processFile(fileName: String): List<ShakuhachiSong> {
@@ -81,7 +85,7 @@ object MidiShakuConverter {
         } catch (e: Exception) {
             println("Error parsing MIDI file $fileName: ${e.message}")
         }
-        return songs;
+        return songs
     }
 
     /**
@@ -89,7 +93,7 @@ object MidiShakuConverter {
      */
     fun loadMidiSongs(): List<ShakuhachiSong> {
         // Get MIDI files dynamically from resources
-        val midiFiles = getMidiFilesFromResources()
+        val midiFiles: List<String> = getMidiFilesFromResources()
 
         val songs = mutableListOf<ShakuhachiSong>()
 
@@ -107,13 +111,13 @@ object MidiShakuConverter {
     fun convertMidiToShakuhachiNotes(
         midiNotes: List<MidiNote>,
         baseSongName: String,
-        tempoBPM: Float
-    ): List<ShakuhachiNoteWithRegister> {
-        if (midiNotes.isEmpty()) return emptyList()
+        tempoBPM: Float,
+    ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
+        if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
         val notesVariations = mutableListOf<MutableList<ShakuhachiNoteWithRegister>>()
 
         // Sort notes by start time to ensure proper ordering
-        val sortedNotes = midiNotes.sortedBy { it.startTime }
+        val sortedNotes = midiNotes.sortedBy { it.startTimeMs }
 
         // Use MIDI 50 (D4) as the reference note for a 1.8 shakuhachi (RO)
         // This is the standard tuning for traditional shakuhachi music
@@ -125,31 +129,35 @@ object MidiShakuConverter {
             if (note.midiNumber < lowest) lowest = note.midiNumber
             if (note.midiNumber > highest) highest = note.midiNumber
         }
-        var earliest = sortedNotes[0].startTime;
+        var earliest = sortedNotes[0].startTimeMs
 
         val shakuhachiRange =
-            ShakuhachiRegister.DAI_KAN.registerShift * ShakuhachiNote.HI.intervalFromRo - ShakuhachiNote.RO_M.intervalFromRo;
-        val songRange = highest - lowest;
-        val start = 0;
-        val end = (shakuhachiRange - songRange);
+            ShakuhachiRegister.DAI_KAN.registerShift * ShakuhachiNote.HI.intervalFromRo - ShakuhachiNote.RO_M.intervalFromRo
+        val songRange = highest - lowest
+        val start = 0
+        val end = (shakuhachiRange - songRange)
 
         for (i in sortedNotes.indices) {
             val midiNote = sortedNotes[i]
 
             // Calculate when this note should start (in milliseconds from song beginning)
-            val noteStartMs = (midiNote.startTime - earliest).toLong()
+            val noteStartMs = midiNote.startTimeMs - earliest
 
             // Calculate pauseDuration: time to wait after this note ends before playing next note
             // This is the difference between next note's start time and current note's end time
-            val thisEndTime = midiNote.startTime + midiNote.duration - earliest
-            val pause =
+            val thisEndTime = midiNote.startTimeMs + midiNote.durationMs - earliest
+            val pause: Long =
                 if (i < sortedNotes.size - 1) {
-                    val nextStartTime = sortedNotes[i + 1].startTime - earliest
+                    val nextStartTime = sortedNotes[i + 1].startTimeMs - earliest
                     // Calculate the gap in beats, then convert to milliseconds
-                    Math.max(0.0, nextStartTime.toDouble() - thisEndTime.toDouble())
+                    max(0.0, nextStartTime.toDouble() - thisEndTime.toDouble()).toLong()
                 } else {
-                    0L
+                    1L
                 }
+
+            if (pause <= 0L) {
+                return Pair("Polyphony detected", emptyList())
+            }
 
             for (i in start..end) {
                 while (notesVariations.size < i + 1) {
@@ -158,13 +166,13 @@ object MidiShakuConverter {
 
                 val shakuhachiBase = midiToShakuhachiNote(midiNote.midiNumber, lowest + i)
 
-                var entry: MutableList<ShakuhachiNoteWithRegister> = notesVariations[i];
+                var entry: MutableList<ShakuhachiNoteWithRegister> = notesVariations[i]
                 entry.add(
                     ShakuhachiNoteWithRegister(
                         note = shakuhachiBase.note,
                         register = shakuhachiBase.register,
-                        noteDuration = (midiNote.duration).toLong(),
-                        pauseDuration = pause.toLong(),
+                        noteDuration = midiNote.durationMs.toLong(),
+                        pauseDuration = pause,
                     ),
                 )
             }
@@ -180,49 +188,49 @@ object MidiShakuConverter {
             }
         }
 
-
-        return best
+        return Pair(null, best)
     }
 
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister>): Int {
-        var complexity = 0;
-        var otsu = 0;
-        var kan = 0;
-        var daikan = 0;
-        var normal = 0;
-        var meri = 0;
-        var daimeri = 0;
+        var complexity = 0
+        var lastRegister: ShakuhachiRegister? = null
+        var lastMode: String? = null
 
         for (note in notes) {
-            var noteComplexity = 1;
-            if (note.register === ShakuhachiRegister.KAN) {
-                noteComplexity = 5;
-                kan++;
-            } else if (note.register === ShakuhachiRegister.DAI_KAN) {
-                noteComplexity = 50;
-                daikan++;
-            } else {
-                otsu++;
+            if (lastRegister == null) {
+                lastRegister = note.register
             }
 
-            if (note.note.isDaiMeri()) {
-                noteComplexity *= 5;
-                daimeri++;
-            } else if (note.note.isMeri()) {
-                noteComplexity *= 2;
-                meri++;
-            } else {
-                normal++;
+            val noteMode =
+                if (note.note.isDaiMeri()) {
+                    "DM"
+                } else if (note.note.isMeri()) {
+                    "M"
+                } else {
+                    ""
+                }
+            if (lastMode == null) {
+                lastMode = noteMode
             }
 
-            if (noteComplexity > 1) {
-                complexity += noteComplexity;
+            if (lastRegister != note.register) {
+                if (note.register === ShakuhachiRegister.KAN) {
+                    complexity += 10
+                } else if (note.register === ShakuhachiRegister.DAI_KAN) {
+                    complexity += 100
+                }
+            }
+
+            if (lastMode != noteMode) {
+                if (noteMode == "DM") {
+                    complexity += 10
+                } else if (noteMode == "M") {
+                    complexity += 3
+                }
             }
         }
 
-        println("Otsu: $otsu / Kan: $kan / DKan: $daikan")
-        println("Normal: $normal / Meri: $meri / DMeri: $daimeri")
-        return Math.round(complexity.toDouble() / notes.size).toInt();
+        return round(complexity.toDouble() / notes.size).toInt()
     }
 
     /**
@@ -247,10 +255,9 @@ object MidiShakuConverter {
             }
         }
 
-        val foundNote: ShakuhachiNoteWithRegister? = closestNote
-        if (foundNote == null) {
-            throw Exception("No matching Shakuhachi note found for MIDI note $midiNumber (interval $interval)")
-        }
+        val foundNote: ShakuhachiNoteWithRegister =
+            closestNote
+                ?: throw Exception("No matching Shakuhachi note found for MIDI note $midiNumber (interval $interval)")
 
         // Map note names to Japanese characters
         return foundNote

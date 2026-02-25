@@ -172,11 +172,6 @@ class PitchDetectionTest {
 
         val (lowerNote, currentNote, upperNote) = result
 
-        println("=== Debug: findSurroundingPitches for $testFrequency Hz ===")
-        println("Lower note: ${lowerNote?.note?.name} (${lowerNote?.frequency})")
-        println("Current note: ${currentNote?.note?.name} (${currentNote?.frequency})")
-        println("Upper note: ${upperNote?.note?.name} (${upperNote?.frequency})")
-
         // Lower note should be RO (just below the frequency)
         assertNotNull(lowerNote, "Should have lower note")
         assertEquals(ShakuhachiNote.RO, lowerNote.note, "Lower note should be RO")

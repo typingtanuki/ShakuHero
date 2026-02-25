@@ -12,7 +12,6 @@ import kotlin.math.roundToInt
  * 2. Convert a frequency in Hz to a western note name (e.g., "A4", "C#3")
  */
 object NoteFrequencyConverter {
-
     private const val A4_FREQUENCY = 440.0f // Standard tuning frequency for A4
 
     /**
@@ -104,7 +103,10 @@ object NoteFrequencyConverter {
     /**
      * Get all standard western notes with their frequencies across multiple octaves.
      */
-    fun getAllNotes(minOctave: Int = 0, maxOctave: Int = 8): List<Pair<String, Float>> {
+    fun getAllNotes(
+        minOctave: Int = 0,
+        maxOctave: Int = 8,
+    ): List<Pair<String, Float>> {
         val result = mutableListOf<Pair<String, Float>>()
         for (octave in minOctave..maxOctave) {
             result.addAll(getNotesInOctave(octave))
@@ -116,21 +118,23 @@ object NoteFrequencyConverter {
 
     private fun parseNoteName(noteName: String): Pair<String, Int> {
         val noteRegex = "^([A-Ga-g][#b]?)(\\d+)?$".toRegex()
-        val matchResult = noteRegex.matchEntire(noteName)
-            ?: throw IllegalArgumentException("Invalid note name: $noteName. Expected format like 'C', 'D#', or 'A4'")
+        val matchResult =
+            noteRegex.matchEntire(noteName)
+                ?: throw IllegalArgumentException("Invalid note name: $noteName. Expected format like 'C', 'D#', or 'A4'")
 
         val notePart = matchResult.groupValues[1].uppercase()
         val octavePart = matchResult.groupValues[2]
 
         // Validate note - convert flats to sharps for consistency
-        val normalizedNote = when (notePart) {
-            "DB" -> "C#"
-            "EB" -> "D#"
-            "GB" -> "F#"
-            "AB" -> "G#"
-            "BB" -> "A#"
-            else -> notePart
-        }
+        val normalizedNote =
+            when (notePart) {
+                "DB" -> "C#"
+                "EB" -> "D#"
+                "GB" -> "F#"
+                "AB" -> "G#"
+                "BB" -> "A#"
+                else -> notePart
+            }
 
         val validNotes = setOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         if (normalizedNote !in validNotes) {
@@ -138,11 +142,12 @@ object NoteFrequencyConverter {
         }
 
         // Parse octave (default to 4 if not specified)
-        val octave = if (octavePart.isEmpty()) {
-            4
-        } else {
-            octavePart.toInt()
-        }
+        val octave =
+            if (octavePart.isEmpty()) {
+                4
+            } else {
+                octavePart.toInt()
+            }
 
         return Pair(normalizedNote, octave)
     }
@@ -152,7 +157,10 @@ object NoteFrequencyConverter {
         return Math.round((A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0))).toFloat()
     }
 
-    private fun midiNoteFromNoteAndOctave(note: String, octave: Int): Int {
+    private fun midiNoteFromNoteAndOctave(
+        note: String,
+        octave: Int,
+    ): Int {
         val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
         val noteIndex = noteNames.indexOf(note)
         if (noteIndex == -1) {

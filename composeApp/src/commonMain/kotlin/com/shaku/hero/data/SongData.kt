@@ -206,7 +206,7 @@ object SongNotationParser {
                             ShakuhachiNote.RO,
                             ShakuhachiRegister.OTSU,
                             1,
-                            0
+                            0,
                         ),
                     ) // Default to Ro Otsu
                     i += 1

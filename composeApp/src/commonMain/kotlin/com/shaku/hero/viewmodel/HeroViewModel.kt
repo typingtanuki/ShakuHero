@@ -141,7 +141,7 @@ class HeroViewModel(
             val notes = song.notes
 
             // Get the selected shakuhachi length (default to 1.8 if not set)
-            val length = _uiState.value.selectedLength ?: ShakuhachiLength.L_1_8
+            val length = _uiState.value.selectedLength
 
             for ((i, noteWithRegister) in notes.withIndex()) {
                 _uiState.value =
@@ -342,7 +342,7 @@ class HeroViewModel(
         return when (note) {
             ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
             ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
-                -> true
+            -> true
 
             else -> false
         }

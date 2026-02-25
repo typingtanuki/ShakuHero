@@ -427,7 +427,7 @@ fun TunerScaleCanvas(
 
                 // Map pitch position to the extended interval range (including extraIntervals)
                 val pitchInterval = minInterval + normalized * intervalRange
-                val pitchNorm = (pitchInterval - minInterval).toFloat() / intervalRange
+                val pitchNorm = (pitchInterval - minInterval) / intervalRange
                 val unclampedPitchPosition =
                     canvasHeight - verticalPadding - (pitchNorm * (canvasHeight - 2 * verticalPadding))
                 // Clamp to canvas
