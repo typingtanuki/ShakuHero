@@ -27,11 +27,34 @@ class TonePlayerJvm : TonePlayer {
                     val numSamples = (durationMs * sampleRate / 1000).toInt()
                     val buffer = ByteArray(numSamples * 2) // 16-bit audio
 
-                    // Generate sine wave samples
+                    // Envelope parameters (in seconds)
+                    val attackTime = 0.02
+                    val releaseTime = 0.08
+                    val durationSec = durationMs / 1000.0
+
+                    // Generate flute-like samples
                     for (i in 0 until numSamples) {
                         val time = i.toDouble() / sampleRate
-                        val amplitude = (Short.MAX_VALUE * volume).toInt()
-                        val value = (amplitude * kotlin.math.sin(2.0 * Math.PI * frequency * time)).toInt()
+
+                        // Envelope calculation
+                        val envelope = when {
+                            time < attackTime -> time / attackTime // Attack
+                            time > durationSec - releaseTime -> (durationSec - time) / releaseTime // Release
+                            else -> 1.0 // Sustain
+                        }.coerceIn(0.0, 1.0)
+
+                        // Harmonics (flute: mostly fundamental, a bit of 2nd and 3rd)
+                        val fundamental = kotlin.math.sin(2.0 * Math.PI * frequency * time)
+                        val secondHarmonic = 0.15 * kotlin.math.sin(2.0 * Math.PI * frequency * 2 * time)
+                        val thirdHarmonic = 0.07 * kotlin.math.sin(2.0 * Math.PI * frequency * 3 * time)
+
+                        // Vibrato (slight frequency modulation)
+                        val vibrato = 0.003 * kotlin.math.sin(2.0 * Math.PI * 5 * time) // 5 Hz vibrato
+
+                        val sample = (fundamental + secondHarmonic + thirdHarmonic) * (1.0 + vibrato)
+                        val amplitude = (Short.MAX_VALUE * volume * envelope).toInt()
+                        val value = (amplitude * sample).toInt()
+
                         // Little endian
                         buffer[i * 2] = (value and 0xFF).toByte()
                         buffer[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
