@@ -49,9 +49,7 @@ class ParseHatoTest {
         assertEquals(32, song1.notes.size)
 
 
-        printNotes(song1.notes)
-        println("")
-        var notes = listOf(
+        var best = listOf(
             ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 0, 0),
             ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),
             ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
@@ -87,8 +85,11 @@ class ParseHatoTest {
 
             )
 
-        printNotes(notes)
-
+        assertEquals(best.size, song1.notes.size)
+        for (i in best.indices) {
+            assertEquals(best[i].note, song1.notes[i].note, "Note at index $i does not match")
+            assertEquals(best[i].register, song1.notes[i].register, "Register at index $i does not match")
+        }
     }
 }
 
