@@ -238,10 +238,6 @@ object MidiShakuConverter {
                 return 100000
             }
 
-            if (lastRegister == null) {
-                lastRegister = note.register
-            }
-
             val noteMode =
                 if (note.note.isDaiMeri()) {
                     "DM"

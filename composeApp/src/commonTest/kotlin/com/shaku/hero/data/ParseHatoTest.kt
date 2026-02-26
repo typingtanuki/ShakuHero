@@ -90,18 +90,3 @@ class ParseHatoTest {
         }
     }
 }
-
-fun printNotes(notes: List<ShakuhachiNoteWithRegister>) {
-    notes.forEach { note ->
-        println("${note.register.label}${note.note.label} ${intervalOf(note, notes[0])}")
-    }
-}
-
-fun intervalOf(
-    note1: ShakuhachiNoteWithRegister,
-    note2: ShakuhachiNoteWithRegister,
-): Int {
-    val semitone1 = note1.register.registerShift + note1.note.intervalFromRo
-    val semitone2 = note2.register.registerShift + note2.note.intervalFromRo
-    return semitone1 - semitone2
-}
