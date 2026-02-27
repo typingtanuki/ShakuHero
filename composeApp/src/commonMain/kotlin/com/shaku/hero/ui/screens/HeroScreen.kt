@@ -7,6 +7,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import kotlin.math.floor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -456,8 +459,7 @@ fun NoteColumnsRightToLeft(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
-    // Show all notes, not just unplayed ones
-    // Compute where to show register (first note, and when register changes)
+    // Compute flags for register and repeat logic
     val showRegisterFlags = mutableListOf<Boolean>()
     var lastRegister: String? = null
     songNotes.forEachIndexed { idx, note ->
@@ -466,7 +468,6 @@ fun NoteColumnsRightToLeft(
         lastRegister = note.register.label
     }
 
-    // Compute isRepeat flags: true if same note and register as previous
     val isRepeatFlags = mutableListOf<Boolean>()
     var lastNote: ShakuhachiNoteWithRegister? = null
     songNotes.forEachIndexed { idx, note ->
@@ -477,20 +478,34 @@ fun NoteColumnsRightToLeft(
         lastNote = note
     }
 
-    // Compose columns from right to left, filling top-to-bottom, then left
-    val notesPerColumn = 6 // Example: 2 per your sample, adjust as needed
-    val numColumns = (songNotes.size + notesPerColumn - 1) / notesPerColumn
-    val columns = List(numColumns) { colIdx ->
-        List(notesPerColumn) { rowIdx ->
-            val noteIdx = colIdx * notesPerColumn + rowIdx
-            songNotes.getOrNull(noteIdx)
-        }.filterNotNull()
-    }
     val scrollState = rememberScrollState()
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier.fillMaxSize()
     ) {
+        val columnHeightPx = maxHeight.value
+        val cardsPerColumn = floor(columnHeightPx / 80f).toInt().coerceAtLeast(1)
+
+        // Build all cards as data, and track note indices for NOTE cards
+        val allCardsData = mutableListOf<Triple<CardType, ShakuhachiNoteWithRegister?, Double?>>()
+        val noteIndices = mutableListOf<Int>() // Parallel to allCardsData, -1 for non-NOTE cards
+        songNotes.forEachIndexed { idx, note ->
+            allCardsData.add(Triple(CardType.NOTE, note, note.noteDuration.toDouble()))
+            noteIndices.add(idx)
+            if (note.noteDuration > 4.0) {
+                allCardsData.add(Triple(CardType.DURATION, null, note.noteDuration.toDouble()))
+                noteIndices.add(-1)
+            }
+            if (note.pauseDuration > 2.0) {
+                allCardsData.add(Triple(CardType.PAUSE, null, note.pauseDuration.toDouble()))
+                noteIndices.add(-1)
+            }
+        }
+
+        // Chunk both lists so the first chunk is the rightmost column
+        val columns = allCardsData.chunked(cardsPerColumn)
+        val
+
         Row(
             modifier = Modifier
                 .horizontalScroll(scrollState, reverseScrolling = true)
@@ -499,31 +514,38 @@ fun NoteColumnsRightToLeft(
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
             verticalAlignment = Alignment.Top,
         ) {
-            columns.asReversed().forEachIndexed { colIdx, columnNotes ->
+            columns.forEachIndexed { colIdx, columnCards ->
                 Column(
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxHeight()
                 ) {
-                    columnNotes.forEachIndexed { rowIdx, note ->
-                        // Compute the global note index for register and highlight logic
-                        val globalIdx = (columns.size - 1 - colIdx) * notesPerColumn + rowIdx
-                        val isCurrent = (globalIdx == currentNoteIndex)
-                        val isPlayed = (globalIdx < currentNoteIndex)
-                        val showRegister = showRegisterFlags.getOrNull(globalIdx) == true
-                        val isRepeat = isRepeatFlags.getOrNull(globalIdx) == true
-                        // --- Dot position logic ---
-                        // Calculate the end position in 16th notes up to this note
-                        var noteStart16th = 0
-                        for (i in 0 until globalIdx) {
-                            noteStart16th += songNotes[i].noteDuration + songNotes[i].pauseDuration
+                    val reversedColIdx = columns.size - 1 - colIdx
+                    columnCards.forEachIndexed { rowIdx, cardData ->
+                        val (type, note, duration) = cardData
+                        val globalIdx = reversedColIdx * cardsPerColumn + rowIdx
+                        val noteIdx = noteIndices.getOrNull(globalIdx) ?: -1
+                        val showRegister = if (noteIdx >= 0) showRegisterFlags.getOrNull(noteIdx) == true else false
+                        val isRepeat = if (noteIdx >= 0) isRepeatFlags.getOrNull(noteIdx) == true else false
+                        val isCurrent = (noteIdx == currentNoteIndex)
+                        val isPlayed = (noteIdx < currentNoteIndex && noteIdx >= 0)
+
+                        // Dot position logic (only for NOTE)
+                        var dotPosition: String? = null
+                        if (type == CardType.NOTE && note != null && noteIdx >= 0) {
+                            var noteStart16th = 0.0
+                            for (i in 0 until noteIdx) {
+                                noteStart16th += songNotes[i].noteDuration.toDouble() + songNotes[i].pauseDuration.toDouble()
+                            }
+                            val noteEnd16th = noteStart16th + (note.noteDuration.toDouble())
+                            val endQuarter = (noteEnd16th / 4).toInt()
+                            dotPosition = if (endQuarter % 2 == 1) "right" else "left"
                         }
-                        val noteEnd16th = noteStart16th + note.noteDuration
-                        val endQuarter = noteEnd16th / 4
-                        val dotPosition = if (endQuarter % 2 == 1) "right" else "left"
 
                         NoteColumnCard(
+                            type = type,
                             note = note,
+                            duration = (duration ?: 0.0).toInt(),
                             showRegister = showRegister,
                             isCurrent = isCurrent,
                             isPlayed = isPlayed,
@@ -531,20 +553,6 @@ fun NoteColumnsRightToLeft(
                             dotPosition = dotPosition,
                             modifier = Modifier.width(56.dp).height(80.dp),
                         )
-                        if (note.noteDuration > 4.0) {
-                            NoteDurationCard(
-                                duration = note.noteDuration.toDouble(),
-                                isPause = false,
-                                modifier = Modifier.width(56.dp).height(80.dp)
-                            )
-                        }
-                        if (note.pauseDuration > 2.0) {
-                            NoteDurationCard(
-                                duration = note.pauseDuration.toDouble(),
-                                isPause = true,
-                                modifier = Modifier.width(56.dp).height(80.dp)
-                            )
-                        }
                         Spacer(modifier = Modifier.height(12.dp))
                     }
                 }
@@ -561,6 +569,11 @@ fun NoteColumnsRightToLeft(
  * Individual note card with hole states
  */
 
+enum class CardType {
+    NOTE,
+    DURATION,
+    PAUSE
+}
 
 /**
  * Note column card for right-to-left hero mode.
@@ -571,12 +584,14 @@ fun NoteColumnsRightToLeft(
  */
 @Composable
 fun NoteColumnCard(
-    note: ShakuhachiNoteWithRegister,
+    type: CardType,
+    note: ShakuhachiNoteWithRegister?,
+    duration: Int,
     showRegister: Boolean,
     isCurrent: Boolean,
     isPlayed: Boolean,
     isRepeat: Boolean = false,
-    dotPosition: String = "right", // "left" or "right"
+    dotPosition: String?, // "left" or "right" or none
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -585,7 +600,7 @@ fun NoteColumnCard(
             .width(56.dp)
     ) {
         // Register label at the top right (absolute)
-        if (showRegister) {
+        if (showRegister && note!=null) {
             Text(
                 note.register.label,
                 fontSize = 10.sp,
@@ -621,7 +636,7 @@ fun NoteColumnCard(
         }
 
         // Main note text centered
-        val label = note.note.label
+        val label = if (note!=null){note.note.label} else if (type == CardType.DURATION) "|" else if (type == CardType.PAUSE) "O" else ""
         val mainChar = label.firstOrNull()?.toString() ?: ""
         val extraChars = if (label.length > 1) label.substring(1) else ""
 
@@ -671,37 +686,6 @@ fun NoteColumnCard(
             Spacer(modifier = Modifier.height(2.dp))
         }
         */
-    }
-}
-
-@Composable
-fun NoteDurationCard(
-    duration: Double,
-    isPause: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .height(80.dp)
-            .width(56.dp)
-    ) {
-        // Centered symbol
-        Text(
-            text = if (isPause) "o" else "|",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colors.secondary,
-            modifier = Modifier.align(Alignment.Center)
-        )
-        // Duration label at the top right (absolute), like register label in NoteColumnCard
-        Text(
-            String.format("%.1f", duration.toFloat() / 4),
-            fontSize = 10.sp,
-            color = MaterialTheme.colors.secondaryVariant,
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 2.dp, top = 2.dp)
-        )
     }
 }
 
