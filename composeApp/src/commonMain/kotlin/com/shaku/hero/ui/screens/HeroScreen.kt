@@ -504,7 +504,6 @@ fun NoteColumnsRightToLeft(
 
         // Chunk both lists so the first chunk is the rightmost column
         val columns = allCardsData.chunked(cardsPerColumn)
-        val
 
         Row(
             modifier = Modifier
