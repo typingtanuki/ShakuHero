@@ -115,110 +115,79 @@ object SongNotationParser {
     /**
      * Parse song notation into individual notes
      * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters
+     * Supports compound notes like リメ, ロメ, リ大メ, etc.
      */
     fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
         val notes = mutableListOf<ShakuhachiNoteWithRegister>()
         var i = 0
-        val defaultPause = 500L
+        val defaultPause = 0
+
+        // Map of note patterns to ShakuhachiNote
+        val notePatterns: List<Pair<String, ShakuhachiNote>> = listOf(
+            // 3-char notes (dai meri)
+            "リ大メ" to ShakuhachiNote.RI_DM,
+            "ツ大メ" to ShakuhachiNote.TSU_DM,
+            // 2-char meri notes
+            "リメ" to ShakuhachiNote.RI_M,
+            "ロメ" to ShakuhachiNote.RO_M,
+            "ツメ" to ShakuhachiNote.TSU_M,
+            "レメ" to ShakuhachiNote.RE_M,
+            "チメ" to ShakuhachiNote.CHI_M,
+            "ヒメ" to ShakuhachiNote.HI_M,
+            // 1-char notes
+            "ロ" to ShakuhachiNote.RO,
+            "ツ" to ShakuhachiNote.TSU,
+            "レ" to ShakuhachiNote.RE,
+            "チ" to ShakuhachiNote.CHI,
+            "リ" to ShakuhachiNote.RI,
+            "ヒ" to ShakuhachiNote.HI,
+        )
 
         while (i < notation.length) {
-            val char = notation[i]
+            // Skip standalone register markers (shouldn't happen in valid notation)
+            if (notation[i] == '乙' || notation[i] == '甲') {
+                i += 1
+                continue
+            }
+            if (notation[i] == '大' && notation.getOrNull(i + 1) == '甲') {
+                i += 2
+                continue
+            }
 
-            // Check for register change markers
-            val registerChange =
-                when {
-                    i + 1 < notation.length && notation[i + 1] == '乙' -> ShakuhachiRegister.OTSU
-                    i + 1 < notation.length && notation[i + 1] == '甲' -> ShakuhachiRegister.KAN
-                    i + 1 < notation.length && notation[i + 1] == '大' && notation.getOrNull(i + 2) == '甲' -> ShakuhachiRegister.DAI_KAN
-                    else -> null
-                }
-
-            when (char) {
-                'ロ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                'ツ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                'レ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                'チ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                'リ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                'メ' -> {
-                    if (registerChange != null) {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, registerChange, 1, 0))
-                        i += if (registerChange == ShakuhachiRegister.DAI_KAN) 3 else 2 // Skip register marker
-                    } else {
-                        notes.add(ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.OTSU, 1, 0))
-                        i += 1
-                    }
-                }
-
-                '乙', '甲', '大' -> {
-                    // Skip standalone register markers (shouldn't happen in valid notation)
-                    i += if (char == '大' && notation.getOrNull(i + 1) == '甲') 2 else 1
-                }
-
-                else -> {
-                    // Unknown character, skip or add as unknown
-                    notes.add(
-                        ShakuhachiNoteWithRegister(
-                            ShakuhachiNote.RO,
-                            ShakuhachiRegister.OTSU,
-                            1,
-                            0,
-                        ),
-                    ) // Default to Ro Otsu
-                    i += 1
+            // Check for register change markers after the note
+            fun getRegisterChange(start: Int, noteLen: Int): Pair<ShakuhachiRegister, Int> {
+                val idx = start + noteLen
+                return when {
+                    idx < notation.length && notation[idx] == '乙' -> Pair(ShakuhachiRegister.OTSU, 1)
+                    idx < notation.length && notation[idx] == '甲' -> Pair(ShakuhachiRegister.KAN, 1)
+                    idx + 1 < notation.length && notation[idx] == '大' && notation[idx + 1] == '甲' -> Pair(ShakuhachiRegister.DAI_KAN, 2)
+                    else -> Pair(ShakuhachiRegister.OTSU, 0)
                 }
             }
-        }
 
-        // Set pauseDuration for each note except the last
-        for (j in 0 until notes.size - 1) {
-            notes[j] = notes[j].copy(pauseDuration = defaultPause)
+            var matched = false
+            for ((pattern, note) in notePatterns) {
+                if (notation.startsWith(pattern, i)) {
+                    val (register, regLen) = getRegisterChange(i, pattern.length)
+                    notes.add(ShakuhachiNoteWithRegister(note, register, 4, 0))
+                    i += pattern.length + regLen
+                    matched = true
+                    break
+                }
+            }
+            if (!matched) {
+                // Unknown character, skip or add as unknown (default to Ro Otsu)
+                notes.add(
+                    ShakuhachiNoteWithRegister(
+                        ShakuhachiNote.RO,
+                        ShakuhachiRegister.OTSU,
+                        4,
+                        0,
+                    ),
+                )
+                i += 1
+            }
         }
-        // Last note: pauseDuration = 0
 
         return notes
     }

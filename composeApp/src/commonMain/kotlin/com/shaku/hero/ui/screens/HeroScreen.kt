@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -92,12 +93,16 @@ fun HeroScreen(
         HeroSettingsSection(
             selectedLength = uiState.selectedLength,
             selectedRegister = uiState.selectedRegister,
+            bpm = uiState.bpm,
             onLengthChanged = { length ->
                 viewModel.setLength(length)
             },
             onRegisterChanged = { register ->
                 viewModel.setRegister(register)
             },
+            onBpmChanged = { bpm ->
+                viewModel.setBpm(bpm)
+            }
         )
 
         // BOTTOM ROW: The Song (horizontal note list)
@@ -385,7 +390,7 @@ fun SongPlaybackSection(
                     .weight(1f)
                     .fillMaxWidth(),
         ) {
-            HorizontalNoteList(
+            NoteColumnsRightToLeft(
                 songNotes = songNotes,
                 currentNoteIndex = currentNoteIndex,
             )
@@ -447,32 +452,107 @@ fun SongPlaybackSection(
  * Horizontal list of notes that displays current and next notes larger
  */
 @Composable
-fun HorizontalNoteList(
+fun NoteColumnsRightToLeft(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
-    // Always hide notes that have already been played (both in listen and practice mode)
-    val visibleNotes = songNotes.drop(currentNoteIndex)
+    // Show all notes, not just unplayed ones
+    // Compute where to show register (first note, and when register changes)
+    val showRegisterFlags = mutableListOf<Boolean>()
+    var lastRegister: String? = null
+    songNotes.forEachIndexed { idx, note ->
+        val show = (idx == 0) || (note.register.label != lastRegister)
+        showRegisterFlags.add(show)
+        lastRegister = note.register.label
+    }
 
+    // Compute isRepeat flags: true if same note and register as previous
+    val isRepeatFlags = mutableListOf<Boolean>()
+    var lastNote: ShakuhachiNoteWithRegister? = null
+    songNotes.forEachIndexed { idx, note ->
+        val isRepeat = idx > 0 &&
+            note.note == lastNote?.note &&
+            note.register == lastNote?.register
+        isRepeatFlags.add(isRepeat)
+        lastNote = note
+    }
+
+    // Compose columns from right to left, filling top-to-bottom, then left
+    val notesPerColumn = 6 // Example: 2 per your sample, adjust as needed
+    val numColumns = (songNotes.size + notesPerColumn - 1) / notesPerColumn
+    val columns = List(numColumns) { colIdx ->
+        List(notesPerColumn) { rowIdx ->
+            val noteIdx = colIdx * notesPerColumn + rowIdx
+            songNotes.getOrNull(noteIdx)
+        }.filterNotNull()
+    }
     val scrollState = rememberScrollState()
 
-    Row(
-        modifier =
-            Modifier
-                .horizontalScroll(scrollState),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.Bottom,
+    Box(
+        modifier = Modifier.fillMaxSize()
     ) {
-        visibleNotes.forEachIndexed { index, note ->
-            val isCurrent = (index == 0) // Middle position is current
-            val isNext = (index == 1) // Position after current is next
+        Row(
+            modifier = Modifier
+                .horizontalScroll(scrollState, reverseScrolling = true)
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+            verticalAlignment = Alignment.Top,
+        ) {
+            columns.asReversed().forEachIndexed { colIdx, columnNotes ->
+                Column(
+                    verticalArrangement = Arrangement.Top,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    columnNotes.forEachIndexed { rowIdx, note ->
+                        // Compute the global note index for register and highlight logic
+                        val globalIdx = (columns.size - 1 - colIdx) * notesPerColumn + rowIdx
+                        val isCurrent = (globalIdx == currentNoteIndex)
+                        val isPlayed = (globalIdx < currentNoteIndex)
+                        val showRegister = showRegisterFlags.getOrNull(globalIdx) == true
+                        val isRepeat = isRepeatFlags.getOrNull(globalIdx) == true
+                        // --- Dot position logic ---
+                        // Calculate the end position in 16th notes up to this note
+                        var noteStart16th = 0
+                        for (i in 0 until globalIdx) {
+                            noteStart16th += songNotes[i].noteDuration + songNotes[i].pauseDuration
+                        }
+                        val noteEnd16th = noteStart16th + note.noteDuration
+                        val endQuarter = noteEnd16th / 4
+                        val dotPosition = if (endQuarter % 2 == 1) "right" else "left"
 
-            NoteCard(
-                note = note,
-                isCurrent = isCurrent,
-                isNext = isNext,
-                modifier = Modifier.width(50.dp),
-            )
+                        NoteColumnCard(
+                            note = note,
+                            showRegister = showRegister,
+                            isCurrent = isCurrent,
+                            isPlayed = isPlayed,
+                            isRepeat = isRepeat,
+                            dotPosition = dotPosition,
+                            modifier = Modifier.width(56.dp).height(80.dp),
+                        )
+                        if (note.noteDuration > 4.0) {
+                            NoteDurationCard(
+                                duration = note.noteDuration.toDouble(),
+                                isPause = false,
+                                modifier = Modifier.width(56.dp).height(80.dp)
+                            )
+                        }
+                        if (note.pauseDuration > 2.0) {
+                            NoteDurationCard(
+                                duration = note.pauseDuration.toDouble(),
+                                isPause = true,
+                                modifier = Modifier.width(56.dp).height(80.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
+            }
+        }
+        // Scroll to right-most on first composition
+        LaunchedEffect(Unit) {
+            scrollState.scrollTo(scrollState.maxValue)
         }
     }
 }
@@ -480,49 +560,148 @@ fun HorizontalNoteList(
 /**
  * Individual note card with hole states
  */
+
+
+/**
+ * Note column card for right-to-left hero mode.
+ * - Only shows register if showRegister is true.
+ * - Only shows first character as main note, overlays extra chars in 1/2 size font.
+ * - Shows duration/pause if >= 1s.
+ * - Hides finger chart (code kept for future use).
+ */
 @Composable
-fun NoteCard(
+fun NoteColumnCard(
     note: ShakuhachiNoteWithRegister,
+    showRegister: Boolean,
     isCurrent: Boolean,
-    isNext: Boolean,
+    isPlayed: Boolean,
+    isRepeat: Boolean = false,
+    dotPosition: String = "right", // "left" or "right"
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier.fillMaxSize(),
+    Box(
+        modifier = modifier
+            .height(80.dp)
+            .width(56.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = modifier,
-        ) {
-            // Note name and register indicator
+        // Register label at the top right (absolute)
+        if (showRegister) {
             Text(
-                note.note.label,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color =
-                    when {
-                        isCurrent -> MaterialTheme.colors.primary
-                        isNext -> MaterialTheme.colors.secondary
-                        else -> MaterialTheme.colors.onSurface.copy(alpha = 0.7f)
-                    },
-                minLines = 3,
+                note.register.label,
+                fontSize = 10.sp,
+                color = MaterialTheme.colors.secondary,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(end = 2.dp, top = 2.dp)
             )
         }
-        // Show register
-        Text(
-            "(${note.register.label})",
-            fontSize = 12.sp,
-            color = MaterialTheme.colors.secondary,
-        )
 
-        Spacer(modifier = Modifier.size(10.dp))
+        // Dot on the left (absolute)
+        if (dotPosition == "left") {
+            Text(
+                "•",
+                fontSize = 18.sp,
+                color = MaterialTheme.colors.secondary,
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 2.dp)
+            )
+        }
 
-        // Hole states - displayed vertically
+        // Dot on the right (absolute)
+        if (dotPosition == "right") {
+            Text(
+                "•",
+                fontSize = 18.sp,
+                color = MaterialTheme.colors.secondary,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 2.dp)
+            )
+        }
+
+        // Main note text centered
+        val label = note.note.label
+        val mainChar = label.firstOrNull()?.toString() ?: ""
+        val extraChars = if (label.length > 1) label.substring(1) else ""
+
+        if (isRepeat) {
+            Text(
+                ">",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    isCurrent -> MaterialTheme.colors.primary
+                    isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                },
+                modifier = Modifier.align(Alignment.Center)
+            )
+        } else {
+            Text(
+                mainChar,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = when {
+                    isCurrent -> MaterialTheme.colors.primary
+                    isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                },
+                modifier = Modifier.align(Alignment.Center)
+            )
+            // Extra chars (meri) just below the main note, centered and absolutely positioned
+            if (extraChars.isNotEmpty()) {
+                Text(
+                    extraChars,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(top = 26.dp) // adjust as needed to appear just below mainChar
+                )
+            }
+        }
+
+        // (Duration display moved to separate cards after the note card)
+
+        // --- Finger chart (hidden, code kept for future use) ---
+        /*
         note.note.holeStates.forEach { holeState ->
             HoleIndicator(holeState)
             Spacer(modifier = Modifier.height(2.dp))
         }
+        */
+    }
+}
+
+@Composable
+fun NoteDurationCard(
+    duration: Double,
+    isPause: Boolean,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .height(80.dp)
+            .width(56.dp)
+    ) {
+        // Centered symbol
+        Text(
+            text = if (isPause) "o" else "|",
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colors.secondary,
+            modifier = Modifier.align(Alignment.Center)
+        )
+        // Duration label at the top right (absolute), like register label in NoteColumnCard
+        Text(
+            String.format("%.1f", duration.toFloat() / 4),
+            fontSize = 10.sp,
+            color = MaterialTheme.colors.secondaryVariant,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 2.dp, top = 2.dp)
+        )
     }
 }
 
@@ -544,6 +723,8 @@ fun HoleIndicator(state: HoleState) {
                         .border(2.dp, color, RoundedCornerShape(50)),
             )
         }
+
+
 
         HoleState.CLOSED -> {
             // Closed hole - filled circle
@@ -598,8 +779,10 @@ fun SongProgressBar(
 fun HeroSettingsSection(
     selectedLength: ShakuhachiLength,
     selectedRegister: ShakuhachiRegister,
+    bpm: Int,
     onLengthChanged: (ShakuhachiLength) -> Unit,
     onRegisterChanged: (ShakuhachiRegister) -> Unit,
+    onBpmChanged: (Int) -> Unit,
 ) {
     Surface(
         elevation = 2.dp,
@@ -642,6 +825,46 @@ fun HeroSettingsSection(
                                 expanded = false
                             }) {
                                 Text(length.value.toString())
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // BPM selector
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tempo (BPM):", modifier = Modifier.width(80.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+
+                var expanded by remember { mutableStateOf(false) }
+                val bpmOptions = listOf(40, 50, 60, 72, 80, 90, 100, 120)
+
+                Box {
+                    Button(
+                        onClick = { expanded = true },
+                        colors =
+                            ButtonDefaults.buttonColors(
+                                backgroundColor = MaterialTheme.colors.surface,
+                                contentColor = MaterialTheme.colors.onSurface,
+                            ),
+                        border = ButtonDefaults.outlinedBorder,
+                    ) {
+                        Text(bpm.toString())
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+                    }
+
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                    ) {
+                        bpmOptions.forEach { option ->
+                            DropdownMenuItem(onClick = {
+                                onBpmChanged(option)
+                                expanded = false
+                            }) {
+                                Text(option.toString())
                             }
                         }
                     }

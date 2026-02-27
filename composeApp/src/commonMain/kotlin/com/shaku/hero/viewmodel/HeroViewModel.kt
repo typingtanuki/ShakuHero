@@ -26,6 +26,50 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
+/**
+ * UI State for Hero Mode
+ */
+data class HeroUiState(
+    val showSongSelection: Boolean = true,
+    val showSongPlayback: Boolean = false,
+    val availableSongs: List<ShakuhachiSong> = emptyList(),
+    val selectedSong: ShakuhachiSong? = null,
+    val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(), // All notes in the current song
+    val currentNoteIndex: Int = 0, // Index of currently playing note
+    val totalNotes: Int = 0,
+    val isPlaying: Boolean = false,
+    val isListening: Boolean = false,
+    val lastDetectedPitch: Pair<String, Float>? = null,
+    val pitchProximity: Float = 0.0f,
+    val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
+    val selectedRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+    val statusMessage: String = "Ready to play",
+    val showPermissionDialog: Boolean = false,
+    val showError: Boolean = false,
+    val bpm: Int = 80,
+)
+
+/**
+ * Difficulty filter settings
+ */
+data class DifficultyFilters(
+    val enableKanFilter: Boolean = true, // Filter out Kan register notes
+    val enableDaiKanFilter: Boolean = true, // Filter out Dai Kan register notes
+    val enableMeriFilter: Boolean = true, // Filter out Meri (partially closed) notes
+    val enableDaiMeriFilter: Boolean = true, // Filter out Dai Meri (double partially closed) notes
+)
+
+/**
+ * Data class for timing information
+ */
+data class NoteTiming(
+    val currentNoteDuration: Float = 1.0f, // Duration of current note in beats
+    val nextNoteDuration: Float = 1.0f, // Duration of next note in beats
+    val pauseDuration: Float = 0.5f, // Pause duration between notes in beats
+    val elapsedTime: Float = 0.0f, // Time elapsed since current note started
+    val totalBeatTime: Float = 4.0f, // Total time for one full cycle (4 beats)
+)
+
 class HeroViewModel(
     private val audioCapture: AudioCapture,
     private val tonePlayer: TonePlayer? = null, // Injected for listen mode
@@ -33,6 +77,8 @@ class HeroViewModel(
     // State for UI
     private val _uiState = MutableStateFlow(HeroUiState())
     val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
+
+    // Default BPM for playback (now in UI state)
 
     // Audio processing
     private val pitchDetector: PitchDetector = createPitchDetector()
@@ -60,6 +106,10 @@ class HeroViewModel(
         processingScope.launch {
             loadSongs()
         }
+    }
+
+    fun setBpm(newBpm: Int) {
+        _uiState.value = _uiState.value.copy(bpm = newBpm)
     }
 
     /**
@@ -143,6 +193,10 @@ class HeroViewModel(
             // Get the selected shakuhachi length (default to 1.8 if not set)
             val length = _uiState.value.selectedLength
 
+            // Calculate ms per 16th note based on BPM from UI state
+            // ms per quarter note = 60000 / bpm, so ms per 16th = ms per quarter / 4
+            val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
+
             for ((i, noteWithRegister) in notes.withIndex()) {
                 _uiState.value =
                     _uiState.value.copy(
@@ -165,17 +219,19 @@ class HeroViewModel(
                     }
 
                 // Play the tone if possible
+                val noteDurationMs = (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
                 if (pitch != null && tonePlayer != null) {
-                    tonePlayer.playTone(pitch.frequency, noteWithRegister.noteDuration)
-                    delay(noteWithRegister.noteDuration)
+                    tonePlayer.playTone(pitch.frequency, noteDurationMs)
+                    delay(noteDurationMs)
                     tonePlayer.stopTone()
                 } else {
-                    delay(noteWithRegister.noteDuration)
+                    delay(noteDurationMs)
                 }
 
                 // Pause after note for pauseDuration, unless it's the last note
                 if (noteWithRegister.pauseDuration > 0) {
-                    delay(noteWithRegister.pauseDuration)
+                    val pauseDurationMs = (msPer16th * noteWithRegister.pauseDuration).toLong()
+                    delay(pauseDurationMs)
                 }
                 // Stop the tone after the note duration
                 tonePlayer?.stopTone()
@@ -584,46 +640,3 @@ class HeroViewModel(
         }
     }
 }
-
-/**
- * UI State for Hero Mode
- */
-data class HeroUiState(
-    val showSongSelection: Boolean = true,
-    val showSongPlayback: Boolean = false,
-    val availableSongs: List<ShakuhachiSong> = emptyList(),
-    val selectedSong: ShakuhachiSong? = null,
-    val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(), // All notes in the current song
-    val currentNoteIndex: Int = 0, // Index of currently playing note
-    val totalNotes: Int = 0,
-    val isPlaying: Boolean = false,
-    val isListening: Boolean = false,
-    val lastDetectedPitch: Pair<String, Float>? = null,
-    val pitchProximity: Float = 0.0f,
-    val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
-    val selectedRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
-    val statusMessage: String = "Ready to play",
-    val showPermissionDialog: Boolean = false,
-    val showError: Boolean = false,
-)
-
-/**
- * Difficulty filter settings
- */
-data class DifficultyFilters(
-    val enableKanFilter: Boolean = true, // Filter out Kan register notes
-    val enableDaiKanFilter: Boolean = true, // Filter out Dai Kan register notes
-    val enableMeriFilter: Boolean = true, // Filter out Meri (partially closed) notes
-    val enableDaiMeriFilter: Boolean = true, // Filter out Dai Meri (double partially closed) notes
-)
-
-/**
- * Data class for timing information
- */
-data class NoteTiming(
-    val currentNoteDuration: Float = 1.0f, // Duration of current note in beats
-    val nextNoteDuration: Float = 1.0f, // Duration of next note in beats
-    val pauseDuration: Float = 0.5f, // Pause duration between notes in beats
-    val elapsedTime: Float = 0.0f, // Time elapsed since current note started
-    val totalBeatTime: Float = 4.0f, // Total time for one full cycle (4 beats)
-)

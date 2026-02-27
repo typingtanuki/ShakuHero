@@ -8,9 +8,9 @@ import androidx.compose.runtime.Composable
 
 private val DarkColorPalette =
     darkColors(
-        primary = Purple200,
-        primaryVariant = Purple700,
-        secondary = Teal200,
+        primary = BambooPrimary,
+        primaryVariant = BambooPrimaryVariant,
+        secondary = BambooSecondary,
         background = DarkBackground,
         surface = DarkSurface,
         onPrimary = DarkOnPrimary,
@@ -21,9 +21,9 @@ private val DarkColorPalette =
 
 private val LightColorPalette =
     lightColors(
-        primary = Purple500,
-        primaryVariant = Purple700,
-        secondary = Teal200,
+        primary = BambooPrimary,
+        primaryVariant = BambooPrimaryVariant,
+        secondary = BambooSecondary,
         background = LightBackground,
         surface = LightSurface,
         onPrimary = LightOnPrimary,

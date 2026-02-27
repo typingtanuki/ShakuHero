@@ -84,6 +84,7 @@ class ParseHatoTest {
 
         assertEquals(best.size, song1.notes.size)
         for (i in best.indices) {
+            println(song1.notes[i])
             assertEquals(best[i].note, song1.notes[i].note, "Note at index $i does not match")
             assertEquals(best[i].register, song1.notes[i].register, "Register at index $i does not match")
         }
