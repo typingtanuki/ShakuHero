@@ -21,8 +21,7 @@ class MainActivity : ComponentActivity() {
         // Initialize context holder for MIDI file access
         AndroidContextHolder.initialize(applicationContext)
 
-        // Initialize TonePlayerAndroid with context for SoundPool support
-        TonePlayerAndroid.init(this)
+        // No initialization needed for new TonePlayerAndroid implementation
 
         // Create audio capture with Android context (lazy initialization)
         audioCapture = createAndroidAudioCapture(applicationContext)
