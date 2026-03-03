@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -23,12 +21,10 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -41,7 +37,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.ui.components.ShakuhachiDropdownSelector
 import com.shaku.hero.viewmodel.TunerUiState
 import com.shaku.hero.viewmodel.TunerViewModel
 
@@ -65,9 +61,6 @@ fun TunerScreen(
             viewModel.cleanup()
         }
     }
-
-    var isLengthDropdownExpanded by remember { mutableStateOf(false) }
-    var isRegisterDropdownExpanded by remember { mutableStateOf(false) }
 
     // New tuner layout with 2 columns
     Row(
@@ -117,75 +110,18 @@ fun TunerScreen(
 
                     // Length selector
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Length:", modifier = Modifier.width(80.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Box {
-                            Button(
-                                onClick = { isLengthDropdownExpanded = true },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        backgroundColor = MaterialTheme.colors.surface,
-                                        contentColor = MaterialTheme.colors.onSurface,
-                                    ),
-                                border = ButtonDefaults.outlinedBorder,
-                            ) {
-                                Text(uiState.selectedLength.value.toString())
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                            }
-
-                            DropdownMenu(
-                                expanded = isLengthDropdownExpanded,
-                                onDismissRequest = { isLengthDropdownExpanded = false },
-                            ) {
-                                ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
-                                    DropdownMenuItem(onClick = {
-                                        isLengthDropdownExpanded = false
-                                        viewModel.setLength(length)
-                                    }) {
-                                        Text(length.value.toString())
-                                    }
-                                }
-                            }
-                        }
+                        ShakuhachiDropdownSelector(
+                            selectedLength = uiState.selectedLength,
+                            onLengthChanged = { viewModel.setLength(it) },
+                            selectedRegister = uiState.selectedRegister,
+                            onRegisterChanged = { viewModel.setRegister(it) },
+                            showRegister = true,
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Register selector
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Register:", modifier = Modifier.width(80.dp))
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Box {
-                            Button(
-                                onClick = { isRegisterDropdownExpanded = true },
-                                colors =
-                                    ButtonDefaults.buttonColors(
-                                        backgroundColor = MaterialTheme.colors.surface,
-                                        contentColor = MaterialTheme.colors.onSurface,
-                                    ),
-                                border = ButtonDefaults.outlinedBorder,
-                            ) {
-                                Text(uiState.selectedRegister.label)
-                                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                            }
-
-                            DropdownMenu(
-                                expanded = isRegisterDropdownExpanded,
-                                onDismissRequest = { isRegisterDropdownExpanded = false },
-                            ) {
-                                ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
-                                    DropdownMenuItem(onClick = {
-                                        isRegisterDropdownExpanded = false
-                                        viewModel.setRegister(register)
-                                    }) {
-                                        Text(register.label)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    // Register selector - now handled by ShakuhachiDropdownSelector
                 }
             }
 

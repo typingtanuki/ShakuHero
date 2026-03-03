@@ -39,7 +39,6 @@ class ParseAogebaTest {
         var best =
             listOf(
                 ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
-
                 ShakuhachiNoteWithRegister(ShakuhachiNote.RI_DM, ShakuhachiRegister.OTSU, 0, 0),
                 ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
                 ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),

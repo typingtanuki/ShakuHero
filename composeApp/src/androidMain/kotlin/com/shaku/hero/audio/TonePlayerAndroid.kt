@@ -23,7 +23,6 @@ import kotlin.math.sin
  * To use this class, you must call [init] with an Android [Context] before playing any tones.
  */
 class TonePlayerAndroid : TonePlayer {
-
     companion object {
         // SoundPool requires a Context to load sounds from memory.
         private var appContext: Context? = null
@@ -39,15 +38,16 @@ class TonePlayerAndroid : TonePlayer {
     }
 
     // SoundPool setup
-    private val soundPool: SoundPool = SoundPool.Builder()
-        .setMaxStreams(8)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                .build()
-        )
-        .build()
+    private val soundPool: SoundPool =
+        SoundPool.Builder()
+            .setMaxStreams(8)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build(),
+            )
+            .build()
 
     // HandlerThread for background work (generation/loading/unloading)
     private val handlerThread = HandlerThread("TonePlayerAndroidThread").apply { start() }
@@ -59,7 +59,7 @@ class TonePlayerAndroid : TonePlayer {
     override fun playTone(
         frequency: Float,
         durationMs: Long,
-        volume: Float
+        volume: Float,
     ) {
         val context = appContext
         if (context == null) {
@@ -87,19 +87,22 @@ class TonePlayerAndroid : TonePlayer {
 
                 for (i in 0 until numSamples) {
                     val time = i.toDouble() / sampleRate
-                    val envelope = when {
-                        time < attackTime -> time / attackTime
-                        time > durationSec - releaseTime -> (durationSec - time) / releaseTime
-                        else -> 1.0
-                    }.coerceIn(0.0, 1.0)
+                    val envelope =
+                        when {
+                            time < attackTime -> time / attackTime
+                            time > durationSec - releaseTime -> (durationSec - time) / releaseTime
+                            else -> 1.0
+                        }.coerceIn(0.0, 1.0)
                     val sample = sin(2.0 * PI * frequency * time)
                     val amplitude = (Short.MAX_VALUE * volume * envelope).toInt()
-                    buffer[i] = (amplitude * sample).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-                        .toShort()
+                    buffer[i] =
+                        (amplitude * sample).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                            .toShort()
                 }
 
-                val byteBuffer = ByteBuffer.allocate(buffer.size * 2)
-                    .order(ByteOrder.LITTLE_ENDIAN)
+                val byteBuffer =
+                    ByteBuffer.allocate(buffer.size * 2)
+                        .order(ByteOrder.LITTLE_ENDIAN)
                 for (s in buffer) {
                     byteBuffer.putShort(s)
                 }
@@ -154,12 +157,12 @@ class TonePlayerAndroid : TonePlayer {
  * This is a workaround for loading generated PCM data into SoundPool.
  */
 private class MemoryAudioFile(
-    wavData: ByteArray
+    wavData: ByteArray,
 ) : AssetFileDescriptor(
-    createTempWavFile(wavData),
-    0,
-    wavData.size.toLong()
-) {
+        createTempWavFile(wavData),
+        0,
+        wavData.size.toLong(),
+    ) {
     companion object {
         private fun createTempWavFile(wavData: ByteArray): ParcelFileDescriptor {
             val tempFile = File.createTempFile("tone", ".wav")
@@ -173,7 +176,10 @@ private class MemoryAudioFile(
 /**
  * Utility to create a minimal WAV file from PCM 16-bit little-endian mono data.
  */
-private fun createWavFile(pcmData: ByteArray, sampleRate: Int): ByteArray {
+private fun createWavFile(
+    pcmData: ByteArray,
+    sampleRate: Int,
+): ByteArray {
     val numChannels = 1
     val bitsPerSample = 16
     val byteRate = sampleRate * numChannels * bitsPerSample / 8
@@ -181,8 +187,9 @@ private fun createWavFile(pcmData: ByteArray, sampleRate: Int): ByteArray {
     val subChunk2Size = pcmData.size
     val chunkSize = 36 + subChunk2Size
 
-    val header = ByteBuffer.allocate(44)
-        .order(ByteOrder.LITTLE_ENDIAN)
+    val header =
+        ByteBuffer.allocate(44)
+            .order(ByteOrder.LITTLE_ENDIAN)
     header.put("RIFF".toByteArray(Charsets.US_ASCII))
     header.putInt(chunkSize)
     header.put("WAVE".toByteArray(Charsets.US_ASCII))

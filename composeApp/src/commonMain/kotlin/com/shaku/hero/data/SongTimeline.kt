@@ -9,7 +9,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
  */
 data class SongTimeline(
     val notes: List<ShakuhachiNoteWithRegister>,
-    val events: List<TimelineEvent>
+    val events: List<TimelineEvent>,
 ) {
     /**
      * Total duration of the song in milliseconds
@@ -50,7 +50,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
                     duration = note.noteDuration.toLong(),
                     noteIndex = index,
                     frequency = null, // Frequency will be resolved later based on pitch
-                )
+                ),
             )
         }
 
@@ -65,7 +65,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
                     duration = note.pauseDuration.toLong(),
                     noteIndex = null, // This is a pause, not a note
                     frequency = null,
-                )
+                ),
             )
             currentTime += note.pauseDuration
         }

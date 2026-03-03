@@ -8,14 +8,12 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxHeight
-import kotlin.math.floor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,10 +39,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,6 +69,7 @@ import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlin.math.floor
 
 /**
  * Hero screen with song selection and playback
@@ -105,7 +106,7 @@ fun HeroScreen(
             },
             onBpmChanged = { bpm ->
                 viewModel.setBpm(bpm)
-            }
+            },
         )
 
         // BOTTOM ROW: The Song (horizontal note list)
@@ -120,10 +121,7 @@ fun HeroScreen(
                         onSongSelected = { song ->
                             viewModel.selectSong(song)
                         },
-                        onListen = {
-                            viewModel.playSongByMachine()
-                        },
-                        onPractice = {
+                        startPlaying = {
                             viewModel.startPlaying()
                         },
                     )
@@ -138,6 +136,39 @@ fun HeroScreen(
                         pitchProximity = uiState.pitchProximity,
                         onBackToSelection = {
                             viewModel.backToSelection()
+                        },
+                        onPlayPause = {
+                            if (uiState.isPlaying) {
+                                viewModel.pausePlaying()
+                            } else {
+                                viewModel.resumePlaying()
+                            }
+                        },
+                        onStop = {
+                            viewModel.stopPlaying()
+                        },
+                    )
+                }
+
+                uiState.showSongPlayback && uiState.selectedSong != null -> {
+                    SongPlaybackSection(
+                        songNotes = uiState.songNotes,
+                        currentNoteIndex = uiState.currentNoteIndex,
+                        isListening = uiState.isListening,
+                        lastDetectedPitch = uiState.lastDetectedPitch,
+                        pitchProximity = uiState.pitchProximity,
+                        onBackToSelection = {
+                            viewModel.backToSelection()
+                        },
+                        onPlayPause = {
+                            if (uiState.isPlaying) {
+                                viewModel.pausePlaying()
+                            } else {
+                                viewModel.resumePlaying()
+                            }
+                        },
+                        onStop = {
+                            viewModel.stopPlaying()
                         },
                     )
                 }
@@ -174,8 +205,7 @@ fun SongSelectionSection(
     songs: List<ShakuhachiSong>,
     selectedSong: ShakuhachiSong?,
     onSongSelected: (ShakuhachiSong) -> Unit,
-    onListen: () -> Unit,
-    onPractice: () -> Unit,
+    startPlaying: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -191,112 +221,15 @@ fun SongSelectionSection(
         LazyColumn(
             modifier =
                 Modifier
-                    .height(200.dp)
                     .fillMaxWidth()
                     .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
         ) {
-            // Regular songs (non-MIDI)
-            val regularSongs = songs.filter { !it.id.startsWith("midi_") }
-            if (regularSongs.isNotEmpty()) {
-                items(regularSongs) { song ->
-                    SongItem(
-                        song = song,
-                        isSelected = song == selectedSong,
-                        onClick = { onSongSelected(song) },
-                    )
-                }
-            }
-
-            // MIDI songs (at the bottom)
-            val midiSongs = songs.filter { it.id.startsWith("midi_") }
-            if (midiSongs.isNotEmpty()) {
-                item {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "MIDI Songs",
-                        style = MaterialTheme.typography.caption,
-                        color = MaterialTheme.colors.secondary,
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp),
-                    )
-                }
-                items(midiSongs) { song ->
-                    SongItem(
-                        song = song,
-                        isSelected = song == selectedSong,
-                        onClick = { onSongSelected(song) },
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Selected song details
-        selectedSong?.let { song ->
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-            ) {
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
+            items(songs) { song ->
+                SongItem(
+                    song = song,
+                    isSelected = song == selectedSong,
+                    onClick = { onSongSelected(song) },
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    "Difficulty: ${"★".repeat(song.difficulty)}${"☆".repeat(5 - Math.min(5, song.difficulty))}",
-                    style = MaterialTheme.typography.caption,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Notation display removed
-            }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Listen and Practice buttons side by side
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Button(
-                onClick = onListen,
-                enabled = selectedSong != null,
-                modifier = Modifier.weight(1f),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        backgroundColor = MaterialTheme.colors.primary,
-                        contentColor = Color.White,
-                        disabledBackgroundColor = MaterialTheme.colors.primary.copy(alpha = 0.3f),
-                    ),
-            ) {
-                Icon(Icons.Default.MusicNote, contentDescription = "Listen")
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Listen")
-            }
-            Button(
-                onClick = onPractice,
-                enabled = selectedSong != null,
-                modifier = Modifier.weight(1f),
-                colors =
-                    ButtonDefaults.buttonColors(
-                        backgroundColor = MaterialTheme.colors.secondary,
-                        contentColor = Color.White,
-                        disabledBackgroundColor = MaterialTheme.colors.secondary.copy(alpha = 0.3f),
-                    ),
-            ) {
-                Icon(Icons.Default.Star, contentDescription = "Practice")
-                Spacer(modifier = Modifier.width(8.dp))
-                Text("Practice")
             }
         }
     }
@@ -361,11 +294,13 @@ fun SongPlaybackSection(
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
     onBackToSelection: () -> Unit,
+    onPlayPause: () -> Unit,
+    onStop: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
     ) {
-        // Header with back button and song info
+        // Header with back button, song info, and play/pause/stop buttons
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier =
@@ -384,6 +319,21 @@ fun SongPlaybackSection(
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
             )
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            Row(
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onPlayPause) {
+                    Icon(Icons.Default.Pause, contentDescription = "Pause")
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                IconButton(onClick = onStop) {
+                    Icon(Icons.Default.Stop, contentDescription = "Stop")
+                }
+            }
         }
 
         // Horizontal note list - fills the available space
@@ -471,9 +421,10 @@ fun NoteColumnsRightToLeft(
     val isRepeatFlags = mutableListOf<Boolean>()
     var lastNote: ShakuhachiNoteWithRegister? = null
     songNotes.forEachIndexed { idx, note ->
-        val isRepeat = idx > 0 &&
-            note.note == lastNote?.note &&
-            note.register == lastNote?.register
+        val isRepeat =
+            idx > 0 &&
+                    note.note == lastNote?.note &&
+                    note.register == lastNote?.register
         isRepeatFlags.add(isRepeat)
         lastNote = note
     }
@@ -481,7 +432,7 @@ fun NoteColumnsRightToLeft(
     val scrollState = rememberScrollState()
 
     BoxWithConstraints(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     ) {
         val columnHeightPx = maxHeight.value
         val cardsPerColumn = floor(columnHeightPx / 80f).toInt().coerceAtLeast(1)
@@ -506,10 +457,11 @@ fun NoteColumnsRightToLeft(
         val columns = allCardsData.chunked(cardsPerColumn)
 
         Row(
-            modifier = Modifier
-                .horizontalScroll(scrollState, reverseScrolling = true)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+            modifier =
+                Modifier
+                    .horizontalScroll(scrollState, reverseScrolling = true)
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
             verticalAlignment = Alignment.Top,
         ) {
@@ -517,7 +469,7 @@ fun NoteColumnsRightToLeft(
                 Column(
                     verticalArrangement = Arrangement.Top,
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxHeight()
+                    modifier = Modifier.fillMaxHeight(),
                 ) {
                     val reversedColIdx = columns.size - 1 - colIdx
                     columnCards.forEachIndexed { rowIdx, cardData ->
@@ -571,7 +523,7 @@ fun NoteColumnsRightToLeft(
 enum class CardType {
     NOTE,
     DURATION,
-    PAUSE
+    PAUSE,
 }
 
 /**
@@ -594,19 +546,21 @@ fun NoteColumnCard(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .height(80.dp)
-            .width(56.dp)
+        modifier =
+            modifier
+                .height(80.dp)
+                .width(56.dp),
     ) {
         // Register label at the top right (absolute)
-        if (showRegister && note!=null) {
+        if (showRegister && note != null) {
             Text(
                 note.register.label,
                 fontSize = 10.sp,
                 color = MaterialTheme.colors.secondary,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 2.dp, top = 2.dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 2.dp, top = 2.dp),
             )
         }
 
@@ -616,9 +570,10 @@ fun NoteColumnCard(
                 "•",
                 fontSize = 18.sp,
                 color = MaterialTheme.colors.secondary,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 2.dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = 2.dp),
             )
         }
 
@@ -628,14 +583,24 @@ fun NoteColumnCard(
                 "•",
                 fontSize = 18.sp,
                 color = MaterialTheme.colors.secondary,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 2.dp)
+                modifier =
+                    Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = 2.dp),
             )
         }
 
         // Main note text centered
-        val label = if (note!=null){note.note.label} else if (type == CardType.DURATION) "|" else if (type == CardType.PAUSE) "O" else ""
+        val label =
+            if (note != null) {
+                note.note.label
+            } else if (type == CardType.DURATION) {
+                "|"
+            } else if (type == CardType.PAUSE) {
+                "O"
+            } else {
+                ""
+            }
         val mainChar = label.firstOrNull()?.toString() ?: ""
         val extraChars = if (label.length > 1) label.substring(1) else ""
 
@@ -644,24 +609,26 @@ fun NoteColumnCard(
                 ">",
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    isCurrent -> MaterialTheme.colors.primary
-                    isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
-                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
-                },
-                modifier = Modifier.align(Alignment.Center)
+                color =
+                    when {
+                        isCurrent -> MaterialTheme.colors.primary
+                        isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+                        else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                    },
+                modifier = Modifier.align(Alignment.Center),
             )
         } else {
             Text(
                 mainChar,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Bold,
-                color = when {
-                    isCurrent -> MaterialTheme.colors.primary
-                    isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
-                    else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
-                },
-                modifier = Modifier.align(Alignment.Center)
+                color =
+                    when {
+                        isCurrent -> MaterialTheme.colors.primary
+                        isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+                        else -> MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                    },
+                modifier = Modifier.align(Alignment.Center),
             )
             // Extra chars (meri) just below the main note, centered and absolutely positioned
             if (extraChars.isNotEmpty()) {
@@ -669,9 +636,10 @@ fun NoteColumnCard(
                     extraChars,
                     fontSize = 11.sp,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .padding(top = 26.dp) // adjust as needed to appear just below mainChar
+                    modifier =
+                        Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 26.dp), // adjust as needed to appear just below mainChar
                 )
             }
         }
@@ -684,7 +652,7 @@ fun NoteColumnCard(
             HoleIndicator(holeState)
             Spacer(modifier = Modifier.height(2.dp))
         }
-        */
+         */
     }
 }
 
@@ -706,8 +674,6 @@ fun HoleIndicator(state: HoleState) {
                         .border(2.dp, color, RoundedCornerShape(50)),
             )
         }
-
-
 
         HoleState.CLOSED -> {
             // Closed hole - filled circle
