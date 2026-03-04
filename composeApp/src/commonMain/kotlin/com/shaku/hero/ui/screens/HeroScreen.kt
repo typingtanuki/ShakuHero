@@ -130,6 +130,7 @@ fun HeroScreen(
                         songNotes = uiState.songNotes,
                         currentNoteIndex = uiState.currentNoteIndex,
                         isListening = uiState.isListening,
+                        isPlaying = uiState.isPlaying,
                         lastDetectedPitch = uiState.lastDetectedPitch,
                         pitchProximity = uiState.pitchProximity,
                         isMicrophoneEnabled = uiState.isMicrophoneEnabled,
@@ -140,7 +141,7 @@ fun HeroScreen(
                             if (uiState.isPlaying) {
                                 viewModel.pausePlaying()
                             } else {
-                                viewModel.resumePlaying()
+                                viewModel.playSongByMachine()
                             }
                         },
                         onStop = {
@@ -157,6 +158,7 @@ fun HeroScreen(
                         songNotes = uiState.songNotes,
                         currentNoteIndex = uiState.currentNoteIndex,
                         isListening = uiState.isListening,
+                        isPlaying = uiState.isPlaying,
                         lastDetectedPitch = uiState.lastDetectedPitch,
                         pitchProximity = uiState.pitchProximity,
                         isMicrophoneEnabled = uiState.isMicrophoneEnabled,
@@ -167,7 +169,7 @@ fun HeroScreen(
                             if (uiState.isPlaying) {
                                 viewModel.pausePlaying()
                             } else {
-                                viewModel.resumePlaying()
+                                viewModel.playSongByMachine()
                             }
                         },
                         onStop = {
@@ -283,6 +285,7 @@ fun SongItem(
 fun SongPlaybackSection(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
+    isPlaying: Boolean,
     isListening: Boolean,
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
@@ -334,8 +337,8 @@ fun SongPlaybackSection(
                 // Play/Pause button - show correct icon based on playing state
                 IconButton(onClick = onPlayPause) {
                     Icon(
-                        if (isListening) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isListening) "Pause" else "Play"
+                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isPlaying) "Pause" else "Play"
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
@@ -361,53 +364,63 @@ fun SongPlaybackSection(
         }
 
         // Pitch detection feedback at the bottom of the note list area
-        if (isListening) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-            ) {
-                Text("Listening for pitch...", style = MaterialTheme.typography.body2)
-
-                Spacer(modifier = Modifier.height(8.dp))
-
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+        ) {
+            if (isListening) {
                 lastDetectedPitch?.let { (noteName, frequency) ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // Pitch proximity indicator
-                        CircularProgressIndicator(
-                            progress = pitchProximity,
-                            modifier = Modifier.size(60.dp),
-                            color =
-                                when {
-                                    pitchProximity > 0.8f -> Color.Green
-                                    pitchProximity > 0.5f -> Color.Yellow
-                                    else -> Color.Red
-                                },
-                            strokeWidth = 6.dp,
-                        )
-
-                        Spacer(modifier = Modifier.height(4.dp))
-
-                        Text(
-                            when {
-                                pitchProximity > 0.8f -> "Perfect!"
-                                pitchProximity > 0.5f -> "Close"
-                                else -> "Try again"
-                            },
-                            style = MaterialTheme.typography.caption,
-                        )
-                    }
+                    Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
                 } ?: run {
-                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
-                    Text("Detecting pitch...", style = MaterialTheme.typography.caption)
+                    Text("Listening for pitch...", style = MaterialTheme.typography.body2)
                 }
+            } else {
+                Text("Microphone is OFF", style = MaterialTheme.typography.body2)
             }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            val progress = when {
+                !isListening -> 0.0f
+                pitchProximity == 0.0f -> null
+                else -> pitchProximity
+            }
+
+            // Pitch proximity indicator
+            if (progress == null) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(60.dp),
+                    strokeWidth = 6.dp,
+                )
+            } else {
+                CircularProgressIndicator(
+                    progress = progress,
+                    modifier = Modifier.size(60.dp),
+                    color =
+                        when {
+                            !isListening -> Color.Black
+                            pitchProximity > 0.8f -> Color.Green
+                            pitchProximity > 0.5f -> Color.Yellow
+                            else -> Color.Red
+                        },
+                    strokeWidth = 6.dp,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Text(
+                when {
+                    !isListening -> "Off"
+                    pitchProximity > 0.8f -> "Perfect!"
+                    pitchProximity > 0.5f -> "Close"
+                    else -> "Try again"
+                },
+                style = MaterialTheme.typography.caption,
+            )
         }
     }
 }

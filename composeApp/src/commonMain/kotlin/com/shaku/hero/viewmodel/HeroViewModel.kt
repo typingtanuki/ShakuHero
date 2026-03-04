@@ -89,6 +89,10 @@ class HeroViewModel(
     // Song playback state
     private var currentSongNotes: List<ShakuhachiNoteWithRegister> = emptyList()
     private var currentNoteIndex: Int = 0
+    
+    // Playback control state
+    private var isPaused: Boolean = false
+    private var playJob: Job? = null
 
     // Timing state
     private var timingState: NoteTiming = NoteTiming()
@@ -147,7 +151,16 @@ class HeroViewModel(
      * For MIDI songs, uses note durations; for notation, uses 1s per note and 0.5s per blank.
      */
     fun playSongByMachine() {
-        processingScope.launch {
+        // If paused, resume from current note
+        if (isPaused) {
+            isPaused = false
+        } else {
+            // If not paused, reset to beginning
+            currentNoteIndex = 0
+        }
+        
+        playJob?.cancel()
+        playJob = processingScope.launch {
             val song = _uiState.value.selectedSong ?: return@launch
 
 // Use song notes directly
@@ -161,6 +174,11 @@ class HeroViewModel(
             val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
 
             for ((i, noteWithRegister) in notes.withIndex()) {
+                // Only play from currentNoteIndex onwards
+                if (i < currentNoteIndex) {
+                    continue
+                }
+                
                 _uiState.value =
                     _uiState.value.copy(
                         currentNoteIndex = i,
@@ -225,8 +243,11 @@ class HeroViewModel(
      */
     fun stopPlaying() {
         processingScope.launch {
+            playJob?.cancel()
+            playJob = null
             audioProcessingJob?.cancel()
             audioProcessingJob = null
+            isPaused = false
 
             audioCapture.stopCapture()
 
@@ -238,6 +259,9 @@ class HeroViewModel(
                     lastDetectedPitch = null,
                     pitchProximity = 0.0f,
                 )
+            
+            // Reset to first note
+            currentNoteIndex = 0
         }
     }
 
@@ -257,7 +281,9 @@ class HeroViewModel(
      */
     fun pausePlaying() {
         processingScope.launch {
+            playJob?.cancel()
             audioProcessingJob?.cancel()
+            isPaused = true
             _uiState.value =
                 _uiState.value.copy(
                     isPlaying = false,
@@ -266,14 +292,17 @@ class HeroViewModel(
     }
 
     /**
-     * Resume playing after pause
+     * Resume playing after pause - now just calls playSongByMachine which handles resume logic
      */
     fun resumePlaying() {
         processingScope.launch {
-            _uiState.value =
-                _uiState.value.copy(
-                    isPlaying = true
-                )
+            if (isPaused) {
+                isPaused = false
+                _uiState.value =
+                    _uiState.value.copy(
+                        isPlaying = true
+                    )
+            }
         }
     }
 
