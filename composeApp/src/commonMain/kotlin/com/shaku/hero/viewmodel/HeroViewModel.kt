@@ -296,6 +296,10 @@ class HeroViewModel(
      */
     fun backToSelection() {
         stopPlaying()
+        _uiState.value = _uiState.value.copy(
+            showSongSelection = true,
+            showSongPlayback = false,
+        )
     }
 
     /**

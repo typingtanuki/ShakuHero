@@ -109,11 +109,11 @@ class PitchDetectionTest {
 
         // Test Otsu register
         val otsuPitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
-        val otsuRo = otsuPitches?.find { it.note == ShakuhachiNote.RO }
+        val otsuRo = otsuPitches.find { it.note == ShakuhachiNote.RO }
 
         // Test Kan register (should be one octave higher)
         val kanPitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.KAN)
-        val kanRo = kanPitches?.find { it.note == ShakuhachiNote.RO }
+        val kanRo = kanPitches.find { it.note == ShakuhachiNote.RO }
 
         assertNotNull(otsuRo, "Should have RO in Otsu register")
         assertNotNull(kanRo, "Should have RO in Kan register")

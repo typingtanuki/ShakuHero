@@ -34,6 +34,7 @@ import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.Surface
+import androidx.compose.material.LocalContentColor
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -336,18 +337,22 @@ fun SongPlaybackSection(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Microphone toggle button
+                // Microphone toggle button with visual feedback when active
                 IconButton(onClick = onToggleMicrophone) {
                     Icon(
                         if (isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-                        contentDescription = "Toggle microphone"
+                        contentDescription = "Toggle microphone",
+                        tint = if (isMicrophoneEnabled && isListening) MaterialTheme.colors.primary else LocalContentColor.current
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
 
-                // Play/Pause button
+                // Play/Pause button - show correct icon based on playing state
                 IconButton(onClick = onPlayPause) {
-                    Icon(Icons.Default.Pause, contentDescription = "Pause")
+                    Icon(
+                        if (isListening || isMicrophoneEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isListening || isMicrophoneEnabled) "Pause" else "Play"
+                    )
                 }
                 Spacer(modifier = Modifier.width(8.dp))
 
