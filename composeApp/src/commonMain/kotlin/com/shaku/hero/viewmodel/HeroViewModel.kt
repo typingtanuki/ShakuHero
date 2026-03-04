@@ -134,7 +134,11 @@ class HeroViewModel(
                     showSongSelection = false,
                     showSongPlayback = true,
                     isPlaying = false,
+                    songNotes = song.notes,
+                    currentNoteIndex = 0,
                 )
+            currentSongNotes = song.notes
+            currentNoteIndex = 0
         }
     }
 
@@ -156,10 +160,6 @@ class HeroViewModel(
                     return@launch
                 }
             }
-
-// Use song notes directly
-            currentSongNotes = song.notes
-            currentNoteIndex = 0
 
 // Start audio capture if microphone is enabled
             var success = true
