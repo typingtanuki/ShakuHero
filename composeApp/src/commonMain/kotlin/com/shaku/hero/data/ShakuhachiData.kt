@@ -16,9 +16,19 @@ data class ShakuhachiPitch(
  * Shakuhachi pitch database based on the pitch guide
  */
 object ShakuhachiPitchDatabase {
+    /**
+     * Get all pitches for a given Shakuhachi length and register
+     */
+    fun getPitches(
+        length: ShakuhachiLength,
+        register: ShakuhachiRegister?,
+    ): List<ShakuhachiPitch>? {
+        return pitchData[length]?.get(register)
+    }
+
     fun getPitches(
         lengthShaku: Double,
-        register: ShakuhachiRegister,
+        register: ShakuhachiRegister?,
     ): List<ShakuhachiPitch> {
         // Find the closest standard length
         val length = ShakuhachiLength.entries.find { it.value == lengthShaku.toFloat() }
@@ -45,22 +55,12 @@ object ShakuhachiPitchDatabase {
         }
 
     /**
-     * Get all pitches for a given Shakuhachi length and register
-     */
-    fun getPitches(
-        length: ShakuhachiLength,
-        register: ShakuhachiRegister,
-    ): List<ShakuhachiPitch>? {
-        return pitchData[length]?.get(register)
-    }
-
-    /**
      * Get the closest Shakuhachi pitch for a detected frequency
      */
     fun findClosestPitch(
         frequency: Float,
         length: ShakuhachiLength,
-        register: ShakuhachiRegister,
+        register: ShakuhachiRegister?,
     ): Pair<ShakuhachiPitch, Float>? {
         val pitches = getPitches(length, register) ?: return null
 

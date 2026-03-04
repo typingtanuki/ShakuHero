@@ -47,6 +47,7 @@ data class HeroUiState(
     val showPermissionDialog: Boolean = false,
     val showError: Boolean = false,
     val bpm: Int = 80,
+    val isMicrophoneEnabled: Boolean = false,
 )
 
 /**
@@ -88,7 +89,6 @@ class HeroViewModel(
     // Song playback state
     private var currentSongNotes: List<ShakuhachiNoteWithRegister> = emptyList()
     private var currentNoteIndex: Int = 0
-    private var targetPitch: ShakuhachiPitch? = null
 
     // Timing state
     private var timingState: NoteTiming = NoteTiming()
@@ -124,7 +124,7 @@ class HeroViewModel(
     }
 
     /**
-     * Select a song and automatically start playback
+     * Select a song and prepare for playback (but don't start automatically)
      */
     fun selectSong(song: ShakuhachiSong) {
         processingScope.launch {
@@ -133,11 +133,8 @@ class HeroViewModel(
                     selectedSong = song,
                     showSongSelection = false,
                     showSongPlayback = true,
-                    isPlaying = true,
+                    isPlaying = false,
                 )
-
-            // Start playing immediately
-            startPlaying()
         }
     }
 
@@ -148,27 +145,33 @@ class HeroViewModel(
         processingScope.launch {
             val song = _uiState.value.selectedSong ?: return@launch
 
-// Check microphone permission
-            val hasPermission = audioCapture.hasMicrophonePermission()
-            if (!hasPermission) {
-                _uiState.value =
-                    _uiState.value.copy(
-                        showPermissionDialog = true,
-                    )
-                return@launch
+// Check microphone permission if microphone is enabled
+            if (_uiState.value.isMicrophoneEnabled) {
+                val hasPermission = audioCapture.hasMicrophonePermission()
+                if (!hasPermission) {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            showPermissionDialog = true,
+                        )
+                    return@launch
+                }
             }
 
 // Use song notes directly
             currentSongNotes = song.notes
             currentNoteIndex = 0
 
-// Start audio capture
-            val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
+// Start audio capture if microphone is enabled
+            var success = true
+            if (_uiState.value.isMicrophoneEnabled) {
+                success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
+            }
+
             if (success) {
                 _uiState.value =
                     _uiState.value.copy(
                         isPlaying = true,
-                        isListening = true,
+                        isListening = _uiState.value.isMicrophoneEnabled,
                         showSongSelection = false,
                         showSongPlayback = true,
                         currentNoteIndex = 0,
@@ -176,8 +179,10 @@ class HeroViewModel(
                         songNotes = currentSongNotes,
                     )
 
-// Start processing audio samples
-                startAudioProcessing()
+// Start processing audio samples if microphone is enabled
+                if (_uiState.value.isMicrophoneEnabled) {
+                    startAudioProcessing()
+                }
             } else {
                 _uiState.value =
                     _uiState.value.copy(
@@ -279,8 +284,7 @@ class HeroViewModel(
                 _uiState.value.copy(
                     isPlaying = false,
                     isListening = false,
-                    showSongSelection = true,
-                    showSongPlayback = false,
+                    currentNoteIndex = 0,
                     lastDetectedPitch = null,
                     pitchProximity = 0.0f,
                 )
@@ -312,10 +316,12 @@ class HeroViewModel(
      */
     fun resumePlaying() {
         processingScope.launch {
-            startAudioProcessing()
+            if (_uiState.value.isMicrophoneEnabled) {
+                startAudioProcessing()
+            }
             _uiState.value =
                 _uiState.value.copy(
-                    isListening = true,
+                    isListening = _uiState.value.isMicrophoneEnabled,
                 )
         }
     }
@@ -456,18 +462,6 @@ class HeroViewModel(
             _uiState.value.copy(
                 selectedLength = length,
             )
-        updateTargetPitch()
-    }
-
-    /**
-     * Set Shakuhachi register
-     */
-    fun setRegister(register: ShakuhachiRegister) {
-        _uiState.value =
-            _uiState.value.copy(
-                selectedRegister = register,
-            )
-        updateTargetPitch()
     }
 
     /**
@@ -483,6 +477,51 @@ class HeroViewModel(
 
             if (granted) {
                 startPlaying()
+            }
+        }
+    }
+
+    /**
+     * Toggle microphone listening feature
+     */
+    fun toggleMicrophone() {
+        processingScope.launch {
+            val newState = !_uiState.value.isMicrophoneEnabled
+            _uiState.value =
+                _uiState.value.copy(
+                    isMicrophoneEnabled = newState,
+                )
+
+            // If enabling microphone, start listening if we're playing
+            if (newState && _uiState.value.isPlaying) {
+                val song = _uiState.value.selectedSong ?: return@launch
+                currentSongNotes = song.notes
+                currentNoteIndex = 0
+
+                val hasPermission = audioCapture.hasMicrophonePermission()
+                if (hasPermission) {
+                    val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
+                    if (success) {
+                        _uiState.value =
+                            _uiState.value.copy(
+                                isListening = true,
+                            )
+                        startAudioProcessing()
+                    }
+                } else {
+                    _uiState.value =
+                        _uiState.value.copy(
+                            showPermissionDialog = true,
+                        )
+                }
+            } else if (!newState && _uiState.value.isListening) {
+                // If disabling microphone, stop listening
+                audioProcessingJob?.cancel()
+                audioCapture.stopCapture()
+                _uiState.value =
+                    _uiState.value.copy(
+                        isListening = false,
+                    )
             }
         }
     }
@@ -566,7 +605,7 @@ class HeroViewModel(
                 ShakuhachiPitchDatabase.findClosestPitch(
                     pitchResult.pitch,
                     _uiState.value.selectedLength,
-                    _uiState.value.selectedRegister,
+                    null,
                 )
 
             if (closestPitch != null) {
@@ -634,20 +673,6 @@ class HeroViewModel(
                 }
             }
         }
-    }
-
-    private fun updateTargetPitch() {
-        val currentNote = currentSongNotes.getOrNull(currentNoteIndex) ?: return
-
-// Get the target pitch for the current note
-        val pitches =
-            ShakuhachiPitchDatabase.getPitches(
-                _uiState.value.selectedLength,
-                _uiState.value.selectedRegister,
-            ) ?: return
-
-// Find the pitch that matches the current note
-        targetPitch = pitches.find { it.note == currentNote.note }
     }
 
     /**

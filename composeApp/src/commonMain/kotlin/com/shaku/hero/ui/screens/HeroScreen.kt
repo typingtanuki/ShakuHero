@@ -39,6 +39,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Stop
@@ -65,6 +67,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.ui.components.ShakuhachiDropdownSelector
 import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -96,14 +99,11 @@ fun HeroScreen(
         // TOP ROW: User Settings
         HeroSettingsSection(
             selectedLength = uiState.selectedLength,
-            selectedRegister = uiState.selectedRegister,
             bpm = uiState.bpm,
             onLengthChanged = { length ->
                 viewModel.setLength(length)
             },
-            onRegisterChanged = { register ->
-                viewModel.setRegister(register)
-            },
+            onRegisterChanged = { },
             onBpmChanged = { bpm ->
                 viewModel.setBpm(bpm)
             },
@@ -134,6 +134,7 @@ fun HeroScreen(
                         isListening = uiState.isListening,
                         lastDetectedPitch = uiState.lastDetectedPitch,
                         pitchProximity = uiState.pitchProximity,
+                        isMicrophoneEnabled = uiState.isMicrophoneEnabled,
                         onBackToSelection = {
                             viewModel.backToSelection()
                         },
@@ -146,6 +147,9 @@ fun HeroScreen(
                         },
                         onStop = {
                             viewModel.stopPlaying()
+                        },
+                        onToggleMicrophone = {
+                            viewModel.toggleMicrophone()
                         },
                     )
                 }
@@ -157,6 +161,7 @@ fun HeroScreen(
                         isListening = uiState.isListening,
                         lastDetectedPitch = uiState.lastDetectedPitch,
                         pitchProximity = uiState.pitchProximity,
+                        isMicrophoneEnabled = uiState.isMicrophoneEnabled,
                         onBackToSelection = {
                             viewModel.backToSelection()
                         },
@@ -169,6 +174,9 @@ fun HeroScreen(
                         },
                         onStop = {
                             viewModel.stopPlaying()
+                        },
+                        onToggleMicrophone = {
+                            viewModel.toggleMicrophone()
                         },
                     )
                 }
@@ -293,9 +301,11 @@ fun SongPlaybackSection(
     isListening: Boolean,
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
+    isMicrophoneEnabled: Boolean,
     onBackToSelection: () -> Unit,
     onPlayPause: () -> Unit,
     onStop: () -> Unit,
+    onToggleMicrophone: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -326,10 +336,22 @@ fun SongPlaybackSection(
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Microphone toggle button
+                IconButton(onClick = onToggleMicrophone) {
+                    Icon(
+                        if (isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+                        contentDescription = "Toggle microphone"
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // Play/Pause button
                 IconButton(onClick = onPlayPause) {
                     Icon(Icons.Default.Pause, contentDescription = "Pause")
                 }
                 Spacer(modifier = Modifier.width(8.dp))
+
+                // Stop button
                 IconButton(onClick = onStop) {
                     Icon(Icons.Default.Stop, contentDescription = "Stop")
                 }
@@ -727,7 +749,6 @@ fun SongProgressBar(
 @Composable
 fun HeroSettingsSection(
     selectedLength: ShakuhachiLength,
-    selectedRegister: ShakuhachiRegister,
     bpm: Int,
     onLengthChanged: (ShakuhachiLength) -> Unit,
     onRegisterChanged: (ShakuhachiRegister) -> Unit,
@@ -743,41 +764,16 @@ fun HeroSettingsSection(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Shakuhachi length selector
+            // Shakuhachi length selector using reusable component
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Length:", modifier = Modifier.width(80.dp))
                 Spacer(modifier = Modifier.width(8.dp))
 
-                var expanded by remember { mutableStateOf(false) }
-
-                Box {
-                    Button(
-                        onClick = { expanded = true },
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                backgroundColor = MaterialTheme.colors.surface,
-                                contentColor = MaterialTheme.colors.onSurface,
-                            ),
-                        border = ButtonDefaults.outlinedBorder,
-                    ) {
-                        Text(selectedLength.value.toString())
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                    ) {
-                        ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
-                            DropdownMenuItem(onClick = {
-                                onLengthChanged(length)
-                                expanded = false
-                            }) {
-                                Text(length.value.toString())
-                            }
-                        }
-                    }
-                }
+                ShakuhachiDropdownSelector(
+                    selectedLength = selectedLength,
+                    onLengthChanged = onLengthChanged,
+                    showRegister = false
+                )
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -814,45 +810,6 @@ fun HeroSettingsSection(
                                 expanded = false
                             }) {
                                 Text(option.toString())
-                            }
-                        }
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            // Register selector
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Register:", modifier = Modifier.width(80.dp))
-                Spacer(modifier = Modifier.width(8.dp))
-
-                var expanded by remember { mutableStateOf(false) }
-
-                Box {
-                    Button(
-                        onClick = { expanded = true },
-                        colors =
-                            ButtonDefaults.buttonColors(
-                                backgroundColor = MaterialTheme.colors.surface,
-                                contentColor = MaterialTheme.colors.onSurface,
-                            ),
-                        border = ButtonDefaults.outlinedBorder,
-                    ) {
-                        Text(selectedRegister.label)
-                        Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-                    }
-
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false },
-                    ) {
-                        ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
-                            DropdownMenuItem(onClick = {
-                                onRegisterChanged(register)
-                                expanded = false
-                            }) {
-                                Text(register.label)
                             }
                         }
                     }
