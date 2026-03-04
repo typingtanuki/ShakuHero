@@ -46,7 +46,9 @@ class TonePlayerJvm : TonePlayer {
                         // Sine wave (can be extended for harmonics/effects)
                         val sample = kotlin.math.sin(2.0 * Math.PI * frequency * time)
                         val amplitude = (Short.MAX_VALUE * volume * envelope).toInt()
-                        val value = (amplitude * sample).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                        val value =
+                            (amplitude * sample).toInt()
+                                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
 
                         // Little endian
                         buffer[i * 2] = (value and 0xFF).toByte()
@@ -56,10 +58,14 @@ class TonePlayerJvm : TonePlayer {
                     val format =
                         AudioFormat(
                             sampleRate.toFloat(),
-                            16, // bits per sample
-                            1, // mono
-                            true, // signed
-                            false, // little endian
+                            // bits per sample
+                            16,
+                            // mono
+                            1,
+                            // signed
+                            true,
+                            // little endian
+                            false,
                         )
 
                     val line: SourceDataLine = AudioSystem.getSourceDataLine(format)

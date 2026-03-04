@@ -38,13 +38,14 @@ object ShakuhachiPitchDatabase {
             val frequencyMap = mutableMapOf<Float, ShakuhachiPitch>()
 
             for (reg in ShakuhachiRegister.allRegisters) {
-                val pitchesForRegister = ShakuhachiNote.values().map { note ->
-                    val interval = note.intervalFromRo + reg.registerShift
-                    val midi = roMidi + interval
-                    val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
-                    val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-                    ShakuhachiPitch(note, freq, westernNote, note.holeStates)
-                }
+                val pitchesForRegister =
+                    ShakuhachiNote.values().map { note ->
+                        val interval = note.intervalFromRo + reg.registerShift
+                        val midi = roMidi + interval
+                        val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+                        val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+                        ShakuhachiPitch(note, freq, westernNote, note.holeStates)
+                    }
 
                 for (pitch in pitchesForRegister) {
                     // If frequency already exists, prefer RO over HI
