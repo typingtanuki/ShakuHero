@@ -122,9 +122,6 @@ fun HeroScreen(
                         onSongSelected = { song ->
                             viewModel.selectSong(song)
                         },
-                        startPlaying = {
-                            viewModel.startPlaying()
-                        },
                     )
                 }
 
@@ -192,18 +189,6 @@ fun HeroScreen(
             )
         }
     }
-
-    // Permission dialog
-    if (uiState.showPermissionDialog) {
-        PermissionDialog(
-            onRequestPermission = {
-                viewModel.requestMicrophonePermission()
-            },
-            onDismiss = {
-                viewModel.dismissPermissionDialog()
-            },
-        )
-    }
 }
 
 /**
@@ -214,7 +199,6 @@ fun SongSelectionSection(
     songs: List<ShakuhachiSong>,
     selectedSong: ShakuhachiSong?,
     onSongSelected: (ShakuhachiSong) -> Unit,
-    startPlaying: () -> Unit,
 ) {
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -350,8 +334,8 @@ fun SongPlaybackSection(
                 // Play/Pause button - show correct icon based on playing state
                 IconButton(onClick = onPlayPause) {
                     Icon(
-                        if (isListening || isMicrophoneEnabled) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isListening || isMicrophoneEnabled) "Pause" else "Play"
+                        if (isListening) Icons.Default.Pause else Icons.Default.PlayArrow,
+                        contentDescription = if (isListening) "Pause" else "Play"
                     )
                 }
                 Spacer(modifier = Modifier.width(8.dp))

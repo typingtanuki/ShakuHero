@@ -143,56 +143,6 @@ class HeroViewModel(
     }
 
     /**
-     * Start playing the selected song after it's been selected
-     */
-    fun startPlaying() {
-        processingScope.launch {
-            val song = _uiState.value.selectedSong ?: return@launch
-
-// Check microphone permission if microphone is enabled
-            if (_uiState.value.isMicrophoneEnabled) {
-                val hasPermission = audioCapture.hasMicrophonePermission()
-                if (!hasPermission) {
-                    _uiState.value =
-                        _uiState.value.copy(
-                            showPermissionDialog = true,
-                        )
-                    return@launch
-                }
-            }
-
-// Start audio capture if microphone is enabled
-            var success = true
-            if (_uiState.value.isMicrophoneEnabled) {
-                success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
-            }
-
-            if (success) {
-                _uiState.value =
-                    _uiState.value.copy(
-                        isPlaying = true,
-                        isListening = _uiState.value.isMicrophoneEnabled,
-                        showSongSelection = false,
-                        showSongPlayback = true,
-                        currentNoteIndex = 0,
-                        totalNotes = currentSongNotes.size,
-                        songNotes = currentSongNotes,
-                    )
-
-// Start processing audio samples if microphone is enabled
-                if (_uiState.value.isMicrophoneEnabled) {
-                    startAudioProcessing()
-                }
-            } else {
-                _uiState.value =
-                    _uiState.value.copy(
-                        statusMessage = "Failed to start audio capture",
-                    )
-            }
-        }
-    }
-
-    /**
      * Play the selected song by machine, respecting note and blank durations.
      * For MIDI songs, uses note durations; for notation, uses 1s per note and 0.5s per blank.
      */
@@ -310,7 +260,7 @@ class HeroViewModel(
             audioProcessingJob?.cancel()
             _uiState.value =
                 _uiState.value.copy(
-                    isListening = false,
+                    isPlaying = false,
                 )
         }
     }
@@ -320,12 +270,9 @@ class HeroViewModel(
      */
     fun resumePlaying() {
         processingScope.launch {
-            if (_uiState.value.isMicrophoneEnabled) {
-                startAudioProcessing()
-            }
             _uiState.value =
                 _uiState.value.copy(
-                    isListening = _uiState.value.isMicrophoneEnabled,
+                    isPlaying = true
                 )
         }
     }
@@ -469,23 +416,6 @@ class HeroViewModel(
     }
 
     /**
-     * Request microphone permission
-     */
-    fun requestMicrophonePermission() {
-        processingScope.launch {
-            val granted = audioCapture.requestMicrophonePermission()
-            _uiState.value =
-                _uiState.value.copy(
-                    showPermissionDialog = !granted,
-                )
-
-            if (granted) {
-                startPlaying()
-            }
-        }
-    }
-
-    /**
      * Toggle microphone listening feature
      */
     fun toggleMicrophone() {
@@ -497,26 +427,18 @@ class HeroViewModel(
                 )
 
             // If enabling microphone, start listening if we're playing
-            if (newState && _uiState.value.isPlaying) {
+            if (newState) {
                 val song = _uiState.value.selectedSong ?: return@launch
                 currentSongNotes = song.notes
                 currentNoteIndex = 0
 
-                val hasPermission = audioCapture.hasMicrophonePermission()
-                if (hasPermission) {
-                    val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
-                    if (success) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                isListening = true,
-                            )
-                        startAudioProcessing()
-                    }
-                } else {
+                val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
+                if (success) {
                     _uiState.value =
                         _uiState.value.copy(
-                            showPermissionDialog = true,
+                            isListening = true,
                         )
+                    startAudioProcessing()
                 }
             } else if (!newState && _uiState.value.isListening) {
                 // If disabling microphone, stop listening
