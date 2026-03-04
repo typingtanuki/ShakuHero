@@ -501,7 +501,7 @@ fun NoteColumnsRightToLeft(
                         val showRegister = if (noteIdx >= 0) showRegisterFlags.getOrNull(noteIdx) == true else false
                         val isRepeat = if (noteIdx >= 0) isRepeatFlags.getOrNull(noteIdx) == true else false
                         val isCurrent = (noteIdx == currentNoteIndex)
-                        val isPlayed = (noteIdx < currentNoteIndex && noteIdx >= 0)
+                        val isPlayed = (noteIdx < currentNoteIndex)
 
                         // Dot position logic (only for NOTE)
                         var dotPosition: String? = null
