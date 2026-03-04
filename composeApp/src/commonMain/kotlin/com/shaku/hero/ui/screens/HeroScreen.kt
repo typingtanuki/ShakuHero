@@ -436,15 +436,14 @@ fun NoteColumnsRightToLeft(
     // Compute flags for register and repeat logic
     val showRegisterFlags = mutableListOf<Boolean>()
     var lastRegister: String? = null
+    val isRepeatFlags = mutableListOf<Boolean>()
+    var lastNote: ShakuhachiNoteWithRegister? = null
+
     songNotes.forEachIndexed { idx, note ->
         val show = (idx == 0) || (note.register.label != lastRegister)
         showRegisterFlags.add(show)
         lastRegister = note.register.label
-    }
 
-    val isRepeatFlags = mutableListOf<Boolean>()
-    var lastNote: ShakuhachiNoteWithRegister? = null
-    songNotes.forEachIndexed { idx, note ->
         val isRepeat =
             idx > 0 &&
                     note.note == lastNote?.note &&
@@ -463,30 +462,29 @@ fun NoteColumnsRightToLeft(
 
         // Build all cards as data, and track note indices for NOTE cards
         val allCardsData = mutableListOf<Triple<CardType, ShakuhachiNoteWithRegister?, Double?>>()
-        val noteIndices = mutableListOf<Int>() // Parallel to allCardsData, -1 for non-NOTE cards
+        val noteIndices = mutableListOf<Int>()
         songNotes.forEachIndexed { idx, note ->
             allCardsData.add(Triple(CardType.NOTE, note, note.noteDuration.toDouble()))
             noteIndices.add(idx)
             if (note.noteDuration > 4.0) {
                 allCardsData.add(Triple(CardType.DURATION, null, note.noteDuration.toDouble()))
-                noteIndices.add(-1)
+                noteIndices.add(idx)
             }
             if (note.pauseDuration > 2.0) {
                 allCardsData.add(Triple(CardType.PAUSE, null, note.pauseDuration.toDouble()))
-                noteIndices.add(-1)
+                noteIndices.add(idx)
             }
         }
 
         // Chunk both lists so the first chunk is the rightmost column
-        val columns = allCardsData.chunked(cardsPerColumn)
+        val columns = allCardsData.chunked(cardsPerColumn).reversed()
 
         Row(
             modifier =
                 Modifier
-                    .horizontalScroll(scrollState, reverseScrolling = true)
                     .fillMaxSize()
                     .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start),
             verticalAlignment = Alignment.Top,
         ) {
             columns.forEachIndexed { colIdx, columnCards ->
