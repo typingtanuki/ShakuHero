@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
-import com.shaku.hero.audio.TonePlayerAndroid
 import com.shaku.hero.audio.createAndroidAudioCapture
 import com.shaku.hero.ui.androidShakuHeroApp
 
@@ -20,9 +19,6 @@ class MainActivity : ComponentActivity() {
 
         // Initialize context holder for MIDI file access
         AndroidContextHolder.initialize(applicationContext)
-
-        // Initialize TonePlayerAndroid with context for SoundPool support
-        TonePlayerAndroid.init(this)
 
         // Create audio capture with Android context (lazy initialization)
         audioCapture = createAndroidAudioCapture(applicationContext)
