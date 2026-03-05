@@ -40,6 +40,7 @@ fun NoteColumnCard(
     isPlayed: Boolean,
     isRepeat: Boolean = false,
     dotPosition: String?, // "left" or "right" or none
+    dotCount: Int? = null, // Number of dots for long notes
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -85,6 +86,23 @@ fun NoteColumnCard(
                         .align(Alignment.CenterEnd)
                         .padding(end = 2.dp),
             )
+        }
+
+        // Multiple dots for long notes (displayed below the note)
+        dotCount?.let { count ->
+            if (count > 1) {
+                repeat(count) { index ->
+                    Text(
+                        "•",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colors.secondary.copy(alpha = 0.7f),
+                        modifier =
+                            Modifier
+                                .align(Alignment.Center)
+                                .padding(top = (35 + index * 8).dp),
+                    )
+                }
+            }
         }
 
         // Main note text centered
