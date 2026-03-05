@@ -62,6 +62,16 @@ fun NoteColumnCard(
             )
         }
 
+        Text(
+            "$duration",
+            fontSize = 8.sp,
+            color = MaterialTheme.colors.secondary,
+            modifier =
+                Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 2.dp),
+        )
+
         // Dot on the left (absolute)
         if (dotPosition == "left") {
             Text(
