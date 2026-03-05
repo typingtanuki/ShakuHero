@@ -10,7 +10,7 @@ import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.TonePlayerAndroid
 import com.shaku.hero.audio.createAndroidAudioCapture
-import com.shaku.hero.ui.AndroidShakuHeroApp
+import com.shaku.hero.ui.androidShakuHeroApp
 
 class MainActivity : ComponentActivity() {
     private var audioCapture: com.shaku.hero.audio.AudioCapture? = null
@@ -32,7 +32,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colors.background,
             ) {
-                AndroidShakuHeroApp(audioCapture!!)
+                androidShakuHeroApp(audioCapture!!)
             }
         }
     }

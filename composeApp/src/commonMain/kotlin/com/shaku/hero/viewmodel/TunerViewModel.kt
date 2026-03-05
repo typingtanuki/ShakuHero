@@ -290,7 +290,7 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
             ShakuhachiPitchDatabase.getPitches(
                 _uiState.value.selectedLength,
                 _uiState.value.selectedRegister,
-            ) ?: emptyList()
+            )
         _uiState.value =
             _uiState.value.copy(
                 availablePitches = pitches,

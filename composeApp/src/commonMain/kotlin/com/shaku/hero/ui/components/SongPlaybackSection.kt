@@ -34,7 +34,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
  * Song playback section - horizontal note list
  */
 @Composable
-fun SongPlaybackSection(
+fun songPlaybackSection(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
     isPlaying: Boolean,
@@ -109,7 +109,7 @@ fun SongPlaybackSection(
                     .weight(1f)
                     .fillMaxWidth(),
         ) {
-            NoteColumnsRightToLeft(
+            noteColumnsRightToLeft(
                 songNotes = songNotes,
                 currentNoteIndex = currentNoteIndex,
             )

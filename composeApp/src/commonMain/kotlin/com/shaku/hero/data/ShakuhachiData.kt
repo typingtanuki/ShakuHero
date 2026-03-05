@@ -7,9 +7,9 @@ import kotlin.math.abs
  */
 data class ShakuhachiPitch(
     val note: ShakuhachiNote,
-    val frequency: Float, // in Hz
-    val westernNote: String, // Western note equivalent (e.g., "C", "D#", etc.)
-    val holeStates: List<HoleState>, // Fingerings for each of the 5 holes
+    val frequency: Float,
+    val westernNote: String,
+    val holeStates: List<HoleState>,
 )
 
 /**
@@ -27,7 +27,7 @@ object ShakuhachiPitchDatabase {
     }
 
     fun computePitches(
-        lengthShaku: Double, // In shaku
+        lengthShaku: Double,
         register: ShakuhachiRegister?,
     ): List<ShakuhachiPitch> {
         val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(lengthShaku.toFloat()))
@@ -81,7 +81,7 @@ object ShakuhachiPitchDatabase {
         length: ShakuhachiLength,
         register: ShakuhachiRegister?,
     ): Pair<ShakuhachiPitch, Float>? {
-        val pitches = getPitches(length, register) ?: return null
+        val pitches = getPitches(length, register)
 
         if (pitches.isEmpty()) return null
 
@@ -115,7 +115,8 @@ object ShakuhachiPitchDatabase {
         val preferredPitch = closestPitches.firstOrNull { it.note in mainNotes } ?: closestPitches.first()
 
         // Calculate how close we are (0 = exact, 1 = far away)
-        val proximity = 1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
+        val proximity =
+            1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
 
         return Pair(preferredPitch, proximity.coerceIn(0.0f, 1.0f))
     }
@@ -129,7 +130,7 @@ object ShakuhachiPitchDatabase {
         length: ShakuhachiLength,
         register: ShakuhachiRegister,
     ): Triple<ShakuhachiPitch?, ShakuhachiPitch?, ShakuhachiPitch?>? {
-        val pitches = getPitches(length, register) ?: return null
+        val pitches = getPitches(length, register)
         if (pitches.isEmpty()) return null
 
         // Define main notes (non-meri variants)

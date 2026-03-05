@@ -49,7 +49,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
                     time = currentTime,
                     duration = note.noteDuration.toLong(),
                     noteIndex = index,
-                    frequency = null, // Frequency will be resolved later based on pitch
+                    frequency = null,
                 ),
             )
         }
@@ -63,7 +63,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
                 TimelineEvent(
                     time = currentTime,
                     duration = note.pauseDuration.toLong(),
-                    noteIndex = null, // This is a pause, not a note
+                    noteIndex = null,
                     frequency = null,
                 ),
             )

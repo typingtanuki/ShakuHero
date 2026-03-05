@@ -33,7 +33,7 @@ import com.shaku.hero.data.ShakuhachiRegister
  * Hero mode settings section - now at the top of the screen
  */
 @Composable
-fun HeroSettingsSection(
+fun heroSettingsSection(
     selectedLength: ShakuhachiLength,
     bpm: Int,
     onLengthChanged: (ShakuhachiLength) -> Unit,

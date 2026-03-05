@@ -33,8 +33,8 @@ data class HeroUiState(
     val showSongPlayback: Boolean = false,
     val availableSongs: List<ShakuhachiSong> = emptyList(),
     val selectedSong: ShakuhachiSong? = null,
-    val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(), // All notes in the current song
-    val currentNoteIndex: Int = 0, // Index of currently playing note
+    val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
+    val currentNoteIndex: Int = 0,
     val totalNotes: Int = 0,
     val isPlaying: Boolean = false,
     val isListening: Boolean = false,
@@ -53,26 +53,26 @@ data class HeroUiState(
  * Difficulty filter settings
  */
 data class DifficultyFilters(
-    val enableKanFilter: Boolean = true, // Filter out Kan register notes
-    val enableDaiKanFilter: Boolean = true, // Filter out Dai Kan register notes
-    val enableMeriFilter: Boolean = true, // Filter out Meri (partially closed) notes
-    val enableDaiMeriFilter: Boolean = true, // Filter out Dai Meri (double partially closed) notes
+    val enableKanFilter: Boolean = true,
+    val enableDaiKanFilter: Boolean = true,
+    val enableMeriFilter: Boolean = true,
+    val enableDaiMeriFilter: Boolean = true,
 )
 
 /**
  * Data class for timing information
  */
 data class NoteTiming(
-    val currentNoteDuration: Float = 1.0f, // Duration of current note in beats
-    val nextNoteDuration: Float = 1.0f, // Duration of next note in beats
-    val pauseDuration: Float = 0.5f, // Pause duration between notes in beats
-    val elapsedTime: Float = 0.0f, // Time elapsed since current note started
-    val totalBeatTime: Float = 4.0f, // Total time for one full cycle (4 beats)
+    val currentNoteDuration: Float = 1.0f,
+    val nextNoteDuration: Float = 1.0f,
+    val pauseDuration: Float = 0.5f,
+    val elapsedTime: Float = 0.0f,
+    val totalBeatTime: Float = 4.0f,
 )
 
 class HeroViewModel(
     private val audioCapture: AudioCapture,
-    private val tonePlayer: TonePlayer? = null, // Injected for listen mode
+    private val tonePlayer: TonePlayer? = null,
 ) {
     // State for UI
     private val _uiState = MutableStateFlow(HeroUiState())
@@ -193,8 +193,9 @@ class HeroViewModel(
 // Find the pitch for this note and register
                     val pitch =
                         try {
-                            ShakuhachiPitchDatabase.getPitches(length, noteWithRegister.register)
-                                ?.find { it.note == noteWithRegister.note }
+                            ShakuhachiPitchDatabase
+                                .getPitches(length, noteWithRegister.register)
+                                .find { it.note == noteWithRegister.note }
                         } catch (e: Exception) {
                             null
                         }
@@ -227,16 +228,6 @@ class HeroViewModel(
                     )
             }
     }
-
-    /**
-     * Helper to determine if a song is a MIDI song.
-     * Here, we use a simple heuristic: MIDI songs have an id starting with "midi" or are not in sampleSongs.
-     */
-
-    /**
-     * Helper to get MIDI note durations for a song.
-     * Returns a list of durations in beats, or null if not available.
-     */
 
     /**
      * Stop playing

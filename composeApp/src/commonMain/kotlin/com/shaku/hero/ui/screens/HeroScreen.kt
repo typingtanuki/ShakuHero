@@ -10,17 +10,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayerFactory
-import com.shaku.hero.ui.components.HeroSettingsSection
-import com.shaku.hero.ui.components.SongPlaybackSection
-import com.shaku.hero.ui.components.SongProgressBar
-import com.shaku.hero.ui.components.SongSelectionSection
+import com.shaku.hero.ui.components.heroSettingsSection
+import com.shaku.hero.ui.components.songPlaybackSection
+import com.shaku.hero.ui.components.songProgressBar
+import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.viewmodel.HeroViewModel
 
 /**
  * Hero screen with song selection and playback
  */
 @Composable
-fun HeroScreen(
+fun heroScreen(
     onBack: () -> Unit,
     audioCapture: AudioCapture,
     viewModel: HeroViewModel = remember { HeroViewModel(audioCapture, TonePlayerFactory.create()) },
@@ -39,7 +39,7 @@ fun HeroScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         // TOP ROW: User Settings
-        HeroSettingsSection(
+        heroSettingsSection(
             selectedLength = uiState.selectedLength,
             bpm = uiState.bpm,
             onLengthChanged = { length ->
@@ -57,7 +57,7 @@ fun HeroScreen(
         ) {
             when {
                 uiState.showSongSelection -> {
-                    SongSelectionSection(
+                    songSelectionSection(
                         songs = uiState.availableSongs,
                         selectedSong = uiState.selectedSong,
                         onSongSelected = { song ->
@@ -67,7 +67,7 @@ fun HeroScreen(
                 }
 
                 uiState.showSongPlayback && uiState.selectedSong != null -> {
-                    SongPlaybackSection(
+                    songPlaybackSection(
                         songNotes = uiState.songNotes,
                         currentNoteIndex = uiState.currentNoteIndex,
                         isListening = uiState.isListening,
@@ -98,7 +98,7 @@ fun HeroScreen(
 
         // Progress bar at the very bottom
         if (uiState.showSongPlayback && uiState.selectedSong != null) {
-            SongProgressBar(
+            songProgressBar(
                 currentNoteIndex = uiState.currentNoteIndex,
                 totalNotes = uiState.totalNotes,
             )

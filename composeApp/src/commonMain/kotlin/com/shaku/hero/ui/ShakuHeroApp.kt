@@ -13,7 +13,7 @@ import com.shaku.hero.ui.theme.ShakuHeroTheme
  * Main application entry point
  */
 @Composable
-fun ShakuHeroApp(audioCapture: AudioCapture) {
+fun shakuHeroApp(audioCapture: AudioCapture) {
     ShakuHeroTheme {
         Surface(
             modifier = Modifier.fillMaxSize(),
@@ -21,7 +21,7 @@ fun ShakuHeroApp(audioCapture: AudioCapture) {
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // Use platform-specific navigation
-                MainNavigation(audioCapture)
+                mainNavigation(audioCapture)
             }
         }
     }

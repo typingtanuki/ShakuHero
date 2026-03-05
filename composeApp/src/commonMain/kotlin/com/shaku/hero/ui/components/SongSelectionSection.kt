@@ -19,7 +19,7 @@ import com.shaku.hero.data.ShakuhachiSong
  * Song selection section
  */
 @Composable
-fun SongSelectionSection(
+fun songSelectionSection(
     songs: List<ShakuhachiSong>,
     selectedSong: ShakuhachiSong?,
     onSongSelected: (ShakuhachiSong) -> Unit,
@@ -42,7 +42,7 @@ fun SongSelectionSection(
                     .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
         ) {
             items(songs) { song ->
-                SongItem(
+                songItem(
                     song = song,
                     isSelected = song == selectedSong,
                     onClick = { onSongSelected(song) },

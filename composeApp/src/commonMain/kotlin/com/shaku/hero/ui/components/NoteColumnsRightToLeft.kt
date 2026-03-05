@@ -23,7 +23,7 @@ import kotlin.math.floor
  * Horizontal list of notes that displays current and next notes larger
  */
 @Composable
-fun NoteColumnsRightToLeft(
+fun noteColumnsRightToLeft(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {

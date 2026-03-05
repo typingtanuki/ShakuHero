@@ -19,7 +19,7 @@ import com.shaku.hero.data.ShakuhachiSong
  * Individual song item
  */
 @Composable
-fun SongItem(
+fun songItem(
     song: ShakuhachiSong,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -57,7 +57,7 @@ fun SongItem(
             Text(
                 "★".repeat(song.difficulty),
                 style = MaterialTheme.typography.caption,
-                color = Color(0xFFFFD700), // Gold color
+                color = Color(0xFFFFD700),
             )
         }
     }

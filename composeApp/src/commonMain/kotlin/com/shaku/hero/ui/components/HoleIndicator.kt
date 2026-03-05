@@ -18,7 +18,7 @@ import com.shaku.hero.data.HoleState
  * Hole state indicator (circle, filled circle, or partially filled)
  */
 @Composable
-fun HoleIndicator(state: HoleState) {
+fun holeIndicator(state: HoleState) {
     val color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f)
     val size = 24.dp
 

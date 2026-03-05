@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.sp
  * Main menu screen
  */
 @Composable
-fun MainMenuScreen(
+fun mainMenuScreen(
     onNavigateToTuner: () -> Unit,
     onNavigateToHero: () -> Unit,
 ) {

@@ -35,7 +35,7 @@ import com.shaku.hero.viewmodel.TunerViewModel
  * Tuner screen
  */
 @Composable
-fun TunerScreen(
+fun tunerScreen(
     onBack: () -> Unit,
     audioCapture: AudioCapture,
     viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) },
