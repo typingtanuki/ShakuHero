@@ -31,7 +31,7 @@ enum class CardType {
  * - Hides finger chart (code kept for future use).
  */
 @Composable
-fun NoteColumnCard(
+fun noteColumnCard(
     type: CardType,
     note: ShakuhachiNoteWithRegister?,
     duration: Int,
@@ -39,8 +39,8 @@ fun NoteColumnCard(
     isCurrent: Boolean,
     isPlayed: Boolean,
     isRepeat: Boolean = false,
-    dotPosition: String?, // "left" or "right" or none
-    dotCount: Int? = null, // Number of dots for long notes
+    dotPosition: String?,
+    dotCount: Int? = null,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -164,14 +164,13 @@ fun NoteColumnCard(
                     modifier =
                         Modifier
                             .align(Alignment.Center)
-                            .padding(top = 26.dp), // adjust as needed to appear just below mainChar
+                            .padding(top = 26.dp),
                 )
             }
         }
 
         // (Duration display moved to separate cards after the note card)
 
-        // --- Finger chart (hidden, code kept for future use) ---
         /*
         note.note.holeStates.forEach { holeState ->
             HoleIndicator(holeState)

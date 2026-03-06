@@ -43,7 +43,8 @@ class ParseHatoTest {
 
         val song1 = songs[0]
 
-        assertEquals("Hato - Orchestral Strings", song1.title)
+        // When there's only one valid track, use just the song name
+        assertEquals("Hato", song1.title)
         assertEquals(32, song1.notes.size)
 
         var best =

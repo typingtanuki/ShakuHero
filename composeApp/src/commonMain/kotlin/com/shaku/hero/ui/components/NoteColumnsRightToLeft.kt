@@ -99,22 +99,17 @@ fun noteColumnsRightToLeft(
 
                         // Dot position logic (only for NOTE)
                         var dotPosition: String? = null
-                        var dotCount: Int? = null
                         if (type == CardType.NOTE && note != null && noteIdx >= 0) {
-                            var beatsSinceStart = 0.0
+                            var noteStart16th = 0.0
                             for (i in 0 until noteIdx) {
-                                beatsSinceStart += songNotes[i].noteDuration.toDouble() + songNotes[i].pauseDuration.toDouble()
+                                noteStart16th += songNotes[i].noteDuration.toDouble() + songNotes[i].pauseDuration.toDouble()
                             }
-                            dotPosition = when {
-                                (beatsSinceStart % 8 == 0.0) -> "right"
-                                (beatsSinceStart % 4 == 0.0) -> "left"
-                                else -> null
-                            }
-                            // For long notes, display dots based on duration
-                            dotCount = kotlin.math.ceil(note.noteDuration.toDouble() / 8).toInt()
+                            val noteEnd16th = noteStart16th + (note.noteDuration.toDouble())
+                            val endQuarter = (noteEnd16th / 4).toInt()
+                            dotPosition = if (endQuarter % 2 == 1) "right" else "left"
                         }
 
-                        NoteColumnCard(
+                        noteColumnCard(
                             type = type,
                             note = note,
                             duration = (duration ?: 0.0).toInt(),
@@ -123,7 +118,6 @@ fun noteColumnsRightToLeft(
                             isPlayed = isPlayed,
                             isRepeat = isRepeat,
                             dotPosition = dotPosition,
-                            dotCount = dotCount,
                             modifier = Modifier.width(56.dp).height(80.dp),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
