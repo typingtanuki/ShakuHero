@@ -7,51 +7,70 @@ import kotlin.math.abs
  */
 data class ShakuhachiPitch(
     val note: ShakuhachiNote,
-    val frequency: Float, // in Hz
-    val westernNote: String, // Western note equivalent (e.g., "C", "D#", etc.)
-    val holeStates: List<HoleState>, // Fingerings for each of the 5 holes
+    val frequency: Float,
+    val westernNote: String,
+    val holeStates: List<HoleState>,
 )
 
 /**
  * Shakuhachi pitch database based on the pitch guide
  */
 object ShakuhachiPitchDatabase {
-    fun getPitches(
-        lengthShaku: Double,
-        register: ShakuhachiRegister,
-    ): List<ShakuhachiPitch> {
-        // Find the closest standard length
-        val length = ShakuhachiLength.entries.find { it.value == lengthShaku.toFloat() }
-        if (length == null) {
-            throw IllegalArgumentException("Unsupported length $lengthShaku, cannot get pitches")
-        }
-
-        // Calculate pitches directly using intervals and register shift
-        val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(length.cm())
-        return ShakuhachiNote.values().map { note ->
-            val interval = note.intervalFromRo + register.registerShift
-            val midi = roMidi + interval
-            val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
-            val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-            ShakuhachiPitch(note, freq, westernNote, note.holeStates)
-        }
-    }
-
-    private val pitchData =
-        ShakuhachiLength.entries.associateWith { length ->
-            ShakuhachiRegister.entries.associateWith { register ->
-                getPitches(length.value.toDouble(), register)
-            }
-        }
-
     /**
      * Get all pitches for a given Shakuhachi length and register
      */
     fun getPitches(
         length: ShakuhachiLength,
-        register: ShakuhachiRegister,
-    ): List<ShakuhachiPitch>? {
-        return pitchData[length]?.get(register)
+        register: ShakuhachiRegister?,
+    ): List<ShakuhachiPitch> {
+        return computePitches(length.value.toDouble(), register)
+    }
+
+    fun computePitches(
+        lengthShaku: Double,
+        register: ShakuhachiRegister?,
+    ): List<ShakuhachiPitch> {
+        val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(lengthShaku.toFloat()))
+
+        if (register == null) {
+            // When no register is specified, get all pitches from all registers
+            val allPitches = mutableListOf<ShakuhachiPitch>()
+            val frequencyMap = mutableMapOf<Float, ShakuhachiPitch>()
+
+            for (reg in ShakuhachiRegister.allRegisters) {
+                val pitchesForRegister =
+                    ShakuhachiNote.values().map { note ->
+                        val interval = note.intervalFromRo + reg.registerShift
+                        val midi = roMidi + interval
+                        val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+                        val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+                        ShakuhachiPitch(note, freq, westernNote, note.holeStates)
+                    }
+
+                for (pitch in pitchesForRegister) {
+                    // If frequency already exists, prefer RO over HI
+                    if (frequencyMap.containsKey(pitch.frequency)) {
+                        val existing = frequencyMap[pitch.frequency]!!
+                        if (pitch.note == ShakuhachiNote.RO && existing.note != ShakuhachiNote.RO) {
+                            frequencyMap[pitch.frequency] = pitch
+                        }
+                    } else {
+                        frequencyMap[pitch.frequency] = pitch
+                    }
+                }
+            }
+
+            return frequencyMap.values.toList()
+        } else {
+            // Original behavior when register is specified
+            return ShakuhachiNote.values().map { note ->
+                val interval = note.intervalFromRo + register.registerShift
+                val midi = roMidi + interval
+                val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+                val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+                ShakuhachiPitch(note, freq, westernNote, note.holeStates)
+            }
+        }
     }
 
     /**
@@ -60,9 +79,9 @@ object ShakuhachiPitchDatabase {
     fun findClosestPitch(
         frequency: Float,
         length: ShakuhachiLength,
-        register: ShakuhachiRegister,
+        register: ShakuhachiRegister?,
     ): Pair<ShakuhachiPitch, Float>? {
-        val pitches = getPitches(length, register) ?: return null
+        val pitches = getPitches(length, register)
 
         if (pitches.isEmpty()) return null
 
@@ -96,7 +115,8 @@ object ShakuhachiPitchDatabase {
         val preferredPitch = closestPitches.firstOrNull { it.note in mainNotes } ?: closestPitches.first()
 
         // Calculate how close we are (0 = exact, 1 = far away)
-        val proximity = 1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
+        val proximity =
+            1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
 
         return Pair(preferredPitch, proximity.coerceIn(0.0f, 1.0f))
     }
@@ -110,7 +130,7 @@ object ShakuhachiPitchDatabase {
         length: ShakuhachiLength,
         register: ShakuhachiRegister,
     ): Triple<ShakuhachiPitch?, ShakuhachiPitch?, ShakuhachiPitch?>? {
-        val pitches = getPitches(length, register) ?: return null
+        val pitches = getPitches(length, register)
         if (pitches.isEmpty()) return null
 
         // Define main notes (non-meri variants)

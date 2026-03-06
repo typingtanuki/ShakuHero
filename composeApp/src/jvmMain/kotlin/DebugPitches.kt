@@ -1,6 +1,8 @@
 package com.shaku.hero
 
-import com.shaku.hero.data.*
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 
 fun main() {
     println("=== Debugging Shakuhachi Pitches ===")
@@ -17,17 +19,15 @@ fun main() {
     for (length in testLengths) {
         println("\n--- ${length.value} ---")
         val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
-        if (pitches != null) {
-            for (pitch in pitches) {
-                println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
-            }
+        for (pitch in pitches) {
+            println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
         }
     }
 
     // Test findClosestPitch for the failing case
     println("\n=== Testing findClosestPitch for 311Hz ===")
-    val length1_8 = ShakuhachiLength.L_1_8
-    val result = ShakuhachiPitchDatabase.findClosestPitch(311.0f, length1_8, ShakuhachiRegister.OTSU)
+    val length18 = ShakuhachiLength.L_1_8
+    val result = ShakuhachiPitchDatabase.findClosestPitch(311.0f, length18, ShakuhachiRegister.OTSU)
     if (result != null) {
         val (pitch, proximity) = result
         println("Found: ${pitch.note.label} at ${pitch.frequency} Hz (proximity: $proximity)")
@@ -37,8 +37,8 @@ fun main() {
 
     // Test all pitches for 1.8 Shaku to see what's available
     println("\n=== All pitches for 1.8 Shaku Otsu ===")
-    val allPitches = ShakuhachiPitchDatabase.getPitches(length1_8, ShakuhachiRegister.OTSU)
-    allPitches?.forEach { pitch ->
+    val allPitches = ShakuhachiPitchDatabase.getPitches(length18, ShakuhachiRegister.OTSU)
+    allPitches.forEach { pitch ->
         println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
     }
 }

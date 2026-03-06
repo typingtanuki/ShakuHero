@@ -24,6 +24,7 @@ object MidiShakuConverter {
         trackIndex: Int,
         track: MidiTrack,
         baseSongName: String,
+        isSingleTrack: Boolean,
     ): List<ShakuhachiSong> {
         // Convert MIDI notes to Shakuhachi notes with pauses
         val (cause, shakuhachiNotes) = convertMidiToShakuhachiNotes(track.notes, baseSongName, track.tempoBPM)
@@ -53,8 +54,13 @@ object MidiShakuConverter {
                     "Track ${trackIndex + 1}"
             }
 
-        // Compose the title: Song name + track label if multiple tracks
-        val title = "$baseSongName - $trackLabel"
+        // Compose the title: Song name only if single track, otherwise song name + track label
+        val title =
+            if (isSingleTrack) {
+                baseSongName
+            } else {
+                "$baseSongName - $trackLabel"
+            }
 
         // Create song object for this track
         return listOf(
@@ -79,8 +85,19 @@ object MidiShakuConverter {
                     ?: fileName.replace('-', ' ')
 
             // Create a song for each track in the MIDI file
+            // First pass: count how many tracks will produce valid songs
+            var validTrackCount = 0
+            midiData.tracks.forEach { track ->
+                val (cause, shakuhachiNotes) = convertMidiToShakuhachiNotes(track.notes, baseSongName, track.tempoBPM)
+                if (cause == null && shakuhachiNotes.isNotEmpty()) {
+                    validTrackCount++
+                }
+            }
+
+            // Second pass: process tracks with the correct isSingleTrack flag
+            val isSingleTrack = validTrackCount == 1
             midiData.tracks.forEachIndexed { trackIndex, track ->
-                songs.addAll(processTrack(trackIndex, track, baseSongName))
+                songs.addAll(processTrack(trackIndex, track, baseSongName, isSingleTrack))
             }
         } catch (e: Exception) {
             println("Error parsing MIDI file $fileName: ${e.message}")

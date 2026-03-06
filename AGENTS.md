@@ -8,7 +8,12 @@ Always use as few words as possible.
 ## Source code
 
 Write comments to explain complex logic.
-Do not write comments for code that can be understood simply.
+Do not write comments for code that can be understood simply..
+
+## Quality
+
+Make sure all code generated is of high quality and can be used in production.
+Properly handle errors, close ressources, do not leave any "TBD", "TODO" or similar missing parts.
 
 ## Cost
 

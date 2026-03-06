@@ -3,11 +3,14 @@ package com.shaku.hero.data
 val MidiInstruments =
     listOf(
         // PIANO
-        "Acoustic Grand", "Bright Acoustic", "Electric Grand", "Honky-Tonk", "Electric Piano 1", "Electric Piano 2", "Harpsichord", "Clavinet",
+        "Acoustic Grand", "Bright Acoustic", "Electric Grand", "Honky-Tonk",
+        "Electric Piano 1", "Electric Piano 2", "Harpsichord", "Clavinet",
         // CHROM. PERCUS.
-        "Celesta", "Glockenspiel", "Music Box", "Vibraphone", "Marimba", "Xylophone", "Tubular Bells", "Dulcimer",
+        "Celesta", "Glockenspiel", "Music Box", "Vibraphone", "Marimba",
+        "Xylophone", "Tubular Bells", "Dulcimer",
         // ORGAN
-        "Drawbar Organ", "Percussive Organ", "Rock Organ", "Church Organ", "Reed Organ", "Accoridan", "Harmonica", "Tango Accordian",
+        "Drawbar Organ", "Percussive Organ", "Rock Organ", "Church Organ",
+        "Reed Organ", "Accoridan", "Harmonica", "Tango Accordian",
         // GUITAR
         "Nylon String Guitar", "Steel String Guitar", "Electric Jazz Guitar", "Electric Clean Guitar", "Electric Muted Guitar", "Overdriven Guitar", "Distortion Guitar", "Guitar Harmonics",
         // BASS
@@ -21,7 +24,8 @@ val MidiInstruments =
         // REED
         "Soprano Sax", "Alto Sax", "Tenor Sax", "Baritone Sax", "Oboe", "English Horn", "Bassoon", "Clarinet",
         // PIPE
-        "Piccolo", "Flute", "Recorder", "Pan Flute", "Blown Bottle", "Skakuhachi", "Whistle", "Ocarina",
+        "Piccolo", "Flute", "Recorder", "Pan Flute", "Blown Bottle",
+        "Skakuhachi", "Whistle", "Ocarina",
         // SYNTH LEAD
         "Square Wave", "Saw Wave", "Syn. Calliope", "Chiffer Lead", "Charang", "Solo Vox", "5th Saw Wave", "Bass& Lead",
         // SYNTH PAD

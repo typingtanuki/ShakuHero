@@ -16,7 +16,7 @@ interface TonePlayer {
     fun playTone(
         frequency: Float,
         durationMs: Long,
-        volume: Float = 1.0f,
+        volume: Float,
     )
 
     /**

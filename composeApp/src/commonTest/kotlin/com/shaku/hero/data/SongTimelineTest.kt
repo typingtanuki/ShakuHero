@@ -1,8 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -11,26 +8,27 @@ class SongTimelineTest {
     @Test
     fun testCreateSongTimeline() {
         // Create a simple sequence of notes with different durations
-        val notes = listOf(
-            ShakuhachiNoteWithRegister(
-                note = ShakuhachiNote.RO,
-                register = ShakuhachiRegister.OTSU,
-                noteDuration = 1000L, // 1 second
-                pauseDuration = 500L   // 0.5 second pause
-            ),
-            ShakuhachiNoteWithRegister(
-                note = ShakuhachiNote.TSU,
-                register = ShakuhachiRegister.OTSU,
-                noteDuration = 1500L, // 1.5 seconds
-                pauseDuration = 250L   // 0.25 second pause
-            ),
-            ShakuhachiNoteWithRegister(
-                note = ShakuhachiNote.RE,
-                register = ShakuhachiRegister.OTSU,
-                noteDuration = 800L,  // 0.8 seconds
-                pauseDuration = 0L     // No pause after last note
+        val notes =
+            listOf(
+                ShakuhachiNoteWithRegister(
+                    note = ShakuhachiNote.RO,
+                    register = ShakuhachiRegister.OTSU,
+                    noteDuration = 1000, // 1 second
+                    pauseDuration = 500, // 0.5 second pause
+                ),
+                ShakuhachiNoteWithRegister(
+                    note = ShakuhachiNote.TSU,
+                    register = ShakuhachiRegister.OTSU,
+                    noteDuration = 1500, // 1.5 seconds
+                    pauseDuration = 250, // 0.25 second pause
+                ),
+                ShakuhachiNoteWithRegister(
+                    note = ShakuhachiNote.RE,
+                    register = ShakuhachiRegister.OTSU,
+                    noteDuration = 800, // 0.8 seconds
+                    pauseDuration = 0, // No pause after last note
+                ),
             )
-        )
 
         val timeline = createSongTimeline(notes)
 
@@ -65,34 +63,35 @@ class SongTimelineTest {
     @Test
     fun testCreateSongTimelineWithNoPauses() {
         // Create notes with no pauses
-        val notes = listOf(
-            ShakuhachiNoteWithRegister(
-                note = ShakuhachiNote.RO,
-                register = ShakuhachiRegister.OTSU,
-                noteDuration = 1000L,
-                pauseDuration = 0L
-            ),
-            ShakuhachiNoteWithRegister(
-                note = ShakuhachiNote.TSU,
-                register = ShakuhachiRegister.OTSU,
-                noteDuration = 500L,
-                pauseDuration = 0L
+        val notes =
+            listOf(
+                ShakuhachiNoteWithRegister(
+                    note = ShakuhachiNote.RO,
+                    register = ShakuhachiRegister.OTSU,
+                    noteDuration = 1000,
+                    pauseDuration = 0,
+                ),
+                ShakuhachiNoteWithRegister(
+                    note = ShakuhachiNote.TSU,
+                    register = ShakuhachiRegister.OTSU,
+                    noteDuration = 500,
+                    pauseDuration = 0,
+                ),
             )
-        )
 
         val timeline = createSongTimeline(notes)
 
         // Should have only 2 events (no pauses)
         assertEquals(2, timeline.events.size)
-        
+
         // Verify timing
         val firstEvent = timeline.events[0]
         val secondEvent = timeline.events[1]
-        
+
         assertEquals(0L, firstEvent.time)
         assertEquals(1000L, firstEvent.duration)
         assertEquals(0, firstEvent.noteIndex)
-        
+
         assertEquals(1000L, secondEvent.time) // Starts after first note
         assertEquals(500L, secondEvent.duration)
         assertEquals(1, secondEvent.noteIndex)

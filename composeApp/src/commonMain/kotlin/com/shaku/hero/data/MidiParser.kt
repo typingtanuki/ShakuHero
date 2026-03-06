@@ -90,7 +90,7 @@ object MidiParser {
      * Parse MIDI track events and extract notes, metadata, and instrument name
      */
     private data class TrackParseResult(
-        val notesByChannel: Map<Int, List<MidiNote>>, // channel -> notes
+        val notesByChannel: Map<Int, List<MidiNote>>,
         val trackName: String,
         val instrumentNames: Map<Int, String?>, // channel -> instrument name
         val songName: String?,

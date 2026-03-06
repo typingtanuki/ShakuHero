@@ -1,6 +1,9 @@
 package com.shaku.hero.audio
 
-import com.shaku.hero.data.*
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -72,10 +75,10 @@ class PitchDetectionTest {
         val testCases =
             listOf(
                 // Length, Expected RO frequency (approx), Expected RO western note
-                Triple(ShakuhachiLength.L_1_3, 392.0f, "G"), // G4
-                Triple(ShakuhachiLength.L_1_8, 294.0f, "D"), // D4
-                Triple(ShakuhachiLength.L_2_4, 220.0f, "A"), // A3
-                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#"), // F#3
+                Triple(ShakuhachiLength.L_1_3, 392.0f, "G"),
+                Triple(ShakuhachiLength.L_1_8, 294.0f, "D"),
+                Triple(ShakuhachiLength.L_2_4, 220.0f, "A"),
+                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#"),
             )
 
         for ((length, expectedFrequency, expectedNotePrefix) in testCases) {
@@ -109,11 +112,11 @@ class PitchDetectionTest {
 
         // Test Otsu register
         val otsuPitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
-        val otsuRo = otsuPitches?.find { it.note == ShakuhachiNote.RO }
+        val otsuRo = otsuPitches.find { it.note == ShakuhachiNote.RO }
 
         // Test Kan register (should be one octave higher)
         val kanPitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.KAN)
-        val kanRo = kanPitches?.find { it.note == ShakuhachiNote.RO }
+        val kanRo = kanPitches.find { it.note == ShakuhachiNote.RO }
 
         assertNotNull(otsuRo, "Should have RO in Otsu register")
         assertNotNull(kanRo, "Should have RO in Kan register")
@@ -138,12 +141,12 @@ class PitchDetectionTest {
         // Test with exact frequencies from the pitch guide for 1.8 Shaku
         val testCases =
             listOf(
-                294.0f to ShakuhachiNote.RO, // D4 - RO
-                349.0f to ShakuhachiNote.TSU, // F4 - TSU
-                392.0f to ShakuhachiNote.RE, // G4 - RE
-                440.0f to ShakuhachiNote.CHI, // A4 - CHI
-                523.0f to ShakuhachiNote.RI, // C5 - RI
-                587.0f to ShakuhachiNote.HI, // D5 - HI
+                294.0f to ShakuhachiNote.RO,
+                349.0f to ShakuhachiNote.TSU,
+                392.0f to ShakuhachiNote.RE,
+                440.0f to ShakuhachiNote.CHI,
+                523.0f to ShakuhachiNote.RI,
+                587.0f to ShakuhachiNote.HI,
             )
 
         for ((testFrequency, expectedNote) in testCases) {
@@ -193,10 +196,10 @@ class PitchDetectionTest {
         val testCases =
             listOf(
                 // Length, RO frequency (from pitch guide), expected western note
-                Triple(ShakuhachiLength.L_1_3, 392.0f, "G4"), // G4 (from pitch guide)
-                Triple(ShakuhachiLength.L_1_8, 294.0f, "D4"), // D4 (from pitch guide)
-                Triple(ShakuhachiLength.L_2_4, 220.0f, "A3"), // A3 (from pitch guide)
-                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#3"), // F#3 (from pitch guide)
+                Triple(ShakuhachiLength.L_1_3, 392.0f, "G4"),
+                Triple(ShakuhachiLength.L_1_8, 294.0f, "D4"),
+                Triple(ShakuhachiLength.L_2_4, 220.0f, "A3"),
+                Triple(ShakuhachiLength.L_2_8, 185.0f, "F#3"),
             )
 
         for ((length, expectedFrequency, expectedNote) in testCases) {

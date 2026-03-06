@@ -31,7 +31,8 @@ class ParseAogebaTest {
 
         val song1 = songs[0]
 
-        assertEquals("Aogeba - Track 1   Channel 0", song1.title)
+        // When there's only one valid track, use just the song name
+        assertEquals("Aogeba", song1.title)
         assertEquals(59, song1.notes.size)
 
         val miniSong = listOf(song1.notes[0]) + song1.notes.takeLast(5)
@@ -39,7 +40,6 @@ class ParseAogebaTest {
         var best =
             listOf(
                 ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
-
                 ShakuhachiNoteWithRegister(ShakuhachiNote.RI_DM, ShakuhachiRegister.OTSU, 0, 0),
                 ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 0, 0),
                 ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 0, 0),

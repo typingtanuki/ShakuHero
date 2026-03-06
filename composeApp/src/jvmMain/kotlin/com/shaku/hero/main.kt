@@ -1,10 +1,12 @@
+@file:Suppress("ktlint:standard:filename")
+
 package com.shaku.hero
 
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.createAudioCapture
-import com.shaku.hero.ui.ShakuHeroApp
+import com.shaku.hero.ui.shakuHeroApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,10 +65,10 @@ class DesktopAudioCapture : AudioCapture {
                 val format =
                     AudioFormat(
                         sampleRate.toFloat(),
-                        16, // sample size in bits
-                        1, // channels (mono)
-                        true, // signed
-                        false, // bigEndian
+                        16,
+                        1,
+                        true,
+                        false,
                     )
 
                 // Get audio input
@@ -181,6 +183,6 @@ fun main() =
             title = "ShakuHero - Desktop",
         ) {
             val audioCapture = createAudioCapture()
-            ShakuHeroApp(audioCapture)
+            shakuHeroApp(audioCapture)
         }
     }

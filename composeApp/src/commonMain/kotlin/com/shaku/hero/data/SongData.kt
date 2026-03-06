@@ -123,25 +123,26 @@ object SongNotationParser {
         val defaultPause = 0
 
         // Map of note patterns to ShakuhachiNote
-        val notePatterns: List<Pair<String, ShakuhachiNote>> = listOf(
-            // 3-char notes (dai meri)
-            "リ大メ" to ShakuhachiNote.RI_DM,
-            "ツ大メ" to ShakuhachiNote.TSU_DM,
-            // 2-char meri notes
-            "リメ" to ShakuhachiNote.RI_M,
-            "ロメ" to ShakuhachiNote.RO_M,
-            "ツメ" to ShakuhachiNote.TSU_M,
-            "レメ" to ShakuhachiNote.RE_M,
-            "チメ" to ShakuhachiNote.CHI_M,
-            "ヒメ" to ShakuhachiNote.HI_M,
-            // 1-char notes
-            "ロ" to ShakuhachiNote.RO,
-            "ツ" to ShakuhachiNote.TSU,
-            "レ" to ShakuhachiNote.RE,
-            "チ" to ShakuhachiNote.CHI,
-            "リ" to ShakuhachiNote.RI,
-            "ヒ" to ShakuhachiNote.HI,
-        )
+        val notePatterns: List<Pair<String, ShakuhachiNote>> =
+            listOf(
+                // 3-char notes (dai meri)
+                "リ大メ" to ShakuhachiNote.RI_DM,
+                "ツ大メ" to ShakuhachiNote.TSU_DM,
+                // 2-char meri notes
+                "リメ" to ShakuhachiNote.RI_M,
+                "ロメ" to ShakuhachiNote.RO_M,
+                "ツメ" to ShakuhachiNote.TSU_M,
+                "レメ" to ShakuhachiNote.RE_M,
+                "チメ" to ShakuhachiNote.CHI_M,
+                "ヒメ" to ShakuhachiNote.HI_M,
+                // 1-char notes
+                "ロ" to ShakuhachiNote.RO,
+                "ツ" to ShakuhachiNote.TSU,
+                "レ" to ShakuhachiNote.RE,
+                "チ" to ShakuhachiNote.CHI,
+                "リ" to ShakuhachiNote.RI,
+                "ヒ" to ShakuhachiNote.HI,
+            )
 
         while (i < notation.length) {
             // Skip standalone register markers (shouldn't happen in valid notation)
@@ -155,7 +156,10 @@ object SongNotationParser {
             }
 
             // Check for register change markers after the note
-            fun getRegisterChange(start: Int, noteLen: Int): Pair<ShakuhachiRegister, Int> {
+            fun getRegisterChange(
+                start: Int,
+                noteLen: Int,
+            ): Pair<ShakuhachiRegister, Int> {
                 val idx = start + noteLen
                 return when {
                     idx < notation.length && notation[idx] == '乙' -> Pair(ShakuhachiRegister.OTSU, 1)

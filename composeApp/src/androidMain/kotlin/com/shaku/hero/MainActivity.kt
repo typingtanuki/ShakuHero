@@ -9,8 +9,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.createAndroidAudioCapture
-import com.shaku.hero.ui.AndroidShakuHeroApp
-import com.shaku.hero.audio.TonePlayerAndroid
+import com.shaku.hero.ui.androidShakuHeroApp
 
 class MainActivity : ComponentActivity() {
     private var audioCapture: com.shaku.hero.audio.AudioCapture? = null
@@ -21,8 +20,6 @@ class MainActivity : ComponentActivity() {
         // Initialize context holder for MIDI file access
         AndroidContextHolder.initialize(applicationContext)
 
-        // No initialization needed for new TonePlayerAndroid implementation
-
         // Create audio capture with Android context (lazy initialization)
         audioCapture = createAndroidAudioCapture(applicationContext)
 
@@ -31,7 +28,7 @@ class MainActivity : ComponentActivity() {
                 modifier = Modifier.fillMaxSize(),
                 color = MaterialTheme.colors.background,
             ) {
-                AndroidShakuHeroApp(audioCapture!!)
+                androidShakuHeroApp(audioCapture!!)
             }
         }
     }
