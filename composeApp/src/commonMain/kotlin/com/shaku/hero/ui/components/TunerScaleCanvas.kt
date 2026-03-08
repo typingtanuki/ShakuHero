@@ -14,7 +14,7 @@ import com.shaku.hero.viewmodel.TunerUiState
  * Canvas for drawing the tuner scale with notes and pitch indicator
  */
 @Composable
-fun TunerScaleCanvas(
+fun tunerScaleCanvas(
     uiState: TunerUiState,
     modifier: Modifier = Modifier,
 ) {

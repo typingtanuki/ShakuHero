@@ -10,7 +10,7 @@ import androidx.compose.runtime.Composable
  * Permission dialog for microphone access
  */
 @Composable
-fun PermissionDialog(
+fun permissionDialog(
     onRequestPermission: () -> Unit,
     onDismiss: () -> Unit,
 ) {

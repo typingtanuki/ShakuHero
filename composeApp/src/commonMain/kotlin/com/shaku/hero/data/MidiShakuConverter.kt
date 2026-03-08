@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
 
@@ -11,6 +12,10 @@ import kotlin.math.round
  * The reference is a 1.8 shakuhachi (D4 = 293.66 Hz, MIDI note 50).
  */
 object MidiShakuConverter {
+    // Valid durations in 16th notes
+    private val validNoteDurations = listOf(1, 2, 4, 8, 16)
+    private val validPauseDurations = listOf(0, 1, 2, 4, 8, 16)
+
     // Dynamically generate Shakuhachi note intervals from the reference (RO)
     private val shakuhachiIntervals: Map<ShakuhachiNoteWithRegister, Int> =
         ShakuhachiNote.allNotes.flatMap { note ->
@@ -19,6 +24,14 @@ object MidiShakuConverter {
                 ShakuhachiNoteWithRegister(note, register, 0, 0) to interval
             }
         }.toMap()
+
+    private fun quantizeNoteDuration(duration16th: Double): Int {
+        return validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
+    }
+
+    private fun quantizePauseDuration(duration16th: Double): Int {
+        return validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
+    }
 
     fun processTrack(
         trackIndex: Int,
@@ -158,8 +171,8 @@ object MidiShakuConverter {
                 invalidReason = "Polyphony detected"
                 continue
             }
-            val noteDuration16th = maxOf(1, (sortedNotes[0].durationMs / msPer16th).toInt())
-            val pauseDuration16th = maxOf(0, (pause0Ms / msPer16th).toInt())
+            val noteDuration16th = quantizeNoteDuration(sortedNotes[0].durationMs / msPer16th)
+            val pauseDuration16th = quantizePauseDuration(pause0Ms / msPer16th)
             candidate.add(
                 ShakuhachiNoteWithRegister(
                     note = startNote.note,
@@ -213,8 +226,8 @@ object MidiShakuConverter {
                 }
 
                 // Convert ms to 16th notes for note and pause
-                val noteDuration16th = maxOf(1, (sortedNotes[i].durationMs / msPer16th).toInt())
-                val pauseDuration16th = maxOf(0, (pause / msPer16th).toInt())
+                val noteDuration16th = quantizeNoteDuration(sortedNotes[i].durationMs / msPer16th)
+                val pauseDuration16th = quantizePauseDuration(pause / msPer16th)
                 candidate.add(
                     ShakuhachiNoteWithRegister(
                         note = nextNote.note,

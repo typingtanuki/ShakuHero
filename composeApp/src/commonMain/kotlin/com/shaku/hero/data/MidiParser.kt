@@ -92,9 +92,11 @@ object MidiParser {
     private data class TrackParseResult(
         val notesByChannel: Map<Int, List<MidiNote>>,
         val trackName: String,
-        val instrumentNames: Map<Int, String?>, // channel -> instrument name
+        // channel -> instrument name
+        val instrumentNames: Map<Int, String?>,
         val songName: String?,
-        val tempoBPM: Float?, // Tempo in beats per minute (from meta events)
+        // Tempo in beats per minute (from meta events)
+        val tempoBPM: Float?,
     )
 
     private fun parseTrackEventsWithInstrument(
@@ -115,8 +117,8 @@ object MidiParser {
         var absoluteTime = 0L
 
         // Map to store note-on events that need matching note-off
-        val activeNotes =
-            mutableMapOf<Pair<Int, Int>, Pair<Long, Int>>() // (channel, noteNumber) -> (startTimeTicks, velocity)
+        // (channel, noteNumber) -> (startTimeTicks, velocity)
+        val activeNotes = mutableMapOf<Pair<Int, Int>, Pair<Long, Int>>()
 
         // Track tempo changes: List of Pair(absoluteTick, tempoMicrosecondsPerQuarter)
         val tempoChanges = mutableListOf<Pair<Long, Int>>()

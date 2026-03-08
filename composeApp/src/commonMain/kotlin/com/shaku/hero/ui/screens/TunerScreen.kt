@@ -28,7 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.ui.components.TunerScaleCanvas
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.ui.components.shakuhachiDropdownSelector
+import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
 
 /**
@@ -41,9 +44,6 @@ fun tunerScreen(
     viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) },
 ) {
     val uiState by viewModel.uiState.collectAsState()
-
-    // Extract colors for use throughout the screen
-    val primaryColor = MaterialTheme.colors.primary
 
     // Clean up when screen is disposed (e.g., navigating away)
     DisposableEffect(Unit) {
@@ -100,18 +100,16 @@ fun tunerScreen(
 
                     // Length selector
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        com.shaku.hero.ui.components.ShakuhachiDropdownSelector(
+                        shakuhachiDropdownSelector(
                             selectedLength = uiState.selectedLength,
-                            onLengthChanged = { viewModel.setLength(it) },
+                            onLengthChanged = { length: ShakuhachiLength -> viewModel.setLength(length) },
                             selectedRegister = uiState.selectedRegister,
-                            onRegisterChanged = { viewModel.setRegister(it) },
+                            onRegisterChanged = { register: ShakuhachiRegister -> viewModel.setRegister(register) },
                             showRegister = true,
                         )
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
-
-                    // Register selector - now handled by ShakuhachiDropdownSelector
                 }
             }
 
@@ -163,7 +161,7 @@ fun tunerScreen(
                         .weight(1f)
                         .fillMaxWidth(),
             ) {
-                TunerScaleCanvas(
+                tunerScaleCanvas(
                     uiState = uiState,
                     modifier = Modifier.fillMaxSize(),
                 )

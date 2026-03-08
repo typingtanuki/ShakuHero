@@ -13,20 +13,26 @@ class SongTimelineTest {
                 ShakuhachiNoteWithRegister(
                     note = ShakuhachiNote.RO,
                     register = ShakuhachiRegister.OTSU,
-                    noteDuration = 1000, // 1 second
-                    pauseDuration = 500, // 0.5 second pause
+                    // 1 second
+                    noteDuration = 1000,
+                    // 0.5 second pause
+                    pauseDuration = 500,
                 ),
                 ShakuhachiNoteWithRegister(
                     note = ShakuhachiNote.TSU,
                     register = ShakuhachiRegister.OTSU,
-                    noteDuration = 1500, // 1.5 seconds
-                    pauseDuration = 250, // 0.25 second pause
+                    // 1.5 seconds
+                    noteDuration = 1500,
+                    // 0.25 second pause
+                    pauseDuration = 250,
                 ),
                 ShakuhachiNoteWithRegister(
                     note = ShakuhachiNote.RE,
                     register = ShakuhachiRegister.OTSU,
-                    noteDuration = 800, // 0.8 seconds
-                    pauseDuration = 0, // No pause after last note
+                    // 0.8 seconds
+                    noteDuration = 800,
+                    // No pause after last note
+                    pauseDuration = 0,
                 ),
             )
 

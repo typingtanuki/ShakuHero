@@ -9,7 +9,8 @@ import javax.sound.sampled.SourceDataLine
  * JVM implementation of TonePlayer using a single SourceDataLine with buffering.
  * Supports start/stop and low-latency note playback.
  */
-class TonePlayerJvm : TonePlayer { private var sourceDataLine: SourceDataLine? = null
+class TonePlayerJvm : TonePlayer {
+    private var sourceDataLine: SourceDataLine? = null
     private val isPlaying = AtomicBoolean(false)
     private val sampleRate = 44100
 
@@ -39,10 +40,14 @@ class TonePlayerJvm : TonePlayer { private var sourceDataLine: SourceDataLine? =
         val format =
             AudioFormat(
                 sampleRate.toFloat(),
-                16, // bits per sample
-                1, // mono
-                true, // signed
-                false, // little endian
+                // bits per sample
+                16,
+                // mono
+                1,
+                // signed
+                true,
+                // little endian
+                false,
             )
 
         sourceDataLine =

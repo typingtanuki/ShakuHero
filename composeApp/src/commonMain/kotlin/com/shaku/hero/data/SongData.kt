@@ -9,7 +9,8 @@ data class ShakuhachiSong(
     val id: String,
     val title: String,
     val notes: List<ShakuhachiNoteWithRegister>,
-    val difficulty: Int = 1, // 1-5 scale
+    // 1-5 scale
+    val difficulty: Int = 1,
 )
 
 /**
@@ -120,7 +121,6 @@ object SongNotationParser {
     fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
         val notes = mutableListOf<ShakuhachiNoteWithRegister>()
         var i = 0
-        val defaultPause = 0
 
         // Map of note patterns to ShakuhachiNote
         val notePatterns: List<Pair<String, ShakuhachiNote>> =
@@ -162,9 +162,15 @@ object SongNotationParser {
             ): Pair<ShakuhachiRegister, Int> {
                 val idx = start + noteLen
                 return when {
-                    idx < notation.length && notation[idx] == '乙' -> Pair(ShakuhachiRegister.OTSU, 1)
-                    idx < notation.length && notation[idx] == '甲' -> Pair(ShakuhachiRegister.KAN, 1)
-                    idx + 1 < notation.length && notation[idx] == '大' && notation[idx + 1] == '甲' -> Pair(ShakuhachiRegister.DAI_KAN, 2)
+                    idx < notation.length && notation[idx] == '乙' ->
+                        Pair(ShakuhachiRegister.OTSU, 1)
+
+                    idx < notation.length && notation[idx] == '甲' ->
+                        Pair(ShakuhachiRegister.KAN, 1)
+
+                    idx + 1 < notation.length && notation[idx] == '大' && notation[idx + 1] == '甲' ->
+                        Pair(ShakuhachiRegister.DAI_KAN, 2)
+
                     else -> Pair(ShakuhachiRegister.OTSU, 0)
                 }
             }

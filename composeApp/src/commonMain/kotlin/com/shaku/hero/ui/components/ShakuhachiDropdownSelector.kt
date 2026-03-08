@@ -17,15 +17,9 @@ import com.shaku.hero.data.ShakuhachiRegister
 
 /**
  * Reusable dropdown selector component for Shakuhachi length and register selections.
- *
- * @param selectedLength The currently selected shakuhachi length
- * @param onLengthChanged Callback when a new length is selected
- * @param selectedRegister The currently selected register (optional, only used in tuner)
- * @param onRegisterChanged Callback when a new register is selected (optional)
- * @param showRegister Whether to show the register dropdown (default: false)
  */
 @Composable
-fun ShakuhachiDropdownSelector(
+fun shakuhachiDropdownSelector(
     selectedLength: ShakuhachiLength,
     onLengthChanged: (ShakuhachiLength) -> Unit,
     selectedRegister: ShakuhachiRegister? = null,

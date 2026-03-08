@@ -22,10 +22,10 @@ data class SongTimeline(
  * A single event in the timeline (either a note playback or a pause)
  */
 data class TimelineEvent(
-    val time: Long, // Start time in milliseconds from beginning of song
-    val duration: Long, // Duration of this event in milliseconds
-    val noteIndex: Int?, // Index of the note being played, or null for pauses
-    val frequency: Float?, // Frequency to play (for notes), null for pauses
+    val time: Long,
+    val duration: Long,
+    val noteIndex: Int?,
+    val frequency: Float?,
 ) {
     /**
      * End time of this event

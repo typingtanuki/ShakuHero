@@ -55,7 +55,7 @@ fun heroSettingsSection(
                 Text("Length:", modifier = Modifier.width(80.dp))
                 Spacer(modifier = Modifier.width(8.dp))
 
-                ShakuhachiDropdownSelector(
+                shakuhachiDropdownSelector(
                     selectedLength = selectedLength,
                     onLengthChanged = onLengthChanged,
                     showRegister = false,
