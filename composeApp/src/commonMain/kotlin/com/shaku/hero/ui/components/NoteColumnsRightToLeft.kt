@@ -57,7 +57,7 @@ fun NoteColumnsRightToLeft(
                         cards.add(Triple(CardType.DURATION, null, n.noteDuration))
                         cToN.add(i)
                     }
-                    if (n.pauseDuration > 2) {
+                    if (n.pauseDuration > 0) {
                         cards.add(Triple(CardType.PAUSE, null, n.pauseDuration))
                         cToN.add(i)
                     }
@@ -112,10 +112,19 @@ fun NoteColumnsRightToLeft(
                                         val ni = cToN.getOrNull(globalIdx) ?: -1
                                         if (ni >= 0) {
                                             var dot: String? = null
-                                            if (t == CardType.NOTE && n != null) {
-                                                val e16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } + n.noteDuration
-                                                dot = if ((e16 / 4) % 2 == 1) "right" else "left"
+                                            var dotsCount: Int? = null
+                                            
+                                            // Cumulative 16th count to determine L/R dot position
+                                            val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
+                                            
+                                            if (t == CardType.NOTE) {
+                                                dot = if (((prev16 + d) / 4) % 2 == 1) "right" else "left"
+                                                if (d >= 4) dotsCount = d / 4
+                                            } else if (t == CardType.PAUSE) {
+                                                dot = if (((prev16 + songNotes[ni].noteDuration + d) / 4) % 2 == 1) "right" else "left"
+                                                if (d >= 4) dotsCount = d / 4
                                             }
+
                                             NoteColumnCard(
                                                 type = t,
                                                 note = n,
@@ -125,6 +134,7 @@ fun NoteColumnsRightToLeft(
                                                 isPlayed = (ni < currentNoteIndex),
                                                 isRepeat = isRep[ni],
                                                 dotPosition = dot,
+                                                dotCount = dotsCount,
                                                 modifier = Modifier.width(40.dp).height(cH),
                                             )
                                         }

@@ -23,26 +23,18 @@ class ParseAogebaTest {
         val song1 = songs[0]
         assertEquals("Aogeba", song1.title)
 
-        // Print notes to update test expectations
-        println("ACTUAL NOTES for Aogeba:")
-        song1.notes.forEach {
-            println(
-                "ShakuhachiNoteWithRegister(ShakuhachiNote.${it.note.name}, ShakuhachiRegister.${it.register.name}, ${it.noteDuration}, ${it.pauseDuration}),",
-            )
-        }
-
-        assertEquals(56, song1.notes.size)
+        assertEquals(59, song1.notes.size)
 
         val miniSong = listOf(song1.notes[0]) + song1.notes.takeLast(5)
 
         val expected =
             listOf(
-                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 4, 2),
-                ShakuhachiNoteWithRegister(ShakuhachiNote.RI_DM, ShakuhachiRegister.OTSU, 4, 0),
-                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 4, 0),
-                ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 8, 0),
-                ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, 0),
-                ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 12, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RI_M, ShakuhachiRegister.OTSU, 4, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RI_M, ShakuhachiRegister.OTSU, 4, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 6, 1),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 4, 0),
             )
 
         assertEquals(expected.size, miniSong.size)

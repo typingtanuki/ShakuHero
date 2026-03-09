@@ -66,6 +66,13 @@ fun heroScreen(
                         onSongSelected = { song ->
                             viewModel.selectSong(song)
                         },
+                        filters = uiState.filters,
+                        onFiltersChanged = { filters ->
+                            viewModel.setMeriFilter(filters.enableMeriFilter)
+                            viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
+                            viewModel.setKanFilter(filters.enableKanFilter)
+                            viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
+                        }
                     )
                 }
 

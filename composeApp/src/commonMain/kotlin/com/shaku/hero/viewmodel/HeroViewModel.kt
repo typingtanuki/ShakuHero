@@ -5,7 +5,6 @@ import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.createPitchDetector
 import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -52,6 +51,7 @@ data class HeroUiState(
     val bpm: Int = 80,
     val isMicrophoneEnabled: Boolean = false,
     val notationStyle: NotationStyle = NotationStyle.KINKO,
+    val filters: DifficultyFilters = DifficultyFilters(),
 )
 
 /**
@@ -78,7 +78,6 @@ class HeroViewModel(
     private var currentNoteIndex: Int = 0
     private var isPaused: Boolean = false
     private var playJob: Job? = null
-    private var difficultyFilters: DifficultyFilters = DifficultyFilters()
 
     init {
         setupAudioCaptureMonitoring()
@@ -96,8 +95,7 @@ class HeroViewModel(
     }
 
     private suspend fun loadSongs() {
-        val songs = ShakuhachiSongDatabase.getAllSongs()
-        _uiState.value = _uiState.value.copy(availableSongs = songs)
+        reloadSongsWithFilters()
     }
 
     fun selectSong(song: ShakuhachiSong) {
@@ -220,38 +218,41 @@ class HeroViewModel(
     }
 
     fun setKanFilter(enabled: Boolean) {
-        difficultyFilters = difficultyFilters.copy(enableKanFilter = enabled)
+        _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableKanFilter = enabled))
         processingScope.launch { reloadSongsWithFilters() }
     }
 
     fun setDaiKanFilter(enabled: Boolean) {
-        difficultyFilters = difficultyFilters.copy(enableDaiKanFilter = enabled)
+        _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiKanFilter = enabled))
         processingScope.launch { reloadSongsWithFilters() }
     }
 
     fun setMeriFilter(enabled: Boolean) {
-        difficultyFilters = difficultyFilters.copy(enableMeriFilter = enabled)
+        _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableMeriFilter = enabled))
         processingScope.launch { reloadSongsWithFilters() }
     }
 
     fun setDaiMeriFilter(enabled: Boolean) {
-        difficultyFilters = difficultyFilters.copy(enableDaiMeriFilter = enabled)
+        _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiMeriFilter = enabled))
         processingScope.launch { reloadSongsWithFilters() }
     }
 
     private suspend fun reloadSongsWithFilters() {
         val allSongs = ShakuhachiSongDatabase.getAllSongs()
-        val filteredSongs = allSongs.filter { !shouldFilterSong(it.notes) }
+        val currentFilters = _uiState.value.filters
+        val filteredSongs = allSongs.filter { !shouldFilterSong(it.notes, currentFilters) }
         _uiState.value = _uiState.value.copy(availableSongs = filteredSongs)
     }
 
-    private fun shouldFilterSong(notes: List<ShakuhachiNoteWithRegister>): Boolean {
+    private fun shouldFilterSong(
+        notes: List<ShakuhachiNoteWithRegister>,
+        filters: DifficultyFilters,
+    ): Boolean {
         return notes.any { note ->
-            val n = note.note
-            (!difficultyFilters.enableKanFilter && (n == ShakuhachiNote.HI || n == ShakuhachiNote.HI_M)) ||
-                (!difficultyFilters.enableDaiKanFilter && (n == ShakuhachiNote.HI || n == ShakuhachiNote.HI_M)) ||
-                (!difficultyFilters.enableMeriFilter && n.isMeri()) ||
-                (!difficultyFilters.enableDaiMeriFilter && n.isDaiMeri())
+            (!filters.enableMeriFilter && note.note.isMeri() && !note.note.isDaiMeri()) ||
+                (!filters.enableDaiMeriFilter && note.note.isDaiMeri()) ||
+                (!filters.enableKanFilter && note.register == ShakuhachiRegister.KAN) ||
+                (!filters.enableDaiKanFilter && note.register == ShakuhachiRegister.DAI_KAN)
         }
     }
 

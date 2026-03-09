@@ -144,12 +144,24 @@ object MidiShakuConverter {
         tempoBPM: Float,
     ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
         if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
+        
+        // Rejects tracks with less than 10 notes
+        if (midiNotes.size < 10) return Pair("Track has less than 10 notes", emptyList())
 
         // Calculate ms per 16th note
         val msPer16th = (60000.0 / tempoBPM / 4.0)
 
         // Pre-process: merge tied notes and handle polyphony (truncate overlaps for different notes)
         val sortedInput = midiNotes.sortedBy { it.startTimeMs }
+        
+        // Polyphony check: multiple notes starting at the same time
+        for (i in 0 until sortedInput.size - 1) {
+            if (sortedInput[i].startTimeMs == sortedInput[i + 1].startTimeMs && 
+                sortedInput[i].midiNumber != sortedInput[i + 1].midiNumber) {
+                return Pair("Polyphony detected (multiple notes start at same time)", emptyList())
+            }
+        }
+
         val preProcessedNotes = mutableListOf<MidiNote>()
         if (sortedInput.isEmpty()) return Pair("No notes after sorting", emptyList())
 
@@ -159,9 +171,9 @@ object MidiShakuConverter {
             val next = sortedInput[i]
             val gap = next.startTimeMs - (current.startTimeMs + current.durationMs)
 
-            // Tie condition: same pitch and (small gap OR they overlap)
+            // Tie condition: same pitch and they overlap or have no gap
             val isSamePitch = next.midiNumber == current.midiNumber
-            val isTied = isSamePitch && gap < msPer16th / 4
+            val isTied = isSamePitch && gap <= 0
 
             if (isTied) {
                 // Merge: extend duration to cover the next note
@@ -293,6 +305,7 @@ object MidiShakuConverter {
                 } else if (note.register === ShakuhachiRegister.DAI_KAN) {
                     complexity += 100
                 }
+                lastRegister = note.register
             }
 
             if (noteMode == "DM") {
@@ -302,7 +315,7 @@ object MidiShakuConverter {
             }
         }
 
-        return round(complexity.toDouble() / notes.size).toInt()
+        return if (notes.isEmpty()) 0 else round(complexity.toDouble() / notes.size).toInt()
     }
 
     /**

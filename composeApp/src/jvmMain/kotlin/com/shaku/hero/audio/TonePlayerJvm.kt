@@ -1,105 +1,111 @@
 package com.shaku.hero.audio
 
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.DataLine
 import javax.sound.sampled.SourceDataLine
 
 /**
- * JVM implementation of TonePlayer using a single SourceDataLine with buffering.
- * Supports start/stop and low-latency note playback.
+ * JVM implementation of TonePlayer using a persistent SourceDataLine.
+ * Uses a singleton audio thread and shared ToneGenerator.
  */
 class TonePlayerJvm : TonePlayer {
-    private var sourceDataLine: SourceDataLine? = null
-    private val isPlaying = AtomicBoolean(false)
-    private val sampleRate = 44100
+    companion object {
+        private val isRunning = AtomicBoolean(true)
+        private const val SAMPLE_RATE = 44100f
+        private val generator = ToneGenerator(SAMPLE_RATE)
+        private val noteEndTime = AtomicLong(0)
+        private var activeLine: SourceDataLine? = null
+
+        private val audioThread =
+            Thread {
+                val format = AudioFormat(SAMPLE_RATE, 16, 2, true, false)
+                val info = DataLine.Info(SourceDataLine::class.java, format)
+
+                // Try to find a working output mixer
+                val mixers = AudioSystem.getMixerInfo()
+                for (mInfo in mixers) {
+                    try {
+                        val mixer = AudioSystem.getMixer(mInfo)
+                        if (mixer.isLineSupported(info)) {
+                            val line = mixer.getLine(info) as SourceDataLine
+                            line.open(format, 8192)
+                            line.start()
+                            activeLine = line
+                            println("TonePlayerJvm: Connected to Mixer: ${mInfo.name}")
+                            break
+                        }
+                    } catch (e: Exception) {
+                        continue
+                    }
+                }
+
+                // Fallback to default
+                if (activeLine == null) {
+                    try {
+                        activeLine = AudioSystem.getSourceDataLine(format).apply {
+                            open(format, 8192)
+                            start()
+                        }
+                        println("TonePlayerJvm: Connected to Default SourceDataLine")
+                    } catch (e: Exception) {
+                        println("TonePlayerJvm: FAILED to open any audio line: ${e.message}")
+                        return@Thread
+                    }
+                }
+
+                val line = activeLine ?: return@Thread
+                val samplesPerChunk = 256
+                val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
+
+                while (isRunning.get()) {
+                    generator.isNoteActive = System.currentTimeMillis() < noteEndTime.get()
+
+                    for (i in 0 until samplesPerChunk) {
+                        val sampleValue = (generator.nextSample() * 32767.0).toInt().coerceIn(-32768, 32767)
+
+                        val b1 = (sampleValue and 0xFF).toByte()
+                        val b2 = ((sampleValue shr 8) and 0xFF).toByte()
+
+                        // Left Channel
+                        buffer[i * 4] = b1
+                        buffer[i * 4 + 1] = b2
+                        // Right Channel
+                        buffer[i * 4 + 2] = b1
+                        buffer[i * 4 + 3] = b2
+                    }
+                    line.write(buffer, 0, buffer.size)
+                }
+
+                try {
+                    line.stop()
+                    line.close()
+                } catch (e: Exception) {
+                }
+            }.apply {
+                name = "TonePlayerGlobalThread"
+                isDaemon = true
+                start()
+            }
+    }
 
     override fun playTone(
         frequency: Float,
         durationMs: Long,
         volume: Float,
     ) {
-        if (!isPlaying.get()) {
-            startPlayback()
-        }
-
-        println("playTone ${frequency}Hz ${durationMs}ms ${volume}v")
-        generateTone(frequency, durationMs, volume)
+        generator.targetFrequency = frequency
+        generator.targetVolume = volume
+        noteEndTime.set(System.currentTimeMillis() + durationMs)
     }
 
     override fun stopTone() {
-        isPlaying.set(false)
-        sourceDataLine?.stop()
-        sourceDataLine?.close()
-        sourceDataLine = null
+        noteEndTime.set(0)
     }
 
-    private fun startPlayback() {
-        if (isPlaying.get()) return
-
-        val format =
-            AudioFormat(
-                sampleRate.toFloat(),
-                // bits per sample
-                16,
-                // mono
-                1,
-                // signed
-                true,
-                // little endian
-                false,
-            )
-
-        sourceDataLine =
-            AudioSystem.getSourceDataLine(format).apply {
-                open(format)
-                start()
-            }
-        isPlaying.set(true)
-    }
-
-    private fun generateTone(
-        frequency: Float,
-        durationMs: Long,
-        volume: Float,
-    ) {
-        val numSamples = (durationMs * sampleRate / 1000).toInt()
-        if (numSamples <= 0 || !isPlaying.get()) return
-
-        // Create temporary buffer for this tone
-        val toneBuffer = ByteArray(numSamples * 2)
-
-        val attackTime = 0.02
-        val releaseTime = 0.08
-        val durationSec = durationMs / 1000.0
-
-        // Generate tone data directly into buffer
-        for (i in 0 until numSamples) {
-            val time = i.toDouble() / sampleRate
-
-            // Envelope: attack, sustain, release
-            val envelope =
-                when {
-                    time < attackTime -> time / attackTime
-                    time > durationSec - releaseTime -> (durationSec - time) / releaseTime
-                    else -> 1.0
-                }.coerceIn(0.0, 1.0)
-
-            // Sine wave
-            val sample = kotlin.math.sin(2.0 * Math.PI * frequency * time)
-            val amplitude = (Short.MAX_VALUE * volume * envelope).toInt()
-            println("amplitude $amplitude")
-            val value = (amplitude * sample).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
-            println("value $value")
-
-            // Little endian
-            toneBuffer[i * 2] = (value and 0xFF).toByte()
-            toneBuffer[i * 2 + 1] = ((value shr 8) and 0xFF).toByte()
-        }
-
-        // Write to SourceDataLine
-        println("Write")
-        println(sourceDataLine)
-        sourceDataLine?.write(toneBuffer, 0, numSamples * 2)
+    fun release() {
+        // Only call on app shutdown
     }
 }

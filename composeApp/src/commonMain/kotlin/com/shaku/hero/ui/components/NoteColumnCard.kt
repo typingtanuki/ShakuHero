@@ -1,11 +1,7 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +24,6 @@ enum class CardType {
 
 /**
  * Note column card for right-to-left hero mode.
- * - Only shows register if showRegister is true.
- * - Only shows first character as main note, overlays extra chars in 1/2 size font.
- * - Shows duration/pause if >= 1s.
- * - Hides finger chart (code kept for future use).
  */
 @Composable
 fun NoteColumnCard(
@@ -52,13 +44,12 @@ fun NoteColumnCard(
                 .height(60.dp)
                 .width(40.dp),
     ) {
-        // Kinko duration lines (vertical lines through/beside the note)
+        // Kinko duration lines
         if (type == CardType.NOTE) {
             val lineColor = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val centerX = size.width / 2
                 if (duration == 2) {
-                    // 8th note: 1 vertical line
                     drawLine(
                         color = lineColor,
                         start = Offset(centerX + 10f, 15f),
@@ -66,7 +57,6 @@ fun NoteColumnCard(
                         strokeWidth = 2f
                     )
                 } else if (duration == 1) {
-                    // 16th note: 2 vertical lines
                     drawLine(
                         color = lineColor,
                         start = Offset(centerX + 7f, 15f),
@@ -83,7 +73,27 @@ fun NoteColumnCard(
             }
         }
 
-        // Register label at the top right (absolute)
+        // Side dots/triangles for quarter note durations or longer
+        if (dotPosition != null && dotCount != null && dotCount > 0) {
+            val alignment = if (dotPosition == "right") Alignment.CenterEnd else Alignment.CenterStart
+            val symbol = if (type == CardType.PAUSE) "▲" else "•"
+            Column(
+                modifier = Modifier.align(alignment).padding(horizontal = 2.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                repeat(dotCount) {
+                    Text(
+                        symbol,
+                        fontSize = if (type == CardType.PAUSE) 10.sp else 14.sp,
+                        color = MaterialTheme.colors.secondary,
+                        lineHeight = 10.sp
+                    )
+                }
+            }
+        }
+
+        // Register label
         if (showRegister && note != null) {
             Text(
                 note.register.label,
@@ -96,7 +106,7 @@ fun NoteColumnCard(
             )
         }
 
-        // Numerical duration (keep for debugging or hybrid view)
+        // Numerical duration (debug)
         Text(
             "$duration",
             fontSize = 7.sp,
@@ -107,50 +117,7 @@ fun NoteColumnCard(
                     .padding(top = 1.dp),
         )
 
-        // Dot on the left (absolute)
-        if (dotPosition == "left") {
-            Text(
-                "•",
-                fontSize = 16.sp,
-                color = MaterialTheme.colors.secondary,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 1.dp),
-            )
-        }
-
-        // Dot on the right (absolute)
-        if (dotPosition == "right") {
-            Text(
-                "•",
-                fontSize = 16.sp,
-                color = MaterialTheme.colors.secondary,
-                modifier =
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 1.dp),
-            )
-        }
-
-        // Multiple dots for long notes (displayed below the note)
-        dotCount?.let { count ->
-            if (count > 1) {
-                repeat(count) { index ->
-                    Text(
-                        "•",
-                        fontSize = 10.sp,
-                        color = MaterialTheme.colors.secondary.copy(alpha = 0.7f),
-                        modifier =
-                            Modifier
-                                .align(Alignment.Center)
-                                .padding(top = (25 + index * 6).dp),
-                    )
-                }
-            }
-        }
-
-        // Main note text centered
+        // Main note text
         val label =
             if (note != null) {
                 note.note.label
@@ -190,7 +157,6 @@ fun NoteColumnCard(
                     },
                 modifier = Modifier.align(Alignment.Center),
             )
-            // Extra chars (meri) just below the main note, centered and absolutely positioned
             if (extraChars.isNotEmpty()) {
                 Text(
                     extraChars,
