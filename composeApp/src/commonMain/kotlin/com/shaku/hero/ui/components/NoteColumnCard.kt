@@ -46,28 +46,35 @@ fun NoteColumnCard(
     ) {
         // Kinko duration lines
         if (type == CardType.NOTE) {
-            val lineColor = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+            val lineColor =
+                if (isPlayed) {
+                    MaterialTheme.colors.onSurface.copy(
+                        alpha = 0.3f,
+                    )
+                } else {
+                    MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val centerX = size.width / 2
                 if (duration == 2) {
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 10f, 15f),
-                        end = Offset(centerX + 10f, size.height - 15f),
-                        strokeWidth = 2f
+                        start = Offset(centerX + 10f, 0f),
+                        end = Offset(centerX + 10f, size.height),
+                        strokeWidth = 2f,
                     )
                 } else if (duration == 1) {
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 7f, 15f),
-                        end = Offset(centerX + 7f, size.height - 15f),
-                        strokeWidth = 2f
+                        start = Offset(centerX + 7f, 0f),
+                        end = Offset(centerX + 7f, size.height),
+                        strokeWidth = 2f,
                     )
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 13f, 15f),
-                        end = Offset(centerX + 13f, size.height - 15f),
-                        strokeWidth = 2f
+                        start = Offset(centerX + 13f, 0f),
+                        end = Offset(centerX + 13f, size.height),
+                        strokeWidth = 2f,
                     )
                 }
             }
@@ -75,19 +82,20 @@ fun NoteColumnCard(
 
         // Side dots/triangles for quarter note durations or longer
         if (dotPosition != null && dotCount != null && dotCount > 0) {
-            val alignment = if (dotPosition == "right") Alignment.CenterEnd else Alignment.CenterStart
+            // In RTL, Start is Right and End is Left
+            val alignment = if (dotPosition == "right") Alignment.CenterStart else Alignment.CenterEnd
             val symbol = if (type == CardType.PAUSE) "▲" else "•"
             Column(
                 modifier = Modifier.align(alignment).padding(horizontal = 2.dp),
                 verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 repeat(dotCount) {
                     Text(
                         symbol,
-                        fontSize = if (type == CardType.PAUSE) 10.sp else 14.sp,
+                        fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
                         color = MaterialTheme.colors.secondary,
-                        lineHeight = 10.sp
+                        lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
                     )
                 }
             }
@@ -105,17 +113,6 @@ fun NoteColumnCard(
                         .padding(end = 1.dp, top = 1.dp),
             )
         }
-
-        // Numerical duration (debug)
-        Text(
-            "$duration",
-            fontSize = 7.sp,
-            color = MaterialTheme.colors.secondary.copy(alpha = 0.5f),
-            modifier =
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 1.dp),
-        )
 
         // Main note text
         val label =
@@ -147,7 +144,7 @@ fun NoteColumnCard(
         } else {
             Text(
                 mainChar,
-                fontSize = 20.sp,
+                fontSize = if (type == CardType.PAUSE) 14.sp else 20.sp,
                 fontWeight = FontWeight.Bold,
                 color =
                     when {

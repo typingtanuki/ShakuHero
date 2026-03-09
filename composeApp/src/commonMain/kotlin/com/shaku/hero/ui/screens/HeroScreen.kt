@@ -72,7 +72,7 @@ fun heroScreen(
                             viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
                             viewModel.setKanFilter(filters.enableKanFilter)
                             viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
-                        }
+                        },
                     )
                 }
 

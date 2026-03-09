@@ -34,7 +34,7 @@ fun songSelectionSection(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "Select a Song",
@@ -48,7 +48,7 @@ fun songSelectionSection(
 
                 DropdownMenu(
                     expanded = showFilters,
-                    onDismissRequest = { showFilters = false }
+                    onDismissRequest = { showFilters = false },
                 ) {
                     FilterCheckbox("meri notes", filters.enableMeriFilter) {
                         onFiltersChanged(filters.copy(enableMeriFilter = it))
@@ -69,9 +69,10 @@ fun songSelectionSection(
         Spacer(modifier = Modifier.height(8.dp))
 
         LazyColumn(
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
         ) {
             items(songs) { song ->
                 songItem(
@@ -88,7 +89,7 @@ fun songSelectionSection(
 private fun FilterCheckbox(
     label: String,
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+    onCheckedChange: (Boolean) -> Unit,
 ) {
     DropdownMenuItem(onClick = { onCheckedChange(!checked) }) {
         Row(verticalAlignment = Alignment.CenterVertically) {

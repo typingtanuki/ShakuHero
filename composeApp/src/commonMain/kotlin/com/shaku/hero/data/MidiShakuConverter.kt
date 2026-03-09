@@ -144,7 +144,7 @@ object MidiShakuConverter {
         tempoBPM: Float,
     ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
         if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
-        
+
         // Rejects tracks with less than 10 notes
         if (midiNotes.size < 10) return Pair("Track has less than 10 notes", emptyList())
 
@@ -153,11 +153,12 @@ object MidiShakuConverter {
 
         // Pre-process: merge tied notes and handle polyphony (truncate overlaps for different notes)
         val sortedInput = midiNotes.sortedBy { it.startTimeMs }
-        
+
         // Polyphony check: multiple notes starting at the same time
         for (i in 0 until sortedInput.size - 1) {
-            if (sortedInput[i].startTimeMs == sortedInput[i + 1].startTimeMs && 
-                sortedInput[i].midiNumber != sortedInput[i + 1].midiNumber) {
+            if (sortedInput[i].startTimeMs == sortedInput[i + 1].startTimeMs &&
+                sortedInput[i].midiNumber != sortedInput[i + 1].midiNumber
+            ) {
                 return Pair("Polyphony detected (multiple notes start at same time)", emptyList())
             }
         }

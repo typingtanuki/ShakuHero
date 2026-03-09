@@ -22,6 +22,7 @@ class TonePlayerJvm : TonePlayer {
 
         @Volatile
         private var lastFrequency: Float = -1f
+
         @Volatile
         private var lastStopTime: Long = 0
 
@@ -51,10 +52,11 @@ class TonePlayerJvm : TonePlayer {
                 // Fallback to default
                 if (activeLine == null) {
                     try {
-                        activeLine = AudioSystem.getSourceDataLine(format).apply {
-                            open(format, 8192)
-                            start()
-                        }
+                        activeLine =
+                            AudioSystem.getSourceDataLine(format).apply {
+                                open(format, 8192)
+                                start()
+                            }
                         println("TonePlayerJvm: Connected to Default SourceDataLine")
                     } catch (e: Exception) {
                         println("TonePlayerJvm: FAILED to open any audio line: ${e.message}")

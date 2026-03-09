@@ -23,16 +23,17 @@ class ParseHatoTest {
         val song1 = songs.find { it.title == "Hato - Orchestral Strings" }!!
 
         assertEquals(32, song1.notes.size, "Note count mismatch")
-        
+
         // Verifying first 5 notes
         val firstFive = song1.notes.take(5)
-        val expectedFirstFive = listOf(
-            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, 0),
-            ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 4, 0),
-            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 8, 0),
-            ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
-            ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0)
-        )
+        val expectedFirstFive =
+            listOf(
+                ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 4, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 8, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0),
+            )
 
         for (i in expectedFirstFive.indices) {
             assertEquals(expectedFirstFive[i].note, firstFive[i].note, "Note at index $i mismatch")

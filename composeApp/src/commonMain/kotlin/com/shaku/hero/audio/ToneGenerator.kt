@@ -10,8 +10,10 @@ import kotlin.math.sin
 class ToneGenerator(private val sampleRate: Float) {
     @Volatile
     var targetFrequency: Float = 440f
+
     @Volatile
     var targetVolume: Float = 0f
+
     @Volatile
     var isNoteActive: Boolean = false
 
@@ -52,7 +54,7 @@ class ToneGenerator(private val sampleRate: Float) {
         // Calculate target factors for Atari
         val targetFreqF = if (atariRemainingSamples > 0) 0.94f else 1.0f
         val targetVolF = if (atariRemainingSamples > 0) 0.7f else 1.0f
-        
+
         // Glide factors to prevent "cracking" (clicks) by smoothing transitions
         currentFreqFactor += (targetFreqF - currentFreqFactor) * 0.1f
         currentVolumeFactor += (targetVolF - currentVolumeFactor) * 0.1f

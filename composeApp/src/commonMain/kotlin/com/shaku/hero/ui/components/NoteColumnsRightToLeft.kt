@@ -40,8 +40,8 @@ fun NoteColumnsRightToLeft(
             BoxWithConstraints(Modifier.fillMaxSize()) {
                 val constraints = this
                 val cH = 60.dp
-                val sH = 8.dp
-                val pad = 16.dp // Vertical padding total
+                val sH = 2.dp // Reduced vertical space
+                val pad = 8.dp // Reduced vertical padding
                 val availableH = maxHeight - pad
 
                 // Calculate how many cards fit vertically
@@ -53,7 +53,8 @@ fun NoteColumnsRightToLeft(
                 songNotes.forEachIndexed { i, n ->
                     cards.add(Triple(CardType.NOTE, n, n.noteDuration))
                     cToN.add(i)
-                    if (n.noteDuration > 4) {
+                    // Only show long note card when note is >= 12 16th notes
+                    if (n.noteDuration >= 12) {
                         cards.add(Triple(CardType.DURATION, null, n.noteDuration))
                         cToN.add(i)
                     }
@@ -65,7 +66,7 @@ fun NoteColumnsRightToLeft(
 
                 val cols = cards.chunked(nR)
 
-                // Auto-scroll logic: ensures current note and next 2 notes are visible
+                // Auto-scroll logic
                 LaunchedEffect(currentNoteIndex, nR) {
                     if (currentNoteIndex >= 0 && nR > 0) {
                         val cardIdxStart = cToN.indexOf(currentNoteIndex)
@@ -84,10 +85,8 @@ fun NoteColumnsRightToLeft(
                             val currentHScroll = hScroll.value.toFloat()
 
                             if (startOffset < currentHScroll) {
-                                // Current note is cut off on the right
                                 hScroll.animateScrollTo(startOffset.toInt())
                             } else if (endOffset > currentHScroll + viewportWidth) {
-                                // Next notes are below viewport
                                 hScroll.animateScrollTo((endOffset - viewportWidth).toInt())
                             }
                         }
@@ -113,10 +112,9 @@ fun NoteColumnsRightToLeft(
                                         if (ni >= 0) {
                                             var dot: String? = null
                                             var dotsCount: Int? = null
-                                            
-                                            // Cumulative 16th count to determine L/R dot position
+
                                             val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
-                                            
+
                                             if (t == CardType.NOTE) {
                                                 dot = if (((prev16 + d) / 4) % 2 == 1) "right" else "left"
                                                 if (d >= 4) dotsCount = d / 4

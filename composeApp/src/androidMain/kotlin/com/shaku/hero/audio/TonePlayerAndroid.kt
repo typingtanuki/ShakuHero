@@ -9,11 +9,13 @@ class TonePlayerAndroid : TonePlayer {
     companion object {
         private const val SAMPLE_RATE = 44100
         private val generator = ToneGenerator(SAMPLE_RATE.toFloat())
-        
+
         @Volatile
         private var lastFrequency: Float = -1f
+
         @Volatile
         private var lastStopTime: Long = 0
+
         @Volatile
         private var isRunning = true
 
@@ -58,11 +60,12 @@ class TonePlayerAndroid : TonePlayer {
                     }
                     track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
                 }
-                
+
                 try {
                     track.stop()
                     track.release()
-                } catch (e: Exception) {}
+                } catch (e: Exception) {
+                }
             }.apply {
                 name = "TonePlayerAndroidThread"
                 priority = Thread.MAX_PRIORITY
