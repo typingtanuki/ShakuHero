@@ -147,6 +147,9 @@ class HeroViewModel(
 
                     val noteDurationMs = (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
                     if (pitch != null && tonePlayer != null) {
+                        // In Kinko, if there's a pause > 0 before this note (same as previous note), it's not an atari.
+                        // The TonePlayer handles atari internally, but we might want to signal it if we had more control.
+                        // For now, TonePlayerJvm/Android uses a 300ms 'recent' window.
                         tonePlayer.playTone(pitch.frequency, noteDurationMs, 1.0f)
                         delay(noteDurationMs)
                         tonePlayer.stopTone()

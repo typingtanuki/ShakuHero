@@ -1,7 +1,16 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
@@ -24,7 +33,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
 @Composable
-fun WesternNoteSheet(
+fun westernNoteSheet(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
     selectedLength: ShakuhachiLength,
@@ -74,12 +83,16 @@ fun WesternNoteSheet(
                 ) {
                     for (rowIndex in 0 until rowCount) {
                         Box(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
-                            StaffBackground()
+                            staffBackground()
                             if (rowIndex == 0) {
-                                TrebleClef(modifier = Modifier.width(40.dp).fillMaxHeight())
+                                trebleClef(modifier = Modifier.width(40.dp).fillMaxHeight())
                             }
 
-                            Row(modifier = Modifier.fillMaxSize().padding(start = if (rowIndex == 0) 40.dp else 0.dp)) {
+                            Row(
+                                modifier =
+                                    Modifier.fillMaxSize()
+                                        .padding(start = if (rowIndex == 0) 40.dp else 0.dp),
+                            ) {
                                 val startIndex = rowIndex * notesPerRow
                                 val endIndex = minOf(startIndex + notesPerRow, songNotes.size)
 
@@ -89,7 +102,10 @@ fun WesternNoteSheet(
                                     val isPlayed = i < currentNoteIndex
 
                                     val pitch =
-                                        ShakuhachiPitchDatabase.getPitches(selectedLength, note.register)
+                                        ShakuhachiPitchDatabase.getPitches(
+                                            selectedLength,
+                                            note.register,
+                                        )
                                             .find { it.note == note.note }
 
                                     val midiNote =
@@ -99,7 +115,7 @@ fun WesternNoteSheet(
                                             60
                                         }
 
-                                    NoteOrPauseOnStaff(
+                                    noteOrPauseOnStaff(
                                         midiNote = midiNote,
                                         noteDuration = note.noteDuration,
                                         isCurrent = isCurrent,
@@ -122,7 +138,7 @@ fun WesternNoteSheet(
 }
 
 @Composable
-private fun StaffBackground() {
+private fun staffBackground() {
     val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.2f)
     Canvas(modifier = Modifier.fillMaxSize()) {
         val spacing = 10.dp.toPx()
@@ -140,7 +156,7 @@ private fun StaffBackground() {
 }
 
 @Composable
-private fun TrebleClef(modifier: Modifier) {
+private fun trebleClef(modifier: Modifier) {
     val color = MaterialTheme.colors.onSurface
     Canvas(modifier = modifier) {
         val centerY = size.height / 2
@@ -167,7 +183,7 @@ private fun TrebleClef(modifier: Modifier) {
 }
 
 @Composable
-private fun NoteOrPauseOnStaff(
+private fun noteOrPauseOnStaff(
     midiNote: Int,
     noteDuration: Int,
     isCurrent: Boolean,
@@ -204,12 +220,22 @@ private fun DrawScope.drawLedgerLines(
     if (staffPos <= -6) {
         for (i in -6 downTo staffPos step 2) {
             val y = centerY - i * (spacing / 2)
-            drawLine(color.copy(alpha = 0.5f), Offset(size.width * 0.2f, y), Offset(size.width * 0.8f, y), 1.dp.toPx())
+            drawLine(
+                color.copy(alpha = 0.5f),
+                Offset(size.width * 0.2f, y),
+                Offset(size.width * 0.8f, y),
+                1.dp.toPx(),
+            )
         }
     } else if (staffPos >= 6) {
         for (i in 6..staffPos step 2) {
             val y = centerY - i * (spacing / 2)
-            drawLine(color.copy(alpha = 0.5f), Offset(size.width * 0.2f, y), Offset(size.width * 0.8f, y), 1.dp.toPx())
+            drawLine(
+                color.copy(alpha = 0.5f),
+                Offset(size.width * 0.2f, y),
+                Offset(size.width * 0.8f, y),
+                1.dp.toPx(),
+            )
         }
     }
 }
@@ -247,7 +273,12 @@ private fun DrawScope.drawNoteSymbol(
             size = Size(spacing * 1.2f, spacing * 0.8f),
             style = Stroke(width = 2.dp.toPx()),
         )
-        drawLine(color, Offset(size.width * 0.3f - 2f, y - spacing * 0.4f), Offset(size.width * 0.3f - 2f, y + spacing * 0.4f), 1.dp.toPx())
+        drawLine(
+            color,
+            Offset(size.width * 0.3f - 2f, y - spacing * 0.4f),
+            Offset(size.width * 0.3f - 2f, y + spacing * 0.4f),
+            1.dp.toPx(),
+        )
         drawLine(
             color,
             Offset(size.width * 0.3f + spacing * 1.2f + 2f, y - spacing * 0.4f),
@@ -276,7 +307,12 @@ private fun DrawScope.drawNoteSymbol(
             val path =
                 Path().apply {
                     moveTo(stemX, flagY)
-                    relativeQuadraticTo(spacing * 0.8f, spacing * flagDirection, spacing * 0.8f, spacing * 2f * flagDirection)
+                    relativeQuadraticTo(
+                        spacing * 0.8f,
+                        spacing * flagDirection,
+                        spacing * 0.8f,
+                        spacing * 2f * flagDirection,
+                    )
                 }
             drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
         }

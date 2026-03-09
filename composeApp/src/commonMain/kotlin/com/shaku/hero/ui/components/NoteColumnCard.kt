@@ -1,7 +1,13 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +32,7 @@ enum class CardType {
  * Note column card for right-to-left hero mode.
  */
 @Composable
-fun NoteColumnCard(
+fun noteColumnCard(
     type: CardType,
     note: ShakuhachiNoteWithRegister?,
     duration: Int,
@@ -52,29 +58,29 @@ fun NoteColumnCard(
                         alpha = 0.3f,
                     )
                 } else {
-                    MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+                    MaterialTheme.colors.onSurface.copy(alpha = 0.75f)
                 }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val centerX = size.width / 2
                 if (duration == 2) {
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 10f, 0f),
-                        end = Offset(centerX + 10f, size.height),
-                        strokeWidth = 2f,
+                        start = Offset(centerX, 0f),
+                        end = Offset(centerX, size.height),
+                        strokeWidth = 1f,
                     )
                 } else if (duration == 1) {
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 7f, 0f),
-                        end = Offset(centerX + 7f, size.height),
-                        strokeWidth = 2f,
+                        start = Offset(centerX - 2f, 0f),
+                        end = Offset(centerX - 2f, size.height),
+                        strokeWidth = 1f,
                     )
                     drawLine(
                         color = lineColor,
-                        start = Offset(centerX + 13f, 0f),
-                        end = Offset(centerX + 13f, size.height),
-                        strokeWidth = 2f,
+                        start = Offset(centerX + 2f, 0f),
+                        end = Offset(centerX + 2f, size.height),
+                        strokeWidth = 1f,
                     )
                 }
             }

@@ -1,8 +1,23 @@
 package com.shaku.hero.ui.components
 
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -18,7 +33,7 @@ import kotlin.math.floor
  * Redistributes notes into columns based on available height.
  */
 @Composable
-fun NoteColumnsRightToLeft(
+fun noteColumnsRightToLeft(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
@@ -28,7 +43,12 @@ fun NoteColumnsRightToLeft(
         }
     val isRep =
         remember(songNotes) {
-            songNotes.mapIndexed { i, n -> i > 0 && n.note == songNotes[i - 1].note && n.register == songNotes[i - 1].register }
+            songNotes.mapIndexed { i, n ->
+                i > 0 &&
+                    n.note == songNotes[i - 1].note &&
+                    n.register == songNotes[i - 1].register &&
+                    songNotes[i - 1].pauseDuration == 0
+            }
         }
 
     val hScroll = rememberScrollState()
@@ -123,7 +143,7 @@ fun NoteColumnsRightToLeft(
                                                 if (d >= 4) dotsCount = d / 4
                                             }
 
-                                            NoteColumnCard(
+                                            noteColumnCard(
                                                 type = t,
                                                 note = n,
                                                 duration = d,

@@ -114,12 +114,12 @@ fun songPlaybackSection(
                     .fillMaxWidth(),
         ) {
             if (notationStyle == NotationStyle.KINKO) {
-                NoteColumnsRightToLeft(
+                noteColumnsRightToLeft(
                     songNotes = songNotes,
                     currentNoteIndex = currentNoteIndex,
                 )
             } else {
-                WesternNoteSheet(
+                westernNoteSheet(
                     songNotes = songNotes,
                     currentNoteIndex = currentNoteIndex,
                     selectedLength = selectedLength,
