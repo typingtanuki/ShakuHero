@@ -28,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.NotationStyle
 
 /**
  * Song playback section - horizontal note list
@@ -42,6 +44,8 @@ fun songPlaybackSection(
     lastDetectedPitch: Pair<String, Float>?,
     pitchProximity: Float,
     isMicrophoneEnabled: Boolean,
+    notationStyle: NotationStyle,
+    selectedLength: ShakuhachiLength,
     onBackToSelection: () -> Unit,
     onPlayPause: () -> Unit,
     onStop: () -> Unit,
@@ -109,10 +113,18 @@ fun songPlaybackSection(
                     .weight(1f)
                     .fillMaxWidth(),
         ) {
-            noteColumnsRightToLeft(
-                songNotes = songNotes,
-                currentNoteIndex = currentNoteIndex,
-            )
+            if (notationStyle == NotationStyle.KINKO) {
+                NoteColumnsRightToLeft(
+                    songNotes = songNotes,
+                    currentNoteIndex = currentNoteIndex,
+                )
+            } else {
+                WesternNoteSheet(
+                    songNotes = songNotes,
+                    currentNoteIndex = currentNoteIndex,
+                    selectedLength = selectedLength,
+                )
+            }
         }
 
         // Pitch detection feedback at the bottom of the note list area

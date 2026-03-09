@@ -12,9 +12,9 @@ import kotlin.math.round
  * The reference is a 1.8 shakuhachi (D4 = 293.66 Hz, MIDI note 50).
  */
 object MidiShakuConverter {
-    // Valid durations in 16th notes
-    private val validNoteDurations = listOf(1, 2, 4, 8, 16)
-    private val validPauseDurations = listOf(0, 1, 2, 4, 8, 16)
+    // Valid durations in 16th notes (including dotted notes: 1.5x)
+    private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
+    private val validPauseDurations = listOf(0, 1, 2, 3, 4, 6, 8, 12, 16, 24)
 
     // Dynamically generate Shakuhachi note intervals from the reference (RO)
     private val shakuhachiIntervals: Map<ShakuhachiNoteWithRegister, Int> =
@@ -137,7 +137,6 @@ object MidiShakuConverter {
     /**
      * Convert MIDI notes to a list of Shakuhachi notes with proper pause durations.
      * Uses start times from MidiNote to calculate accurate silences between notes.
-     * Candidate generation now allows any Shakuhachi note as reference for the first MIDI note.
      */
     fun convertMidiToShakuhachiNotes(
         midiNotes: List<MidiNote>,
@@ -146,12 +145,42 @@ object MidiShakuConverter {
     ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
         if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
 
-        // Sort notes by start time to ensure proper ordering
-        val sortedNotes = midiNotes.sortedBy { it.startTimeMs }
-        val earliest = sortedNotes[0].startTimeMs
-
         // Calculate ms per 16th note
         val msPer16th = (60000.0 / tempoBPM / 4.0)
+
+        // Pre-process: merge tied notes and handle polyphony (truncate overlaps for different notes)
+        val sortedInput = midiNotes.sortedBy { it.startTimeMs }
+        val preProcessedNotes = mutableListOf<MidiNote>()
+        if (sortedInput.isEmpty()) return Pair("No notes after sorting", emptyList())
+
+        var current = sortedInput[0]
+
+        for (i in 1 until sortedInput.size) {
+            val next = sortedInput[i]
+            val gap = next.startTimeMs - (current.startTimeMs + current.durationMs)
+
+            // Tie condition: same pitch and (small gap OR they overlap)
+            val isSamePitch = next.midiNumber == current.midiNumber
+            val isTied = isSamePitch && gap < msPer16th / 4
+
+            if (isTied) {
+                // Merge: extend duration to cover the next note
+                val newEndTime = max(current.startTimeMs + current.durationMs, next.startTimeMs + next.durationMs)
+                current = current.copy(durationMs = (newEndTime - current.startTimeMs).toInt())
+            } else {
+                // Different notes or large gap -> discrete
+                if (gap < 0) {
+                    // Polyphony/Overlap: different pitch but next starts before current ends
+                    // Truncate current note to make them discrete
+                    current = current.copy(durationMs = (next.startTimeMs - current.startTimeMs).toInt().coerceAtLeast(1))
+                }
+                preProcessedNotes.add(current)
+                current = next
+            }
+        }
+        preProcessedNotes.add(current)
+
+        val sortedNotes = preProcessedNotes
 
         var bestScore = Int.MAX_VALUE
         var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
@@ -159,47 +188,36 @@ object MidiShakuConverter {
 
         for (startNote in shakuhachiIntervals.keys) {
             val candidate = mutableListOf<ShakuhachiNoteWithRegister>()
-            val pause0Ms: Long =
-                if (sortedNotes.size > 1) {
-                    val nextStartTime = sortedNotes[1].startTimeMs - earliest
-                    val thisEndTime = sortedNotes[0].startTimeMs + sortedNotes[0].durationMs - earliest
-                    max(0.0, nextStartTime.toDouble() - thisEndTime.toDouble()).toLong()
-                } else {
-                    0L
-                }
-            if (pause0Ms < 0L) {
-                invalidReason = "Polyphony detected"
-                continue
-            }
-            val noteDuration16th = quantizeNoteDuration(sortedNotes[0].durationMs / msPer16th)
-            val pauseDuration16th = quantizePauseDuration(pause0Ms / msPer16th)
-            candidate.add(
-                ShakuhachiNoteWithRegister(
-                    note = startNote.note,
-                    register = startNote.register,
-                    noteDuration = noteDuration16th,
-                    pauseDuration = pauseDuration16th,
-                ),
-            )
             var valid = true
-            var lastMidi = sortedNotes[0].midiNumber
             var lastShakuInterval = shakuhachiIntervals[startNote]!!
 
-            for (i in 1 until sortedNotes.size) {
-                val midiInterval = sortedNotes[i].midiNumber - lastMidi
-                val nextInterval = lastShakuInterval + midiInterval
-                val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
+            for (i in sortedNotes.indices) {
+                val currentMidi = sortedNotes[i]
 
-                // Prefer non-meri notes
-                val preferred =
-                    possibleNotes.filter { !it.note.isMeri() && !it.note.isDaiMeri() }
-                        .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
-                        .ifEmpty { possibleNotes }
+                // Calculate Shakuhachi note/interval
+                val nextNote: ShakuhachiNoteWithRegister?
+                val nextInterval: Int
+                if (i == 0) {
+                    nextNote = startNote
+                    nextInterval = lastShakuInterval
+                } else {
+                    val midiInterval = currentMidi.midiNumber - sortedNotes[i - 1].midiNumber
+                    nextInterval = lastShakuInterval + midiInterval
+                    val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
 
-                val nextNote = preferred.firstOrNull()
+                    // Prefer non-meri notes
+                    val preferred =
+                        possibleNotes.filter { !it.note.isMeri() && !it.note.isDaiMeri() }
+                            .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
+                            .ifEmpty { possibleNotes }
+
+                    nextNote = preferred.firstOrNull()
+                }
+
                 // Range check: OTSU RO (lowest) to DAI_KAN HI (highest)
                 val minInterval = ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo
                 val maxInterval = ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo
+
                 if (nextNote == null) {
                     invalidReason = "No valid Shakuhachi note for interval"
                     valid = false
@@ -211,23 +229,18 @@ object MidiShakuConverter {
                     break
                 }
 
-                val thisEndTime = sortedNotes[i].startTimeMs + sortedNotes[i].durationMs - earliest
-                val pause: Long =
-                    if (i < sortedNotes.size - 1) {
-                        val nextStartTime = sortedNotes[i + 1].startTimeMs - earliest
-                        max(0.0, nextStartTime.toDouble() - thisEndTime.toDouble()).toLong()
-                    } else {
-                        1L
-                    }
-                if (pause <= 0L) {
-                    invalidReason = "Polyphony detected"
-                    valid = false
-                    break
-                }
-
                 // Convert ms to 16th notes for note and pause
-                val noteDuration16th = quantizeNoteDuration(sortedNotes[i].durationMs / msPer16th)
-                val pauseDuration16th = quantizePauseDuration(pause / msPer16th)
+                val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
+
+                val pauseMs =
+                    if (i < sortedNotes.size - 1) {
+                        val gap = sortedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)
+                        max(0.0, gap.toDouble()).toLong()
+                    } else {
+                        0L
+                    }
+                val pauseDuration16th = quantizePauseDuration(pauseMs / msPer16th)
+
                 candidate.add(
                     ShakuhachiNoteWithRegister(
                         note = nextNote.note,
@@ -236,7 +249,7 @@ object MidiShakuConverter {
                         pauseDuration = pauseDuration16th,
                     ),
                 )
-                lastMidi = sortedNotes[i].midiNumber
+
                 lastShakuInterval = nextInterval
             }
 
@@ -255,9 +268,6 @@ object MidiShakuConverter {
             Pair(invalidReason ?: "No valid candidate found", emptyList())
         }
     }
-
-    // Helper function for cartesian product
-    // No longer needed with new algorithm
 
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
         var complexity = 0
@@ -307,7 +317,6 @@ object MidiShakuConverter {
 
         // Find the closest Shakuhachi note
         var closestNote: ShakuhachiNoteWithRegister? = null
-        var minDifference = Int.MAX_VALUE
 
         shakuhachiIntervals.forEach { (note, intervalValue) ->
             val difference = kotlin.math.abs(interval - intervalValue)

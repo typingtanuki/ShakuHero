@@ -1,133 +1,149 @@
 package com.shaku.hero.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.floor
 
 /**
- * Horizontal list of notes that displays current and next notes larger
+ * Horizontal list of notes that displays current and next notes larger.
+ * Uses Right-to-Left layout for traditional Kinko notation.
+ * Redistributes notes into columns based on available height.
  */
 @Composable
-fun noteColumnsRightToLeft(
+fun NoteColumnsRightToLeft(
     songNotes: List<ShakuhachiNoteWithRegister>,
     currentNoteIndex: Int,
 ) {
-    // Compute flags for register and repeat logic
-    val showRegisterFlags = mutableListOf<Boolean>()
-    var lastRegister: String? = null
-    val isRepeatFlags = mutableListOf<Boolean>()
-    var lastNote: ShakuhachiNoteWithRegister? = null
-
-    songNotes.forEachIndexed { idx, note ->
-        val show = (idx == 0) || (note.register.label != lastRegister)
-        showRegisterFlags.add(show)
-        lastRegister = note.register.label
-
-        val isRepeat =
-            idx > 0 &&
-                note.note == lastNote?.note &&
-                note.register == lastNote?.register
-        isRepeatFlags.add(isRepeat)
-        lastNote = note
-    }
-
-    val scrollState = rememberScrollState()
-
-    BoxWithConstraints(
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        val columnHeightPx = maxHeight.value
-        val cardsPerColumn = floor(columnHeightPx / 80f).toInt().coerceAtLeast(1)
-
-        // Build all cards as data, and track note indices for NOTE cards
-        val allCardsData = mutableListOf<Triple<CardType, ShakuhachiNoteWithRegister?, Double?>>()
-        val noteIndices = mutableListOf<Int>()
-        songNotes.forEachIndexed { idx, note ->
-            allCardsData.add(Triple(CardType.NOTE, note, note.noteDuration.toDouble()))
-            noteIndices.add(idx)
-            if (note.noteDuration > 4.0) {
-                allCardsData.add(Triple(CardType.DURATION, null, note.noteDuration.toDouble()))
-                noteIndices.add(idx)
-            }
-            if (note.pauseDuration > 2.0) {
-                allCardsData.add(Triple(CardType.PAUSE, null, note.pauseDuration.toDouble()))
-                noteIndices.add(idx)
-            }
+    val showReg =
+        remember(songNotes) {
+            songNotes.mapIndexed { i, n -> i == 0 || n.register != songNotes[i - 1].register }
+        }
+    val isRep =
+        remember(songNotes) {
+            songNotes.mapIndexed { i, n -> i > 0 && n.note == songNotes[i - 1].note && n.register == songNotes[i - 1].register }
         }
 
-        // Chunk both lists so the first chunk is the rightmost column
-        val columns = allCardsData.chunked(cardsPerColumn).reversed()
+    val hScroll = rememberScrollState()
+    val vScroll = rememberScrollState()
+    val density = LocalDensity.current
 
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.Start),
-            verticalAlignment = Alignment.Top,
-        ) {
-            columns.forEachIndexed { colIdx, columnCards ->
-                Column(
-                    verticalArrangement = Arrangement.Top,
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.fillMaxHeight(),
-                ) {
-                    val reversedColIdx = columns.size - 1 - colIdx
-                    columnCards.forEachIndexed { rowIdx, cardData ->
-                        val (type, note, duration) = cardData
-                        val globalIdx = reversedColIdx * cardsPerColumn + rowIdx
-                        val noteIdx = noteIndices.getOrNull(globalIdx) ?: -1
-                        val showRegister = if (noteIdx >= 0) showRegisterFlags.getOrNull(noteIdx) == true else false
-                        val isRepeat = if (noteIdx >= 0) isRepeatFlags.getOrNull(noteIdx) == true else false
-                        val isCurrent = (noteIdx == currentNoteIndex)
-                        val isPlayed = (noteIdx < currentNoteIndex)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Box(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val constraints = this
+                val cH = 60.dp
+                val sH = 8.dp
+                val pad = 16.dp // Vertical padding total
+                val availableH = maxHeight - pad
 
-                        // Dot position logic (only for NOTE)
-                        var dotPosition: String? = null
-                        if (type == CardType.NOTE && note != null && noteIdx >= 0) {
-                            var noteStart16th = 0.0
-                            for (i in 0 until noteIdx) {
-                                noteStart16th += songNotes[i].noteDuration.toDouble() + songNotes[i].pauseDuration.toDouble()
-                            }
-                            val noteEnd16th = noteStart16th + (note.noteDuration.toDouble())
-                            val endQuarter = (noteEnd16th / 4).toInt()
-                            dotPosition = if (endQuarter % 2 == 1) "right" else "left"
-                        }
+                // Calculate how many cards fit vertically
+                val nR = floor((availableH + sH).value / (cH + sH).value).toInt().coerceAtLeast(1)
 
-                        noteColumnCard(
-                            type = type,
-                            note = note,
-                            duration = (duration ?: 0.0).toInt(),
-                            showRegister = showRegister,
-                            isCurrent = isCurrent,
-                            isPlayed = isPlayed,
-                            isRepeat = isRepeat,
-                            dotPosition = dotPosition,
-                            modifier = Modifier.width(56.dp).height(80.dp),
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
+                // Flatten all cards (Note, Duration extension, Pause)
+                val cards = mutableListOf<Triple<CardType, ShakuhachiNoteWithRegister?, Int>>()
+                val cToN = mutableListOf<Int>()
+                songNotes.forEachIndexed { i, n ->
+                    cards.add(Triple(CardType.NOTE, n, n.noteDuration))
+                    cToN.add(i)
+                    if (n.noteDuration > 4) {
+                        cards.add(Triple(CardType.DURATION, null, n.noteDuration))
+                        cToN.add(i)
+                    }
+                    if (n.pauseDuration > 2) {
+                        cards.add(Triple(CardType.PAUSE, null, n.pauseDuration))
+                        cToN.add(i)
                     }
                 }
+
+                val cols = cards.chunked(nR)
+
+                // Auto-scroll logic: ensures current note and next 2 notes are visible
+                LaunchedEffect(currentNoteIndex, nR) {
+                    if (currentNoteIndex >= 0 && nR > 0) {
+                        val cardIdxStart = cToN.indexOf(currentNoteIndex)
+                        val targetIndexEnd = (currentNoteIndex + 2).coerceAtMost(songNotes.size - 1)
+                        val cardIdxEnd = cToN.lastIndexOf(targetIndexEnd)
+
+                        if (cardIdxStart >= 0 && cardIdxEnd >= 0) {
+                            val colIdxStart = cardIdxStart / nR
+                            val colIdxEnd = cardIdxEnd / nR
+
+                            val colWidthPx = with(density) { (40.dp + 8.dp).toPx() }
+                            val startOffset = colIdxStart * colWidthPx
+                            val endOffset = (colIdxEnd + 1) * colWidthPx
+
+                            val viewportWidth = with(density) { constraints.maxWidth.toPx() }
+                            val currentHScroll = hScroll.value.toFloat()
+
+                            if (startOffset < currentHScroll) {
+                                // Current note is cut off on the right
+                                hScroll.animateScrollTo(startOffset.toInt())
+                            } else if (endOffset > currentHScroll + viewportWidth) {
+                                // Next notes are below viewport
+                                hScroll.animateScrollTo((endOffset - viewportWidth).toInt())
+                            }
+                        }
+                    }
+                }
+
+                Box(Modifier.fillMaxSize()) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .horizontalScroll(hScroll)
+                            .verticalScroll(vScroll),
+                    ) {
+                        Row(
+                            Modifier.padding(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            cols.forEachIndexed { ci, cc ->
+                                Column(verticalArrangement = Arrangement.spacedBy(sH)) {
+                                    cc.forEachIndexed { ri, (t, n, d) ->
+                                        val globalIdx = ci * nR + ri
+                                        val ni = cToN.getOrNull(globalIdx) ?: -1
+                                        if (ni >= 0) {
+                                            var dot: String? = null
+                                            if (t == CardType.NOTE && n != null) {
+                                                val e16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } + n.noteDuration
+                                                dot = if ((e16 / 4) % 2 == 1) "right" else "left"
+                                            }
+                                            NoteColumnCard(
+                                                type = t,
+                                                note = n,
+                                                duration = d,
+                                                showRegister = showReg[ni],
+                                                isCurrent = (ni == currentNoteIndex),
+                                                isPlayed = (ni < currentNoteIndex),
+                                                isRepeat = isRep[ni],
+                                                dotPosition = dot,
+                                                modifier = Modifier.width(40.dp).height(cH),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    commonVerticalScrollbar(
+                        scrollState = vScroll,
+                        modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
+                    )
+                    commonHorizontalScrollbar(
+                        scrollState = hScroll,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
+                    )
+                }
             }
-        }
-        // Scroll to right-most on first composition
-        LaunchedEffect(Unit) {
-            scrollState.scrollTo(scrollState.maxValue)
         }
     }
 }

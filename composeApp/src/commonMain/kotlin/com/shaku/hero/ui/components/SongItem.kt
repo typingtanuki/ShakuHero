@@ -24,6 +24,8 @@ fun songItem(
     isSelected: Boolean,
     onClick: () -> Unit,
 ) {
+    val displayedDifficulty = song.difficulty.coerceAtMost(5)
+
     Surface(
         color =
             if (isSelected) {
@@ -48,14 +50,14 @@ fun songItem(
                     style = MaterialTheme.typography.body1,
                 )
                 Text(
-                    "Difficulty: ${song.difficulty}/5",
+                    "Difficulty: $displayedDifficulty/5",
                     style = MaterialTheme.typography.caption,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
                 )
             }
 
             Text(
-                "★".repeat(song.difficulty),
+                "★".repeat(displayedDifficulty),
                 style = MaterialTheme.typography.caption,
                 color = Color(0xFFFFD700),
             )

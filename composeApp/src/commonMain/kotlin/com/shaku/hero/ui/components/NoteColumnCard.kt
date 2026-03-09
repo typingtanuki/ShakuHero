@@ -1,6 +1,8 @@
 package com.shaku.hero.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -9,6 +11,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,7 +34,7 @@ enum class CardType {
  * - Hides finger chart (code kept for future use).
  */
 @Composable
-fun noteColumnCard(
+fun NoteColumnCard(
     type: CardType,
     note: ShakuhachiNoteWithRegister?,
     duration: Int,
@@ -46,42 +49,74 @@ fun noteColumnCard(
     Box(
         modifier =
             modifier
-                .height(80.dp)
-                .width(56.dp),
+                .height(60.dp)
+                .width(40.dp),
     ) {
+        // Kinko duration lines (vertical lines through/beside the note)
+        if (type == CardType.NOTE) {
+            val lineColor = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface.copy(alpha = 0.85f)
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val centerX = size.width / 2
+                if (duration == 2) {
+                    // 8th note: 1 vertical line
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(centerX + 10f, 15f),
+                        end = Offset(centerX + 10f, size.height - 15f),
+                        strokeWidth = 2f
+                    )
+                } else if (duration == 1) {
+                    // 16th note: 2 vertical lines
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(centerX + 7f, 15f),
+                        end = Offset(centerX + 7f, size.height - 15f),
+                        strokeWidth = 2f
+                    )
+                    drawLine(
+                        color = lineColor,
+                        start = Offset(centerX + 13f, 15f),
+                        end = Offset(centerX + 13f, size.height - 15f),
+                        strokeWidth = 2f
+                    )
+                }
+            }
+        }
+
         // Register label at the top right (absolute)
         if (showRegister && note != null) {
             Text(
                 note.register.label,
-                fontSize = 10.sp,
+                fontSize = 9.sp,
                 color = MaterialTheme.colors.secondary,
                 modifier =
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(end = 2.dp, top = 2.dp),
+                        .padding(end = 1.dp, top = 1.dp),
             )
         }
 
+        // Numerical duration (keep for debugging or hybrid view)
         Text(
             "$duration",
-            fontSize = 8.sp,
-            color = MaterialTheme.colors.secondary,
+            fontSize = 7.sp,
+            color = MaterialTheme.colors.secondary.copy(alpha = 0.5f),
             modifier =
                 Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 2.dp),
+                    .padding(top = 1.dp),
         )
 
         // Dot on the left (absolute)
         if (dotPosition == "left") {
             Text(
                 "•",
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 color = MaterialTheme.colors.secondary,
                 modifier =
                     Modifier
                         .align(Alignment.CenterStart)
-                        .padding(start = 2.dp),
+                        .padding(start = 1.dp),
             )
         }
 
@@ -89,12 +124,12 @@ fun noteColumnCard(
         if (dotPosition == "right") {
             Text(
                 "•",
-                fontSize = 18.sp,
+                fontSize = 16.sp,
                 color = MaterialTheme.colors.secondary,
                 modifier =
                     Modifier
                         .align(Alignment.CenterEnd)
-                        .padding(end = 2.dp),
+                        .padding(end = 1.dp),
             )
         }
 
@@ -104,12 +139,12 @@ fun noteColumnCard(
                 repeat(count) { index ->
                     Text(
                         "•",
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         color = MaterialTheme.colors.secondary.copy(alpha = 0.7f),
                         modifier =
                             Modifier
                                 .align(Alignment.Center)
-                                .padding(top = (35 + index * 8).dp),
+                                .padding(top = (25 + index * 6).dp),
                     )
                 }
             }
@@ -132,7 +167,7 @@ fun noteColumnCard(
         if (isRepeat) {
             Text(
                 ">",
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color =
                     when {
@@ -145,7 +180,7 @@ fun noteColumnCard(
         } else {
             Text(
                 mainChar,
-                fontSize = 22.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color =
                     when {
@@ -159,23 +194,14 @@ fun noteColumnCard(
             if (extraChars.isNotEmpty()) {
                 Text(
                     extraChars,
-                    fontSize = 11.sp,
+                    fontSize = 10.sp,
                     color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
                     modifier =
                         Modifier
                             .align(Alignment.Center)
-                            .padding(top = 26.dp),
+                            .padding(top = 22.dp),
                 )
             }
         }
-
-        // (Duration display moved to separate cards after the note card)
-
-        /*
-        note.note.holeStates.forEach { holeState ->
-            HoleIndicator(holeState)
-            Spacer(modifier = Modifier.height(2.dp))
-        }
-         */
     }
 }

@@ -27,31 +27,34 @@ fun heroScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    // Clean up when screen is disposed (e.g., navigating away)
     DisposableEffect(Unit) {
         onDispose {
             viewModel.cleanup()
         }
     }
 
-    // Main layout: 2 rows - settings at top, song at bottom
     Column(
         modifier = Modifier.fillMaxSize(),
     ) {
         // TOP ROW: User Settings
+        // Compact and without notation selector during song selection
         heroSettingsSection(
             selectedLength = uiState.selectedLength,
             bpm = uiState.bpm,
+            notationStyle = uiState.notationStyle,
+            showNotationSelector = !uiState.showSongSelection,
+            isCompact = !uiState.showSongSelection,
             onLengthChanged = { length ->
                 viewModel.setLength(length)
             },
-            onRegisterChanged = { },
             onBpmChanged = { bpm ->
                 viewModel.setBpm(bpm)
             },
+            onNotationStyleChanged = { style ->
+                viewModel.setNotationStyle(style)
+            },
         )
 
-        // BOTTOM ROW: The Song (horizontal note list)
         androidx.compose.foundation.layout.Box(
             modifier = Modifier.weight(1f),
         ) {
@@ -75,6 +78,8 @@ fun heroScreen(
                         lastDetectedPitch = uiState.lastDetectedPitch,
                         pitchProximity = uiState.pitchProximity,
                         isMicrophoneEnabled = uiState.isMicrophoneEnabled,
+                        notationStyle = uiState.notationStyle,
+                        selectedLength = uiState.selectedLength,
                         onBackToSelection = {
                             viewModel.backToSelection()
                         },
@@ -96,7 +101,6 @@ fun heroScreen(
             }
         }
 
-        // Progress bar at the very bottom
         if (uiState.showSongPlayback && uiState.selectedSong != null) {
             songProgressBar(
                 currentNoteIndex = uiState.currentNoteIndex,

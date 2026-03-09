@@ -19,11 +19,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlin.time.TimeSource
+
+/**
+ * Supported notation styles
+ */
+enum class NotationStyle {
+    KINKO,
+    WESTERN,
+}
 
 /**
  * UI State for Hero Mode
@@ -47,6 +51,7 @@ data class HeroUiState(
     val showError: Boolean = false,
     val bpm: Int = 80,
     val isMicrophoneEnabled: Boolean = false,
+    val notationStyle: NotationStyle = NotationStyle.KINKO,
 )
 
 /**
@@ -59,53 +64,24 @@ data class DifficultyFilters(
     val enableDaiMeriFilter: Boolean = true,
 )
 
-/**
- * Data class for timing information
- */
-data class NoteTiming(
-    val currentNoteDuration: Float = 1.0f,
-    val nextNoteDuration: Float = 1.0f,
-    val pauseDuration: Float = 0.5f,
-    val elapsedTime: Float = 0.0f,
-    val totalBeatTime: Float = 4.0f,
-)
-
 class HeroViewModel(
     private val audioCapture: AudioCapture,
     private val tonePlayer: TonePlayer? = null,
 ) {
-    // State for UI
     private val _uiState = MutableStateFlow(HeroUiState())
     val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
 
-    // Default BPM for playback (now in UI state)
-
-    // Audio processing
     private val pitchDetector: PitchDetector = createPitchDetector()
     private var audioProcessingJob: Job? = null
     private val processingScope = CoroutineScope(Dispatchers.Default)
 
-    // Song playback state
-    private var currentSongNotes: List<ShakuhachiNoteWithRegister> = emptyList()
     private var currentNoteIndex: Int = 0
-
-    // Playback control state
     private var isPaused: Boolean = false
     private var playJob: Job? = null
-
-    // Timing state
-    private var timingState: NoteTiming = NoteTiming()
-    private var lastUpdateTime: Long = 0
-    private val timeSource = TimeSource.Monotonic
-
-    // Difficulty filters
     private var difficultyFilters: DifficultyFilters = DifficultyFilters()
 
     init {
-        // Set up audio capture state monitoring
         setupAudioCaptureMonitoring()
-
-        // Load available songs (asynchronously)
         processingScope.launch {
             loadSongs()
         }
@@ -115,20 +91,15 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(bpm = newBpm)
     }
 
-    /**
-     * Load available songs
-     */
-    private suspend fun loadSongs() {
-        val songs = ShakuhachiSongDatabase.getAllSongs()
-        _uiState.value =
-            _uiState.value.copy(
-                availableSongs = songs,
-            )
+    fun setNotationStyle(style: NotationStyle) {
+        _uiState.value = _uiState.value.copy(notationStyle = style)
     }
 
-    /**
-     * Select a song and prepare for playback (but don't start automatically)
-     */
+    private suspend fun loadSongs() {
+        val songs = ShakuhachiSongDatabase.getAllSongs()
+        _uiState.value = _uiState.value.copy(availableSongs = songs)
+    }
+
     fun selectSong(song: ShakuhachiSong) {
         processingScope.launch {
             _uiState.value =
@@ -139,22 +110,16 @@ class HeroViewModel(
                     isPlaying = false,
                     songNotes = song.notes,
                     currentNoteIndex = 0,
+                    totalNotes = song.notes.size,
                 )
-            currentSongNotes = song.notes
             currentNoteIndex = 0
         }
     }
 
-    /**
-     * Play the selected song by machine, respecting note and blank durations.
-     * For MIDI songs, uses note durations; for notation, uses 1s per note and 0.5s per blank.
-     */
     fun playSongByMachine() {
-        // If paused, resume from current note
         if (isPaused) {
             isPaused = false
         } else {
-            // If not paused, reset to beginning
             currentNoteIndex = 0
         }
 
@@ -162,49 +127,27 @@ class HeroViewModel(
         playJob =
             processingScope.launch {
                 val song = _uiState.value.selectedSong ?: return@launch
-
-// Use song notes directly
                 val notes = song.notes
-
-// Get the selected shakuhachi length (default to 1.8 if not set)
                 val length = _uiState.value.selectedLength
-
-// Calculate ms per 16th note based on BPM from UI state
-// ms per quarter note = 60000 / bpm, so ms per 16th = ms per quarter / 4
                 val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
 
                 for ((i, noteWithRegister) in notes.withIndex()) {
-                    // Only play from currentNoteIndex onwards
-                    if (i < currentNoteIndex) {
-                        continue
-                    }
+                    if (i < currentNoteIndex) continue
 
+                    currentNoteIndex = i
                     _uiState.value =
                         _uiState.value.copy(
                             currentNoteIndex = i,
                             isPlaying = true,
                             isListening = false,
-                            showSongSelection = false,
-                            showSongPlayback = true,
-                            songNotes = notes,
-                            totalNotes = notes.size,
                         )
 
-// Find the pitch for this note and register
                     val pitch =
-                        try {
-                            ShakuhachiPitchDatabase
-                                .getPitches(length, noteWithRegister.register)
-                                .find { it.note == noteWithRegister.note }
-                        } catch (e: Exception) {
-                            null
-                        }
+                        ShakuhachiPitchDatabase
+                            .getPitches(length, noteWithRegister.register)
+                            .find { it.note == noteWithRegister.note }
 
-// Play the tone if possible
                     val noteDurationMs = (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
-                    println(pitch)
-                    println(tonePlayer)
-                    println(noteDurationMs)
                     if (pitch != null && tonePlayer != null) {
                         tonePlayer.playTone(pitch.frequency, noteDurationMs, 1.0f)
                         delay(noteDurationMs)
@@ -213,28 +156,21 @@ class HeroViewModel(
                         delay(noteDurationMs)
                     }
 
-// Pause after note for pauseDuration, unless it's the last note
                     if (noteWithRegister.pauseDuration > 0) {
                         val pauseDurationMs = (msPer16th * noteWithRegister.pauseDuration).toLong()
                         delay(pauseDurationMs)
                     }
-// Stop the tone after the note duration
                     tonePlayer?.stopTone()
                 }
 
-// Song finished
                 _uiState.value =
                     _uiState.value.copy(
                         isPlaying = false,
-                        isListening = false,
-                        statusMessage = "Machine playback finished!",
+                        statusMessage = "Playback finished",
                     )
             }
     }
 
-    /**
-     * Stop playing
-     */
     fun stopPlaying() {
         processingScope.launch {
             playJob?.cancel()
@@ -242,7 +178,6 @@ class HeroViewModel(
             audioProcessingJob?.cancel()
             audioProcessingJob = null
             isPaused = false
-
             audioCapture.stopCapture()
 
             _uiState.value =
@@ -253,15 +188,10 @@ class HeroViewModel(
                     lastDetectedPitch = null,
                     pitchProximity = 0.0f,
                 )
-
-            // Reset to first note
             currentNoteIndex = 0
         }
     }
 
-    /**
-     * Go back to song selection
-     */
     fun backToSelection() {
         stopPlaying()
         _uiState.value =
@@ -271,224 +201,86 @@ class HeroViewModel(
             )
     }
 
-    /**
-     * Pause playing (stop listening but keep the playback view)
-     */
     fun pausePlaying() {
         processingScope.launch {
             playJob?.cancel()
             audioProcessingJob?.cancel()
             isPaused = true
-            _uiState.value =
-                _uiState.value.copy(
-                    isPlaying = false,
-                )
+            _uiState.value = _uiState.value.copy(isPlaying = false)
         }
     }
 
-    /**
-     * Resume playing after pause - now just calls playSongByMachine which handles resume logic
-     */
     fun resumePlaying() {
         processingScope.launch {
             if (isPaused) {
                 isPaused = false
-                _uiState.value =
-                    _uiState.value.copy(
-                        isPlaying = true,
-                    )
+                _uiState.value = _uiState.value.copy(isPlaying = true)
             }
         }
     }
 
-    /**
-     * Update Kan register filter setting
-     */
     fun setKanFilter(enabled: Boolean) {
         difficultyFilters = difficultyFilters.copy(enableKanFilter = enabled)
-        processingScope.launch {
-            reloadSongsWithFilters()
-        }
+        processingScope.launch { reloadSongsWithFilters() }
     }
 
-    /**
-     * Update Dai Kan register filter setting
-     */
     fun setDaiKanFilter(enabled: Boolean) {
         difficultyFilters = difficultyFilters.copy(enableDaiKanFilter = enabled)
-        processingScope.launch {
-            reloadSongsWithFilters()
-        }
+        processingScope.launch { reloadSongsWithFilters() }
     }
 
-    /**
-     * Update Meri filter setting
-     */
     fun setMeriFilter(enabled: Boolean) {
         difficultyFilters = difficultyFilters.copy(enableMeriFilter = enabled)
-        processingScope.launch {
-            reloadSongsWithFilters()
-        }
+        processingScope.launch { reloadSongsWithFilters() }
     }
 
-    /**
-     * Update Dai Meri filter setting
-     */
     fun setDaiMeriFilter(enabled: Boolean) {
         difficultyFilters = difficultyFilters.copy(enableDaiMeriFilter = enabled)
-        processingScope.launch {
-            reloadSongsWithFilters()
-        }
+        processingScope.launch { reloadSongsWithFilters() }
     }
 
-    /**
-     * Reload songs based on current filter settings
-     */
     private suspend fun reloadSongsWithFilters() {
         val allSongs = ShakuhachiSongDatabase.getAllSongs()
-        val filteredSongs = filterSongsByDifficulty(allSongs)
-        _uiState.value =
-            _uiState.value.copy(
-                availableSongs = filteredSongs,
-            )
+        val filteredSongs = allSongs.filter { !shouldFilterSong(it.notes) }
+        _uiState.value = _uiState.value.copy(availableSongs = filteredSongs)
     }
 
-    /**
-     * Filter songs based on difficulty settings
-     */
-    private fun filterSongsByDifficulty(songs: List<ShakuhachiSong>): List<ShakuhachiSong> {
-        return songs.filter { song ->
-// Check if song contains any notes that should be filtered out
-            !shouldFilterSong(song.notes)
-        }
-    }
-
-    /**
-     * Determine if a song should be filtered based on its notes
-     */
     private fun shouldFilterSong(notes: List<ShakuhachiNoteWithRegister>): Boolean {
-        for (note in notes) {
-            if (shouldFilterNote(note.note)) {
-                return true
-            }
-        }
-        return false
-    }
-
-    /**
-     * Determine if a specific note should be filtered based on current settings
-     */
-    private fun shouldFilterNote(shakuhachiNote: ShakuhachiNote): Boolean {
-// Check Kan register notes (thumb hole open)
-        if (!difficultyFilters.enableKanFilter &&
-            (shakuhachiNote == ShakuhachiNote.HI || shakuhachiNote == ShakuhachiNote.HI_M)
-        ) {
-            return true
-        }
-
-// Check Dai Kan register notes (higher register)
-        if (!difficultyFilters.enableDaiKanFilter &&
-            (shakuhachiNote == ShakuhachiNote.HI || shakuhachiNote == ShakuhachiNote.HI_M)
-        ) {
-            return true
-        }
-
-// Check Meri notes (partially closed)
-        if (!difficultyFilters.enableMeriFilter && isMeriNote(shakuhachiNote)) {
-            return true
-        }
-
-// Check Dai Meri notes (double partially closed)
-        if (!difficultyFilters.enableDaiMeriFilter && isDaiMeriNote(shakuhachiNote)) {
-            return true
-        }
-
-        return false
-    }
-
-    /**
-     * Check if a note is a Meri variation (partially closed)
-     */
-    private fun isMeriNote(note: ShakuhachiNote): Boolean {
-        return when (note) {
-            ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M,
-            ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
-            -> true
-
-            else -> false
+        return notes.any { note ->
+            val n = note.note
+            (!difficultyFilters.enableKanFilter && (n == ShakuhachiNote.HI || n == ShakuhachiNote.HI_M)) ||
+                (!difficultyFilters.enableDaiKanFilter && (n == ShakuhachiNote.HI || n == ShakuhachiNote.HI_M)) ||
+                (!difficultyFilters.enableMeriFilter && n.isMeri()) ||
+                (!difficultyFilters.enableDaiMeriFilter && n.isDaiMeri())
         }
     }
 
-    /**
-     * Check if a note is a Dai Meri variation (double partially closed)
-     */
-    private fun isDaiMeriNote(note: ShakuhachiNote): Boolean {
-        return when (note) {
-            ShakuhachiNote.TSU_DM, ShakuhachiNote.RI_DM -> true
-            else -> false
-        }
-    }
-
-    /**
-     * Set Shakuhachi length
-     */
     fun setLength(length: ShakuhachiLength) {
-        _uiState.value =
-            _uiState.value.copy(
-                selectedLength = length,
-            )
+        _uiState.value = _uiState.value.copy(selectedLength = length)
     }
 
-    /**
-     * Toggle microphone listening feature
-     */
     fun toggleMicrophone() {
         processingScope.launch {
             val newState = !_uiState.value.isMicrophoneEnabled
-            _uiState.value =
-                _uiState.value.copy(
-                    isMicrophoneEnabled = newState,
-                )
+            _uiState.value = _uiState.value.copy(isMicrophoneEnabled = newState)
 
-            // If enabling microphone, start listening if we're playing
             if (newState) {
-                val song = _uiState.value.selectedSong ?: return@launch
-                currentSongNotes = song.notes
-                currentNoteIndex = 0
-
-                val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
-                if (success) {
-                    _uiState.value =
-                        _uiState.value.copy(
-                            isListening = true,
-                        )
+                if (audioCapture.startCapture()) {
+                    _uiState.value = _uiState.value.copy(isListening = true)
                     startAudioProcessing()
                 }
-            } else if (!newState && _uiState.value.isListening) {
-                // If disabling microphone, stop listening
+            } else {
                 audioProcessingJob?.cancel()
                 audioCapture.stopCapture()
-                _uiState.value =
-                    _uiState.value.copy(
-                        isListening = false,
-                    )
+                _uiState.value = _uiState.value.copy(isListening = false)
             }
         }
     }
 
-    /**
-     * Dismiss permission dialog
-     */
     fun dismissPermissionDialog() {
-        _uiState.value =
-            _uiState.value.copy(
-                showPermissionDialog = false,
-            )
+        _uiState.value = _uiState.value.copy(showPermissionDialog = false)
     }
 
-    /**
-     * Clean up resources
-     */
     fun cleanup() {
         stopPlaying()
         processingScope.cancel()
@@ -499,33 +291,18 @@ class HeroViewModel(
         processingScope.launch {
             audioCapture.captureState.collect { state ->
                 when (state) {
-                    AudioCapture.CaptureState.IDLE -> {
-                        if (_uiState.value.isListening) {
-                            _uiState.value =
-                                _uiState.value.copy(
-                                    isListening = false,
-                                )
-                        }
+                    AudioCapture.CaptureState.IDLE, AudioCapture.CaptureState.STOPPING -> {
+                        _uiState.value = _uiState.value.copy(isListening = false)
                     }
-
-                    AudioCapture.CaptureState.STARTING -> {
-// Starting state
+                    AudioCapture.CaptureState.CAPTURING, AudioCapture.CaptureState.STARTING -> {
+                        _uiState.value = _uiState.value.copy(isListening = true)
                     }
-
-                    AudioCapture.CaptureState.CAPTURING -> {
-// Capturing state
-                    }
-
-                    AudioCapture.CaptureState.STOPPING -> {
-// Stopping state
-                    }
-
                     AudioCapture.CaptureState.ERROR -> {
                         _uiState.value =
                             _uiState.value.copy(
                                 isListening = false,
-                                statusMessage = "Audio capture error",
                                 showError = true,
+                                statusMessage = "Audio capture error",
                             )
                     }
                 }
@@ -534,118 +311,27 @@ class HeroViewModel(
     }
 
     private fun startAudioProcessing() {
+        audioProcessingJob?.cancel()
         audioProcessingJob =
-            audioCapture.audioSamples
-                .onEach { sample ->
-                    processAudioSample(sample)
-                }
-                .launchIn(processingScope)
-    }
+            processingScope.launch {
+                audioCapture.audioSamples.collect { sample ->
+                    val result = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
+                    val pitch = result.pitch
+                    if (pitch != null && result.confidence > 0.5f) {
+                        val length = _uiState.value.selectedLength
+                        val register = _uiState.value.selectedRegister
+                        val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, register)
 
-    private fun processAudioSample(sample: AudioCapture.AudioSample) {
-// Update timing information
-        updateTiming()
-
-// Detect pitch from audio sample
-        val pitchResult = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
-
-        if (pitchResult.pitch != null) {
-// Find closest Shakuhachi pitch
-            val closestPitch =
-                ShakuhachiPitchDatabase.findClosestPitch(
-                    pitchResult.pitch,
-                    _uiState.value.selectedLength,
-                    null,
-                )
-
-            if (closestPitch != null) {
-                val (pitch, proximity) = closestPitch
-
-                _uiState.value =
-                    _uiState.value.copy(
-                        lastDetectedPitch = Pair(pitch.note.label, pitch.frequency),
-                        pitchProximity = proximity,
-                    )
-
-// Check if detected pitch matches current target note
-                checkNoteMatch(pitch.note)
-            }
-        }
-    }
-
-    /**
-     * Update timing information for visual progress indicators
-     */
-    private fun updateTiming() {
-        val currentTime = timeSource.markNow().elapsedNow().inWholeMilliseconds
-
-        if (lastUpdateTime == 0L) {
-            lastUpdateTime = currentTime
-            return
-        }
-
-// Calculate time elapsed since last update (in seconds)
-        val deltaTime = (currentTime - lastUpdateTime).toFloat() / 1000.0f
-        lastUpdateTime = currentTime
-
-// Update elapsed time for current note
-        timingState =
-            timingState.copy(
-                elapsedTime = timingState.elapsedTime + deltaTime,
-            )
-    }
-
-    private fun checkNoteMatch(detectedNote: ShakuhachiNote) {
-        val currentNote = currentSongNotes.getOrNull(currentNoteIndex) ?: return
-
-// If the detected note matches the current target note
-        if (detectedNote == currentNote.note) {
-// Move to next note
-            currentNoteIndex++
-
-            if (currentNoteIndex < currentSongNotes.size) {
-                _uiState.value =
-                    _uiState.value.copy(
-                        currentNoteIndex = currentNoteIndex,
-                    )
-            } else {
-// Song completed!
-                _uiState.value =
-                    _uiState.value.copy(
-                        currentNoteIndex = currentNoteIndex,
-                        statusMessage = "Song completed! Great job!",
-                    )
-
-// Stop playing after a short delay
-                processingScope.launch {
-                    delay(2000)
-                    stopPlaying()
+                        if (closestResult != null) {
+                            val (closestPitch, proximity) = closestResult
+                            _uiState.value =
+                                _uiState.value.copy(
+                                    lastDetectedPitch = closestPitch.note.label to pitch,
+                                    pitchProximity = proximity,
+                                )
+                        }
+                    }
                 }
             }
-        }
-    }
-
-    /**
-     * Create a mock audio capture for testing
-     * In a real app, this would be injected from the platform-specific code
-     */
-    private fun createMockAudioCapture(): AudioCapture {
-        return object : AudioCapture {
-            override val audioSamples = flowOf<AudioCapture.AudioSample>()
-            override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
-
-            override suspend fun startCapture(
-                sampleRate: Int,
-                bufferSize: Int,
-            ): Boolean = true
-
-            override suspend fun stopCapture() {}
-
-            override suspend fun hasMicrophonePermission(): Boolean = true
-
-            override suspend fun requestMicrophonePermission(): Boolean = true
-
-            override fun release() {}
-        }
     }
 }
