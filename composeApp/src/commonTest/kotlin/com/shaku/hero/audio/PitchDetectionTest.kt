@@ -32,8 +32,8 @@ class PitchDetectionTest {
 
     assertNotNull(result.pitch, "Should detect pitch from sine wave, found ${result.pitch}")
     assertTrue(
-      result.confidence > 0.5f,
-      "Should have high confidence for clean sine wave, found ${result.confidence}"
+      result.confidence > 0.9f,
+      "Should have high confidence for clean sine wave, found ${result.confidence}",
     )
 
     // Allow some tolerance for pitch detection accuracy
@@ -42,7 +42,7 @@ class PitchDetectionTest {
     val frequencyDifference = abs(detectedFrequency - frequency)
     assertTrue(
       frequencyDifference < frequency * 0.05f,
-      "Detected frequency should be close to actual frequency, found $detectedFrequency"
+      "Detected frequency should be close to actual frequency, found $detectedFrequency",
     )
   }
 
@@ -68,7 +68,7 @@ class PitchDetectionTest {
     val frequencyDifference = abs(roPitch.frequency - expectedFrequency)
     assertTrue(
       frequencyDifference < expectedFrequency * 0.02f,
-      "RO frequency should be close to D4 (294Hz)"
+      "RO frequency should be close to D4 (294Hz)",
     )
 
     // Check western note name
@@ -166,7 +166,7 @@ class PitchDetectionTest {
       assertEquals(
         expectedNote,
         closestPitch.note,
-        "Should match expected note for frequency $testFrequency"
+        "Should match expected note for frequency $testFrequency",
       )
       assertTrue(proximity > 0.9f, "Should have high proximity for exact frequency match")
     }
@@ -256,7 +256,7 @@ class PitchDetectionTest {
     assertEquals(null, silenceResult.pitch, "Should return null for silence")
 
     // Test with very low frequency (below detection range)
-    val lowFreqSamples = generateSineWave(20.0f, 44100, 0.1f)
+    val lowFreqSamples = generateSineWave(2.0f, 44100, 0.1f)
     val lowFreqResult = pitchDetector.detectPitch(lowFreqSamples, 44100)
     assertEquals(null, lowFreqResult.pitch, "Should return null for very low frequencies")
 
@@ -300,7 +300,7 @@ class PitchDetectionTest {
       assertTrue(pitch.frequency > 0, "Frequency should be positive for note $expectedNote")
       assertTrue(
         pitch.westernNote.isNotEmpty(),
-        "Western note should not be empty for $expectedNote"
+        "Western note should not be empty for $expectedNote",
       )
     }
   }

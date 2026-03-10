@@ -25,16 +25,17 @@ object MidiShakuConverter {
 
   private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
 
-  private fun formatName(name: String): String {
-    return name.split(Regex("[- _\\t]"))
+  private fun formatName(name: String): String =
+    name
+      .split(Regex("[- _\\t]"))
       .filter { it.isNotEmpty() }
       .joinToString(" ") { word ->
-        word.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+        word
+          .replace(Regex("([a-z])([A-Z])"), "$1 $2")
           .split(" ")
           .filter { it.isNotEmpty() }
           .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
       }
-  }
 
   fun processFile(fileName: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
@@ -42,15 +43,16 @@ object MidiShakuConverter {
       val midiData = MidiParser.parseMidiFile("$fileName.mid")
       val songName = formatName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName)
 
-      val validTracks = midiData.tracks.mapNotNull { track ->
-        val (cause, notes) = convertMidiToShakuhachiNotes(track.notes, songName, track.tempoBPM)
-        if (cause == null && notes.isNotEmpty()) {
-          val trackName = track.name.takeIf { it.isNotBlank() } ?: track.instrumentName ?: "Track"
-          Triple(track, notes, trackName)
-        } else {
-          null
+      val validTracks =
+        midiData.tracks.mapNotNull { track ->
+          val (cause, notes) = convertMidiToShakuhachiNotes(track.notes, songName, track.tempoBPM)
+          if (cause == null && notes.isNotEmpty()) {
+            val trackName = track.name.takeIf { it.isNotBlank() } ?: track.instrumentName ?: "Track"
+            Triple(track, notes, trackName)
+          } else {
+            null
+          }
         }
-      }
 
       if (validTracks.isEmpty()) return emptyList()
 
@@ -60,15 +62,16 @@ object MidiShakuConverter {
 
       validTracks.forEachIndexed { index, (_, notes, rawTrackName) ->
         val trackName = formatName(rawTrackName)
-        val title = when {
-          isSingleTrack -> songName
-          trackNameCounts[rawTrackName]!! > 1 -> {
-            val idx = trackNameIndices.getOrPut(rawTrackName) { 0 } + 1
-            trackNameIndices[rawTrackName] = idx
-            "$songName - $trackName $idx"
+        val title =
+          when {
+            isSingleTrack -> songName
+            trackNameCounts[rawTrackName]!! > 1 -> {
+              val idx = trackNameIndices.getOrPut(rawTrackName) { 0 } + 1
+              trackNameIndices[rawTrackName] = idx
+              "$songName - $trackName $idx"
+            }
+            else -> "$songName - $trackName"
           }
-          else -> "$songName - $trackName"
-        }
 
         songs.add(
           ShakuhachiSong(
@@ -76,7 +79,7 @@ object MidiShakuConverter {
             title = title,
             notes = notes,
             difficulty = computeSongComplexity(notes),
-          )
+          ),
         )
       }
     } catch (e: Exception) {
@@ -88,11 +91,11 @@ object MidiShakuConverter {
   fun loadMidiSongs(): List<ShakuhachiSong> {
     val midiFiles: List<String> = getMidiFilesFromResources()
     val allSongs = midiFiles.flatMap { processFile(it) }
-    
-    // Group by song name (base title without track info if possible, but the requirement 
-    // says "multiple songs with same song name". 
+
+    // Group by song name (base title without track info if possible, but the requirement
+    // says "multiple songs with same song name".
     // If multiple files produce songs with the same title, they get indexed.
-    
+
     val result = mutableListOf<ShakuhachiSong>()
     allSongs.groupBy { it.title }.forEach { (_, songsWithTitle) ->
       if (songsWithTitle.size > 1) {
@@ -174,34 +177,49 @@ object MidiShakuConverter {
           val midiInterval = currentMidi.midiNumber - preProcessedNotes[i - 1].midiNumber
           nextInterval = lastShakuInterval + midiInterval
           val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
-          val preferred = possibleNotes
-            .filter { !it.note.isMeri() && !it.note.isDaiMeri() }
-            .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
-            .ifEmpty { possibleNotes }
+          val preferred =
+            possibleNotes
+              .filter { !it.note.isMeri() && !it.note.isDaiMeri() }
+              .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
+              .ifEmpty { possibleNotes }
           nextNote = preferred.firstOrNull()
         }
 
-        if (nextNote == null || nextInterval < (ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo) || 
-            nextInterval > (ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo)) {
+        if (nextNote == null ||
+          nextInterval < (ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo) ||
+          nextInterval > (ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo)
+        ) {
           invalidReason = if (nextNote == null) "No valid Shakuhachi note" else "Note out of range"
           valid = false
           break
         }
 
         val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
-        val pauseMs = if (i < preProcessedNotes.size - 1) {
-          max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble()).toLong()
-        } else 0L
+        val pauseMs =
+          if (i < preProcessedNotes.size - 1) {
+            max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble()).toLong()
+          } else {
+            0L
+          }
         val pauseDuration16th = quantizePauseDuration(pauseMs / msPer16th)
 
         candidate.add(
           ShakuhachiNoteWithRegister(
-            note = nextNote.note, register = nextNote.register, noteDuration = noteDuration16th, pauseDuration = pauseDuration16th,
-            vibrato = currentMidi.vibrato, tremolo = currentMidi.tremolo, attackStrength = currentMidi.velocity,
-            releaseStrength = currentMidi.releaseVelocity, decay = currentMidi.decay, pitchBend = currentMidi.pitchBend,
-            expression = currentMidi.expression, brightness = currentMidi.brightness, aftertouch = currentMidi.aftertouch,
-            portamento = currentMidi.portamento
-          )
+            note = nextNote.note,
+            register = nextNote.register,
+            noteDuration = noteDuration16th,
+            pauseDuration = pauseDuration16th,
+            vibrato = currentMidi.vibrato,
+            tremolo = currentMidi.tremolo,
+            attackStrength = currentMidi.velocity,
+            releaseStrength = currentMidi.releaseVelocity,
+            decay = currentMidi.decay,
+            pitchBend = currentMidi.pitchBend,
+            expression = currentMidi.expression,
+            brightness = currentMidi.brightness,
+            aftertouch = currentMidi.aftertouch,
+            portamento = currentMidi.portamento,
+          ),
         )
         lastShakuInterval = nextInterval
       }
@@ -224,10 +242,24 @@ object MidiShakuConverter {
     for (note in notes) {
       if (note === null) return 100000
       if (lastRegister != note.register) {
-        complexity += if (note.register === ShakuhachiRegister.KAN) 5 else if (note.register === ShakuhachiRegister.DAI_KAN) 100 else 0
+        complexity +=
+          if (note.register === ShakuhachiRegister.KAN) {
+            5
+          } else if (note.register === ShakuhachiRegister.DAI_KAN) {
+            100
+          } else {
+            0
+          }
         lastRegister = note.register
       }
-      complexity += if (note.note.isDaiMeri()) 15 else if (note.note.isMeri()) 3 else 0
+      complexity +=
+        if (note.note.isDaiMeri()) {
+          15
+        } else if (note.note.isMeri()) {
+          3
+        } else {
+          0
+        }
     }
     return if (notes.isEmpty()) 0 else round(complexity.toDouble() / notes.size).toInt()
   }

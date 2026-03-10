@@ -175,19 +175,19 @@ class HeroViewModel(
 
           if (pitch != null && tonePlayer != null) {
             tonePlayer.playTone(
-                frequency = pitch.frequency, 
-                durationMs = noteDurationMs, 
-                volume = 1.0f,
-                attackStrength = noteWithRegister.attackStrength,
-                releaseStrength = noteWithRegister.releaseStrength,
-                vibrato = noteWithRegister.vibrato,
-                tremolo = noteWithRegister.tremolo,
-                pitchBend = noteWithRegister.pitchBend,
-                decay = noteWithRegister.decay,
-                expression = noteWithRegister.expression,
-                brightness = noteWithRegister.brightness,
-                aftertouch = noteWithRegister.aftertouch,
-                portamento = noteWithRegister.portamento
+              frequency = pitch.frequency,
+              durationMs = noteDurationMs,
+              volume = 1.0f,
+              attackStrength = noteWithRegister.attackStrength,
+              releaseStrength = noteWithRegister.releaseStrength,
+              vibrato = noteWithRegister.vibrato,
+              tremolo = noteWithRegister.tremolo,
+              pitchBend = noteWithRegister.pitchBend,
+              decay = noteWithRegister.decay,
+              expression = noteWithRegister.expression,
+              brightness = noteWithRegister.brightness,
+              aftertouch = noteWithRegister.aftertouch,
+              portamento = noteWithRegister.portamento,
             )
           }
 
@@ -304,19 +304,19 @@ class HeroViewModel(
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
         val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
         tonePlayer.playTone(
-            frequency = pitch.frequency, 
-            durationMs = durationMs, 
-            volume = 1.0f,
-            attackStrength = note.attackStrength,
-            releaseStrength = note.releaseStrength,
-            vibrato = note.vibrato,
-            tremolo = note.tremolo,
-            pitchBend = note.pitchBend,
-            decay = note.decay,
-            expression = note.expression,
-            brightness = note.brightness,
-            aftertouch = note.aftertouch,
-            portamento = note.portamento
+          frequency = pitch.frequency,
+          durationMs = durationMs,
+          volume = 1.0f,
+          attackStrength = note.attackStrength,
+          releaseStrength = note.releaseStrength,
+          vibrato = note.vibrato,
+          tremolo = note.tremolo,
+          pitchBend = note.pitchBend,
+          decay = note.decay,
+          expression = note.expression,
+          brightness = note.brightness,
+          aftertouch = note.aftertouch,
+          portamento = note.portamento,
         )
       }
     }

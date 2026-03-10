@@ -181,35 +181,37 @@ object SongNotationParser {
         if (notation.startsWith(pattern, i)) {
           val (register, regLen) = getRegisterChange(i, pattern.length)
           var nextI = i + pattern.length + regLen
-          
+
           var noteDuration = 4
           var pauseDuration = 0
           var vibrato = 0f
           var attack = 1.0f
           var release = 0.5f
-          
+
           if (nextI < notation.length && notation[nextI] == '(') {
-              val endIdx = notation.indexOf(')', nextI)
-              if (endIdx != -1) {
-                  val params = notation.substring(nextI + 1, endIdx).split(',')
-                  noteDuration = params.getOrNull(0)?.toIntOrNull() ?: 4
-                  pauseDuration = params.getOrNull(1)?.toIntOrNull() ?: 0
-                  vibrato = params.getOrNull(2)?.toFloatOrNull() ?: 0f
-                  attack = params.getOrNull(3)?.toFloatOrNull() ?: 1.0f
-                  release = params.getOrNull(4)?.toFloatOrNull() ?: 0.5f
-                  nextI = endIdx + 1
-              }
+            val endIdx = notation.indexOf(')', nextI)
+            if (endIdx != -1) {
+              val params = notation.substring(nextI + 1, endIdx).split(',')
+              noteDuration = params.getOrNull(0)?.toIntOrNull() ?: 4
+              pauseDuration = params.getOrNull(1)?.toIntOrNull() ?: 0
+              vibrato = params.getOrNull(2)?.toFloatOrNull() ?: 0f
+              attack = params.getOrNull(3)?.toFloatOrNull() ?: 1.0f
+              release = params.getOrNull(4)?.toFloatOrNull() ?: 0.5f
+              nextI = endIdx + 1
+            }
           }
 
-          notes.add(ShakuhachiNoteWithRegister(
-              note = note, 
-              register = register, 
-              noteDuration = noteDuration, 
+          notes.add(
+            ShakuhachiNoteWithRegister(
+              note = note,
+              register = register,
+              noteDuration = noteDuration,
               pauseDuration = pauseDuration,
               vibrato = vibrato,
               attackStrength = attack,
-              releaseStrength = release
-          ))
+              releaseStrength = release,
+            ),
+          )
           i = nextI
           matched = true
           break

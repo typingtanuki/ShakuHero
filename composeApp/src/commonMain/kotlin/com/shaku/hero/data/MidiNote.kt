@@ -11,11 +11,11 @@ data class MidiNote(
   val velocity: Float = 1.0f,
   val releaseVelocity: Float = 0.5f,
   val pitchBend: Float = 0f, // in semitones
-  val vibrato: Float = 0f,   // 0 to 1
-  val tremolo: Float = 0f,   // 0 to 1
-  val decay: Float = 0f,     // 0 to 1
+  val vibrato: Float = 0f, // 0 to 1
+  val tremolo: Float = 0f, // 0 to 1
+  val decay: Float = 0f, // 0 to 1
   val expression: Float = 1.0f, // CC 11/7, 0 to 1
   val brightness: Float = 0.5f, // CC 74, 0 to 1
-  val aftertouch: Float = 0f,   // 0 to 1
+  val aftertouch: Float = 0f, // 0 to 1
   val portamento: Boolean = false,
 )

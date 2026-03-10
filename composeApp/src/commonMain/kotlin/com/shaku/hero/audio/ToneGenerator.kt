@@ -1,8 +1,8 @@
 package com.shaku.hero.audio
 
 import kotlin.math.PI
-import kotlin.math.sin
 import kotlin.math.pow
+import kotlin.math.sin
 
 /**
  * Shared logic for generating flute-like tones using subtractive synthesis.
@@ -33,22 +33,31 @@ class ToneGenerator(
 
   @Volatile
   var attackStrength: Float = 1.0f
+
   @Volatile
   var releaseStrength: Float = 0.5f
+
   @Volatile
   var vibratoDepth: Float = 0f
+
   @Volatile
   var tremoloDepth: Float = 0f
+
   @Volatile
   var pitchBendSemitones: Float = 0f
+
   @Volatile
   var decayRate: Float = 0f
+
   @Volatile
   var expression: Float = 1.0f
+
   @Volatile
   var brightness: Float = 0.5f
+
   @Volatile
   var aftertouch: Float = 0f
+
   @Volatile
   var portamentoEnabled: Boolean = false
 
@@ -117,11 +126,11 @@ class ToneGenerator(
     val vLfoVal = sin(lfoPhase)
     lfoPhase += 2.0 * PI * 5.5 / sampleRate
     if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
-    
+
     val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0).toDouble() / 12.0).toFloat()
-    
+
     val targetF = targetFrequency * currentFreqFactor * bendFactor * vibratoFactor
-    
+
     // Portamento: smooth frequency transition
     if (portamentoEnabled) {
       val portamentoSpeed = 10.0f / sampleRate // Adjust speed as needed
@@ -133,7 +142,7 @@ class ToneGenerator(
     val tLfoVal = sin(tremoloPhase)
     tremoloPhase += 2.0 * PI * 4.0 / sampleRate
     if (tremoloPhase > 2.0 * PI) tremoloPhase -= 2.0 * PI
-    
+
     val tremoloFactor = 1.0f - (tremoloDepth * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
 
     val rawSignal = sin(phase)
@@ -141,8 +150,12 @@ class ToneGenerator(
     // Aftertouch affects filter resonance or brightness
     val res = 0.3 + (aftertouch * 0.4)
     // Brightness affects cutoff
-    val cutoff = (1000.0 + currentFreq + (targetVolume * 2000.0 * expression) + (brightness * 4000.0) + (vLfoVal * 400.0)).coerceIn(20.0, 20000.0)
-    
+    val cutoff =
+      (1000.0 + currentFreq + (targetVolume * 2000.0 * expression) + (brightness * 4000.0) + (vLfoVal * 400.0)).coerceIn(
+        20.0,
+        20000.0,
+      )
+
     val f = (2.0 * PI * cutoff / sampleRate).coerceAtMost(1.0)
     val input = rawSignal - (res * 4.0 * f4)
     f1 += f * (input - f1)

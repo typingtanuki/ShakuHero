@@ -115,7 +115,7 @@ object MidiParser {
       var expression: Float = 1.0f,
       var brightness: Float = 0.5f,
       var aftertouch: Float = 0f,
-      var portamento: Boolean = false
+      var portamento: Boolean = false,
     )
     val activeNotes = mutableMapOf<Pair<Int, Int>, ActiveNote>()
 
@@ -200,7 +200,7 @@ object MidiParser {
                 expression = active.expression,
                 brightness = active.brightness,
                 aftertouch = active.aftertouch,
-                portamento = active.portamento
+                portamento = active.portamento,
               )
 
             // Add note to the appropriate channel
@@ -213,17 +213,18 @@ object MidiParser {
           }
         } else {
           // Note on event - store for later matching with note off
-          activeNotes[noteKey] = ActiveNote(
-            startTime = absoluteTime,
-            velocity = velocity,
-            pitchBend = currentPitchBend[channel] ?: 0f,
-            vibrato = currentVibrato[channel] ?: 0f,
-            tremolo = currentTremolo[channel] ?: 0f,
-            decay = currentDecay[channel] ?: 0f,
-            expression = currentExpression[channel] ?: 1.0f,
-            brightness = currentBrightness[channel] ?: 0.5f,
-            portamento = currentPortamento[channel] ?: false
-          )
+          activeNotes[noteKey] =
+            ActiveNote(
+              startTime = absoluteTime,
+              velocity = velocity,
+              pitchBend = currentPitchBend[channel] ?: 0f,
+              vibrato = currentVibrato[channel] ?: 0f,
+              tremolo = currentTremolo[channel] ?: 0f,
+              decay = currentDecay[channel] ?: 0f,
+              expression = currentExpression[channel] ?: 1.0f,
+              brightness = currentBrightness[channel] ?: 0.5f,
+              portamento = currentPortamento[channel] ?: false,
+            )
         }
       } else if (eventType == 0xFF) {
         // Meta event - extract metadata
@@ -288,38 +289,38 @@ object MidiParser {
         pos++
         val value = bytes[pos].toInt() and 0xFF
         pos++
-        
+
         when (controller) {
-            1 -> { // Modulation (Vibrato)
-                val vibrato = value.toFloat() / 127f
-                currentVibrato[channel] = vibrato
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.vibrato = vibrato }
-            }
-            7, 11 -> { // Main Volume or Expression
-                val expr = value.toFloat() / 127f
-                currentExpression[channel] = expr
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.expression = expr }
-            }
-            65 -> { // Portamento On/Off
-                val on = value >= 64
-                currentPortamento[channel] = on
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.portamento = on }
-            }
-            74 -> { // Brightness
-                val bright = value.toFloat() / 127f
-                currentBrightness[channel] = bright
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.brightness = bright }
-            }
-            75 -> { // Decay Time
-                val decay = value.toFloat() / 127f
-                currentDecay[channel] = decay
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.decay = decay }
-            }
-            92 -> { // Tremolo Level
-                val tremolo = value.toFloat() / 127f
-                currentTremolo[channel] = tremolo
-                activeNotes.filter { it.key.first == channel }.forEach { it.value.tremolo = tremolo }
-            }
+          1 -> { // Modulation (Vibrato)
+            val vibrato = value.toFloat() / 127f
+            currentVibrato[channel] = vibrato
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.vibrato = vibrato }
+          }
+          7, 11 -> { // Main Volume or Expression
+            val expr = value.toFloat() / 127f
+            currentExpression[channel] = expr
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.expression = expr }
+          }
+          65 -> { // Portamento On/Off
+            val on = value >= 64
+            currentPortamento[channel] = on
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.portamento = on }
+          }
+          74 -> { // Brightness
+            val bright = value.toFloat() / 127f
+            currentBrightness[channel] = bright
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.brightness = bright }
+          }
+          75 -> { // Decay Time
+            val decay = value.toFloat() / 127f
+            currentDecay[channel] = decay
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.decay = decay }
+          }
+          92 -> { // Tremolo Level
+            val tremolo = value.toFloat() / 127f
+            currentTremolo[channel] = tremolo
+            activeNotes.filter { it.key.first == channel }.forEach { it.value.tremolo = tremolo }
+          }
         }
       } else if ((eventType and 0xF0) == 0xE0) {
         // Pitch bend
