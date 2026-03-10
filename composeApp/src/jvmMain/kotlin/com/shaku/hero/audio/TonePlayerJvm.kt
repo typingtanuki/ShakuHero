@@ -103,6 +103,16 @@ class TonePlayerJvm : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
+    attackStrength: Float,
+    releaseStrength: Float,
+    vibrato: Float,
+    tremolo: Float,
+    pitchBend: Float,
+    decay: Float,
+    expression: Float,
+    brightness: Float,
+    aftertouch: Float,
+    portamento: Boolean,
   ) {
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
@@ -114,6 +124,17 @@ class TonePlayerJvm : TonePlayer {
 
     generator.targetFrequency = frequency
     generator.targetVolume = volume
+    generator.attackStrength = attackStrength
+    generator.releaseStrength = releaseStrength
+    generator.vibratoDepth = vibrato
+    generator.tremoloDepth = tremolo
+    generator.pitchBendSemitones = pitchBend
+    generator.decayRate = decay
+    generator.expression = expression
+    generator.brightness = brightness
+    generator.aftertouch = aftertouch
+    generator.portamentoEnabled = portamento
+
     noteEndTime.set(System.currentTimeMillis() + durationMs)
     lastFrequency = frequency
   }

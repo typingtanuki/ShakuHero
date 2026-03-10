@@ -2,6 +2,7 @@ package com.shaku.hero.audio
 
 import kotlin.math.PI
 import kotlin.math.sin
+import kotlin.math.pow
 
 /**
  * Shared logic for generating flute-like tones using subtractive synthesis.
@@ -22,22 +23,44 @@ class ToneGenerator(
       if (value && !field) {
         sustainDecayFactor = 1f
         lfoPhase = 0.0
-        // Record start time to scale envelope for short notes
+        tremoloPhase = 0.0
         noteStartTime = System.currentTimeMillis()
       } else if (!value && field) {
-        // Record end time when note is released
         noteEndTime = System.currentTimeMillis()
       }
       field = value
     }
+
+  @Volatile
+  var attackStrength: Float = 1.0f
+  @Volatile
+  var releaseStrength: Float = 0.5f
+  @Volatile
+  var vibratoDepth: Float = 0f
+  @Volatile
+  var tremoloDepth: Float = 0f
+  @Volatile
+  var pitchBendSemitones: Float = 0f
+  @Volatile
+  var decayRate: Float = 0f
+  @Volatile
+  var expression: Float = 1.0f
+  @Volatile
+  var brightness: Float = 0.5f
+  @Volatile
+  var aftertouch: Float = 0f
+  @Volatile
+  var portamentoEnabled: Boolean = false
 
   private var noteStartTime: Long = 0
   private var noteEndTime: Long = 0
 
   private var phase: Double = 0.0
   private var lfoPhase: Double = 0.0
+  private var tremoloPhase: Double = 0.0
   private var envelopeValue: Float = 0f
   private var sustainDecayFactor: Float = 1f
+  private var currentFreq: Float = 440f
 
   // Filter state (4-pole LPF)
   private var f1: Double = 0.0
@@ -49,8 +72,6 @@ class ToneGenerator(
   private val atariDurationSamples = (sampleRate * 0.03f).toInt()
   private var currentFreqFactor: Float = 1.0f
 
-  private val decayPerSample = 0.25f / (6f * sampleRate) // 25% drop over 6s
-
   fun triggerAtari() {
     atariRemainingSamples = atariDurationSamples
   }
@@ -58,18 +79,11 @@ class ToneGenerator(
   fun nextSample(): Double {
     val noteActive = isNoteActive
 
-    // Default durations
-    var attackMs = 40f
-    var releaseMs = 150f
+    var attackMs = 40f / attackStrength.coerceAtLeast(0.1f)
+    var releaseMs = 75f / releaseStrength.coerceAtLeast(0.01f)
 
-    if (noteActive) {
-      // For active notes, we don't know the final duration yet,
-      // but we can scale if the note is intended to be short (not applicable here as duration is unknown in nextSample).
-      // However, if we know it's a short "tap", we'd need that info.
-      // Since duration is external, we assume full attack unless released early.
-    } else if (noteEndTime > noteStartTime) {
+    if (!noteActive && noteEndTime > noteStartTime) {
       val actualDuration = (noteEndTime - noteStartTime).toFloat()
-      // If the note was very short, scale the attack and release to fit within the duration
       if (actualDuration < (attackMs + releaseMs)) {
         attackMs = actualDuration * 0.3f
         releaseMs = actualDuration * 0.7f
@@ -81,7 +95,9 @@ class ToneGenerator(
 
     if (noteActive) {
       envelopeValue = (envelopeValue + attackStep).coerceAtMost(1f)
-      sustainDecayFactor = (sustainDecayFactor - decayPerSample).coerceAtLeast(0.75f)
+      val decayPerSec = 0.25f / 6f + (decayRate * 0.75f)
+      val decayPerSample = decayPerSec / sampleRate
+      sustainDecayFactor = (sustainDecayFactor - decayPerSample).coerceAtLeast(0.1f)
     } else {
       envelopeValue = (envelopeValue - releaseStep).coerceAtLeast(0f)
     }
@@ -89,6 +105,7 @@ class ToneGenerator(
     if (envelopeValue <= 0f && !noteActive) {
       phase = 0.0
       lfoPhase = 0.0
+      tremoloPhase = 0.0
       f1 = 0.0
       f2 = 0.0
       f3 = 0.0
@@ -96,25 +113,46 @@ class ToneGenerator(
       return 0.0
     }
 
-    val freq = targetFrequency * currentFreqFactor
-    val rawSignal = sin(phase)
-    val lfoVal = sin(lfoPhase)
+    val bendFactor = 2.0.pow(pitchBendSemitones.toDouble() / 12.0).toFloat()
+    val vLfoVal = sin(lfoPhase)
     lfoPhase += 2.0 * PI * 5.5 / sampleRate
     if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
+    
+    val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0).toDouble() / 12.0).toFloat()
+    
+    val targetF = targetFrequency * currentFreqFactor * bendFactor * vibratoFactor
+    
+    // Portamento: smooth frequency transition
+    if (portamentoEnabled) {
+      val portamentoSpeed = 10.0f / sampleRate // Adjust speed as needed
+      currentFreq += (targetF - currentFreq) * portamentoSpeed
+    } else {
+      currentFreq = targetF
+    }
 
-    // Filter
-    val cutoff = (2000.0 + freq + (targetVolume * 3000.0) + (lfoVal * 400.0)).coerceIn(20.0, 20000.0)
+    val tLfoVal = sin(tremoloPhase)
+    tremoloPhase += 2.0 * PI * 4.0 / sampleRate
+    if (tremoloPhase > 2.0 * PI) tremoloPhase -= 2.0 * PI
+    
+    val tremoloFactor = 1.0f - (tremoloDepth * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
+
+    val rawSignal = sin(phase)
+
+    // Aftertouch affects filter resonance or brightness
+    val res = 0.3 + (aftertouch * 0.4)
+    // Brightness affects cutoff
+    val cutoff = (1000.0 + currentFreq + (targetVolume * 2000.0 * expression) + (brightness * 4000.0) + (vLfoVal * 400.0)).coerceIn(20.0, 20000.0)
+    
     val f = (2.0 * PI * cutoff / sampleRate).coerceAtMost(1.0)
-    val res = 0.3
     val input = rawSignal - (res * 4.0 * f4)
     f1 += f * (input - f1)
     f2 += f * (f1 - f2)
     f3 += f * (f2 - f3)
     f4 += f * (f3 - f4)
 
-    val sample = f4 * envelopeValue * targetVolume * sustainDecayFactor
+    val sample = f4 * envelopeValue * targetVolume * expression * sustainDecayFactor * tremoloFactor
 
-    phase += 2.0 * PI * freq / sampleRate
+    phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
 
     val targetFreqF = if (atariRemainingSamples > 0) 0.94f else 1.0f

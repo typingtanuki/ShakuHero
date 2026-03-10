@@ -30,14 +30,20 @@ class PitchDetectionTest {
 
     val result = pitchDetector.detectPitch(samples, sampleRate)
 
-    assertNotNull(result.pitch, "Should detect pitch from sine wave")
-    assertTrue(result.confidence > 0.5f, "Should have high confidence for clean sine wave")
+    assertNotNull(result.pitch, "Should detect pitch from sine wave, found ${result.pitch}")
+    assertTrue(
+      result.confidence > 0.5f,
+      "Should have high confidence for clean sine wave, found ${result.confidence}"
+    )
 
     // Allow some tolerance for pitch detection accuracy
     val detectedFrequency = result.pitch
     assertNotNull(detectedFrequency, "Pitch should not be null")
     val frequencyDifference = abs(detectedFrequency - frequency)
-    assertTrue(frequencyDifference < frequency * 0.05f, "Detected frequency should be close to actual frequency")
+    assertTrue(
+      frequencyDifference < frequency * 0.05f,
+      "Detected frequency should be close to actual frequency, found $detectedFrequency"
+    )
   }
 
   /**
@@ -60,7 +66,10 @@ class PitchDetectionTest {
     // Check frequency is close to expected D4 (294Hz)
     val expectedFrequency = 294f
     val frequencyDifference = abs(roPitch.frequency - expectedFrequency)
-    assertTrue(frequencyDifference < expectedFrequency * 0.02f, "RO frequency should be close to D4 (294Hz)")
+    assertTrue(
+      frequencyDifference < expectedFrequency * 0.02f,
+      "RO frequency should be close to D4 (294Hz)"
+    )
 
     // Check western note name
     assertTrue(roPitch.westernNote.startsWith("D"), "RO should map to D note")
@@ -154,7 +163,11 @@ class PitchDetectionTest {
       assertNotNull(result, "Should find closest pitch for frequency $testFrequency")
 
       val (closestPitch, proximity) = result
-      assertEquals(expectedNote, closestPitch.note, "Should match expected note for frequency $testFrequency")
+      assertEquals(
+        expectedNote,
+        closestPitch.note,
+        "Should match expected note for frequency $testFrequency"
+      )
       assertTrue(proximity > 0.9f, "Should have high proximity for exact frequency match")
     }
   }
@@ -285,7 +298,10 @@ class PitchDetectionTest {
       val pitch = pitches.find { it.note == expectedNote }
       assertNotNull(pitch, "Should have pitch for note $expectedNote")
       assertTrue(pitch.frequency > 0, "Frequency should be positive for note $expectedNote")
-      assertTrue(pitch.westernNote.isNotEmpty(), "Western note should not be empty for $expectedNote")
+      assertTrue(
+        pitch.westernNote.isNotEmpty(),
+        "Western note should not be empty for $expectedNote"
+      )
     }
   }
 

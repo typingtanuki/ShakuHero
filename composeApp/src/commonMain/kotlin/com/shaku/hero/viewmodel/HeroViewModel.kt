@@ -174,7 +174,21 @@ class HeroViewModel(
           val noteDurationMs = (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
 
           if (pitch != null && tonePlayer != null) {
-            tonePlayer.playTone(pitch.frequency, noteDurationMs, 1.0f)
+            tonePlayer.playTone(
+                frequency = pitch.frequency, 
+                durationMs = noteDurationMs, 
+                volume = 1.0f,
+                attackStrength = noteWithRegister.attackStrength,
+                releaseStrength = noteWithRegister.releaseStrength,
+                vibrato = noteWithRegister.vibrato,
+                tremolo = noteWithRegister.tremolo,
+                pitchBend = noteWithRegister.pitchBend,
+                decay = noteWithRegister.decay,
+                expression = noteWithRegister.expression,
+                brightness = noteWithRegister.brightness,
+                aftertouch = noteWithRegister.aftertouch,
+                portamento = noteWithRegister.portamento
+            )
           }
 
           // Progress update for note
@@ -289,7 +303,21 @@ class HeroViewModel(
       if (pitch != null && tonePlayer != null) {
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
         val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
-        tonePlayer.playTone(pitch.frequency, durationMs, 1.0f)
+        tonePlayer.playTone(
+            frequency = pitch.frequency, 
+            durationMs = durationMs, 
+            volume = 1.0f,
+            attackStrength = note.attackStrength,
+            releaseStrength = note.releaseStrength,
+            vibrato = note.vibrato,
+            tremolo = note.tremolo,
+            pitchBend = note.pitchBend,
+            decay = note.decay,
+            expression = note.expression,
+            brightness = note.brightness,
+            aftertouch = note.aftertouch,
+            portamento = note.portamento
+        )
       }
     }
   }

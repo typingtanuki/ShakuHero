@@ -4,12 +4,21 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 
 /**
- * Data class representing a Shakuhachi note with its register.
- * This is the canonical representation for a shakuhachi note in the app.
+ * Data class representing a Shakuhachi note with its register and expression.
  */
 data class ShakuhachiNoteWithRegister(
   val note: ShakuhachiNote,
   val register: ShakuhachiRegister,
   val noteDuration: Int,
   val pauseDuration: Int,
+  val vibrato: Float = 0f,
+  val tremolo: Float = 0f,
+  val attackStrength: Float = 1.0f,
+  val releaseStrength: Float = 0.5f,
+  val decay: Float = 0f,
+  val pitchBend: Float = 0f,
+  val expression: Float = 1.0f,
+  val brightness: Float = 0.5f,
+  val aftertouch: Float = 0f,
+  val portamento: Boolean = false,
 )

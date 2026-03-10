@@ -13,8 +13,10 @@ class ParseHatoTest {
     val midiData = MidiParser.parseMidiFile("Hato.mid")
     assertEquals(null, midiData.songName)
     assertEquals(5, midiData.tracks.size)
-    val track1 = midiData.tracks[0]
-    assertEquals(32, track1.notes.size)
+
+    val song1 = midiData.tracks.find { it.instrumentName == "Orchestral Strings" }!!
+
+    assertEquals(32, song1.notes.size, "Note count mismatch")
   }
 
   @Test

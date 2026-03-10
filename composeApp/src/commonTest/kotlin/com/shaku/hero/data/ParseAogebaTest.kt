@@ -11,6 +11,7 @@ class ParseAogebaTest {
   @Test
   fun loadRawMidi() {
     val midiData = MidiParser.parseMidiFile("Aogeba.mid")
+    // Aogeba.mid metadata name check
     assertEquals(null, midiData.songName)
     assertEquals(2, midiData.tracks.size)
   }
@@ -18,10 +19,11 @@ class ParseAogebaTest {
   @Test
   fun convertShaku() {
     val songs = MidiShakuConverter.processFile("Aogeba")
-    assertEquals(1, songs.size)
+    assertEquals(2, songs.size)
 
     val song1 = songs[0]
-    assertEquals("Aogeba", song1.title)
+    // The title should follow new rules: <song name> - <track name>
+    assertEquals("Aogeba - Track 1", song1.title)
 
     assertEquals(60, song1.notes.size)
 

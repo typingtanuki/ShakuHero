@@ -11,12 +11,32 @@ interface TonePlayer {
    *
    * @param frequency Frequency in Hz
    * @param durationMs Duration in milliseconds
-   * @param volume Volume (0.0 to 1.0), optional, default 1.0
+   * @param volume Volume (0.0 to 1.0)
+   * @param attackStrength Attack strength (0.1 to 2.0)
+   * @param releaseStrength Release strength (0.01 to 2.0)
+   * @param vibrato Vibrato depth (0 to 1)
+   * @param tremolo Tremolo depth (0 to 1)
+   * @param pitchBend Pitch bend in semitones
+   * @param decay Decay rate (0 to 1)
+   * @param expression Expression level (0 to 1)
+   * @param brightness Brightness level (0 to 1)
+   * @param aftertouch Aftertouch level (0 to 1)
+   * @param portamento Whether portamento is enabled
    */
   fun playTone(
     frequency: Float,
     durationMs: Long,
     volume: Float,
+    attackStrength: Float = 1.0f,
+    releaseStrength: Float = 0.5f,
+    vibrato: Float = 0f,
+    tremolo: Float = 0f,
+    pitchBend: Float = 0f,
+    decay: Float = 0f,
+    expression: Float = 1.0f,
+    brightness: Float = 0.5f,
+    aftertouch: Float = 0f,
+    portamento: Boolean = false,
   )
 
   /**
