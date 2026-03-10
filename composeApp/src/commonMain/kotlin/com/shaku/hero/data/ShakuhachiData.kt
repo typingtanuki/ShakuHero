@@ -37,7 +37,7 @@ object ShakuhachiPitchDatabase {
 
       for (reg in ShakuhachiRegister.allRegisters) {
         val pitchesForRegister =
-          ShakuhachiNote.values().map { note ->
+          ShakuhachiNote.entries.map { note ->
             val interval = note.intervalFromRo + reg.registerShift
             val midi = roMidi + interval
             val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
@@ -61,7 +61,7 @@ object ShakuhachiPitchDatabase {
       return frequencyMap.values.toList()
     } else {
       // Original behavior when register is specified
-      return ShakuhachiNote.values().map { note ->
+      return ShakuhachiNote.entries.map { note ->
         val interval = note.intervalFromRo + register.registerShift
         val midi = roMidi + interval
         val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)

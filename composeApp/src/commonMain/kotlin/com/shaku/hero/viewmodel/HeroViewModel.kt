@@ -258,16 +258,6 @@ class HeroViewModel(
     }
   }
 
-  fun resumePlaying() {
-    processingScope.launch {
-      if (isPaused) {
-        isPaused = false
-        _uiState.value = _uiState.value.copy(isPlaying = true)
-        playSongByMachine()
-      }
-    }
-  }
-
   fun onNoteClicked(index: Int) {
     processingScope.launch {
       if (_uiState.value.isPlaying) {
@@ -368,10 +358,6 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(isListening = false)
       }
     }
-  }
-
-  fun dismissPermissionDialog() {
-    _uiState.value = _uiState.value.copy(showPermissionDialog = false)
   }
 
   fun cleanup() {

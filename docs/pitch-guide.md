@@ -8,34 +8,34 @@ This document provides a comprehensive reference for Shakuhachi pitches across d
 
 The original pitch table from the documentation:
 
-| Shaku |  Cm  | RO     | TSU DM | TSU M  | TSU    | RE M   | RE     | CHI M  | CHI    | RI DM  | RI M   | RI     | RO' M  | RO'    |
-| ----- | ---- | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ | ------ |
-| 1.3   | 40.0 | G      | G#     | A      | Bb     | B      | C      | C#     | D      | D#     | E      | F      | F#     | G'     |
-| 1.4   | 43.0 | F#     | G      | G#     | A      | Bb     | B      | C      | C#     | D      | D#     | E      | F      | F#'    |
-| 1.5   | 46.0 | F      | F#     | G      | G#     | A      | Bb     | B      | C      | C#     | D      | D#     | E      | F'     |
-| 1.6   | 48.5 | E      | F      | F#     | G      | G#     | A      | Bb     | B      | C      | C#     | D      | D#     | E'     |
-| 1.7   | 52.0 | Eb     | E      | F      | F#     | G      | G#     | A      | Bb     | B      | C      | C#     | D      | Eb'    |
-| 1.8   | 54.5 | D      | Eb     | E      | F      | F#     | G      | G#     | A      | Bb     | B      | C      | C#     | D'     |
-| 1.9   | 59.0 | C#     | D      | Eb     | E      | F      | F#     | G      | G#     | A      | Bb     | B      | C      | C#'    |
-| 2.0   | 62.5 | C      | C#     | D      | Eb     | E      | F      | F#     | G      | G#     | A      | Bb     | B      | C'     |
-| 2.1   | 66.0 | B      | C      | C#     | D      | Eb     | E      | F      | F#     | G      | G#     | A      | Bb     | B'     |
-| 2.3   | 70.0 | Bb     | B      | C      | C#     | D      | Eb     | E      | F      | F#     | G      | G#     | A      | Bb'    |
-| 2.4   | 75.0 | A      | Bb     | B      | C      | C#     | D      | Eb     | E      | F      | F#     | G      | G#     | A'     |
-| 2.6   | 79.5 | G#     | A      | Bb     | B      | C      | C#     | D      | Eb     | E      | F      | F#     | G      | G#'    |
-| 2.8   | 84.0 | G      | G#     | A      | Bb     | B      | C      | C#     | D      | Eb     | E      | F      | F#     | G'     |
+| Shaku | Cm   | RO | TSU DM | TSU M | TSU | RE M | RE | CHI M | CHI | RI DM | RI M | RI | RO' M | RO' |
+|-------|------|----|--------|-------|-----|------|----|-------|-----|-------|------|----|-------|-----|
+| 1.3   | 40.0 | G  | G#     | A     | Bb  | B    | C  | C#    | D   | D#    | E    | F  | F#    | G'  |
+| 1.4   | 43.0 | F# | G      | G#    | A   | Bb   | B  | C     | C#  | D     | D#   | E  | F     | F#' |
+| 1.5   | 46.0 | F  | F#     | G     | G#  | A    | Bb | B     | C   | C#    | D    | D# | E     | F'  |
+| 1.6   | 48.5 | E  | F      | F#    | G   | G#   | A  | Bb    | B   | C     | C#   | D  | D#    | E'  |
+| 1.7   | 52.0 | Eb | E      | F     | F#  | G    | G# | A     | Bb  | B     | C    | C# | D     | Eb' |
+| 1.8   | 54.5 | D  | Eb     | E     | F   | F#   | G  | G#    | A   | Bb    | B    | C  | C#    | D'  |
+| 1.9   | 59.0 | C# | D      | Eb    | E   | F    | F# | G     | G#  | A     | Bb   | B  | C     | C#' |
+| 2.0   | 62.5 | C  | C#     | D     | Eb  | E    | F  | F#    | G   | G#    | A    | Bb | B     | C'  |
+| 2.1   | 66.0 | B  | C      | C#    | D   | Eb   | E  | F     | F#  | G     | G#   | A  | Bb    | B'  |
+| 2.3   | 70.0 | Bb | B      | C     | C#  | D    | Eb | E     | F   | F#    | G    | G# | A     | Bb' |
+| 2.4   | 75.0 | A  | Bb     | B     | C   | C#   | D  | Eb    | E   | F     | F#   | G  | G#    | A'  |
+| 2.6   | 79.5 | G# | A      | Bb    | B   | C    | C# | D     | Eb  | E     | F    | F# | G     | G#' |
+| 2.8   | 84.0 | G  | G#     | A     | Bb  | B    | C  | C#    | D   | Eb    | E    | F  | F#    | G'  |
 
 ### Enhanced Pitch Table
 
 The table below shows the fundamental pitches (Ro) and their relationships for different Shakuhachi lengths:
 
-| Shaku |  Cm  | RO (Otsu) | RO (Kan) | RO (Dai Kan) | Notes |
-| ----- | ---- | --------- | -------- | ------------ | ----- |
-| 1.3   | 40.0 | G (392Hz)  | G' (784Hz) | G'' (1568Hz) | Longest, deepest tone |
+| Shaku | Cm   | RO (Otsu)  | RO (Kan)    | RO (Dai Kan)  | Notes                  |
+|-------|------|------------|-------------|---------------|------------------------|
+| 1.3   | 40.0 | G (392Hz)  | G' (784Hz)  | G'' (1568Hz)  | Longest, deepest tone  |
 | 1.4   | 43.0 | F# (370Hz) | F#' (740Hz) | F#'' (1480Hz) | 
 | 1.5   | 46.0 | F (349Hz)  | F' (698Hz)  | F'' (1397Hz)  | 
 | 1.6   | 48.5 | E (330Hz)  | E' (660Hz)  | E'' (1320Hz)  | 
 | 1.7   | 52.0 | Eb (311Hz) | Eb' (622Hz) | Eb'' (1245Hz) | 
-| 1.8   | 54.5 | D (294Hz)  | D' (587Hz)  | D'' (1175Hz)  | Most common length |
+| 1.8   | 54.5 | D (294Hz)  | D' (587Hz)  | D'' (1175Hz)  | Most common length     |
 | 1.9   | 59.0 | C# (277Hz) | C#' (554Hz) | C#'' (1109Hz) | 
 | 2.0   | 62.5 | C (262Hz)  | C' (523Hz)  | C'' (1047Hz)  | 
 | 2.1   | 66.0 | B (247Hz)  | B' (494Hz)  | B'' (988Hz)   | 

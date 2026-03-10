@@ -89,26 +89,6 @@ object ShakuhachiLengthToMidiConverter {
   }
 
   /**
-   * Get the RO frequency in Hz for a given Shakuhachi length.
-   *
-   * @param length The Shakuhachi length in cm
-   * @return Frequency in Hz
-   */
-  fun getRoFrequency(length: Float): Float = lengthToRoFrequency(length)
-
-  /**
-   * Get all standard Shakuhachi lengths with their RO notes and frequencies.
-   *
-   * @return List of tuples containing (length, noteName, frequency)
-   */
-  fun getAllStandardLengths(): List<Triple<Float, String, Float>> =
-    STANDARD_LENGTHS.map { length ->
-      val note = lengthToRoNote(length)
-      val freq = lengthToRoFrequency(length)
-      Triple(length, note, freq)
-    }
-
-  /**
    * Find the closest standard Shakuhachi length to a given length.
    *
    * @param length The Shakuhachi length in cm

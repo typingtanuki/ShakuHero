@@ -107,8 +107,4 @@ class TonePlayerAndroid : TonePlayer {
       generator.isNoteActive = false
     }
   }
-
-  fun release() {
-    // Shared thread persists for app lifetime
-  }
 }

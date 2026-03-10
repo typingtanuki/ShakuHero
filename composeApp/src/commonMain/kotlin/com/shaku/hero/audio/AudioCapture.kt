@@ -16,7 +16,27 @@ interface AudioCapture {
     val samples: FloatArray,
     val sampleRate: Int,
     val timestamp: Long,
-  )
+  ) {
+    override fun equals(other: Any?): Boolean {
+      if (this === other) return true
+      if (javaClass != other?.javaClass) return false
+
+      other as AudioSample
+
+      if (sampleRate != other.sampleRate) return false
+      if (timestamp != other.timestamp) return false
+      if (!samples.contentEquals(other.samples)) return false
+
+      return true
+    }
+
+    override fun hashCode(): Int {
+      var result = sampleRate
+      result = 31 * result + timestamp.hashCode()
+      result = 31 * result + samples.contentHashCode()
+      return result
+    }
+  }
 
   /**
    * Current state of audio capture

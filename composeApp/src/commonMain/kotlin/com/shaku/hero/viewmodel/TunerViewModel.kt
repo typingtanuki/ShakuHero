@@ -322,12 +322,3 @@ data class TunerUiState(
   val currentNote: Pitch? = null,
   val lowerNote: Pitch? = null,
 )
-
-/**
- * Data class for surrounding notes information
- */
-data class SurroundingNotes(
-  val upperNote: Pitch? = null,
-  val currentNote: Pitch? = null,
-  val lowerNote: Pitch? = null,
-)

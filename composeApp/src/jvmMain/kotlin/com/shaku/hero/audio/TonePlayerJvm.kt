@@ -124,8 +124,4 @@ class TonePlayerJvm : TonePlayer {
       noteEndTime.set(0)
     }
   }
-
-  fun release() {
-    // Only call on app shutdown
-  }
 }

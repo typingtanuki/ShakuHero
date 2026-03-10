@@ -37,7 +37,7 @@ class DesktopAudioCapture : AudioCapture {
     )
   override val audioSamples: SharedFlow<AudioCapture.AudioSample> = _audioSamples.asSharedFlow()
 
-  private val _captureState = MutableStateFlow<AudioCapture.CaptureState>(AudioCapture.CaptureState.IDLE)
+  private val _captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
   override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
 
   private var audioLine: TargetDataLine? = null

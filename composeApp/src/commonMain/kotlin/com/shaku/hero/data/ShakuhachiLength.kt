@@ -22,10 +22,8 @@ enum class ShakuhachiLength(
   ;
 
   companion object {
-    val allLengths: List<ShakuhachiLength> = values().toList()
+    val allLengths: List<ShakuhachiLength> = entries
   }
-
-  fun cm(): Float = shakuToCm(value)
 }
 
 fun shakuToCm(shakuLength: Float): Float = shakuLength * 30.303f

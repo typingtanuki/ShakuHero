@@ -190,8 +190,6 @@ object MidiShakuConverter {
     }
     preProcessedNotes.add(current)
 
-    val sortedNotes = preProcessedNotes
-
     var bestScore = Int.MAX_VALUE
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
     var invalidReason: String? = null
@@ -201,8 +199,8 @@ object MidiShakuConverter {
       var valid = true
       var lastShakuInterval = shakuhachiIntervals[startNote]!!
 
-      for (i in sortedNotes.indices) {
-        val currentMidi = sortedNotes[i]
+      for (i in preProcessedNotes.indices) {
+        val currentMidi = preProcessedNotes[i]
 
         // Calculate Shakuhachi note/interval
         val nextNote: ShakuhachiNoteWithRegister?
@@ -211,7 +209,7 @@ object MidiShakuConverter {
           nextNote = startNote
           nextInterval = lastShakuInterval
         } else {
-          val midiInterval = currentMidi.midiNumber - sortedNotes[i - 1].midiNumber
+          val midiInterval = currentMidi.midiNumber - preProcessedNotes[i - 1].midiNumber
           nextInterval = lastShakuInterval + midiInterval
           val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
 
@@ -244,8 +242,8 @@ object MidiShakuConverter {
         val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
 
         val pauseMs =
-          if (i < sortedNotes.size - 1) {
-            val gap = sortedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)
+          if (i < preProcessedNotes.size - 1) {
+            val gap = preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)
             max(0.0, gap.toDouble()).toLong()
           } else {
             0L
@@ -264,7 +262,7 @@ object MidiShakuConverter {
         lastShakuInterval = nextInterval
       }
 
-      if (valid && candidate.size == sortedNotes.size) {
+      if (valid && candidate.size == preProcessedNotes.size) {
         val complexity = computeSongComplexity(candidate)
         if (complexity < bestScore) {
           bestScore = complexity
@@ -315,28 +313,5 @@ object MidiShakuConverter {
     }
 
     return if (notes.isEmpty()) 0 else round(complexity.toDouble() / notes.size).toInt()
-  }
-
-  /**
-   * Convert a MIDI note number to Shakuhachi note
-   */
-  fun midiToShakuhachiNote(
-    midiNumber: Int,
-    reference: Int,
-  ): ShakuhachiNoteWithRegister? {
-    // Calculate the interval from the reference note (D4 = MIDI 50)
-    val interval = midiNumber - reference
-
-    // Find the closest Shakuhachi note
-    var closestNote: ShakuhachiNoteWithRegister? = null
-
-    shakuhachiIntervals.forEach { (note, intervalValue) ->
-      val difference = kotlin.math.abs(interval - intervalValue)
-      if (difference == 0) {
-        closestNote = note
-      }
-    }
-
-    return closestNote
   }
 }

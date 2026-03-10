@@ -88,7 +88,7 @@ enum class ShakuhachiNote(
   ;
 
   companion object {
-    val allNotes: List<ShakuhachiNote> = values().toList()
+    val allNotes: List<ShakuhachiNote> = entries
   }
 
   fun isDaiMeri(): Boolean = label.contains("大メ")

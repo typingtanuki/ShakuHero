@@ -74,16 +74,16 @@ println("$cFreq Hz")  // Output: 261.63 Hz (C4)
 
 ## Available Functions
 
-| Function | Description | Example |
-|----------|-------------|---------|
-| `noteToFrequency(noteName: String)` | Convert note to frequency | `noteToFrequency("A4")` → 440.0f |
-| `frequencyToNote(frequency: Float)` | Convert frequency to note | `frequencyToNote(440.0f)` → "A4" |
-| `midiNoteToFrequency(midiNote: Int)` | MIDI note to frequency | `midiNoteToFrequency(69)` → 440.0f |
-| `frequencyToMidiNote(frequency: Float)` | Frequency to MIDI note | `frequencyToMidiNote(440.0f)` → 69 |
-| `noteToMidiNote(noteName: String)` | Note to MIDI note | `noteToMidiNote("C4")` → 60 |
-| `midiNoteToNote(midiNote: Int)` | MIDI note to note name | `midiNoteToNote(69)` → "A4" |
-| `getNotesInOctave(octave: Int)` | Get all notes in octave | `getNotesInOctave(4)` → List of 12 notes |
-| `getAllNotes(minOctave: Int, maxOctave: Int)` | Get all notes across octaves | `getAllNotes(3, 5)` → 36 notes |
+| Function                                      | Description                  | Example                                  |
+|-----------------------------------------------|------------------------------|------------------------------------------|
+| `noteToFrequency(noteName: String)`           | Convert note to frequency    | `noteToFrequency("A4")` → 440.0f         |
+| `frequencyToNote(frequency: Float)`           | Convert frequency to note    | `frequencyToNote(440.0f)` → "A4"         |
+| `midiNoteToFrequency(midiNote: Int)`          | MIDI note to frequency       | `midiNoteToFrequency(69)` → 440.0f       |
+| `frequencyToMidiNote(frequency: Float)`       | Frequency to MIDI note       | `frequencyToMidiNote(440.0f)` → 69       |
+| `noteToMidiNote(noteName: String)`            | Note to MIDI note            | `noteToMidiNote("C4")` → 60              |
+| `midiNoteToNote(midiNote: Int)`               | MIDI note to note name       | `midiNoteToNote(69)` → "A4"              |
+| `getNotesInOctave(octave: Int)`               | Get all notes in octave      | `getNotesInOctave(4)` → List of 12 notes |
+| `getAllNotes(minOctave: Int, maxOctave: Int)` | Get all notes across octaves | `getAllNotes(3, 5)` → 36 notes           |
 
 ## Technical Details
 

@@ -172,7 +172,7 @@ private fun notationSelector(
       expanded = expanded,
       onDismissRequest = { expanded = false },
     ) {
-      NotationStyle.values().forEach { style ->
+      NotationStyle.entries.forEach { style ->
         DropdownMenuItem(onClick = {
           onNotationStyleChanged(style)
           expanded = false

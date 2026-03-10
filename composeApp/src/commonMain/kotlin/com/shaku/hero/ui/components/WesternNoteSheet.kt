@@ -347,12 +347,8 @@ private fun DrawScope.drawPauseSymbol(
     baseDuration >= 64 -> { // Whole pause
       drawRect(color, Offset(x - pauseWidth / 2, centerY - spacing), Size(pauseWidth, spacing * 0.8f))
     }
-    baseDuration >= 32 -> { // Half pause
+    else -> { // Half pause
       drawRect(color, Offset(x - pauseWidth / 2, centerY), Size(pauseWidth, spacing * 0.8f))
-    }
-    else -> { // Quarter and smaller
-      val rectHeight = spacing * 1.5f
-      drawRect(color, Offset(x - spacing * 0.2f, centerY - rectHeight / 2), Size(spacing * 0.4f, rectHeight))
     }
   }
 }

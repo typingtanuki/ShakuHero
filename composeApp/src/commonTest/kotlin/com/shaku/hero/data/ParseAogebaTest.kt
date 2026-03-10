@@ -23,7 +23,7 @@ class ParseAogebaTest {
     val song1 = songs[0]
     assertEquals("Aogeba", song1.title)
 
-    assertEquals(59, song1.notes.size)
+    assertEquals(60, song1.notes.size)
 
     val miniSong = listOf(song1.notes[0]) + song1.notes.takeLast(5)
 

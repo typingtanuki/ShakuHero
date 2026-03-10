@@ -307,31 +307,4 @@ class PitchDetectionTest {
 
     return samples
   }
-
-  /**
-   * Helper function to generate a more complex waveform for testing
-   */
-  private fun generateComplexWaveform(
-    frequencies: List<Float>,
-    sampleRate: Int,
-    duration: Float,
-  ): FloatArray {
-    val numSamples = (sampleRate * duration).toInt()
-    val samples = FloatArray(numSamples)
-
-    for (i in 0 until numSamples) {
-      val time = i.toFloat() / sampleRate.toFloat()
-      var sampleValue = 0.0f
-
-      // Mix multiple frequencies
-      for ((index, frequency) in frequencies.withIndex()) {
-        val amplitude = 1.0f / (index + 1) // Decreasing amplitude for harmonics
-        sampleValue += (kotlin.math.sin(2.0 * kotlin.math.PI * frequency * time) * amplitude * 0.3).toFloat()
-      }
-
-      samples[i] = sampleValue
-    }
-
-    return samples
-  }
 }

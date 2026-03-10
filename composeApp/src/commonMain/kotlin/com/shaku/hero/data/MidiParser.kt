@@ -23,8 +23,6 @@ object MidiParser {
     }
 
     // Parse MIDI header chunk
-    val headerChunkSize = bytesToInt(midiBytes, 4)
-    val formatType = bytesToShort(midiBytes, 8)
     val trackCount = bytesToShort(midiBytes, 10)
     val division = bytesToShort(midiBytes, 12)
 
@@ -65,6 +63,7 @@ object MidiParser {
         tracks.add(MidiTrack(channelTrackName, notes, instrumentName, trackParseResult.tempoBPM ?: 120.0f))
       }
 
+      // Metadata often resides in the first track
       if (i == 0 && trackParseResult.songName != null && trackParseResult.songName.isNotBlank()) {
         songName = trackParseResult.songName
       }
@@ -146,10 +145,6 @@ object MidiParser {
         pos++
       }
 
-      // Debug logging
-      // Uncomment the following line for debugging
-      // println("EventType: ${eventType.toString(16)}, AbsoluteTime: $absoluteTime, Pos: $pos")
-
       // Handle note on/off events
       if ((eventType and 0xF0) == 0x80 || (eventType and 0xF0) == 0x90) {
         val channel = eventType and 0x0F
@@ -199,11 +194,8 @@ object MidiParser {
         } else {
           // Note on event - store for later matching with note off
           activeNotes[noteKey] = Pair(absoluteTime, velocity)
-          // Debug logging
-          // Uncomment the following line for debugging
-          // println("NoteOn: channel=$channel note=$noteNumber time=$absoluteTime velocity=$velocity")
         }
-      } else if ((eventType and 0xF0) == 0xFF) {
+      } else if (eventType == 0xFF) {
         // Meta event - extract metadata
         val metaType = bytes[pos].toInt() and 0xFF
         pos++
@@ -221,6 +213,14 @@ object MidiParser {
             }
           }
 
+          0x04 -> { // Instrument name meta event
+            val name =
+              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+            if (trackName.isEmpty()) {
+              trackName = name
+            }
+          }
+
           0x01 -> { // Text event - could contain song title
             val text =
               bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
@@ -233,10 +233,16 @@ object MidiParser {
           }
 
           0x51 -> { // Tempo meta event (microseconds per quarter note)
-            val microsecondsPerBeat = bytesToInt(bytes, pos + metaBytesRead)
-            currentTempoMicrosecondsPerQuarter = microsecondsPerBeat
-            tempoChanges.add(Pair(absoluteTime, microsecondsPerBeat))
-            tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
+            if (metaValue >= 3) {
+              val microsecondsPerBeat = (
+                (bytes[pos + metaBytesRead].toInt() and 0xFF shl 16) or
+                  (bytes[pos + metaBytesRead + 1].toInt() and 0xFF shl 8) or
+                  (bytes[pos + metaBytesRead + 2].toInt() and 0xFF)
+              )
+              currentTempoMicrosecondsPerQuarter = microsecondsPerBeat
+              tempoChanges.add(Pair(absoluteTime, microsecondsPerBeat))
+              tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
+            }
           }
         }
 
@@ -247,13 +253,16 @@ object MidiParser {
         programNumber = bytes[pos].toInt() and 0xFF
         instrumentNames[channel] = MidiInstruments.getOrNull(programNumber)
         pos++
-      } else {
-        // Skip other events (control changes, etc.)
-        // Read the remaining bytes based on event type
-        when (eventType and 0xF0) {
-          0xB0, 0xD0 -> pos += 2 // Control change, channel pressure
-          0xE0 -> pos += 3 // Pitch bend
-        }
+      } else if ((eventType and 0xF0) == 0xB0 || (eventType and 0xF0) == 0xE0 || (eventType and 0xF0) == 0xA0) {
+        // Control change, Pitch bend, or Polyphonic aftertouch (2 data bytes)
+        pos += 2
+      } else if ((eventType and 0xF0) == 0xD0) {
+        // Channel pressure (1 data byte)
+        pos += 1
+      } else if (eventType == 0xF0 || eventType == 0xF7) {
+        // SysEx events: status + length + data
+        val (lengthValue, lengthBytesRead) = readVariableLengthQuantity(bytes, pos)
+        pos += lengthBytesRead + lengthValue
       }
     }
 
@@ -262,11 +271,6 @@ object MidiParser {
 
     return TrackParseResult(notesByChannel, trackName, instrumentNames, songName, finalTempoBPM)
   }
-
-  /**
-   * Get available tracks from MIDI data
-   */
-  fun getAvailableTracks(midiData: MidiData): List<MidiTrack> = midiData.tracks
 }
 
 /**

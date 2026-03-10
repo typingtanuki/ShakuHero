@@ -21,9 +21,3 @@ val DarkOnPrimary = Color(0xFFE8E6D1) // Light tan for text/icons on primary
 val DarkOnSecondary = Color(0xFFB7C9A3) // Light muted green for text/icons on secondary
 val DarkOnBackground = Color(0xFFE8E6D1) // Light tan for text on background
 val DarkOnSurface = Color(0xFFE8E6D1) // Light tan for text on surface
-
-// For palette mapping in Theme.kt
-val Purple200 = BambooPrimary
-val Purple500 = BambooPrimary
-val Purple700 = BambooPrimaryVariant
-val Teal200 = BambooSecondary

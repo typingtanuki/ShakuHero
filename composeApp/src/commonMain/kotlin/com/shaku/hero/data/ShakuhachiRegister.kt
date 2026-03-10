@@ -10,6 +10,6 @@ enum class ShakuhachiRegister(
   ;
 
   companion object {
-    val allRegisters: List<ShakuhachiRegister> = values().toList()
+    val allRegisters: List<ShakuhachiRegister> = entries
   }
 }
