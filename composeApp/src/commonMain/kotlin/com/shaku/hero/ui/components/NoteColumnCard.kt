@@ -77,23 +77,21 @@ fun noteColumnCard(
     }
 
     // Kinko duration lines
-    if (type == CardType.NOTE) {
+    if (type == CardType.NOTE || type == CardType.DURATION) {
       val lineColor =
-        if (isPlayed) {
-          MaterialTheme.colors.onSurface.copy(
-            alpha = 0.3f,
-          )
-        } else {
-          MaterialTheme.colors.onSurface.copy(alpha = 0.75f)
+        when {
+          isCurrent && type == CardType.DURATION -> MaterialTheme.colors.primary
+          isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+          else -> MaterialTheme.colors.onSurface.copy(alpha = 0.75f)
         }
       Canvas(modifier = Modifier.fillMaxSize()) {
         val centerX = size.width / 2
-        if (duration == 2) {
+        if (type == CardType.DURATION || duration == 2) {
           drawLine(
             color = lineColor,
             start = Offset(centerX, 0f),
             end = Offset(centerX, size.height),
-            strokeWidth = 1f,
+            strokeWidth = if (type == CardType.DURATION) 2f else 1f,
           )
         } else if (duration == 1) {
           drawLine(
@@ -151,7 +149,7 @@ fun noteColumnCard(
       if (note != null) {
         note.note.label
       } else if (type == CardType.DURATION) {
-        "|"
+        ""
       } else if (type == CardType.PAUSE) {
         "O"
       } else {

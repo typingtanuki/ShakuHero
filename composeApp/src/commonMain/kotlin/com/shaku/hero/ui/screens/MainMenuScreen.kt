@@ -21,10 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.imageResource
 import shaku_hero.composeapp.generated.resources.Res
 import shaku_hero.composeapp.generated.resources.logo
 
@@ -46,11 +47,11 @@ fun mainMenuScreen(
   ) {
     // App Logo
     Image(
-      painter = painterResource(Res.drawable.logo),
+      bitmap = imageResource(Res.drawable.logo),
       contentDescription = "App Logo",
       modifier = Modifier.size(120.dp),
-      // Tint the black logo to match text color (white in dark mode, black in light mode)
       colorFilter = ColorFilter.tint(MaterialTheme.colors.onSurface),
+      filterQuality = FilterQuality.Medium,
     )
 
     Spacer(modifier = Modifier.height(24.dp))
