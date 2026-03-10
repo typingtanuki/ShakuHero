@@ -14,15 +14,15 @@ import com.shaku.hero.ui.theme.ShakuHeroTheme
  */
 @Composable
 fun shakuHeroApp(audioCapture: AudioCapture) {
-    ShakuHeroTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colors.background,
-        ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                // Use platform-specific navigation
-                mainNavigation(audioCapture)
-            }
-        }
+  ShakuHeroTheme {
+    Surface(
+      modifier = Modifier.fillMaxSize(),
+      color = MaterialTheme.colors.background,
+    ) {
+      Box(modifier = Modifier.fillMaxSize()) {
+        // Use platform-specific navigation
+        mainNavigation(audioCapture)
+      }
     }
+  }
 }

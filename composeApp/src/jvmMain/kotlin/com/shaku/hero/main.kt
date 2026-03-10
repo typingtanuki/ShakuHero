@@ -30,159 +30,159 @@ import javax.sound.sampled.TargetDataLine
  * Uses javax.sound.sampled for real microphone input
  */
 class DesktopAudioCapture : AudioCapture {
-    private val _audioSamples =
-        MutableSharedFlow<AudioCapture.AudioSample>(
-            extraBufferCapacity = 1,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST,
-        )
-    override val audioSamples: SharedFlow<AudioCapture.AudioSample> = _audioSamples.asSharedFlow()
+  private val _audioSamples =
+    MutableSharedFlow<AudioCapture.AudioSample>(
+      extraBufferCapacity = 1,
+      onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+  override val audioSamples: SharedFlow<AudioCapture.AudioSample> = _audioSamples.asSharedFlow()
 
-    private val _captureState = MutableStateFlow<AudioCapture.CaptureState>(AudioCapture.CaptureState.IDLE)
-    override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
+  private val _captureState = MutableStateFlow<AudioCapture.CaptureState>(AudioCapture.CaptureState.IDLE)
+  override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
 
-    private var audioLine: TargetDataLine? = null
-    private var captureJob: Job? = null
-    private var captureScope: CoroutineScope? = null
-    private var bufferSize: Int = 1024
-    private var sampleRate: Int = 44100
+  private var audioLine: TargetDataLine? = null
+  private var captureJob: Job? = null
+  private var captureScope: CoroutineScope? = null
+  private var bufferSize: Int = 1024
+  private var sampleRate: Int = 44100
 
-    override suspend fun startCapture(
-        sampleRate: Int,
-        bufferSize: Int,
-    ): Boolean {
-        return withContext(Dispatchers.IO) {
-            if (_captureState.value != AudioCapture.CaptureState.IDLE) {
-                return@withContext false
-            }
+  override suspend fun startCapture(
+    sampleRate: Int,
+    bufferSize: Int,
+  ): Boolean {
+    return withContext(Dispatchers.IO) {
+      if (_captureState.value != AudioCapture.CaptureState.IDLE) {
+        return@withContext false
+      }
 
-            this@DesktopAudioCapture.sampleRate = sampleRate
-            this@DesktopAudioCapture.bufferSize = bufferSize
+      this@DesktopAudioCapture.sampleRate = sampleRate
+      this@DesktopAudioCapture.bufferSize = bufferSize
 
-            _captureState.value = AudioCapture.CaptureState.STARTING
+      _captureState.value = AudioCapture.CaptureState.STARTING
 
-            try {
-                // Set up audio format
-                val format =
-                    AudioFormat(
-                        sampleRate.toFloat(),
-                        16,
-                        1,
-                        true,
-                        false,
-                    )
+      try {
+        // Set up audio format
+        val format =
+          AudioFormat(
+            sampleRate.toFloat(),
+            16,
+            1,
+            true,
+            false,
+          )
 
-                // Get audio input
-                val dataLineInfo = DataLine.Info(TargetDataLine::class.java, format)
+        // Get audio input
+        val dataLineInfo = DataLine.Info(TargetDataLine::class.java, format)
 
-                if (!AudioSystem.isLineSupported(dataLineInfo)) {
-                    _captureState.value = AudioCapture.CaptureState.ERROR
-                    return@withContext false
-                }
-
-                audioLine = AudioSystem.getLine(dataLineInfo) as TargetDataLine
-                audioLine?.open(format, bufferSize)
-                audioLine?.start()
-
-                _captureState.value = AudioCapture.CaptureState.CAPTURING
-
-                // Start capture coroutine
-                captureScope = CoroutineScope(Dispatchers.IO)
-                captureJob =
-                    captureScope?.launch {
-                        captureAudio()
-                    }
-
-                true
-            } catch (e: Exception) {
-                e.printStackTrace()
-                _captureState.value = AudioCapture.CaptureState.ERROR
-                false
-            }
+        if (!AudioSystem.isLineSupported(dataLineInfo)) {
+          _captureState.value = AudioCapture.CaptureState.ERROR
+          return@withContext false
         }
+
+        audioLine = AudioSystem.getLine(dataLineInfo) as TargetDataLine
+        audioLine?.open(format, bufferSize)
+        audioLine?.start()
+
+        _captureState.value = AudioCapture.CaptureState.CAPTURING
+
+        // Start capture coroutine
+        captureScope = CoroutineScope(Dispatchers.IO)
+        captureJob =
+          captureScope?.launch {
+            captureAudio()
+          }
+
+        true
+      } catch (e: Exception) {
+        e.printStackTrace()
+        _captureState.value = AudioCapture.CaptureState.ERROR
+        false
+      }
     }
+  }
 
-    override suspend fun stopCapture() {
-        withContext(Dispatchers.IO) {
-            if (_captureState.value == AudioCapture.CaptureState.IDLE) {
-                return@withContext
-            }
+  override suspend fun stopCapture() {
+    withContext(Dispatchers.IO) {
+      if (_captureState.value == AudioCapture.CaptureState.IDLE) {
+        return@withContext
+      }
 
-            _captureState.value = AudioCapture.CaptureState.STOPPING
+      _captureState.value = AudioCapture.CaptureState.STOPPING
 
-            captureJob?.cancel()
-            captureJob = null
+      captureJob?.cancel()
+      captureJob = null
 
-            audioLine?.apply {
-                stop()
-                close()
-            }
-            audioLine = null
+      audioLine?.apply {
+        stop()
+        close()
+      }
+      audioLine = null
 
-            captureScope = null
+      captureScope = null
 
-            _captureState.value = AudioCapture.CaptureState.IDLE
+      _captureState.value = AudioCapture.CaptureState.IDLE
+    }
+  }
+
+  override suspend fun hasMicrophonePermission(): Boolean {
+    return true // On desktop, we assume permission is granted
+  }
+
+  override suspend fun requestMicrophonePermission(): Boolean {
+    return true // On desktop, we assume permission is granted
+  }
+
+  override fun release() {
+    if (_captureState.value != AudioCapture.CaptureState.IDLE) {
+      runBlocking {
+        stopCapture()
+      }
+    }
+  }
+
+  private suspend fun captureAudio() {
+    val audioBuffer = ByteArray(bufferSize)
+    val floatBuffer = FloatArray(bufferSize / 2) // 16-bit samples -> 2 bytes per sample
+
+    var frameCount = 0
+
+    while (_captureState.value == AudioCapture.CaptureState.CAPTURING) {
+      val bytesRead = audioLine?.read(audioBuffer, 0, bufferSize) ?: 0
+
+      if (bytesRead > 0) {
+        // Debug: Check actual format of the line
+        val actualFormat = audioLine?.format
+
+        // Convert 16-bit PCM to float
+        for (i in 0 until bytesRead step 2) {
+          val sample = (audioBuffer[i].toInt() and 0xFF) or ((audioBuffer[i + 1].toInt() and 0xFF) shl 8)
+          floatBuffer[i / 2] = sample.toShort().toFloat() / Short.MAX_VALUE.toFloat()
         }
+
+        val timestamp = System.currentTimeMillis()
+        val sample =
+          AudioCapture.AudioSample(
+            samples = floatBuffer.copyOf(bytesRead / 2),
+            sampleRate = sampleRate,
+            timestamp = timestamp,
+          )
+
+        _audioSamples.emit(sample)
+        frameCount++
+      }
     }
-
-    override suspend fun hasMicrophonePermission(): Boolean {
-        return true // On desktop, we assume permission is granted
-    }
-
-    override suspend fun requestMicrophonePermission(): Boolean {
-        return true // On desktop, we assume permission is granted
-    }
-
-    override fun release() {
-        if (_captureState.value != AudioCapture.CaptureState.IDLE) {
-            runBlocking {
-                stopCapture()
-            }
-        }
-    }
-
-    private suspend fun captureAudio() {
-        val audioBuffer = ByteArray(bufferSize)
-        val floatBuffer = FloatArray(bufferSize / 2) // 16-bit samples -> 2 bytes per sample
-
-        var frameCount = 0
-
-        while (_captureState.value == AudioCapture.CaptureState.CAPTURING) {
-            val bytesRead = audioLine?.read(audioBuffer, 0, bufferSize) ?: 0
-
-            if (bytesRead > 0) {
-                // Debug: Check actual format of the line
-                val actualFormat = audioLine?.format
-
-                // Convert 16-bit PCM to float
-                for (i in 0 until bytesRead step 2) {
-                    val sample = (audioBuffer[i].toInt() and 0xFF) or ((audioBuffer[i + 1].toInt() and 0xFF) shl 8)
-                    floatBuffer[i / 2] = sample.toShort().toFloat() / Short.MAX_VALUE.toFloat()
-                }
-
-                val timestamp = System.currentTimeMillis()
-                val sample =
-                    AudioCapture.AudioSample(
-                        samples = floatBuffer.copyOf(bytesRead / 2),
-                        sampleRate = sampleRate,
-                        timestamp = timestamp,
-                    )
-
-                _audioSamples.emit(sample)
-                frameCount++
-            }
-        }
-    }
+  }
 }
 
 fun main() =
-    application {
-        Window(
-            onCloseRequest = {
-                exitApplication()
-            },
-            title = "ShakuHero - Desktop",
-        ) {
-            val audioCapture = createAudioCapture()
-            shakuHeroApp(audioCapture)
-        }
+  application {
+    Window(
+      onCloseRequest = {
+        exitApplication()
+      },
+      title = "ShakuHero - Desktop",
+    ) {
+      val audioCapture = createAudioCapture()
+      shakuHeroApp(audioCapture)
     }
+  }

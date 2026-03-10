@@ -12,14 +12,14 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun songProgressBar(
-    currentNoteIndex: Int,
-    totalNotes: Int,
+  currentNoteIndex: Int,
+  totalNotes: Int,
 ) {
-    LinearProgressIndicator(
-        progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .height(6.dp),
-    )
+  LinearProgressIndicator(
+    progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .height(6.dp),
+  )
 }

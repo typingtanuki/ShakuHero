@@ -8,8 +8,8 @@ import com.shaku.hero.data.ShakuhachiRegister
  * This is the canonical representation for a shakuhachi note in the app.
  */
 data class ShakuhachiNoteWithRegister(
-    val note: ShakuhachiNote,
-    val register: ShakuhachiRegister,
-    val noteDuration: Int,
-    val pauseDuration: Int,
+  val note: ShakuhachiNote,
+  val register: ShakuhachiRegister,
+  val noteDuration: Int,
+  val pauseDuration: Int,
 )

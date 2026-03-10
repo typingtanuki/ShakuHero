@@ -5,5 +5,5 @@ package com.shaku.hero.audio
  * Use TonePlayerFactory.create() to obtain the correct implementation for the current platform.
  */
 expect object TonePlayerFactory {
-    fun create(): TonePlayer
+  fun create(): TonePlayer
 }

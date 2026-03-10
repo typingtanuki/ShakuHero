@@ -35,151 +35,151 @@ import com.shaku.hero.viewmodel.NotationStyle
  */
 @Composable
 fun heroSettingsSection(
-    selectedLength: ShakuhachiLength,
-    bpm: Int,
-    notationStyle: NotationStyle,
-    showNotationSelector: Boolean,
-    isCompact: Boolean,
-    onLengthChanged: (ShakuhachiLength) -> Unit,
-    onBpmChanged: (Int) -> Unit,
-    onNotationStyleChanged: (NotationStyle) -> Unit,
+  selectedLength: ShakuhachiLength,
+  bpm: Int,
+  notationStyle: NotationStyle,
+  showNotationSelector: Boolean,
+  isCompact: Boolean,
+  onLengthChanged: (ShakuhachiLength) -> Unit,
+  onBpmChanged: (Int) -> Unit,
+  onNotationStyleChanged: (NotationStyle) -> Unit,
 ) {
-    Surface(
-        elevation = if (isCompact) 1.dp else 2.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(if (isCompact) 8.dp else 12.dp)) {
-            if (!isCompact) {
-                Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
-                Spacer(modifier = Modifier.height(8.dp))
-            }
+  Surface(
+    elevation = if (isCompact) 1.dp else 2.dp,
+    shape = MaterialTheme.shapes.medium,
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    Column(modifier = Modifier.padding(if (isCompact) 8.dp else 12.dp)) {
+      if (!isCompact) {
+        Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
+        Spacer(modifier = Modifier.height(8.dp))
+      }
 
-            if (isCompact) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Length
-                    shakuhachiDropdownSelector(
-                        selectedLength = selectedLength,
-                        onLengthChanged = onLengthChanged,
-                        showRegister = false,
-                    )
+      if (isCompact) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          // Length
+          shakuhachiDropdownSelector(
+            selectedLength = selectedLength,
+            onLengthChanged = onLengthChanged,
+            showRegister = false,
+          )
 
-                    Spacer(modifier = Modifier.width(8.dp))
+          Spacer(modifier = Modifier.width(8.dp))
 
-                    // BPM
-                    bpmSelector(bpm, onBpmChanged)
+          // BPM
+          bpmSelector(bpm, onBpmChanged)
 
-                    if (showNotationSelector) {
-                        Spacer(modifier = Modifier.width(8.dp))
-                        notationSelector(notationStyle, onNotationStyleChanged)
-                    }
-                }
-            } else {
-                // Expanded layout
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Length:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    shakuhachiDropdownSelector(
-                        selectedLength = selectedLength,
-                        onLengthChanged = onLengthChanged,
-                        showRegister = false,
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tempo:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    bpmSelector(bpm, onBpmChanged)
-                }
-
-                if (showNotationSelector) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Notation:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
-                        Spacer(modifier = Modifier.width(8.dp))
-                        notationSelector(notationStyle, onNotationStyleChanged)
-                    }
-                }
-            }
+          if (showNotationSelector) {
+            Spacer(modifier = Modifier.width(8.dp))
+            notationSelector(notationStyle, onNotationStyleChanged)
+          }
         }
+      } else {
+        // Expanded layout
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text("Length:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
+          Spacer(modifier = Modifier.width(8.dp))
+          shakuhachiDropdownSelector(
+            selectedLength = selectedLength,
+            onLengthChanged = onLengthChanged,
+            showRegister = false,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text("Tempo:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
+          Spacer(modifier = Modifier.width(8.dp))
+          bpmSelector(bpm, onBpmChanged)
+        }
+
+        if (showNotationSelector) {
+          Spacer(modifier = Modifier.height(8.dp))
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Notation:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            notationSelector(notationStyle, onNotationStyleChanged)
+          }
+        }
+      }
     }
+  }
 }
 
 @Composable
 private fun bpmSelector(
-    bpm: Int,
-    onBpmChanged: (Int) -> Unit,
+  bpm: Int,
+  onBpmChanged: (Int) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val bpmOptions = listOf(40, 50, 60, 72, 80, 90, 100, 120)
+  var expanded by remember { mutableStateOf(false) }
+  val bpmOptions = listOf(40, 50, 60, 72, 80, 90, 100, 120)
 
-    androidx.compose.foundation.layout.Box {
-        Button(
-            onClick = { expanded = true },
-            colors =
-                ButtonDefaults.buttonColors(
-                    backgroundColor = MaterialTheme.colors.surface,
-                    contentColor = MaterialTheme.colors.onSurface,
-                ),
-            border = ButtonDefaults.outlinedBorder,
-            modifier = Modifier.height(36.dp),
-        ) {
-            Text(bpm.toString(), fontSize = 13.sp)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            bpmOptions.forEach { option ->
-                DropdownMenuItem(onClick = {
-                    onBpmChanged(option)
-                    expanded = false
-                }) {
-                    Text(option.toString())
-                }
-            }
-        }
+  androidx.compose.foundation.layout.Box {
+    Button(
+      onClick = { expanded = true },
+      colors =
+        ButtonDefaults.buttonColors(
+          backgroundColor = MaterialTheme.colors.surface,
+          contentColor = MaterialTheme.colors.onSurface,
+        ),
+      border = ButtonDefaults.outlinedBorder,
+      modifier = Modifier.height(36.dp),
+    ) {
+      Text(bpm.toString(), fontSize = 13.sp)
+      Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
+
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+    ) {
+      bpmOptions.forEach { option ->
+        DropdownMenuItem(onClick = {
+          onBpmChanged(option)
+          expanded = false
+        }) {
+          Text(option.toString())
+        }
+      }
+    }
+  }
 }
 
 @Composable
 private fun notationSelector(
-    notationStyle: NotationStyle,
-    onNotationStyleChanged: (NotationStyle) -> Unit,
+  notationStyle: NotationStyle,
+  onNotationStyleChanged: (NotationStyle) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+  var expanded by remember { mutableStateOf(false) }
 
-    androidx.compose.foundation.layout.Box {
-        Button(
-            onClick = { expanded = true },
-            colors =
-                ButtonDefaults.buttonColors(
-                    backgroundColor = MaterialTheme.colors.surface,
-                    contentColor = MaterialTheme.colors.onSurface,
-                ),
-            border = ButtonDefaults.outlinedBorder,
-            modifier = Modifier.height(36.dp),
-        ) {
-            Text(if (notationStyle == NotationStyle.KINKO) "Kinko" else "Western", fontSize = 13.sp)
-            Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-        }
-
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) {
-            NotationStyle.values().forEach { style ->
-                DropdownMenuItem(onClick = {
-                    onNotationStyleChanged(style)
-                    expanded = false
-                }) {
-                    Text(if (style == NotationStyle.KINKO) "Kinko" else "Western")
-                }
-            }
-        }
+  androidx.compose.foundation.layout.Box {
+    Button(
+      onClick = { expanded = true },
+      colors =
+        ButtonDefaults.buttonColors(
+          backgroundColor = MaterialTheme.colors.surface,
+          contentColor = MaterialTheme.colors.onSurface,
+        ),
+      border = ButtonDefaults.outlinedBorder,
+      modifier = Modifier.height(36.dp),
+    ) {
+      Text(if (notationStyle == NotationStyle.KINKO) "Kinko" else "Western", fontSize = 13.sp)
+      Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
+
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+    ) {
+      NotationStyle.values().forEach { style ->
+        DropdownMenuItem(onClick = {
+          onNotationStyleChanged(style)
+          expanded = false
+        }) {
+          Text(if (style == NotationStyle.KINKO) "Kinko" else "Western")
+        }
+      }
+    }
+  }
 }

@@ -20,49 +20,49 @@ import com.shaku.hero.ui.theme.ShakuHeroTheme
  */
 @Composable
 fun androidShakuHeroApp(audioCapture: AudioCapture) {
-    ShakuHeroTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colors.background,
-        ) {
-            var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
-            val context = LocalContext.current
+  ShakuHeroTheme {
+    Surface(
+      modifier = Modifier.fillMaxSize(),
+      color = MaterialTheme.colors.background,
+    ) {
+      var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
+      val context = LocalContext.current
 
-            // Launch a side effect to check permission on first composition
-            LaunchedEffect(Unit) {
-                permissionGranted =
-                    try {
-                        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            audioCapture.hasMicrophonePermission()
-                        }
-                    } catch (e: Exception) {
-                        false
-                    }
+      // Launch a side effect to check permission on first composition
+      LaunchedEffect(Unit) {
+        permissionGranted =
+          try {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+              audioCapture.hasMicrophonePermission()
             }
+          } catch (e: Exception) {
+            false
+          }
+      }
 
-            Box(modifier = Modifier.fillMaxSize()) {
-                when (permissionGranted) {
-                    null -> {
-                        // Optionally show a splash/loading indicator here
-                    }
+      Box(modifier = Modifier.fillMaxSize()) {
+        when (permissionGranted) {
+          null -> {
+            // Optionally show a splash/loading indicator here
+          }
 
-                    true -> {
-                        // Use Android-specific navigation with back button support
-                        androidNavigation(audioCapture)
-                    }
+          true -> {
+            // Use Android-specific navigation with back button support
+            androidNavigation(audioCapture)
+          }
 
-                    false -> {
-                        microphonePermissionScreen(
-                            onPermissionGranted = {
-                                permissionGranted = true
-                            },
-                            onPermissionDenied = {
-                                permissionGranted = false
-                            },
-                        )
-                    }
-                }
-            }
+          false -> {
+            microphonePermissionScreen(
+              onPermissionGranted = {
+                permissionGranted = true
+              },
+              onPermissionDenied = {
+                permissionGranted = false
+              },
+            )
+          }
         }
+      }
     }
+  }
 }

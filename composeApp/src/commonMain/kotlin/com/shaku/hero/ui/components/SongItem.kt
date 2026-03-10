@@ -20,47 +20,47 @@ import com.shaku.hero.data.ShakuhachiSong
  */
 @Composable
 fun songItem(
-    song: ShakuhachiSong,
-    isSelected: Boolean,
-    onClick: () -> Unit,
+  song: ShakuhachiSong,
+  isSelected: Boolean,
+  onClick: () -> Unit,
 ) {
-    val displayedDifficulty = song.difficulty.coerceAtMost(5)
+  val displayedDifficulty = song.difficulty.coerceAtMost(5)
 
-    Surface(
-        color =
-            if (isSelected) {
-                MaterialTheme.colors.primary.copy(alpha = 0.1f)
-            } else {
-                MaterialTheme.colors.surface
-            },
-        shape = MaterialTheme.shapes.small,
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(4.dp),
+  Surface(
+    color =
+      if (isSelected) {
+        MaterialTheme.colors.primary.copy(alpha = 0.1f)
+      } else {
+        MaterialTheme.colors.surface
+      },
+    shape = MaterialTheme.shapes.small,
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onClick)
+        .padding(4.dp),
+  ) {
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = Modifier.padding(8.dp),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    song.title,
-                    style = MaterialTheme.typography.body1,
-                )
-                Text(
-                    "Difficulty: $displayedDifficulty/5",
-                    style = MaterialTheme.typography.caption,
-                    color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-                )
-            }
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          song.title,
+          style = MaterialTheme.typography.body1,
+        )
+        Text(
+          "Difficulty: $displayedDifficulty/5",
+          style = MaterialTheme.typography.caption,
+          color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+        )
+      }
 
-            Text(
-                "★".repeat(displayedDifficulty),
-                style = MaterialTheme.typography.caption,
-                color = Color(0xFFFFD700),
-            )
-        }
+      Text(
+        "★".repeat(displayedDifficulty),
+        style = MaterialTheme.typography.caption,
+        color = Color(0xFFFFD700),
+      )
     }
+  }
 }

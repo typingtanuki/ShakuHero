@@ -14,9 +14,9 @@ import com.shaku.hero.ui.screens.tunerScreen
  * Navigation routes
  */
 enum class AppRoute {
-    MAIN_MENU,
-    TUNER,
-    HERO,
+  MAIN_MENU,
+  TUNER,
+  HERO,
 }
 
 /**
@@ -24,30 +24,30 @@ enum class AppRoute {
  */
 @Composable
 fun mainNavigation(audioCapture: AudioCapture) {
-    // Use rememberSaveable to preserve state across configuration changes
-    var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
+  // Use rememberSaveable to preserve state across configuration changes
+  var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 
-    when (currentRoute) {
-        AppRoute.MAIN_MENU ->
-            mainMenuScreen(
-                onNavigateToTuner = { currentRoute = AppRoute.TUNER },
-                onNavigateToHero = { currentRoute = AppRoute.HERO },
-            )
+  when (currentRoute) {
+    AppRoute.MAIN_MENU ->
+      mainMenuScreen(
+        onNavigateToTuner = { currentRoute = AppRoute.TUNER },
+        onNavigateToHero = { currentRoute = AppRoute.HERO },
+      )
 
-        AppRoute.TUNER ->
-            tunerScreen(
-                onBack = {
-                    currentRoute = AppRoute.MAIN_MENU
-                },
-                audioCapture,
-            )
+    AppRoute.TUNER ->
+      tunerScreen(
+        onBack = {
+          currentRoute = AppRoute.MAIN_MENU
+        },
+        audioCapture,
+      )
 
-        AppRoute.HERO ->
-            heroScreen(
-                onBack = {
-                    currentRoute = AppRoute.MAIN_MENU
-                },
-                audioCapture,
-            )
-    }
+    AppRoute.HERO ->
+      heroScreen(
+        onBack = {
+          currentRoute = AppRoute.MAIN_MENU
+        },
+        audioCapture,
+      )
+  }
 }

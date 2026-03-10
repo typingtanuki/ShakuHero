@@ -20,72 +20,72 @@ import com.shaku.hero.data.ShakuhachiRegister
  */
 @Composable
 fun shakuhachiDropdownSelector(
-    selectedLength: ShakuhachiLength,
-    onLengthChanged: (ShakuhachiLength) -> Unit,
-    selectedRegister: ShakuhachiRegister? = null,
-    onRegisterChanged: ((ShakuhachiRegister) -> Unit)? = null,
-    showRegister: Boolean = false,
+  selectedLength: ShakuhachiLength,
+  onLengthChanged: (ShakuhachiLength) -> Unit,
+  selectedRegister: ShakuhachiRegister? = null,
+  onRegisterChanged: ((ShakuhachiRegister) -> Unit)? = null,
+  showRegister: Boolean = false,
 ) {
-    var isLengthDropdownExpanded by remember { mutableStateOf(false) }
-    var isRegisterDropdownExpanded by remember { mutableStateOf(false) }
+  var isLengthDropdownExpanded by remember { mutableStateOf(false) }
+  var isRegisterDropdownExpanded by remember { mutableStateOf(false) }
 
-    // Length dropdown selector
+  // Length dropdown selector
+  Box {
+    Button(
+      onClick = { isLengthDropdownExpanded = true },
+      colors =
+        androidx.compose.material.ButtonDefaults.buttonColors(
+          backgroundColor = MaterialTheme.colors.surface,
+          contentColor = MaterialTheme.colors.onSurface,
+        ),
+      border = androidx.compose.material.ButtonDefaults.outlinedBorder,
+    ) {
+      Text(selectedLength.value.toString())
+    }
+
+    DropdownMenu(
+      expanded = isLengthDropdownExpanded,
+      onDismissRequest = { isLengthDropdownExpanded = false },
+    ) {
+      ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
+        DropdownMenuItem(onClick = {
+          isLengthDropdownExpanded = false
+          onLengthChanged(length)
+        }) {
+          Text(length.value.toString())
+        }
+      }
+    }
+  }
+
+  // Register dropdown selector (optional)
+  if (showRegister && selectedRegister != null && onRegisterChanged != null) {
     Box {
-        Button(
-            onClick = { isLengthDropdownExpanded = true },
-            colors =
-                androidx.compose.material.ButtonDefaults.buttonColors(
-                    backgroundColor = MaterialTheme.colors.surface,
-                    contentColor = MaterialTheme.colors.onSurface,
-                ),
-            border = androidx.compose.material.ButtonDefaults.outlinedBorder,
-        ) {
-            Text(selectedLength.value.toString())
-        }
+      Button(
+        onClick = { isRegisterDropdownExpanded = true },
+        colors =
+          androidx.compose.material.ButtonDefaults.buttonColors(
+            backgroundColor = MaterialTheme.colors.surface,
+            contentColor = MaterialTheme.colors.onSurface,
+          ),
+        border = androidx.compose.material.ButtonDefaults.outlinedBorder,
+      ) {
+        Text(selectedRegister.label)
+      }
 
-        DropdownMenu(
-            expanded = isLengthDropdownExpanded,
-            onDismissRequest = { isLengthDropdownExpanded = false },
-        ) {
-            ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
-                DropdownMenuItem(onClick = {
-                    isLengthDropdownExpanded = false
-                    onLengthChanged(length)
-                }) {
-                    Text(length.value.toString())
-                }
-            }
+      DropdownMenu(
+        expanded = isRegisterDropdownExpanded,
+        onDismissRequest = { isRegisterDropdownExpanded = false },
+      ) {
+        ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
+          DropdownMenuItem(onClick = {
+            isRegisterDropdownExpanded = false
+            onRegisterChanged(register)
+          }) {
+            Text(register.label)
+          }
         }
+      }
     }
-
-    // Register dropdown selector (optional)
-    if (showRegister && selectedRegister != null && onRegisterChanged != null) {
-        Box {
-            Button(
-                onClick = { isRegisterDropdownExpanded = true },
-                colors =
-                    androidx.compose.material.ButtonDefaults.buttonColors(
-                        backgroundColor = MaterialTheme.colors.surface,
-                        contentColor = MaterialTheme.colors.onSurface,
-                    ),
-                border = androidx.compose.material.ButtonDefaults.outlinedBorder,
-            ) {
-                Text(selectedRegister.label)
-            }
-
-            DropdownMenu(
-                expanded = isRegisterDropdownExpanded,
-                onDismissRequest = { isRegisterDropdownExpanded = false },
-            ) {
-                ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
-                    DropdownMenuItem(onClick = {
-                        isRegisterDropdownExpanded = false
-                        onRegisterChanged(register)
-                    }) {
-                        Text(register.label)
-                    }
-                }
-            }
-        }
-    }
+  }
 }

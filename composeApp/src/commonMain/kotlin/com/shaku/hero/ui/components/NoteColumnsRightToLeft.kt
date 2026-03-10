@@ -22,10 +22,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import kotlin.math.floor
+import com.shaku.hero.viewmodel.HeroUiState
 
 /**
  * Horizontal list of notes that displays current and next notes larger.
@@ -34,144 +35,221 @@ import kotlin.math.floor
  */
 @Composable
 fun noteColumnsRightToLeft(
-    songNotes: List<ShakuhachiNoteWithRegister>,
-    currentNoteIndex: Int,
+  uiState: HeroUiState,
+  onNoteClick: (Int) -> Unit,
 ) {
-    val showReg =
-        remember(songNotes) {
-            songNotes.mapIndexed { i, n -> i == 0 || n.register != songNotes[i - 1].register }
-        }
-    val isRep =
-        remember(songNotes) {
-            songNotes.mapIndexed { i, n ->
-                i > 0 &&
-                    n.note == songNotes[i - 1].note &&
-                    n.register == songNotes[i - 1].register &&
-                    songNotes[i - 1].pauseDuration == 0
-            }
-        }
+  val songNotes = uiState.songNotes
+  val currentNoteIndex = uiState.currentNoteIndex
 
-    val hScroll = rememberScrollState()
-    val vScroll = rememberScrollState()
-    val density = LocalDensity.current
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Box(Modifier.fillMaxSize()) {
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val constraints = this
-                val cH = 60.dp
-                val sH = 2.dp // Reduced vertical space
-                val pad = 8.dp // Reduced vertical padding
-                val availableH = maxHeight - pad
-
-                // Calculate how many cards fit vertically
-                val nR = floor((availableH + sH).value / (cH + sH).value).toInt().coerceAtLeast(1)
-
-                // Flatten all cards (Note, Duration extension, Pause)
-                val cards = mutableListOf<Triple<CardType, ShakuhachiNoteWithRegister?, Int>>()
-                val cToN = mutableListOf<Int>()
-                songNotes.forEachIndexed { i, n ->
-                    cards.add(Triple(CardType.NOTE, n, n.noteDuration))
-                    cToN.add(i)
-                    // Only show long note card when note is >= 12 16th notes
-                    if (n.noteDuration >= 12) {
-                        cards.add(Triple(CardType.DURATION, null, n.noteDuration))
-                        cToN.add(i)
-                    }
-                    if (n.pauseDuration > 0) {
-                        cards.add(Triple(CardType.PAUSE, null, n.pauseDuration))
-                        cToN.add(i)
-                    }
-                }
-
-                val cols = cards.chunked(nR)
-
-                // Auto-scroll logic
-                LaunchedEffect(currentNoteIndex, nR) {
-                    if (currentNoteIndex >= 0 && nR > 0) {
-                        val cardIdxStart = cToN.indexOf(currentNoteIndex)
-                        val targetIndexEnd = (currentNoteIndex + 2).coerceAtMost(songNotes.size - 1)
-                        val cardIdxEnd = cToN.lastIndexOf(targetIndexEnd)
-
-                        if (cardIdxStart >= 0 && cardIdxEnd >= 0) {
-                            val colIdxStart = cardIdxStart / nR
-                            val colIdxEnd = cardIdxEnd / nR
-
-                            val colWidthPx = with(density) { (40.dp + 8.dp).toPx() }
-                            val startOffset = colIdxStart * colWidthPx
-                            val endOffset = (colIdxEnd + 1) * colWidthPx
-
-                            val viewportWidth = with(density) { constraints.maxWidth.toPx() }
-                            val currentHScroll = hScroll.value.toFloat()
-
-                            if (startOffset < currentHScroll) {
-                                hScroll.animateScrollTo(startOffset.toInt())
-                            } else if (endOffset > currentHScroll + viewportWidth) {
-                                hScroll.animateScrollTo((endOffset - viewportWidth).toInt())
-                            }
-                        }
-                    }
-                }
-
-                Box(Modifier.fillMaxSize()) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .horizontalScroll(hScroll)
-                            .verticalScroll(vScroll),
-                    ) {
-                        Row(
-                            Modifier.padding(8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            cols.forEachIndexed { ci, cc ->
-                                Column(verticalArrangement = Arrangement.spacedBy(sH)) {
-                                    cc.forEachIndexed { ri, (t, n, d) ->
-                                        val globalIdx = ci * nR + ri
-                                        val ni = cToN.getOrNull(globalIdx) ?: -1
-                                        if (ni >= 0) {
-                                            var dot: String? = null
-                                            var dotsCount: Int? = null
-
-                                            val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
-
-                                            if (t == CardType.NOTE) {
-                                                dot = if (((prev16 + d) / 4) % 2 == 1) "right" else "left"
-                                                if (d >= 4) dotsCount = d / 4
-                                            } else if (t == CardType.PAUSE) {
-                                                dot = if (((prev16 + songNotes[ni].noteDuration + d) / 4) % 2 == 1) "right" else "left"
-                                                if (d >= 4) dotsCount = d / 4
-                                            }
-
-                                            noteColumnCard(
-                                                type = t,
-                                                note = n,
-                                                duration = d,
-                                                showRegister = showReg[ni],
-                                                isCurrent = (ni == currentNoteIndex),
-                                                isPlayed = (ni < currentNoteIndex),
-                                                isRepeat = isRep[ni],
-                                                dotPosition = dot,
-                                                dotCount = dotsCount,
-                                                modifier = Modifier.width(40.dp).height(cH),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    commonVerticalScrollbar(
-                        scrollState = vScroll,
-                        modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
-                    )
-                    commonHorizontalScrollbar(
-                        scrollState = hScroll,
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
-                    )
-                }
-            }
-        }
+  val showReg =
+    remember(songNotes) {
+      songNotes.mapIndexed { i, n -> i == 0 || n.register != songNotes[i - 1].register }
     }
+  val isRep =
+    remember(songNotes) {
+      songNotes.mapIndexed { i, n ->
+        i > 0 &&
+          n.note == songNotes[i - 1].note &&
+          n.register == songNotes[i - 1].register &&
+          songNotes[i - 1].pauseDuration == 0
+      }
+    }
+
+  val hScroll = rememberScrollState()
+  val vScroll = rememberScrollState()
+  val density = LocalDensity.current
+
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    Box(Modifier.fillMaxSize()) {
+      BoxWithConstraints(Modifier.fillMaxSize()) {
+        val constraints = this
+        val baseH = 60.dp
+        val sH = 0.dp
+        val pad = 8.dp
+        val availableH = maxHeight - pad
+
+        // flattening all cards with their heights
+        data class CardInfo(
+          val type: CardType,
+          val note: ShakuhachiNoteWithRegister?,
+          val duration: Int,
+          val height: Dp,
+          val noteIdx: Int,
+          val subIdx: Int,
+        )
+
+        val flatCards = mutableListOf<CardInfo>()
+        songNotes.forEachIndexed { i, n ->
+          val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
+          for (cardIdx in 0 until noteCards) {
+            val type = if (cardIdx == 0) CardType.NOTE else CardType.DURATION
+            val height =
+              when (n.noteDuration) {
+                1 -> 30.dp // 16th
+                2 -> 30.dp // 8th
+                else -> baseH
+              }
+            flatCards.add(CardInfo(type, if (cardIdx == 0) n else null, n.noteDuration, height, i, cardIdx))
+          }
+          if (n.pauseDuration > 0) {
+            val h =
+              when (n.pauseDuration) {
+                1 -> 30.dp
+                2 -> 30.dp
+                else -> baseH
+              }
+            flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1))
+          }
+        }
+
+        // Split into columns based on height, accounting for top alignment padding
+        val cols = mutableListOf<List<CardInfo>>()
+        var curCol = mutableListOf<CardInfo>()
+        var curH = 0.dp
+        flatCards.forEach { card ->
+          val firstCardPadding = if (curCol.isEmpty()) (baseH - card.height) / 2 else 0.dp
+          val cardTotalHeight = card.height + firstCardPadding
+
+          if (curH + cardTotalHeight > availableH && curCol.isNotEmpty()) {
+            cols.add(curCol)
+            curCol = mutableListOf()
+            val newFirstCardPadding = (baseH - card.height) / 2
+            curCol.add(card)
+            curH = card.height + newFirstCardPadding
+          } else {
+            curCol.add(card)
+            curH += cardTotalHeight
+          }
+        }
+        if (curCol.isNotEmpty()) cols.add(curCol)
+
+        // Auto-scroll logic (approximate using column index)
+        LaunchedEffect(currentNoteIndex) {
+          if (currentNoteIndex >= 0) {
+            val colIdx = cols.indexOfFirst { col -> col.any { it.noteIdx == currentNoteIndex } }
+            if (colIdx >= 0) {
+              val colWidthPx = with(density) { (40.dp + 8.dp).toPx() }
+              val startOffset = colIdx * colWidthPx
+              val viewportWidth = with(density) { constraints.maxWidth.toPx() }
+              val currentHScroll = hScroll.value.toFloat()
+
+              if (startOffset < currentHScroll || startOffset + colWidthPx > currentHScroll + viewportWidth) {
+                hScroll.animateScrollTo(startOffset.toInt())
+              }
+            }
+          }
+        }
+
+        Box(Modifier.fillMaxSize()) {
+          Box(
+            Modifier
+              .fillMaxSize()
+              .horizontalScroll(hScroll)
+              .verticalScroll(vScroll),
+          ) {
+            Row(
+              Modifier.padding(8.dp),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              cols.forEach { cc ->
+                Column {
+                  cc.forEachIndexed { cardInColIdx, card ->
+                    val ni = card.noteIdx
+                    var dot: String? = null
+                    var dotsCount: Int? = null
+
+                    val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
+                    val subIdx = card.subIdx
+
+                    if (card.type == CardType.NOTE) {
+                      val numDots = card.duration / 4
+                      if (numDots > 0) {
+                        dot = if ((prev16 / 4) % 2 == 1) "right" else "left"
+                        dotsCount = numDots
+                      }
+                    } else if (card.type == CardType.PAUSE) {
+                      dot = if (((prev16 + songNotes[ni].noteDuration) / 4) % 2 == 1) "right" else "left"
+                      if (card.duration >= 4) dotsCount = card.duration / 4
+                    }
+
+                    fun getCardProg(
+                      total: Float,
+                      sIdx: Int,
+                    ): Float {
+                      if (sIdx == -1) return total
+                      val noteCards = (songNotes[ni].noteDuration / 4).coerceAtLeast(1)
+                      if (noteCards <= 1) return total
+                      val start = sIdx.toFloat() / noteCards
+                      return ((total - start) * noteCards).coerceIn(0f, 1f)
+                    }
+
+                    val pbProg =
+                      if (uiState.playbackNoteIndex == ni) {
+                        if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
+                          if (!uiState.isPlaybackInPause) getCardProg(uiState.playbackProgress, subIdx) else 1f
+                        } else if (card.type == CardType.PAUSE) {
+                          if (uiState.isPlaybackInPause) uiState.playbackProgress else 0f
+                        } else {
+                          0f
+                        }
+                      } else if (uiState.playbackNoteIndex > ni) {
+                        1f
+                      } else {
+                        0f
+                      }
+
+                    val paProg =
+                      if (uiState.playAlongNoteIndex == ni) {
+                        if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
+                          if (!uiState.isPlayAlongInPause) getCardProg(uiState.playAlongProgress, subIdx) else 1f
+                        } else if (card.type == CardType.PAUSE) {
+                          if (uiState.isPlayAlongInPause) uiState.playAlongProgress else 0f
+                        } else {
+                          0f
+                        }
+                      } else if (uiState.playAlongNoteIndex > ni) {
+                        1f
+                      } else {
+                        0f
+                      }
+
+                    val topPadding = if (cardInColIdx == 0) (baseH - card.height) / 2 else 0.dp
+
+                    noteColumnCard(
+                      type = card.type,
+                      note = card.note,
+                      duration = card.duration,
+                      showRegister = showReg[ni],
+                      isCurrent = (ni == currentNoteIndex),
+                      isPlayed = (ni < currentNoteIndex),
+                      playbackProgress = pbProg,
+                      playAlongProgress = paProg,
+                      isRepeat = isRep[ni],
+                      dotPosition = dot,
+                      dotCount = dotsCount,
+                      onClick = { onNoteClick(ni) },
+                      modifier =
+                        Modifier
+                          .width(40.dp)
+                          .height(card.height + topPadding)
+                          .padding(top = topPadding),
+                    )
+                  }
+                }
+              }
+            }
+          }
+
+          commonVerticalScrollbar(
+            scrollState = vScroll,
+            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
+          )
+          commonHorizontalScrollbar(
+            scrollState = hScroll,
+            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
+          )
+        }
+      }
+    }
+  }
 }

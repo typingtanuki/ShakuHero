@@ -9,22 +9,22 @@ import androidx.compose.ui.Modifier
 
 @Composable
 actual fun commonVerticalScrollbar(
-    scrollState: ScrollState,
-    modifier: Modifier,
+  scrollState: ScrollState,
+  modifier: Modifier,
 ) {
-    VerticalScrollbar(
-        adapter = rememberScrollbarAdapter(scrollState),
-        modifier = modifier,
-    )
+  VerticalScrollbar(
+    adapter = rememberScrollbarAdapter(scrollState),
+    modifier = modifier,
+  )
 }
 
 @Composable
 actual fun commonHorizontalScrollbar(
-    scrollState: ScrollState,
-    modifier: Modifier,
+  scrollState: ScrollState,
+  modifier: Modifier,
 ) {
-    HorizontalScrollbar(
-        adapter = rememberScrollbarAdapter(scrollState),
-        modifier = modifier,
-    )
+  HorizontalScrollbar(
+    adapter = rememberScrollbarAdapter(scrollState),
+    modifier = modifier,
+  )
 }

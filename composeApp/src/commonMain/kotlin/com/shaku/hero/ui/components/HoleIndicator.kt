@@ -19,45 +19,45 @@ import com.shaku.hero.data.HoleState
  */
 @Composable
 fun holeIndicator(state: HoleState) {
-    val color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f)
-    val size = 24.dp
+  val color = MaterialTheme.colors.onSurface.copy(alpha = 0.8f)
+  val size = 24.dp
 
-    when (state) {
-        HoleState.OPEN -> {
-            // Open hole - empty circle
-            Box(
-                modifier =
-                    Modifier
-                        .size(size)
-                        .border(2.dp, color, RoundedCornerShape(50)),
-            )
-        }
-
-        HoleState.CLOSED -> {
-            // Closed hole - filled circle
-            Box(
-                modifier =
-                    Modifier
-                        .size(size)
-                        .background(color, RoundedCornerShape(50)),
-            )
-        }
-
-        HoleState.PARTIALLY_CLOSED -> {
-            // Partially closed hole - partially filled circle
-            Box(
-                modifier = Modifier.size(size),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawArc(
-                        color = color,
-                        startAngle = 0f,
-                        sweepAngle = 180f,
-                        useCenter = true,
-                        size = Size(size.toPx(), size.toPx()),
-                    )
-                }
-            }
-        }
+  when (state) {
+    HoleState.OPEN -> {
+      // Open hole - empty circle
+      Box(
+        modifier =
+          Modifier
+            .size(size)
+            .border(2.dp, color, RoundedCornerShape(50)),
+      )
     }
+
+    HoleState.CLOSED -> {
+      // Closed hole - filled circle
+      Box(
+        modifier =
+          Modifier
+            .size(size)
+            .background(color, RoundedCornerShape(50)),
+      )
+    }
+
+    HoleState.PARTIALLY_CLOSED -> {
+      // Partially closed hole - partially filled circle
+      Box(
+        modifier = Modifier.size(size),
+      ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+          drawArc(
+            color = color,
+            startAngle = 0f,
+            sweepAngle = 180f,
+            useCenter = true,
+            size = Size(size.toPx(), size.toPx()),
+          )
+        }
+      }
+    }
+  }
 }

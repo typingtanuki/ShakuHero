@@ -28,8 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.NotationStyle
 
 /**
@@ -37,155 +36,147 @@ import com.shaku.hero.viewmodel.NotationStyle
  */
 @Composable
 fun songPlaybackSection(
-    songNotes: List<ShakuhachiNoteWithRegister>,
-    currentNoteIndex: Int,
-    isPlaying: Boolean,
-    isListening: Boolean,
-    lastDetectedPitch: Pair<String, Float>?,
-    pitchProximity: Float,
-    isMicrophoneEnabled: Boolean,
-    notationStyle: NotationStyle,
-    selectedLength: ShakuhachiLength,
-    onBackToSelection: () -> Unit,
-    onPlayPause: () -> Unit,
-    onStop: () -> Unit,
-    onToggleMicrophone: () -> Unit,
+  uiState: HeroUiState,
+  onBackToSelection: () -> Unit,
+  onPlayPause: () -> Unit,
+  onStop: () -> Unit,
+  onToggleMicrophone: () -> Unit,
+  onNoteClick: (Int) -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+  ) {
+    // Header with back button, song info, and play/pause/stop buttons
+    Row(
+      verticalAlignment = Alignment.CenterVertically,
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(8.dp),
     ) {
-        // Header with back button, song info, and play/pause/stop buttons
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(8.dp),
-        ) {
-            IconButton(onClick = onBackToSelection) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
-            }
+      IconButton(onClick = onBackToSelection) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
+      }
 
-            Spacer(modifier = Modifier.width(8.dp))
+      Spacer(modifier = Modifier.width(8.dp))
 
-            Text(
-                "${currentNoteIndex + 1}/${songNotes.size} notes",
-                style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-            )
+      Text(
+        "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
+        style = MaterialTheme.typography.caption,
+        color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+      )
 
-            Spacer(modifier = Modifier.weight(1f))
+      Spacer(modifier = Modifier.weight(1f))
 
-            Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Microphone toggle button with visual feedback when active
-                IconButton(onClick = onToggleMicrophone) {
-                    Icon(
-                        if (isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-                        contentDescription = "Toggle microphone",
-                        tint = if (isMicrophoneEnabled && isListening) MaterialTheme.colors.primary else LocalContentColor.current,
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Play/Pause button - show correct icon based on playing state
-                IconButton(onClick = onPlayPause) {
-                    Icon(
-                        if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (isPlaying) "Pause" else "Play",
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-
-                // Stop button
-                IconButton(onClick = onStop) {
-                    Icon(Icons.Default.Stop, contentDescription = "Stop")
-                }
-            }
+      Row(
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        // Microphone toggle button with visual feedback when active
+        IconButton(onClick = onToggleMicrophone) {
+          Icon(
+            if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+            contentDescription = "Toggle microphone",
+            tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
+          )
         }
+        Spacer(modifier = Modifier.width(8.dp))
 
-        // Horizontal note list - fills the available space
-        Box(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-        ) {
-            if (notationStyle == NotationStyle.KINKO) {
-                noteColumnsRightToLeft(
-                    songNotes = songNotes,
-                    currentNoteIndex = currentNoteIndex,
-                )
-            } else {
-                westernNoteSheet(
-                    songNotes = songNotes,
-                    currentNoteIndex = currentNoteIndex,
-                    selectedLength = selectedLength,
-                )
-            }
+        // Play/Pause button - show correct icon based on playing state
+        IconButton(onClick = onPlayPause) {
+          Icon(
+            if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+          )
         }
+        Spacer(modifier = Modifier.width(8.dp))
 
-        // Pitch detection feedback at the bottom of the note list area
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-        ) {
-            if (isListening) {
-                lastDetectedPitch?.let { (noteName, frequency) ->
-                    Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
-                } ?: run {
-                    Text("Listening for pitch...", style = MaterialTheme.typography.body2)
-                }
-            } else {
-                Text("Microphone is OFF", style = MaterialTheme.typography.body2)
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            val progress =
-                when {
-                    !isListening -> 0.0f
-                    pitchProximity == 0.0f -> null
-                    else -> pitchProximity
-                }
-
-            // Pitch proximity indicator
-            if (progress == null) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(60.dp),
-                    strokeWidth = 6.dp,
-                )
-            } else {
-                CircularProgressIndicator(
-                    progress = progress,
-                    modifier = Modifier.size(60.dp),
-                    color =
-                        when {
-                            !isListening -> Color.Black
-                            pitchProximity > 0.8f -> Color.Green
-                            pitchProximity > 0.5f -> Color.Yellow
-                            else -> Color.Red
-                        },
-                    strokeWidth = 6.dp,
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                when {
-                    !isListening -> "Off"
-                    pitchProximity > 0.8f -> "Perfect!"
-                    pitchProximity > 0.5f -> "Close"
-                    else -> "Try again"
-                },
-                style = MaterialTheme.typography.caption,
-            )
+        // Stop button
+        IconButton(onClick = onStop) {
+          Icon(Icons.Default.Stop, contentDescription = "Stop")
         }
+      }
     }
+
+    // Horizontal note list - fills the available space
+    Box(
+      modifier =
+        Modifier
+          .weight(1f)
+          .fillMaxWidth(),
+    ) {
+      if (uiState.notationStyle == NotationStyle.KINKO) {
+        noteColumnsRightToLeft(
+          uiState = uiState,
+          onNoteClick = onNoteClick,
+        )
+      } else {
+        westernNoteSheet(
+          uiState = uiState,
+          onNoteClick = onNoteClick,
+        )
+      }
+    }
+
+    // Pitch detection feedback at the bottom of the note list area
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(16.dp),
+    ) {
+      if (uiState.isListening) {
+        uiState.lastDetectedPitch?.let { (noteName, frequency) ->
+          Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
+        } ?: run {
+          Text("Listening for pitch...", style = MaterialTheme.typography.body2)
+        }
+      } else {
+        Text("Microphone is OFF", style = MaterialTheme.typography.body2)
+      }
+
+      Spacer(modifier = Modifier.height(8.dp))
+
+      val progress =
+        when {
+          !uiState.isListening -> 0.0f
+          uiState.pitchProximity == 0.0f -> null
+          else -> uiState.pitchProximity
+        }
+
+      // Pitch proximity indicator
+      if (progress == null) {
+        CircularProgressIndicator(
+          modifier = Modifier.size(60.dp),
+          strokeWidth = 6.dp,
+        )
+      } else {
+        CircularProgressIndicator(
+          progress = progress,
+          modifier = Modifier.size(60.dp),
+          color =
+            when {
+              !uiState.isListening -> Color.Black
+              uiState.pitchProximity > 0.8f -> Color.Green
+              uiState.pitchProximity > 0.5f -> Color.Yellow
+              else -> Color.Red
+            },
+          strokeWidth = 6.dp,
+        )
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+
+      Text(
+        when {
+          !uiState.isListening -> "Off"
+          uiState.pitchProximity > 0.8f -> "Perfect!"
+          uiState.pitchProximity > 0.5f -> "Close"
+          else -> "Try again"
+        },
+        style = MaterialTheme.typography.caption,
+      )
+    }
+  }
 }

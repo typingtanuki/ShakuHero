@@ -11,26 +11,26 @@ import androidx.compose.runtime.Composable
  */
 @Composable
 fun permissionDialog(
-    onRequestPermission: () -> Unit,
-    onDismiss: () -> Unit,
+  onRequestPermission: () -> Unit,
+  onDismiss: () -> Unit,
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("Microphone Permission Required")
-        },
-        text = {
-            Text("ShakuHero needs access to your microphone to detect pitches while playing songs.")
-        },
-        confirmButton = {
-            Button(onClick = onRequestPermission) {
-                Text("Grant Permission")
-            }
-        },
-        dismissButton = {
-            OutlinedButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-        },
-    )
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Text("Microphone Permission Required")
+    },
+    text = {
+      Text("ShakuHero needs access to your microphone to detect pitches while playing songs.")
+    },
+    confirmButton = {
+      Button(onClick = onRequestPermission) {
+        Text("Grant Permission")
+      }
+    },
+    dismissButton = {
+      OutlinedButton(onClick = onDismiss) {
+        Text("Cancel")
+      }
+    },
+  )
 }

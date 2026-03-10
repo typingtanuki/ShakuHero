@@ -8,68 +8,68 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
  * without blocking delays in the main coroutine.
  */
 data class SongTimeline(
-    val notes: List<ShakuhachiNoteWithRegister>,
-    val events: List<TimelineEvent>,
+  val notes: List<ShakuhachiNoteWithRegister>,
+  val events: List<TimelineEvent>,
 ) {
-    /**
-     * Total duration of the song in milliseconds
-     */
-    val totalDuration: Long
-        get() = events.maxOfOrNull { it.time + it.duration } ?: 0L
+  /**
+   * Total duration of the song in milliseconds
+   */
+  val totalDuration: Long
+    get() = events.maxOfOrNull { it.time + it.duration } ?: 0L
 }
 
 /**
  * A single event in the timeline (either a note playback or a pause)
  */
 data class TimelineEvent(
-    val time: Long,
-    val duration: Long,
-    val noteIndex: Int?,
-    val frequency: Float?,
+  val time: Long,
+  val duration: Long,
+  val noteIndex: Int?,
+  val frequency: Float?,
 ) {
-    /**
-     * End time of this event
-     */
-    val endTime: Long
-        get() = time + duration
+  /**
+   * End time of this event
+   */
+  val endTime: Long
+    get() = time + duration
 }
 
 /**
  * Utility function to create a timeline from a list of notes
  */
 fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
-    val events = mutableListOf<TimelineEvent>()
-    var currentTime = 0L
+  val events = mutableListOf<TimelineEvent>()
+  var currentTime = 0L
 
-    for ((index, note) in notes.withIndex()) {
-        // Add note event
-        if (note.noteDuration > 0) {
-            events.add(
-                TimelineEvent(
-                    time = currentTime,
-                    duration = note.noteDuration.toLong(),
-                    noteIndex = index,
-                    frequency = null,
-                ),
-            )
-        }
-
-        // Update current time to end of this note
-        currentTime += note.noteDuration
-
-        // Add pause event if there's a pause after this note
-        if (note.pauseDuration > 0) {
-            events.add(
-                TimelineEvent(
-                    time = currentTime,
-                    duration = note.pauseDuration.toLong(),
-                    noteIndex = null,
-                    frequency = null,
-                ),
-            )
-            currentTime += note.pauseDuration
-        }
+  for ((index, note) in notes.withIndex()) {
+    // Add note event
+    if (note.noteDuration > 0) {
+      events.add(
+        TimelineEvent(
+          time = currentTime,
+          duration = note.noteDuration.toLong(),
+          noteIndex = index,
+          frequency = null,
+        ),
+      )
     }
 
-    return SongTimeline(notes = notes, events = events)
+    // Update current time to end of this note
+    currentTime += note.noteDuration
+
+    // Add pause event if there's a pause after this note
+    if (note.pauseDuration > 0) {
+      events.add(
+        TimelineEvent(
+          time = currentTime,
+          duration = note.pauseDuration.toLong(),
+          noteIndex = null,
+          frequency = null,
+        ),
+      )
+      currentTime += note.pauseDuration
+    }
+  }
+
+  return SongTimeline(notes = notes, events = events)
 }

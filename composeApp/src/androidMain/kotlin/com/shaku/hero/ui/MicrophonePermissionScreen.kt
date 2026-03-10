@@ -26,67 +26,67 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun microphonePermissionScreen(
-    onPermissionGranted: () -> Unit,
-    onPermissionDenied: (() -> Unit)? = null,
+  onPermissionGranted: () -> Unit,
+  onPermissionDenied: (() -> Unit)? = null,
 ) {
-    val context = LocalContext.current
-    var permissionRequested by remember { mutableStateOf(false) }
-    var permissionGranted by remember { mutableStateOf(false) }
+  val context = LocalContext.current
+  var permissionRequested by remember { mutableStateOf(false) }
+  var permissionGranted by remember { mutableStateOf(false) }
 
-    val launcher =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.RequestPermission(),
-        ) { isGranted ->
-            permissionRequested = true
-            permissionGranted = isGranted
-            if (isGranted) {
-                onPermissionGranted()
-            } else {
-                onPermissionDenied?.invoke()
-            }
-        }
-
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colors.background,
-    ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .padding(32.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text(
-                    text = "Microphone Access Needed",
-                    style = MaterialTheme.typography.h5,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = "This app requires access to your microphone to function properly. Please grant microphone permission.",
-                    style = MaterialTheme.typography.body1,
-                )
-                Spacer(modifier = Modifier.height(32.dp))
-                Button(
-                    onClick = {
-                        launcher.launch(Manifest.permission.RECORD_AUDIO)
-                    },
-                ) {
-                    Text("Access Microphone")
-                }
-                if (permissionRequested && !permissionGranted) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = "Microphone permission is required to use this app.",
-                        color = MaterialTheme.colors.error,
-                        style = MaterialTheme.typography.body2,
-                    )
-                }
-            }
-        }
+  val launcher =
+    rememberLauncherForActivityResult(
+      contract = ActivityResultContracts.RequestPermission(),
+    ) { isGranted ->
+      permissionRequested = true
+      permissionGranted = isGranted
+      if (isGranted) {
+        onPermissionGranted()
+      } else {
+        onPermissionDenied?.invoke()
+      }
     }
+
+  Surface(
+    modifier = Modifier.fillMaxSize(),
+    color = MaterialTheme.colors.background,
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(32.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+      ) {
+        Text(
+          text = "Microphone Access Needed",
+          style = MaterialTheme.typography.h5,
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+          text = "This app requires access to your microphone to function properly. Please grant microphone permission.",
+          style = MaterialTheme.typography.body1,
+        )
+        Spacer(modifier = Modifier.height(32.dp))
+        Button(
+          onClick = {
+            launcher.launch(Manifest.permission.RECORD_AUDIO)
+          },
+        ) {
+          Text("Access Microphone")
+        }
+        if (permissionRequested && !permissionGranted) {
+          Spacer(modifier = Modifier.height(16.dp))
+          Text(
+            text = "Microphone permission is required to use this app.",
+            color = MaterialTheme.colors.error,
+            style = MaterialTheme.typography.body2,
+          )
+        }
+      }
+    }
+  }
 }

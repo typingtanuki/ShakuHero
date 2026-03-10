@@ -16,35 +16,35 @@ import com.shaku.hero.ui.screens.tunerScreen
  */
 @Composable
 fun androidNavigation(audioCapture: AudioCapture) {
-    // Use rememberSaveable to preserve state across configuration changes
-    var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
+  // Use rememberSaveable to preserve state across configuration changes
+  var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 
-    // Handle Android back button press - only when not on main menu
-    if (currentRoute != AppRoute.MAIN_MENU) {
-        BackHandler(onBack = { currentRoute = AppRoute.MAIN_MENU })
-    }
+  // Handle Android back button press - only when not on main menu
+  if (currentRoute != AppRoute.MAIN_MENU) {
+    BackHandler(onBack = { currentRoute = AppRoute.MAIN_MENU })
+  }
 
-    when (currentRoute) {
-        AppRoute.MAIN_MENU ->
-            mainMenuScreen(
-                onNavigateToTuner = { currentRoute = AppRoute.TUNER },
-                onNavigateToHero = { currentRoute = AppRoute.HERO },
-            )
+  when (currentRoute) {
+    AppRoute.MAIN_MENU ->
+      mainMenuScreen(
+        onNavigateToTuner = { currentRoute = AppRoute.TUNER },
+        onNavigateToHero = { currentRoute = AppRoute.HERO },
+      )
 
-        AppRoute.TUNER ->
-            tunerScreen(
-                onBack = {
-                    currentRoute = AppRoute.MAIN_MENU
-                },
-                audioCapture,
-            )
+    AppRoute.TUNER ->
+      tunerScreen(
+        onBack = {
+          currentRoute = AppRoute.MAIN_MENU
+        },
+        audioCapture,
+      )
 
-        AppRoute.HERO ->
-            heroScreen(
-                onBack = {
-                    currentRoute = AppRoute.MAIN_MENU
-                },
-                audioCapture,
-            )
-    }
+    AppRoute.HERO ->
+      heroScreen(
+        onBack = {
+          currentRoute = AppRoute.MAIN_MENU
+        },
+        audioCapture,
+      )
+  }
 }

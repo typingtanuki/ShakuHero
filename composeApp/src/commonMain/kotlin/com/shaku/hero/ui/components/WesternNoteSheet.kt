@@ -1,6 +1,7 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,327 +28,437 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.NoteFrequencyConverter
-import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.HeroUiState
+
+private data class WesternElementInfo(
+  val ni: Int,
+  val note: ShakuhachiNoteWithRegister,
+  val isPause: Boolean,
+  val width: Dp,
+)
 
 @Composable
 fun westernNoteSheet(
-    songNotes: List<ShakuhachiNoteWithRegister>,
-    currentNoteIndex: Int,
-    selectedLength: ShakuhachiLength,
+  uiState: HeroUiState,
+  onNoteClick: (Int) -> Unit,
 ) {
-    val scrollState = rememberScrollState()
-    val noteWidth = 45.dp
-    val rowHeight = 90.dp
-    val density = LocalDensity.current
+  val songNotes = uiState.songNotes
+  val currentNoteIndex = uiState.currentNoteIndex
+  val selectedLength = uiState.selectedLength
+
+  val unitWidth = 20.dp
+  val minSymbolWidth = 40.dp
+
+  val elements =
+    remember(songNotes) {
+      val list = mutableListOf<WesternElementInfo>()
+      songNotes.forEachIndexed { i, n ->
+        val noteW = (n.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
+        list.add(WesternElementInfo(i, n, false, noteW))
+        if (n.pauseDuration > 0) {
+          val pauseW = (n.pauseDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
+          list.add(WesternElementInfo(i, n, true, pauseW))
+        }
+      }
+      list
+    }
+
+  val scrollState = rememberScrollState()
+  val rowHeight = 60.dp
+  val density = LocalDensity.current
+
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val constraints = this
+    val maxWidth = constraints.maxWidth
+
+    val rows =
+      remember(elements, maxWidth) {
+        val result = mutableListOf<List<WesternElementInfo>>()
+        var currentRow = mutableListOf<WesternElementInfo>()
+        var currentRowWidth = 0.dp
+        val clefWidth = 50.dp
+        val rowPadding = 30.dp
+
+        elements.forEach { info ->
+          val currentClefWidth = if (result.isEmpty() && currentRow.isEmpty()) clefWidth else 20.dp
+          val available = maxWidth - currentClefWidth - rowPadding - 16.dp
+
+          if (currentRowWidth + info.width > available && currentRow.isNotEmpty()) {
+            result.add(currentRow)
+            currentRow = mutableListOf()
+            currentRowWidth = 0.dp
+          }
+          currentRow.add(info)
+          currentRowWidth += info.width
+        }
+        if (currentRow.isNotEmpty()) result.add(currentRow)
+        result
+      }
+
+    LaunchedEffect(currentNoteIndex) {
+      val elementIdx = elements.indexOfFirst { it.ni == currentNoteIndex && !it.isPause }
+      if (elementIdx >= 0) {
+        var count = 0
+        val rowIndex =
+          rows.indexOfFirst { row ->
+            val inThisRow = elementIdx >= count && elementIdx < count + row.size
+            count += row.size
+            inThisRow
+          }
+        if (rowIndex >= 0) {
+          val targetY = rowIndex * rowHeight.value
+          val viewportHeight = constraints.maxHeight.value
+          val currentScroll = scrollState.value / density.density
+
+          if (targetY < currentScroll || targetY + rowHeight.value > currentScroll + viewportHeight) {
+            scrollState.animateScrollTo((targetY * density.density).toInt())
+          }
+        }
+      }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize(),
-        ) {
-            val constraints = this
-            val notesPerRow = (constraints.maxWidth / noteWidth).toInt().coerceAtLeast(1)
-            val rowCount = (songNotes.size + notesPerRow - 1) / notesPerRow
-
-            // Auto-scroll logic: ensures current note and next 2 notes are visible
-            LaunchedEffect(currentNoteIndex, notesPerRow) {
-                if (currentNoteIndex >= 0 && notesPerRow > 0) {
-                    val firstRow = currentNoteIndex / notesPerRow
-                    val lastTargetIndex = (currentNoteIndex + 2).coerceAtMost(songNotes.size - 1)
-                    val lastRow = lastTargetIndex / notesPerRow
-
-                    val firstRowTopPx = with(density) { (firstRow * rowHeight.toPx()) }
-                    val lastRowBottomPx = with(density) { ((lastRow + 1) * rowHeight.toPx()) }
-
-                    val viewportHeightPx = with(density) { constraints.maxHeight.toPx() }
-                    val currentScroll = scrollState.value.toFloat()
-
-                    if (firstRowTopPx < currentScroll) {
-                        // Current note is above viewport
-                        scrollState.animateScrollTo(firstRowTopPx.toInt())
-                    } else if (lastRowBottomPx > currentScroll + viewportHeightPx) {
-                        // Next notes are below viewport
-                        scrollState.animateScrollTo((lastRowBottomPx - viewportHeightPx).toInt())
-                    }
-                }
+      Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(8.dp)) {
+        rows.forEachIndexed { rowIndex, rowElements ->
+          Box(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
+            staffBackground()
+            val rowStartOffset = if (rowIndex == 0) 50.dp else 25.dp
+            if (rowIndex == 0) {
+              trebleClef(modifier = Modifier.width(50.dp).fillMaxHeight())
             }
 
-            Box(modifier = Modifier.fillMaxSize().verticalScroll(scrollState)) {
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
-                ) {
-                    for (rowIndex in 0 until rowCount) {
-                        Box(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
-                            staffBackground()
-                            if (rowIndex == 0) {
-                                trebleClef(modifier = Modifier.width(40.dp).fillMaxHeight())
-                            }
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxSize()
+                  .padding(start = rowStartOffset),
+            ) {
+              rowElements.forEach { info ->
+                val ni = info.ni
+                val isCurrent = ni == currentNoteIndex && !info.isPause
+                val isPlayed = ni < currentNoteIndex
 
-                            Row(
-                                modifier =
-                                    Modifier.fillMaxSize()
-                                        .padding(start = if (rowIndex == 0) 40.dp else 0.dp),
-                            ) {
-                                val startIndex = rowIndex * notesPerRow
-                                val endIndex = minOf(startIndex + notesPerRow, songNotes.size)
-
-                                for (i in startIndex until endIndex) {
-                                    val note = songNotes[i]
-                                    val isCurrent = i == currentNoteIndex
-                                    val isPlayed = i < currentNoteIndex
-
-                                    val pitch =
-                                        ShakuhachiPitchDatabase.getPitches(
-                                            selectedLength,
-                                            note.register,
-                                        )
-                                            .find { it.note == note.note }
-
-                                    val midiNote =
-                                        if (pitch != null) {
-                                            NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency)
-                                        } else {
-                                            60
-                                        }
-
-                                    noteOrPauseOnStaff(
-                                        midiNote = midiNote,
-                                        noteDuration = note.noteDuration,
-                                        isCurrent = isCurrent,
-                                        isPlayed = isPlayed,
-                                        modifier = Modifier.width(noteWidth).fillMaxHeight(),
-                                    )
-                                }
-                            }
-                        }
+                val pbProg =
+                  if (uiState.playbackNoteIndex == ni) {
+                    if (info.isPause) {
+                      if (uiState.isPlaybackInPause) uiState.playbackProgress else 0f
+                    } else {
+                      if (!uiState.isPlaybackInPause) uiState.playbackProgress else 1f
                     }
+                  } else if (uiState.playbackNoteIndex > ni) {
+                    1f
+                  } else {
+                    0f
+                  }
+
+                val paProg =
+                  if (uiState.playAlongNoteIndex == ni) {
+                    if (info.isPause) {
+                      if (uiState.isPlayAlongInPause) uiState.playAlongProgress else 0f
+                    } else {
+                      if (!uiState.isPlayAlongInPause) uiState.playAlongProgress else 1f
+                    }
+                  } else if (uiState.playAlongNoteIndex > ni) {
+                    1f
+                  } else {
+                    0f
+                  }
+
+                if (info.isPause) {
+                  pauseOnStaff(
+                    pauseDuration = info.note.pauseDuration,
+                    playbackProgress = pbProg,
+                    playAlongProgress = paProg,
+                    isPlayed = isPlayed,
+                    onClick = { onNoteClick(ni) },
+                    modifier = Modifier.width(info.width).fillMaxHeight(),
+                  )
+                } else {
+                  val pitch =
+                    ShakuhachiPitchDatabase.getPitches(selectedLength, info.note.register)
+                      .find { it.note == info.note.note }
+                  val midiNote =
+                    if (pitch != null) {
+                      NoteFrequencyConverter.frequencyToMidiNote(
+                        pitch.frequency,
+                      )
+                    } else {
+                      60
+                    }
+
+                  noteOnStaff(
+                    midiNote = midiNote,
+                    noteDuration = info.note.noteDuration,
+                    playbackProgress = pbProg,
+                    playAlongProgress = paProg,
+                    isCurrent = isCurrent,
+                    isPlayed = isPlayed,
+                    onClick = { onNoteClick(ni) },
+                    modifier = Modifier.width(info.width).fillMaxHeight(),
+                  )
                 }
+              }
             }
+          }
         }
+      }
 
-        commonVerticalScrollbar(
-            scrollState = scrollState,
-            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-        )
+      commonVerticalScrollbar(
+        scrollState = scrollState,
+        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+      )
     }
+  }
 }
 
 @Composable
 private fun staffBackground() {
-    val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.2f)
-    Canvas(modifier = Modifier.fillMaxSize()) {
-        val spacing = 10.dp.toPx()
-        val centerY = size.height / 2
-        for (i in -2..2) {
-            val y = centerY + i * spacing
-            drawLine(
-                color = lineColor,
-                start = Offset(0f, y),
-                end = Offset(size.width, y),
-                strokeWidth = 1.dp.toPx(),
-            )
-        }
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.2f)
+  Canvas(modifier = Modifier.fillMaxSize()) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    for (i in -2..2) {
+      val y = centerY + i * spacing
+      drawLine(
+        color = lineColor,
+        start = Offset(0f, y),
+        end = Offset(size.width, y),
+        strokeWidth = 1.dp.toPx(),
+      )
     }
+  }
 }
 
 @Composable
 private fun trebleClef(modifier: Modifier) {
-    val color = MaterialTheme.colors.onSurface
-    Canvas(modifier = modifier) {
-        val centerY = size.height / 2
-        val spacing = 10.dp.toPx()
-        drawLine(
-            color = color,
-            start = Offset(size.width * 0.6f, centerY - 3 * spacing),
-            end = Offset(size.width * 0.6f, centerY + 3 * spacing),
-            strokeWidth = 2.dp.toPx(),
-        )
-        drawCircle(
-            color = color,
-            radius = spacing * 0.8f,
-            center = Offset(size.width * 0.6f, centerY - 2 * spacing),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-        drawCircle(
-            color = color,
-            radius = spacing * 1.2f,
-            center = Offset(size.width * 0.5f, centerY + spacing),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    }
+  val color = MaterialTheme.colors.onSurface
+  Canvas(modifier = modifier) {
+    val centerY = size.height / 2
+    val spacing = 8.dp.toPx()
+    drawLine(
+      color = color,
+      start = Offset(size.width * 0.6f, centerY - 3 * spacing),
+      end = Offset(size.width * 0.6f, centerY + 3 * spacing),
+      strokeWidth = 2.dp.toPx(),
+    )
+    drawCircle(
+      color = color,
+      radius = spacing * 0.8f,
+      center = Offset(size.width * 0.6f, centerY - 2 * spacing),
+      style = Stroke(width = 2.dp.toPx()),
+    )
+    drawCircle(
+      color = color,
+      radius = spacing * 1.2f,
+      center = Offset(size.width * 0.5f, centerY + spacing),
+      style = Stroke(width = 2.dp.toPx()),
+    )
+  }
 }
 
 @Composable
-private fun noteOrPauseOnStaff(
-    midiNote: Int,
-    noteDuration: Int,
-    isCurrent: Boolean,
-    isPlayed: Boolean,
-    modifier: Modifier,
+private fun noteOnStaff(
+  midiNote: Int,
+  noteDuration: Int,
+  playbackProgress: Float,
+  playAlongProgress: Float,
+  isCurrent: Boolean,
+  isPlayed: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier,
 ) {
-    val color =
-        when {
-            isCurrent -> MaterialTheme.colors.primary
-            isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
-            else -> MaterialTheme.colors.onSurface
-        }
-
-    Canvas(modifier = modifier) {
-        val spacing = 10.dp.toPx()
-        val centerY = size.height / 2
-
-        if (noteDuration > 0) {
-            val staffPos = getStaffPosition(midiNote)
-            val y = centerY - staffPos * (spacing / 2)
-
-            drawLedgerLines(staffPos, centerY, spacing, color)
-            drawNoteSymbol(y, staffPos, noteDuration, spacing, color)
-        }
+  val color =
+    when {
+      isCurrent -> MaterialTheme.colors.primary
+      isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+      else -> MaterialTheme.colors.onSurface
     }
+  val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
+  val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
+
+  Canvas(modifier = modifier.clickable { onClick() }) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    val startX = 0f
+
+    // Progress backgrounds
+    if (playbackProgress > 0f) {
+      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+    }
+    if (playAlongProgress > 0f) {
+      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+    }
+
+    val staffPos = getStaffPosition(midiNote)
+    val y = centerY - staffPos * (spacing / 2)
+    drawLedgerLines(staffPos, centerY, spacing, color, startX)
+    drawNoteSymbol(y, staffPos, noteDuration, spacing, color, startX)
+  }
+}
+
+@Composable
+private fun pauseOnStaff(
+  pauseDuration: Int,
+  playbackProgress: Float,
+  playAlongProgress: Float,
+  isPlayed: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier,
+) {
+  val color = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
+  val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
+  val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
+
+  Canvas(modifier = modifier.clickable { onClick() }) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    val startX = 0f
+
+    // Progress backgrounds
+    if (playbackProgress > 0f) {
+      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+    }
+    if (playAlongProgress > 0f) {
+      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+    }
+
+    drawPauseSymbol(centerY, pauseDuration, spacing, color, startX)
+  }
+}
+
+private fun DrawScope.drawPauseSymbol(
+  centerY: Float,
+  duration: Int,
+  spacing: Float,
+  color: Color,
+  x: Float,
+) {
+  val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
+  val baseDuration = if (isDotted) (duration * 2) / 3 else duration
+  val pauseWidth = spacing * 1.5f
+
+  when {
+    baseDuration >= 64 -> { // Whole pause
+      drawRect(color, Offset(x - pauseWidth / 2, centerY - spacing), Size(pauseWidth, spacing * 0.8f))
+    }
+    baseDuration >= 32 -> { // Half pause
+      drawRect(color, Offset(x - pauseWidth / 2, centerY), Size(pauseWidth, spacing * 0.8f))
+    }
+    else -> { // Quarter and smaller
+      val rectHeight = spacing * 1.5f
+      drawRect(color, Offset(x - spacing * 0.2f, centerY - rectHeight / 2), Size(spacing * 0.4f, rectHeight))
+    }
+  }
 }
 
 private fun DrawScope.drawLedgerLines(
-    staffPos: Int,
-    centerY: Float,
-    spacing: Float,
-    color: Color,
+  staffPos: Int,
+  centerY: Float,
+  spacing: Float,
+  color: Color,
+  x: Float,
 ) {
-    if (staffPos <= -6) {
-        for (i in -6 downTo staffPos step 2) {
-            val y = centerY - i * (spacing / 2)
-            drawLine(
-                color.copy(alpha = 0.5f),
-                Offset(size.width * 0.2f, y),
-                Offset(size.width * 0.8f, y),
-                1.dp.toPx(),
-            )
-        }
-    } else if (staffPos >= 6) {
-        for (i in 6..staffPos step 2) {
-            val y = centerY - i * (spacing / 2)
-            drawLine(
-                color.copy(alpha = 0.5f),
-                Offset(size.width * 0.2f, y),
-                Offset(size.width * 0.8f, y),
-                1.dp.toPx(),
-            )
-        }
+  val lineHalfWidth = spacing * 0.8f
+  if (staffPos <= -6) {
+    for (i in -6 downTo staffPos step 2) {
+      val y = centerY - i * (spacing / 2)
+      drawLine(color.copy(alpha = 0.5f), Offset(x - lineHalfWidth, y), Offset(x + lineHalfWidth, y), 1.dp.toPx())
     }
+  } else if (staffPos >= 6) {
+    for (i in 6..staffPos step 2) {
+      val y = centerY - i * (spacing / 2)
+      drawLine(color.copy(alpha = 0.5f), Offset(x - lineHalfWidth, y), Offset(x + lineHalfWidth, y), 1.dp.toPx())
+    }
+  }
 }
 
 private fun DrawScope.drawNoteSymbol(
-    y: Float,
-    staffPos: Int,
-    duration: Int,
-    spacing: Float,
-    color: Color,
+  y: Float,
+  staffPos: Int,
+  duration: Int,
+  spacing: Float,
+  color: Color,
+  x: Float,
 ) {
-    val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
-    val baseDuration = if (isDotted) (duration * 2) / 3 else duration
+  val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
+  val baseDuration = if (isDotted) (duration * 2) / 3 else duration
+  val isHollow = baseDuration >= 8
+  val hasStem = baseDuration < 16
+  val flags =
+    when {
+      baseDuration <= 1 -> 2
+      baseDuration <= 2 -> 1
+      else -> 0
+    }
 
-    val isHollow = baseDuration >= 8
-    val hasStem = baseDuration < 16
-    val flags =
-        when {
-            baseDuration <= 1 -> 2
-            baseDuration <= 2 -> 1
-            else -> 0
+  val ovalWidth = spacing * 1.2f
+  val ovalHeight = spacing * 0.8f
+
+  if (baseDuration >= 64) {
+    drawRect(color, Offset(x - ovalWidth / 2, y - spacing * 0.5f), Size(ovalWidth, spacing), style = Stroke(width = 2.dp.toPx()))
+  } else if (baseDuration >= 32) {
+    drawRect(color, Offset(x - ovalWidth / 2, y - spacing * 0.4f), Size(ovalWidth, ovalHeight), style = Stroke(width = 2.dp.toPx()))
+    drawLine(color, Offset(x - ovalWidth / 2 - 2f, y - spacing * 0.4f), Offset(x - ovalWidth / 2 - 2f, y + spacing * 0.4f), 1.dp.toPx())
+    drawLine(
+      color,
+      Offset(x + ovalWidth / 2 + 2f, y - spacing * 0.4f),
+      Offset(x + ovalWidth / 2 + 2f, y + spacing * 0.4f),
+      1.dp.toPx(),
+    )
+  } else {
+    drawOval(
+      color,
+      Offset(x - ovalWidth / 2, y - ovalHeight / 2),
+      Size(ovalWidth, ovalHeight),
+      style = if (isHollow) Stroke(width = 2.dp.toPx()) else Fill,
+    )
+  }
+
+  if (hasStem) {
+    val stemUp = staffPos < 0
+    val stemX = if (stemUp) x + ovalWidth / 2 else x - ovalWidth / 2
+    val stemYEnd = if (stemUp) y - 3f * spacing else y + 3f * spacing
+    drawLine(color, Offset(stemX, y), Offset(stemX, stemYEnd), 1.5.dp.toPx())
+    for (i in 0 until flags) {
+      val flagY = if (stemUp) stemYEnd + i * spacing * 0.5f else stemYEnd - i * spacing * 0.5f
+      val path =
+        Path().apply {
+          moveTo(stemX, flagY)
+          relativeQuadraticTo(
+            spacing * 0.8f,
+            spacing * (if (stemUp) 1f else -1f),
+            spacing * 0.8f,
+            spacing * 2f * (if (stemUp) 1f else -1f),
+          )
         }
-
-    if (baseDuration >= 64) {
-        drawRect(
-            color = color,
-            topLeft = Offset(size.width * 0.3f, y - spacing * 0.5f),
-            size = Size(spacing * 1.5f, spacing),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-    } else if (baseDuration >= 32) {
-        drawRect(
-            color = color,
-            topLeft = Offset(size.width * 0.3f, y - spacing * 0.4f),
-            size = Size(spacing * 1.2f, spacing * 0.8f),
-            style = Stroke(width = 2.dp.toPx()),
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.3f - 2f, y - spacing * 0.4f),
-            Offset(size.width * 0.3f - 2f, y + spacing * 0.4f),
-            1.dp.toPx(),
-        )
-        drawLine(
-            color,
-            Offset(size.width * 0.3f + spacing * 1.2f + 2f, y - spacing * 0.4f),
-            Offset(size.width * 0.3f + spacing * 1.2f + 2f, y + spacing * 0.4f),
-            1.dp.toPx(),
-        )
-    } else {
-        drawOval(
-            color = color,
-            topLeft = Offset(size.width * 0.3f, y - spacing * 0.4f),
-            size = Size(spacing * 1.2f, spacing * 0.8f),
-            style = if (isHollow) Stroke(width = 2.dp.toPx()) else Fill,
-        )
+      drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
     }
-
-    if (hasStem) {
-        val stemUp = staffPos < 0
-        val stemX = if (stemUp) size.width * 0.3f + spacing * 1.2f else size.width * 0.3f
-        val stemYEnd = if (stemUp) y - 3f * spacing else y + 3f * spacing
-
-        drawLine(color, Offset(stemX, y), Offset(stemX, stemYEnd), 1.5.dp.toPx())
-
-        for (i in 0 until flags) {
-            val flagY = if (stemUp) stemYEnd + i * spacing * 0.5f else stemYEnd - i * spacing * 0.5f
-            val flagDirection = if (stemUp) 1f else -1f
-            val path =
-                Path().apply {
-                    moveTo(stemX, flagY)
-                    relativeQuadraticTo(
-                        spacing * 0.8f,
-                        spacing * flagDirection,
-                        spacing * 0.8f,
-                        spacing * 2f * flagDirection,
-                    )
-                }
-            drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
-        }
-    }
-
-    if (isDotted) {
-        val dotX = size.width * 0.3f + spacing * 1.5f
-        val dotY = if (staffPos % 2 == 0) y - spacing * 0.25f else y
-        drawCircle(
-            color = color,
-            radius = spacing * 0.12f,
-            center = Offset(dotX, dotY),
-        )
-    }
+  }
+  if (isDotted) {
+    val dotX = x + ovalWidth * 0.8f
+    val dotY = if (staffPos % 2 == 0) y - spacing * 0.25f else y
+    drawCircle(color, radius = spacing * 0.12f, center = Offset(dotX, dotY))
+  }
 }
 
 private fun getStaffPosition(midiNote: Int): Int {
-    val octave = midiNote / 12
-    val noteInOctave = midiNote % 12
-    val basePos =
-        when (noteInOctave) {
-            0 -> -6
-            1 -> -6
-            2 -> -5
-            3 -> -5
-            4 -> -4
-            5 -> -3
-            6 -> -3
-            7 -> -2
-            8 -> -2
-            9 -> -1
-            10 -> -1
-            11 -> 0
-            else -> 0
-        }
-    return basePos + (octave - 5) * 7
+  val octave = midiNote / 12
+  val noteInOctave = midiNote % 12
+  val basePos =
+    when (noteInOctave) {
+      0, 1 -> -6
+      2, 3 -> -5
+      4 -> -4
+      5, 6 -> -3
+      7, 8 -> -2
+      9, 10 -> -1
+      11 -> 0
+      else -> 0
+    }
+  return basePos + (octave - 5) * 7
 }

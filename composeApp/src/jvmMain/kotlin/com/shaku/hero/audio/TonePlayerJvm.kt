@@ -13,119 +13,119 @@ import kotlin.math.abs
  * Uses a singleton audio thread and shared ToneGenerator.
  */
 class TonePlayerJvm : TonePlayer {
-    companion object {
-        private val isRunning = AtomicBoolean(true)
-        private const val SAMPLE_RATE = 44100f
-        private val generator = ToneGenerator(SAMPLE_RATE)
-        private val noteEndTime = AtomicLong(0)
-        private var activeLine: SourceDataLine? = null
+  companion object {
+    private val isRunning = AtomicBoolean(true)
+    private const val SAMPLE_RATE = 44100f
+    private val generator = ToneGenerator(SAMPLE_RATE)
+    private val noteEndTime = AtomicLong(0)
+    private var activeLine: SourceDataLine? = null
 
-        @Volatile
-        private var lastFrequency: Float = -1f
+    @Volatile
+    private var lastFrequency: Float = -1f
 
-        @Volatile
-        private var lastStopTime: Long = 0
+    @Volatile
+    private var lastStopTime: Long = 0
 
-        private val audioThread =
-            Thread {
-                val format = AudioFormat(SAMPLE_RATE, 16, 2, true, false)
-                val info = DataLine.Info(SourceDataLine::class.java, format)
+    private val audioThread =
+      Thread {
+        val format = AudioFormat(SAMPLE_RATE, 16, 2, true, false)
+        val info = DataLine.Info(SourceDataLine::class.java, format)
 
-                // Try to find a working output mixer
-                val mixers = AudioSystem.getMixerInfo()
-                for (mInfo in mixers) {
-                    try {
-                        val mixer = AudioSystem.getMixer(mInfo)
-                        if (mixer.isLineSupported(info)) {
-                            val line = mixer.getLine(info) as SourceDataLine
-                            line.open(format, 8192)
-                            line.start()
-                            activeLine = line
-                            println("TonePlayerJvm: Connected to Mixer: ${mInfo.name}")
-                            break
-                        }
-                    } catch (e: Exception) {
-                        continue
-                    }
-                }
-
-                // Fallback to default
-                if (activeLine == null) {
-                    try {
-                        activeLine =
-                            AudioSystem.getSourceDataLine(format).apply {
-                                open(format, 8192)
-                                start()
-                            }
-                        println("TonePlayerJvm: Connected to Default SourceDataLine")
-                    } catch (e: Exception) {
-                        println("TonePlayerJvm: FAILED to open any audio line: ${e.message}")
-                        return@Thread
-                    }
-                }
-
-                val line = activeLine ?: return@Thread
-                val samplesPerChunk = 256
-                val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
-
-                while (isRunning.get()) {
-                    generator.isNoteActive = System.currentTimeMillis() < noteEndTime.get()
-
-                    for (i in 0 until samplesPerChunk) {
-                        val sampleValue = (generator.nextSample() * 32767.0).toInt().coerceIn(-32768, 32767)
-
-                        val b1 = (sampleValue and 0xFF).toByte()
-                        val b2 = ((sampleValue shr 8) and 0xFF).toByte()
-
-                        // Left Channel
-                        buffer[i * 4] = b1
-                        buffer[i * 4 + 1] = b2
-                        // Right Channel
-                        buffer[i * 4 + 2] = b1
-                        buffer[i * 4 + 3] = b2
-                    }
-                    line.write(buffer, 0, buffer.size)
-                }
-
-                try {
-                    line.stop()
-                    line.close()
-                } catch (e: Exception) {
-                }
-            }.apply {
-                name = "TonePlayerGlobalThread"
-                isDaemon = true
-                start()
+        // Try to find a working output mixer
+        val mixers = AudioSystem.getMixerInfo()
+        for (mInfo in mixers) {
+          try {
+            val mixer = AudioSystem.getMixer(mInfo)
+            if (mixer.isLineSupported(info)) {
+              val line = mixer.getLine(info) as SourceDataLine
+              line.open(format, 8192)
+              line.start()
+              activeLine = line
+              println("TonePlayerJvm: Connected to Mixer: ${mInfo.name}")
+              break
             }
-    }
-
-    override fun playTone(
-        frequency: Float,
-        durationMs: Long,
-        volume: Float,
-    ) {
-        val now = System.currentTimeMillis()
-        val isSameNote = abs(frequency - lastFrequency) < 0.1f
-        val isRecent = (now - lastStopTime) < 300
-
-        if (isSameNote && (generator.isNoteActive || isRecent)) {
-            generator.triggerAtari()
+          } catch (e: Exception) {
+            continue
+          }
         }
 
-        generator.targetFrequency = frequency
-        generator.targetVolume = volume
-        noteEndTime.set(System.currentTimeMillis() + durationMs)
-        lastFrequency = frequency
-    }
-
-    override fun stopTone() {
-        if (generator.isNoteActive) {
-            lastStopTime = System.currentTimeMillis()
-            noteEndTime.set(0)
+        // Fallback to default
+        if (activeLine == null) {
+          try {
+            activeLine =
+              AudioSystem.getSourceDataLine(format).apply {
+                open(format, 8192)
+                start()
+              }
+            println("TonePlayerJvm: Connected to Default SourceDataLine")
+          } catch (e: Exception) {
+            println("TonePlayerJvm: FAILED to open any audio line: ${e.message}")
+            return@Thread
+          }
         }
+
+        val line = activeLine ?: return@Thread
+        val samplesPerChunk = 256
+        val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
+
+        while (isRunning.get()) {
+          generator.isNoteActive = System.currentTimeMillis() < noteEndTime.get()
+
+          for (i in 0 until samplesPerChunk) {
+            val sampleValue = (generator.nextSample() * 32767.0).toInt().coerceIn(-32768, 32767)
+
+            val b1 = (sampleValue and 0xFF).toByte()
+            val b2 = ((sampleValue shr 8) and 0xFF).toByte()
+
+            // Left Channel
+            buffer[i * 4] = b1
+            buffer[i * 4 + 1] = b2
+            // Right Channel
+            buffer[i * 4 + 2] = b1
+            buffer[i * 4 + 3] = b2
+          }
+          line.write(buffer, 0, buffer.size)
+        }
+
+        try {
+          line.stop()
+          line.close()
+        } catch (e: Exception) {
+        }
+      }.apply {
+        name = "TonePlayerGlobalThread"
+        isDaemon = true
+        start()
+      }
+  }
+
+  override fun playTone(
+    frequency: Float,
+    durationMs: Long,
+    volume: Float,
+  ) {
+    val now = System.currentTimeMillis()
+    val isSameNote = abs(frequency - lastFrequency) < 0.1f
+    val isRecent = (now - lastStopTime) < 300
+
+    if (isSameNote && (generator.isNoteActive || isRecent)) {
+      generator.triggerAtari()
     }
 
-    fun release() {
-        // Only call on app shutdown
+    generator.targetFrequency = frequency
+    generator.targetVolume = volume
+    noteEndTime.set(System.currentTimeMillis() + durationMs)
+    lastFrequency = frequency
+  }
+
+  override fun stopTone() {
+    if (generator.isNoteActive) {
+      lastStopTime = System.currentTimeMillis()
+      noteEndTime.set(0)
     }
+  }
+
+  fun release() {
+    // Only call on app shutdown
+  }
 }

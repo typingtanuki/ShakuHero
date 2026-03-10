@@ -9,5 +9,5 @@ expect fun createAudioCapture(): AudioCapture
  * Factory for creating PitchDetector implementations
  */
 fun createPitchDetector(): PitchDetector {
-    return SimplePitchDetector()
+  return SimplePitchDetector()
 }
