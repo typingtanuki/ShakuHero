@@ -21,7 +21,9 @@ import kotlinx.coroutines.launch
 /**
  * ViewModel for the Tuner feature
  */
-class TunerViewModel(private val audioCapture: AudioCapture) {
+class TunerViewModel(
+  private val audioCapture: AudioCapture,
+) {
   // State for UI
   private val _uiState = MutableStateFlow(TunerUiState())
   val uiState: StateFlow<TunerUiState> = _uiState.asStateFlow()
@@ -216,8 +218,7 @@ class TunerViewModel(private val audioCapture: AudioCapture) {
       audioCapture.audioSamples
         .onEach { sample ->
           processAudioSample(sample)
-        }
-        .launchIn(processingScope)
+        }.launchIn(processingScope)
   }
 
   private fun processAudioSample(sample: AudioCapture.AudioSample) {

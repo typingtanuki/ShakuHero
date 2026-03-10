@@ -5,13 +5,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
-expect fun commonVerticalScrollbar(
+expect fun CommonVerticalScrollbar(
   scrollState: ScrollState,
   modifier: Modifier = Modifier,
 )
 
 @Composable
-expect fun commonHorizontalScrollbar(
+expect fun CommonHorizontalScrollbar(
   scrollState: ScrollState,
   modifier: Modifier = Modifier,
 )

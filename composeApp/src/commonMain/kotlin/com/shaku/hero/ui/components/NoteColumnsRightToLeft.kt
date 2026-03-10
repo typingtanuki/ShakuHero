@@ -240,11 +240,11 @@ fun noteColumnsRightToLeft(
             }
           }
 
-          commonVerticalScrollbar(
+          CommonVerticalScrollbar(
             scrollState = vScroll,
             modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
           )
-          commonHorizontalScrollbar(
+          CommonHorizontalScrollbar(
             scrollState = hScroll,
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
           )

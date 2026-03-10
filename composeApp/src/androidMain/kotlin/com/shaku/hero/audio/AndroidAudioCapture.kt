@@ -23,7 +23,9 @@ import kotlinx.coroutines.withContext
 /**
  * Android implementation of AudioCapture
  */
-class AndroidAudioCapture(private val context: Context) : AudioCapture {
+class AndroidAudioCapture(
+  private val context: Context,
+) : AudioCapture {
   private val _audioSamples =
     MutableSharedFlow<AudioCapture.AudioSample>(
       extraBufferCapacity = 1,
@@ -135,14 +137,13 @@ class AndroidAudioCapture(private val context: Context) : AudioCapture {
     }
   }
 
-  override suspend fun hasMicrophonePermission(): Boolean {
-    return withContext(Dispatchers.IO) {
+  override suspend fun hasMicrophonePermission(): Boolean =
+    withContext(Dispatchers.IO) {
       ContextCompat.checkSelfPermission(
         context,
         Manifest.permission.RECORD_AUDIO,
       ) == PackageManager.PERMISSION_GRANTED
     }
-  }
 
   override suspend fun requestMicrophonePermission(): Boolean {
     // Note: Actual permission request should be handled by the Activity/Fragment

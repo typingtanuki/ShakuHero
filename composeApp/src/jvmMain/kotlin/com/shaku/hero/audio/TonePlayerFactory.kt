@@ -1,7 +1,5 @@
 package com.shaku.hero.audio
 
 actual object TonePlayerFactory {
-  actual fun create(): TonePlayer {
-    return TonePlayerJvm()
-  }
+  actual fun create(): TonePlayer = TonePlayerJvm()
 }

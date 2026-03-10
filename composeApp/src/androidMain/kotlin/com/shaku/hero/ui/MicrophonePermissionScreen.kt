@@ -25,7 +25,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
-fun microphonePermissionScreen(
+fun MicrophonePermissionScreen(
   onPermissionGranted: () -> Unit,
   onPermissionDenied: (() -> Unit)? = null,
 ) {

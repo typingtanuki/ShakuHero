@@ -15,6 +15,4 @@ actual fun createAudioCapture(): AudioCapture {
 /**
  * Convenience function to create AndroidAudioCapture with Context
  */
-fun createAndroidAudioCapture(context: Context): AudioCapture {
-  return AndroidAudioCapture(context)
-}
+fun createAndroidAudioCapture(context: Context): AudioCapture = AndroidAudioCapture(context)

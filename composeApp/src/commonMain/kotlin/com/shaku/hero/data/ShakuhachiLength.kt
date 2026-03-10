@@ -3,7 +3,9 @@ package com.shaku.hero.data
 /**
  * Enum representing standard shakuhachi lengths (in shaku units)
  */
-enum class ShakuhachiLength(val value: Float) {
+enum class ShakuhachiLength(
+  val value: Float,
+) {
   L_1_3(1.3f), // G4
   L_1_4(1.4f), // F#4
   L_1_5(1.5f), // F4
@@ -23,11 +25,7 @@ enum class ShakuhachiLength(val value: Float) {
     val allLengths: List<ShakuhachiLength> = values().toList()
   }
 
-  fun cm(): Float {
-    return shakuToCm(value)
-  }
+  fun cm(): Float = shakuToCm(value)
 }
 
-fun shakuToCm(shakuLength: Float): Float {
-  return shakuLength * 30.303f
-}
+fun shakuToCm(shakuLength: Float): Float = shakuLength * 30.303f

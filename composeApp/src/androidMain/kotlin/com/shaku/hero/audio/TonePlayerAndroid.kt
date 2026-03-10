@@ -31,21 +31,22 @@ class TonePlayerAndroid : TonePlayer {
           )
 
         audioTrack =
-          AudioTrack.Builder()
+          AudioTrack
+            .Builder()
             .setAudioAttributes(
-              AudioAttributes.Builder()
+              AudioAttributes
+                .Builder()
                 .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build(),
-            )
-            .setAudioFormat(
-              AudioFormat.Builder()
+            ).setAudioFormat(
+              AudioFormat
+                .Builder()
                 .setSampleRate(SAMPLE_RATE)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .build(),
-            )
-            .setBufferSizeInBytes(minBufSize)
+            ).setBufferSizeInBytes(minBufSize)
             .build()
 
         val track = audioTrack ?: return@Thread

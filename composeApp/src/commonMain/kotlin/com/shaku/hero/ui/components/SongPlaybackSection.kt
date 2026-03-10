@@ -111,7 +111,7 @@ fun songPlaybackSection(
           onNoteClick = onNoteClick,
         )
       } else {
-        westernNoteSheet(
+        WesternNoteSheet(
           uiState = uiState,
           onNoteClick = onNoteClick,
         )

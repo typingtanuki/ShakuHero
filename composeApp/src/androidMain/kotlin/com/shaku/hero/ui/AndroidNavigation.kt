@@ -15,7 +15,7 @@ import com.shaku.hero.ui.screens.tunerScreen
  * Android-specific navigation component that handles the system back button
  */
 @Composable
-fun androidNavigation(audioCapture: AudioCapture) {
+fun AndroidNavigation(audioCapture: AudioCapture) {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 

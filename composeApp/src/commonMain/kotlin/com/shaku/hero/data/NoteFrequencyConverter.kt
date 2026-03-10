@@ -37,9 +37,7 @@ object NoteFrequencyConverter {
    * @param frequency Frequency in Hz
    * @return Note name in format "NOTE OCTAVE" (e.g., "A4", "C#3")
    */
-  fun frequencyToNote(frequency: Float): String {
-    return getWesternNoteName(frequency)
-  }
+  fun frequencyToNote(frequency: Float): String = getWesternNoteName(frequency)
 
   /**
    * Convert a frequency to MIDI note number.

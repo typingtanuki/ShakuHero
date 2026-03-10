@@ -91,11 +91,7 @@ enum class ShakuhachiNote(
     val allNotes: List<ShakuhachiNote> = values().toList()
   }
 
-  fun isDaiMeri(): Boolean {
-    return label.contains("大メ")
-  }
+  fun isDaiMeri(): Boolean = label.contains("大メ")
 
-  fun isMeri(): Boolean {
-    return label.contains("メ")
-  }
+  fun isMeri(): Boolean = label.contains("メ")
 }

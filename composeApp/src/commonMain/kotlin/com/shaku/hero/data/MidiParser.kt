@@ -78,13 +78,12 @@ object MidiParser {
   /**
    * Check if the file has valid MIDI signature (MThd)
    */
-  private fun isValidMidiSignature(bytes: ByteArray): Boolean {
-    return bytes.size >= 4 &&
+  private fun isValidMidiSignature(bytes: ByteArray): Boolean =
+    bytes.size >= 4 &&
       bytes[0] == 'M'.code.toByte() &&
       bytes[1] == 'T'.code.toByte() &&
       bytes[2] == 'h'.code.toByte() &&
       bytes[3] == 'd'.code.toByte()
-  }
 
   /**
    * Parse MIDI track events and extract notes, metadata, and instrument name
@@ -267,9 +266,7 @@ object MidiParser {
   /**
    * Get available tracks from MIDI data
    */
-  fun getAvailableTracks(midiData: MidiData): List<MidiTrack> {
-    return midiData.tracks
-  }
+  fun getAvailableTracks(midiData: MidiData): List<MidiTrack> = midiData.tracks
 }
 
 /**
@@ -313,14 +310,13 @@ private fun readVariableLengthQuantity(
 private fun bytesToInt(
   bytes: ByteArray,
   offset: Int,
-): Int {
-  return (
+): Int =
+  (
     (bytes[offset].toInt() and 0xFF shl 24) or
       (bytes[offset + 1].toInt() and 0xFF shl 16) or
       (bytes[offset + 2].toInt() and 0xFF shl 8) or
       (bytes[offset + 3].toInt() and 0xFF)
   )
-}
 
 /**
  * Convert 2 bytes to short (big-endian)
@@ -328,9 +324,8 @@ private fun bytesToInt(
 private fun bytesToShort(
   bytes: ByteArray,
   offset: Int,
-): Int {
-  return (
+): Int =
+  (
     (bytes[offset].toInt() and 0xFF shl 8) or
       (bytes[offset + 1].toInt() and 0xFF)
   )
-}

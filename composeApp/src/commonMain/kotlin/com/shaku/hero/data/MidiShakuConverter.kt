@@ -18,20 +18,17 @@ object MidiShakuConverter {
 
   // Dynamically generate Shakuhachi note intervals from the reference (RO)
   private val shakuhachiIntervals: Map<ShakuhachiNoteWithRegister, Int> =
-    ShakuhachiNote.allNotes.flatMap { note ->
-      ShakuhachiRegister.allRegisters.map { register ->
-        val interval = note.intervalFromRo + register.registerShift
-        ShakuhachiNoteWithRegister(note, register, 0, 0) to interval
-      }
-    }.toMap()
+    ShakuhachiNote.allNotes
+      .flatMap { note ->
+        ShakuhachiRegister.allRegisters.map { register ->
+          val interval = note.intervalFromRo + register.registerShift
+          ShakuhachiNoteWithRegister(note, register, 0, 0) to interval
+        }
+      }.toMap()
 
-  private fun quantizeNoteDuration(duration16th: Double): Int {
-    return validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
-  }
+  private fun quantizeNoteDuration(duration16th: Double): Int = validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
 
-  private fun quantizePauseDuration(duration16th: Double): Int {
-    return validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
-  }
+  private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
 
   fun processTrack(
     trackIndex: Int,
@@ -220,7 +217,8 @@ object MidiShakuConverter {
 
           // Prefer non-meri notes
           val preferred =
-            possibleNotes.filter { !it.note.isMeri() && !it.note.isDaiMeri() }
+            possibleNotes
+              .filter { !it.note.isMeri() && !it.note.isDaiMeri() }
               .ifEmpty { possibleNotes.filter { !it.note.isDaiMeri() } }
               .ifEmpty { possibleNotes }
 

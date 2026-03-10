@@ -292,7 +292,8 @@ class HeroViewModel(
 
       val length = _uiState.value.selectedLength
       val pitch =
-        ShakuhachiPitchDatabase.getPitches(length, note.register)
+        ShakuhachiPitchDatabase
+          .getPitches(length, note.register)
           .find { it.note == note.note }
 
       if (pitch != null && tonePlayer != null) {
@@ -333,14 +334,13 @@ class HeroViewModel(
   private fun shouldFilterSong(
     notes: List<ShakuhachiNoteWithRegister>,
     filters: DifficultyFilters,
-  ): Boolean {
-    return notes.any { note ->
+  ): Boolean =
+    notes.any { note ->
       (!filters.enableMeriFilter && note.note.isMeri() && !note.note.isDaiMeri()) ||
         (!filters.enableDaiMeriFilter && note.note.isDaiMeri()) ||
         (!filters.enableKanFilter && note.register == ShakuhachiRegister.KAN) ||
         (!filters.enableDaiKanFilter && note.register == ShakuhachiRegister.DAI_KAN)
     }
-  }
 
   fun setLength(length: ShakuhachiLength) {
     _uiState.value = _uiState.value.copy(selectedLength = length)

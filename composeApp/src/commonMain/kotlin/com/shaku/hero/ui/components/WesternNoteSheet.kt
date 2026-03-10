@@ -43,7 +43,7 @@ private data class WesternElementInfo(
 )
 
 @Composable
-fun westernNoteSheet(
+fun WesternNoteSheet(
   uiState: HeroUiState,
   onNoteClick: (Int) -> Unit,
 ) {
@@ -126,10 +126,10 @@ fun westernNoteSheet(
       Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(8.dp)) {
         rows.forEachIndexed { rowIndex, rowElements ->
           Box(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
-            staffBackground()
+            StaffBackground()
             val rowStartOffset = if (rowIndex == 0) 50.dp else 25.dp
             if (rowIndex == 0) {
-              trebleClef(modifier = Modifier.width(50.dp).fillMaxHeight())
+              TrebleClef(modifier = Modifier.width(50.dp).fillMaxHeight())
             }
 
             Row(
@@ -170,7 +170,7 @@ fun westernNoteSheet(
                   }
 
                 if (info.isPause) {
-                  pauseOnStaff(
+                  PauseOnStaff(
                     pauseDuration = info.note.pauseDuration,
                     playbackProgress = pbProg,
                     playAlongProgress = paProg,
@@ -180,7 +180,8 @@ fun westernNoteSheet(
                   )
                 } else {
                   val pitch =
-                    ShakuhachiPitchDatabase.getPitches(selectedLength, info.note.register)
+                    ShakuhachiPitchDatabase
+                      .getPitches(selectedLength, info.note.register)
                       .find { it.note == info.note.note }
                   val midiNote =
                     if (pitch != null) {
@@ -191,7 +192,7 @@ fun westernNoteSheet(
                       60
                     }
 
-                  noteOnStaff(
+                  NoteOnStaff(
                     midiNote = midiNote,
                     noteDuration = info.note.noteDuration,
                     playbackProgress = pbProg,
@@ -208,7 +209,7 @@ fun westernNoteSheet(
         }
       }
 
-      commonVerticalScrollbar(
+      CommonVerticalScrollbar(
         scrollState = scrollState,
         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
       )
@@ -217,7 +218,7 @@ fun westernNoteSheet(
 }
 
 @Composable
-private fun staffBackground() {
+private fun StaffBackground() {
   val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.2f)
   Canvas(modifier = Modifier.fillMaxSize()) {
     val spacing = 8.dp.toPx()
@@ -235,7 +236,7 @@ private fun staffBackground() {
 }
 
 @Composable
-private fun trebleClef(modifier: Modifier) {
+private fun TrebleClef(modifier: Modifier) {
   val color = MaterialTheme.colors.onSurface
   Canvas(modifier = modifier) {
     val centerY = size.height / 2
@@ -262,7 +263,7 @@ private fun trebleClef(modifier: Modifier) {
 }
 
 @Composable
-private fun noteOnStaff(
+private fun NoteOnStaff(
   midiNote: Int,
   noteDuration: Int,
   playbackProgress: Float,
@@ -302,7 +303,7 @@ private fun noteOnStaff(
 }
 
 @Composable
-private fun pauseOnStaff(
+private fun PauseOnStaff(
   pauseDuration: Int,
   playbackProgress: Float,
   playAlongProgress: Float,

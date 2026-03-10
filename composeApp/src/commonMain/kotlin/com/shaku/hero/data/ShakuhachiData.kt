@@ -22,9 +22,7 @@ object ShakuhachiPitchDatabase {
   fun getPitches(
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
-  ): List<ShakuhachiPitch> {
-    return computePitches(length.value.toDouble(), register)
-  }
+  ): List<ShakuhachiPitch> = computePitches(length.value.toDouble(), register)
 
   fun computePitches(
     lengthShaku: Double,

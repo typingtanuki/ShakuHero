@@ -20,8 +20,8 @@ actual fun readFileAsBytes(filePath: String): ByteArray {
 /**
  * Android implementation of getting MIDI files from resources
  */
-actual fun getMidiFilesFromResources(): List<String> {
-  return try {
+actual fun getMidiFilesFromResources(): List<String> =
+  try {
     val context = AndroidContextHolder.getContext()
     val assetManager = context.assets
 
@@ -58,4 +58,3 @@ actual fun getMidiFilesFromResources(): List<String> {
       "JPM029-YubeYonda",
     )
   }
-}

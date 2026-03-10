@@ -19,7 +19,7 @@ import com.shaku.hero.ui.theme.ShakuHeroTheme
  * Android-specific application entry point that uses Android back button handling
  */
 @Composable
-fun androidShakuHeroApp(audioCapture: AudioCapture) {
+fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
   ShakuHeroTheme {
     Surface(
       modifier = Modifier.fillMaxSize(),
@@ -48,11 +48,11 @@ fun androidShakuHeroApp(audioCapture: AudioCapture) {
 
           true -> {
             // Use Android-specific navigation with back button support
-            androidNavigation(audioCapture)
+            AndroidNavigation(audioCapture)
           }
 
           false -> {
-            microphonePermissionScreen(
+            MicrophonePermissionScreen(
               onPermissionGranted = {
                 permissionGranted = true
               },

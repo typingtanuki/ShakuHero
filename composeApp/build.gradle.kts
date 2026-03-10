@@ -7,15 +7,12 @@ plugins {
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.jetbrainsCompose)
   id("org.jetbrains.kotlin.plugin.compose") version "2.3.10"
-  id("org.jlleitschuh.gradle.ktlint") version "12.1.0"
+  id("org.jlleitschuh.gradle.ktlint") version "14.1.0"
 }
 
 tasks.withType<Test> {
   testLogging {
     showStandardStreams = true
-    // Optional: show standard error, events, etc.
-    // showStandardStreams = true
-    // events("passed", "skipped", "failed")
   }
 }
 
@@ -81,7 +78,6 @@ android {
   compileSdk = 36
   namespace = "com.shaku.hero"
 
-  // Ensure Android assets include the midi directory
   sourceSets["main"].assets.srcDir("src/androidMain/assets")
 
   defaultConfig {
@@ -108,15 +104,36 @@ android {
   }
 }
 
-// Task to copy MIDI files from commonMain/resources/midi to androidMain/assets/midi
+// Task to copy MIDI files
 tasks.register<Copy>("copyMidiToAndroidAssets") {
   from("src/commonMain/resources/midi")
   into("src/androidMain/assets/midi")
 }
 
-// Ensure the copy runs before every Android build
+// Task to copy logo to Android resources for use as app icon
+tasks.register<Copy>("copyLogoToAndroidRes") {
+  from("src/commonMain/resources/logo.png")
+  into("src/androidMain/res/drawable")
+}
+
+// Task to copy logo to Compose Multiplatform resources
+tasks.register<Copy>("copyLogoToComposeResources") {
+  from("src/commonMain/resources/logo.png")
+  into("src/commonMain/composeResources/drawable")
+}
+
+// Ensure the copies run before every build and fix implicit dependencies
 tasks.named("preBuild") {
   dependsOn("copyMidiToAndroidAssets")
+  dependsOn("copyLogoToAndroidRes")
+  dependsOn("copyLogoToComposeResources")
+}
+
+// Fix Gradle warning about implicit dependency on logo copying
+tasks.configureEach {
+  if (name.startsWith("copyNonXmlValueResources")) {
+    dependsOn("copyLogoToComposeResources")
+  }
 }
 
 compose.desktop {
@@ -128,14 +145,15 @@ compose.desktop {
       packageName = "ShakuHero"
       packageVersion = "1.0.0"
 
+      val logoFile = project.file("src/commonMain/resources/logo.png")
       linux {
-        iconFile.set(project.file("src/desktopMain/resources/icon.png"))
+        iconFile.set(logoFile)
       }
       windows {
-        iconFile.set(project.file("src/desktopMain/resources/icon.ico"))
+        iconFile.set(logoFile)
       }
       macOS {
-        iconFile.set(project.file("src/desktopMain/resources/icon.icns"))
+        iconFile.set(logoFile)
       }
     }
   }

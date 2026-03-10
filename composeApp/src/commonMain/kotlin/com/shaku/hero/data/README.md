@@ -14,8 +14,6 @@ The `NoteFrequencyConverter` object provides functions to convert between:
 ### Convert Note to Frequency
 
 ```kotlin
-import com.shaku.hero.data.NoteFrequencyConverter
-
 // Convert A4 to frequency
 val a4Freq = NoteFrequencyConverter.noteToFrequency("A4")
 println("$a4Freq Hz")  // Output: 440.0 Hz
@@ -28,8 +26,6 @@ println("$c4Freq Hz")  // Output: 261.63 Hz
 ### Convert Frequency to Note
 
 ```kotlin
-import com.shaku.hero.data.NoteFrequencyConverter
-
 // Convert frequency back to note name
 val note = NoteFrequencyConverter.frequencyToNote(440.0f)
 println("$note")  // Output: A4
@@ -41,8 +37,6 @@ println("$note2")  // Output: C4
 ### MIDI Conversions
 
 ```kotlin
-import com.shaku.hero.data.NoteFrequencyConverter
-
 // Convert note to MIDI number
 val midiNote = NoteFrequencyConverter.noteToMidiNote("C4")
 println("$midiNote")  // Output: 60
@@ -57,8 +51,6 @@ println("$freq Hz")  // Output: 440.0 Hz
 The converter handles both sharp (#) and flat (b) notation:
 
 ```kotlin
-import com.shaku.hero.data.NoteFrequencyConverter
-
 // These produce the same frequency
 val dSharp = NoteFrequencyConverter.noteToFrequency("D#4")
 val eFlat = NoteFrequencyConverter.noteToFrequency("Eb4")
@@ -70,8 +62,6 @@ println("${dSharp == eFlat}")  // Output: true
 When no octave is specified, the converter defaults to octave 4:
 
 ```kotlin
-import com.shaku.hero.data.NoteFrequencyConverter
-
 val cFreq = NoteFrequencyConverter.noteToFrequency("C")
 println("$cFreq Hz")  // Output: 261.63 Hz (C4)
 ```

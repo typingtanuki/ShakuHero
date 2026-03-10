@@ -7,7 +7,9 @@ import kotlin.math.sin
  * Shared logic for generating shakuhachi-like tones.
  * Manages phase and envelope state.
  */
-class ToneGenerator(private val sampleRate: Float) {
+class ToneGenerator(
+  private val sampleRate: Float,
+) {
   @Volatile
   var targetFrequency: Float = 440f
 

@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 
 @Composable
-actual fun commonVerticalScrollbar(
+actual fun CommonVerticalScrollbar(
   scrollState: ScrollState,
   modifier: Modifier,
 ) {
@@ -19,7 +19,7 @@ actual fun commonVerticalScrollbar(
 }
 
 @Composable
-actual fun commonHorizontalScrollbar(
+actual fun CommonHorizontalScrollbar(
   scrollState: ScrollState,
   modifier: Modifier,
 ) {

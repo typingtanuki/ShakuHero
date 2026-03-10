@@ -37,8 +37,19 @@ object ShakuhachiLengthToMidiConverter {
    */
   val STANDARD_LENGTHS =
     listOf(
-      40.0f, 43.0f, 46.0f, 48.5f, 52.0f, 54.5f,
-      59.0f, 62.5f, 66.0f, 70.0f, 75.0f, 79.5f, 84.0f,
+      40.0f,
+      43.0f,
+      46.0f,
+      48.5f,
+      52.0f,
+      54.5f,
+      59.0f,
+      62.5f,
+      66.0f,
+      70.0f,
+      75.0f,
+      79.5f,
+      84.0f,
     )
 
   /**
@@ -83,22 +94,19 @@ object ShakuhachiLengthToMidiConverter {
    * @param length The Shakuhachi length in cm
    * @return Frequency in Hz
    */
-  fun getRoFrequency(length: Float): Float {
-    return lengthToRoFrequency(length)
-  }
+  fun getRoFrequency(length: Float): Float = lengthToRoFrequency(length)
 
   /**
    * Get all standard Shakuhachi lengths with their RO notes and frequencies.
    *
    * @return List of tuples containing (length, noteName, frequency)
    */
-  fun getAllStandardLengths(): List<Triple<Float, String, Float>> {
-    return STANDARD_LENGTHS.map { length ->
+  fun getAllStandardLengths(): List<Triple<Float, String, Float>> =
+    STANDARD_LENGTHS.map { length ->
       val note = lengthToRoNote(length)
       val freq = lengthToRoFrequency(length)
       Triple(length, note, freq)
     }
-  }
 
   /**
    * Find the closest standard Shakuhachi length to a given length.

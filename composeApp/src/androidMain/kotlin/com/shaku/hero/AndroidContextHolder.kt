@@ -13,12 +13,11 @@ object AndroidContextHolder {
     this.context = context.applicationContext
   }
 
-  fun getContext(): Context {
-    return context
+  fun getContext(): Context =
+    context
       ?: throw IllegalStateException(
         "AndroidContextHolder not initialized. Call initialize() from your Application or Activity first.",
       )
-  }
 
   fun isInitialized(): Boolean = context != null
 }

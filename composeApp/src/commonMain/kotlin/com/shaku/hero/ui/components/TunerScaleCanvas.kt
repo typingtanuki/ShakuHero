@@ -140,10 +140,9 @@ fun tunerScaleCanvas(
  * Calculate color for pitch mark based on proximity to nearest semi-tone
  * Red (bad) -> Yellow (okay) -> Green (good)
  */
-private fun calculatePitchColor(proximity: Float): Color {
-  return when {
+private fun calculatePitchColor(proximity: Float): Color =
+  when {
     proximity > 0.8f -> Color.Green
     proximity > 0.5f -> Color(0xFFFFD700) // Gold/yellow
     else -> Color.Red
   }
-}
