@@ -20,6 +20,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.painterResource
+import shaku_hero.composeapp.generated.resources.Res
+import shaku_hero.composeapp.generated.resources.logo
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -181,6 +184,7 @@ fun main() =
         exitApplication()
       },
       title = "ShakuHero - Desktop",
+      icon = painterResource(Res.drawable.logo),
     ) {
       val audioCapture = createAudioCapture()
       shakuHeroApp(audioCapture)

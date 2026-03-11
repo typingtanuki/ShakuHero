@@ -51,7 +51,7 @@ fun mainMenuScreen(
       contentDescription = "App Logo",
       modifier = Modifier.size(120.dp),
       colorFilter = ColorFilter.tint(MaterialTheme.colors.onSurface),
-      filterQuality = FilterQuality.Medium,
+      filterQuality = FilterQuality.High,
     )
 
     Spacer(modifier = Modifier.height(24.dp))
