@@ -34,6 +34,7 @@ import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroUiState
+import kotlin.math.abs
 
 private data class WesternElementInfo(
   val ni: Int,
@@ -195,6 +196,8 @@ fun WesternNoteSheet(
                   NoteOnStaff(
                     midiNote = midiNote,
                     noteDuration = info.note.noteDuration,
+                    tremolo = info.note.tremolo,
+                    pitchBend = info.note.pitchBend,
                     playbackProgress = pbProg,
                     playAlongProgress = paProg,
                     isCurrent = isCurrent,
@@ -266,6 +269,8 @@ private fun TrebleClef(modifier: Modifier) {
 private fun NoteOnStaff(
   midiNote: Int,
   noteDuration: Int,
+  tremolo: Float,
+  pitchBend: Float,
   playbackProgress: Float,
   playAlongProgress: Float,
   isCurrent: Boolean,
@@ -298,7 +303,7 @@ private fun NoteOnStaff(
     val staffPos = getStaffPosition(midiNote)
     val y = centerY - staffPos * (spacing / 2)
     drawLedgerLines(staffPos, centerY, spacing, color, startX)
-    drawNoteSymbol(y, staffPos, noteDuration, spacing, color, startX)
+    drawNoteSymbol(y, staffPos, noteDuration, tremolo, pitchBend, spacing, color, startX)
   }
 }
 
@@ -378,6 +383,8 @@ private fun DrawScope.drawNoteSymbol(
   y: Float,
   staffPos: Int,
   duration: Int,
+  tremolo: Float,
+  pitchBend: Float,
   spacing: Float,
   color: Color,
   x: Float,
@@ -420,7 +427,22 @@ private fun DrawScope.drawNoteSymbol(
     val stemUp = staffPos < 0
     val stemX = if (stemUp) x + ovalWidth / 2 else x - ovalWidth / 2
     val stemYEnd = if (stemUp) y - 3f * spacing else y + 3f * spacing
-    drawLine(color, Offset(stemX, y), Offset(stemX, stemYEnd), 1.5.dp.toPx())
+    if (tremolo > 0f) {
+      val path =
+        Path().apply {
+          moveTo(stemX, y)
+          val segments = 12
+          val dy = (stemYEnd - y) / segments
+          for (i in 1..segments) {
+            val segmentY = y + i * dy
+            val offsetX = if (i % 2 == 1) spacing * 0.15f else -spacing * 0.15f
+            lineTo(stemX + offsetX, segmentY)
+          }
+        }
+      drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
+    } else {
+      drawLine(color, Offset(stemX, y), Offset(stemX, stemYEnd), 1.5.dp.toPx())
+    }
     for (i in 0 until flags) {
       val flagY = if (stemUp) stemYEnd + i * spacing * 0.5f else stemYEnd - i * spacing * 0.5f
       val path =
@@ -436,6 +458,16 @@ private fun DrawScope.drawNoteSymbol(
       drawPath(path, color, style = Stroke(width = 1.5.dp.toPx()))
     }
   }
+
+  if (abs(pitchBend) > 0.1f) {
+    val pbLineLen = spacing * 0.6f
+    val pbStartX = x + ovalWidth * 0.5f
+    val pbStartY = y + ovalHeight * 0.5f
+    val pbEndX = pbStartX + pbLineLen
+    val pbEndY = if (pitchBend > 0) pbStartY - pbLineLen else pbStartY + pbLineLen
+    drawLine(color, Offset(pbStartX, pbStartY), Offset(pbEndX, pbEndY), strokeWidth = 2.dp.toPx())
+  }
+
   if (isDotted) {
     val dotX = x + ovalWidth * 0.8f
     val dotY = if (staffPos % 2 == 0) y - spacing * 0.25f else y

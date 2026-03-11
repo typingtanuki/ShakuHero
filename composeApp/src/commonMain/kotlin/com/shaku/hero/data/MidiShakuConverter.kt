@@ -138,6 +138,18 @@ object MidiShakuConverter {
     tempoBPM: Float,
   ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
     if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
+
+    val detected = mutableSetOf<String>()
+    for (n in midiNotes) {
+      if (n.velocity > 0.8f) detected.add("strong attacks")
+      if (n.tremolo > 0f) detected.add("tremolo")
+      if (n.pitchBend != 0f) detected.add("pitch bend")
+      if (n.expression < 0.9f) detected.add("volume changes")
+    }
+    if (detected.isNotEmpty()) {
+      println("Song: $baseSongName, Features: ${detected.joinToString(", ")}")
+    }
+
     if (midiNotes.size < 10) return Pair("Track has less than 10 notes", emptyList())
 
     val msPer16th = (60000.0 / tempoBPM / 4.0)

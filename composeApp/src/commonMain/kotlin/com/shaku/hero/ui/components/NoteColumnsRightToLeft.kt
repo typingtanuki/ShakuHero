@@ -64,7 +64,6 @@ fun noteColumnsRightToLeft(
       BoxWithConstraints(Modifier.fillMaxSize()) {
         val constraints = this
         val baseH = 60.dp
-        val sH = 0.dp
         val pad = 8.dp
         val availableH = maxHeight - pad
 
@@ -102,20 +101,18 @@ fun noteColumnsRightToLeft(
           }
         }
 
-        // Split into columns based on height, accounting for top alignment padding
+        // Split into columns based on height
         val cols = mutableListOf<List<CardInfo>>()
         var curCol = mutableListOf<CardInfo>()
         var curH = 0.dp
         flatCards.forEach { card ->
-          val firstCardPadding = if (curCol.isEmpty()) (baseH - card.height) / 2 else 0.dp
-          val cardTotalHeight = card.height + firstCardPadding
+          val cardTotalHeight = card.height
 
           if (curH + cardTotalHeight > availableH && curCol.isNotEmpty()) {
             cols.add(curCol)
             curCol = mutableListOf()
-            val newFirstCardPadding = (baseH - card.height) / 2
             curCol.add(card)
-            curH = card.height + newFirstCardPadding
+            curH = card.height
           } else {
             curCol.add(card)
             curH += cardTotalHeight
@@ -153,7 +150,7 @@ fun noteColumnsRightToLeft(
             ) {
               cols.forEach { cc ->
                 Column {
-                  cc.forEachIndexed { cardInColIdx, card ->
+                  cc.forEach { card ->
                     val ni = card.noteIdx
                     var dot: String? = null
                     var dotsCount: Int? = null
@@ -213,8 +210,6 @@ fun noteColumnsRightToLeft(
                         0f
                       }
 
-                    val topPadding = if (cardInColIdx == 0) (baseH - card.height) / 2 else 0.dp
-
                     noteColumnCard(
                       type = card.type,
                       note = card.note,
@@ -231,8 +226,7 @@ fun noteColumnsRightToLeft(
                       modifier =
                         Modifier
                           .width(40.dp)
-                          .height(card.height + topPadding)
-                          .padding(top = topPadding),
+                          .height(card.height),
                     )
                   }
                 }
