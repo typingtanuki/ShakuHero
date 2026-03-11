@@ -1,6 +1,7 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.Button
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
@@ -11,6 +12,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
@@ -39,8 +42,9 @@ fun shakuhachiDropdownSelector(
           contentColor = MaterialTheme.colors.onSurface,
         ),
       border = androidx.compose.material.ButtonDefaults.outlinedBorder,
+      modifier = Modifier.height(36.dp),
     ) {
-      Text(selectedLength.value.toString())
+      Text("${selectedLength.value} shaku")
     }
 
     DropdownMenu(
@@ -52,7 +56,7 @@ fun shakuhachiDropdownSelector(
           isLengthDropdownExpanded = false
           onLengthChanged(length)
         }) {
-          Text(length.value.toString())
+          Text("${length.value} shaku")
         }
       }
     }
@@ -69,6 +73,7 @@ fun shakuhachiDropdownSelector(
             contentColor = MaterialTheme.colors.onSurface,
           ),
         border = androidx.compose.material.ButtonDefaults.outlinedBorder,
+        modifier = Modifier.height(36.dp),
       ) {
         Text(selectedRegister.label)
       }

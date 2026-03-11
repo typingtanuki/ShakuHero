@@ -37,6 +37,29 @@ object MidiShakuConverter {
           .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
       }
 
+  private fun applyRegisterOptimization(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+    if (notes.isEmpty()) return notes
+
+    val hasKanNotes = notes.any { it.register == ShakuhachiRegister.KAN }
+    if (!hasKanNotes) return notes
+
+    val allNotesAreOtsuOrKanRo =
+      notes.all {
+        it.register == ShakuhachiRegister.OTSU || (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO)
+      }
+
+    if (allNotesAreOtsuOrKanRo) {
+      return notes.map {
+        if (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO) {
+          it.copy(note = ShakuhachiNote.HI, register = ShakuhachiRegister.OTSU)
+        } else {
+          it
+        }
+      }
+    }
+    return notes
+  }
+
   fun processFile(fileName: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
@@ -225,10 +248,11 @@ object MidiShakuConverter {
       }
 
       if (valid && candidate.size == preProcessedNotes.size) {
-        val complexity = computeSongComplexity(candidate)
+        val optimized = applyRegisterOptimization(candidate)
+        val complexity = computeSongComplexity(optimized)
         if (complexity < bestScore) {
           bestScore = complexity
-          bestCandidate = candidate
+          bestCandidate = optimized
         }
       }
     }

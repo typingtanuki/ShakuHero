@@ -58,6 +58,7 @@ data class HeroUiState(
   val isMicrophoneEnabled: Boolean = false,
   val notationStyle: NotationStyle = NotationStyle.KINKO,
   val filters: DifficultyFilters = DifficultyFilters(),
+  val searchQuery: String = "",
 )
 
 /**
@@ -322,6 +323,11 @@ class HeroViewModel(
     }
   }
 
+  fun setSearchQuery(query: String) {
+    _uiState.value = _uiState.value.copy(searchQuery = query)
+    processingScope.launch { reloadSongsWithFilters() }
+  }
+
   fun setKanFilter(enabled: Boolean) {
     _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableKanFilter = enabled))
     processingScope.launch { reloadSongsWithFilters() }
@@ -345,7 +351,12 @@ class HeroViewModel(
   private suspend fun reloadSongsWithFilters() {
     val allSongs = ShakuhachiSongDatabase.getAllSongs()
     val currentFilters = _uiState.value.filters
-    val filteredSongs = allSongs.filter { !shouldFilterSong(it.notes, currentFilters) }
+    val query = _uiState.value.searchQuery.lowercase()
+    val filteredSongs = allSongs.filter { song ->
+      val matchesFilters = !shouldFilterSong(song.notes, currentFilters)
+      val matchesSearch = query.isEmpty() || song.title.lowercase().contains(query)
+      matchesFilters && matchesSearch
+    }
     _uiState.value = _uiState.value.copy(availableSongs = filteredSongs)
   }
 

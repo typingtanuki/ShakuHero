@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.viewmodel.NotationStyle
 
 /**
@@ -40,6 +41,7 @@ fun heroSettingsSection(
   notationStyle: NotationStyle,
   showNotationSelector: Boolean,
   isCompact: Boolean,
+  selectedSong: ShakuhachiSong? = null,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
   onNotationStyleChanged: (NotationStyle) -> Unit,
@@ -51,7 +53,20 @@ fun heroSettingsSection(
   ) {
     Column(modifier = Modifier.padding(if (isCompact) 8.dp else 12.dp)) {
       if (!isCompact) {
-        Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
+          if (selectedSong != null) {
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+              selectedSong.title,
+              style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium),
+              color = MaterialTheme.colors.primary
+            )
+          }
+        }
         Spacer(modifier = Modifier.height(8.dp))
       }
 
@@ -72,6 +87,16 @@ fun heroSettingsSection(
           if (showNotationSelector) {
             Spacer(modifier = Modifier.width(8.dp))
             notationSelector(notationStyle, onNotationStyleChanged)
+          }
+          
+          if (selectedSong != null) {
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+              selectedSong.title,
+              style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
+              maxLines = 1,
+              modifier = Modifier.padding(start = 8.dp)
+            )
           }
         }
       } else {
@@ -126,7 +151,7 @@ private fun bpmSelector(
       border = ButtonDefaults.outlinedBorder,
       modifier = Modifier.height(36.dp),
     ) {
-      Text(bpm.toString(), fontSize = 13.sp)
+      Text("$bpm BPM", fontSize = 13.sp)
       Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
 
@@ -139,7 +164,7 @@ private fun bpmSelector(
           onBpmChanged(option)
           expanded = false
         }) {
-          Text(option.toString())
+          Text("$option BPM")
         }
       }
     }

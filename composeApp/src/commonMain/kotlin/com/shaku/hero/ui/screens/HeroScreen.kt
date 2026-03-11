@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayerFactory
+import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.heroSettingsSection
 import com.shaku.hero.ui.components.songPlaybackSection
 import com.shaku.hero.ui.components.songProgressBar
@@ -27,6 +28,15 @@ fun heroScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
+  // Handle back gesture specifically for Hero screen internal state
+  BackHandler(enabled = true) {
+    if (uiState.showSongPlayback) {
+      viewModel.backToSelection()
+    } else {
+      onBack()
+    }
+  }
+
   DisposableEffect(Unit) {
     onDispose {
       viewModel.cleanup()
@@ -37,13 +47,13 @@ fun heroScreen(
     modifier = Modifier.fillMaxSize(),
   ) {
     // TOP ROW: User Settings
-    // Compact and without notation selector during song selection
     heroSettingsSection(
       selectedLength = uiState.selectedLength,
       bpm = uiState.bpm,
       notationStyle = uiState.notationStyle,
       showNotationSelector = !uiState.showSongSelection,
       isCompact = !uiState.showSongSelection,
+      selectedSong = uiState.selectedSong,
       onLengthChanged = { length ->
         viewModel.setLength(length)
       },
@@ -73,6 +83,8 @@ fun heroScreen(
               viewModel.setKanFilter(filters.enableKanFilter)
               viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
             },
+            searchQuery = uiState.searchQuery,
+            onSearchQueryChanged = { viewModel.setSearchQuery(it) }
           )
         }
 

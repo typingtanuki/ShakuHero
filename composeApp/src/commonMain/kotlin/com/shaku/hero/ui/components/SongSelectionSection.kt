@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -17,9 +18,11 @@ import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +45,8 @@ fun songSelectionSection(
   onSongSelected: (ShakuhachiSong) -> Unit,
   filters: DifficultyFilters,
   onFiltersChanged: (DifficultyFilters) -> Unit,
+  searchQuery: String,
+  onSearchQueryChanged: (String) -> Unit,
 ) {
   var showFilters by remember { mutableStateOf(false) }
 
@@ -83,12 +88,22 @@ fun songSelectionSection(
       }
     }
 
+    OutlinedTextField(
+      value = searchQuery,
+      onValueChange = onSearchQueryChanged,
+      modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+      placeholder = { Text("Search by title...") },
+      leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+      singleLine = true,
+    )
+
     Spacer(modifier = Modifier.height(8.dp))
 
     LazyColumn(
       modifier =
         Modifier
           .fillMaxWidth()
+          .weight(1f)
           .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
     ) {
       items(songs) { song ->
