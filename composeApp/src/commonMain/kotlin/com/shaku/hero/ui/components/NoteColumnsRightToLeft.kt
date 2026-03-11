@@ -161,11 +161,11 @@ fun noteColumnsRightToLeft(
                     if (card.type == CardType.NOTE) {
                       val numDots = card.duration / 4
                       if (numDots > 0) {
-                        dot = if ((prev16 / 4) % 2 == 1) "right" else "left"
+                        dot = if ((prev16 / 4) % 2 == 0) "right" else "left"
                         dotsCount = numDots
                       }
                     } else if (card.type == CardType.PAUSE) {
-                      dot = if (((prev16 + songNotes[ni].noteDuration) / 4) % 2 == 1) "right" else "left"
+                      dot = if (((prev16 + songNotes[ni].noteDuration) / 4) % 2 == 0) "right" else "left"
                       if (card.duration >= 4) dotsCount = card.duration / 4
                     }
 
