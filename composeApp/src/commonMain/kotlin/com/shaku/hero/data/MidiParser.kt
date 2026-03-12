@@ -42,16 +42,25 @@ object MidiParser {
 
       // Skip non-MTrk chunks
       if (chunkType != "MTrk") {
+        println("Skipping chunk $chunkType")
         offset += 8 + chunkSize
         continue
       }
 
-      val trackParseResult = parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize, division)
+      val trackParseResult =
+        parseTrackEventsWithInstrument(midiBytes, offset + 8, chunkSize, division)
 
       // Split notes by channel to create separate tracks for each instrument/channel
       trackParseResult.notesByChannel.forEach { (channel, notes) ->
         val instrumentName = trackParseResult.instrumentNames[channel]
-        tracks.add(MidiTrack(trackParseResult.trackName, notes, instrumentName, trackParseResult.tempoBPM ?: 120.0f))
+        tracks.add(
+          MidiTrack(
+            trackParseResult.trackName,
+            notes,
+            instrumentName,
+            trackParseResult.tempoBPM ?: 120.0f
+          )
+        )
       }
 
       // Metadata song name often resides in the first track (Sequence/Track Name or Text event)
@@ -97,7 +106,7 @@ object MidiParser {
     val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
     var pos = offset
     var trackName = ""
-    var instrumentNames = mutableMapOf<Int, String?>()
+    val instrumentNames = mutableMapOf<Int, String?>()
     var songName: String? = null
     var tempoBPM: Float? = null // Default tempo (120 BPM)
 
@@ -117,9 +126,9 @@ object MidiParser {
       var aftertouch: Float = 0f,
       var portamento: Boolean = false,
     )
+
     val activeNotes = mutableMapOf<Pair<Int, Int>, ActiveNote>()
 
-    // Current controller values per channel
     val currentPitchBend = mutableMapOf<Int, Float>()
     val currentVibrato = mutableMapOf<Int, Float>()
     val currentTremolo = mutableMapOf<Int, Float>()
@@ -167,6 +176,8 @@ object MidiParser {
         val noteKey = Pair(channel, noteNumber)
 
         if ((eventType and 0xF0) == 0x80 || velocity == 0) {
+          println("Note off channel=$channel note=$noteNumber time=$absoluteTime key=$noteKey")
+
           // Note off event - calculate duration for active note
           if (activeNotes.containsKey(noteKey)) {
             val active = activeNotes[noteKey]!!
@@ -213,6 +224,8 @@ object MidiParser {
           }
         } else {
           // Note on event - store for later matching with note off
+          println("Note on channel=$channel note=$noteNumber time=$absoluteTime key=$noteKey")
+
           activeNotes[noteKey] =
             ActiveNote(
               startTime = absoluteTime,
@@ -235,7 +248,8 @@ object MidiParser {
         when (metaType) {
           0x03 -> { // Track name meta event
             val name =
-              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue)
+                .decodeToString()
             if (trackName.isEmpty()) {
               trackName = name
             }
@@ -246,7 +260,8 @@ object MidiParser {
 
           0x04 -> { // Instrument name meta event
             val name =
-              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue)
+                .decodeToString()
             if (trackName.isEmpty()) {
               trackName = name
             }
@@ -254,7 +269,8 @@ object MidiParser {
 
           0x01 -> { // Text event - could contain song title
             val text =
-              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue).decodeToString()
+              bytes.copyOfRange(pos + metaBytesRead, pos + metaBytesRead + metaValue)
+                .decodeToString()
             if (trackName.isEmpty()) {
               trackName = text
             }
@@ -269,11 +285,19 @@ object MidiParser {
                 (bytes[pos + metaBytesRead].toInt() and 0xFF shl 16) or
                   (bytes[pos + metaBytesRead + 1].toInt() and 0xFF shl 8) or
                   (bytes[pos + metaBytesRead + 2].toInt() and 0xFF)
-              )
+                )
               currentTempoMicrosecondsPerQuarter = microsecondsPerBeat
               tempoChanges.add(Pair(absoluteTime, microsecondsPerBeat))
               tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
             }
+          }
+
+          0x54 -> { // Portamento Control
+          }
+          0x2F -> { // End of track
+          }
+          else -> {
+            println("MIDI Metadata - unknown 0x${Integer.toHexString(metaType)} = $metaValue")
           }
         }
 
@@ -296,30 +320,39 @@ object MidiParser {
             currentVibrato[channel] = vibrato
             activeNotes.filter { it.key.first == channel }.forEach { it.value.vibrato = vibrato }
           }
+
           7, 11 -> { // Main Volume or Expression
             val expr = value.toFloat() / 127f
             currentExpression[channel] = expr
             activeNotes.filter { it.key.first == channel }.forEach { it.value.expression = expr }
           }
+
           65 -> { // Portamento On/Off
             val on = value >= 64
             currentPortamento[channel] = on
             activeNotes.filter { it.key.first == channel }.forEach { it.value.portamento = on }
           }
+
           74 -> { // Brightness
             val bright = value.toFloat() / 127f
             currentBrightness[channel] = bright
             activeNotes.filter { it.key.first == channel }.forEach { it.value.brightness = bright }
           }
+
           75 -> { // Decay Time
             val decay = value.toFloat() / 127f
             currentDecay[channel] = decay
             activeNotes.filter { it.key.first == channel }.forEach { it.value.decay = decay }
           }
+
           92 -> { // Tremolo Level
             val tremolo = value.toFloat() / 127f
             currentTremolo[channel] = tremolo
             activeNotes.filter { it.key.first == channel }.forEach { it.value.tremolo = tremolo }
+          }
+
+          else -> {
+            println("Midi control change - unknown $controller")
           }
         }
       } else if ((eventType and 0xF0) == 0xE0) {
@@ -344,11 +377,15 @@ object MidiParser {
         // Channel pressure (Aftertouch)
         val pressure = bytes[pos].toInt() and 0xFF
         pos++
-        activeNotes.filter { it.key.first == channel }.forEach { it.value.aftertouch = pressure.toFloat() / 127f }
+        activeNotes.filter { it.key.first == channel }
+          .forEach { it.value.aftertouch = pressure.toFloat() / 127f }
       } else if (eventType == 0xF0 || eventType == 0xF7) {
+        println("Midi sysex")
         // SysEx events: status + length + data
         val (lengthValue, lengthBytesRead) = readVariableLengthQuantity(bytes, pos)
         pos += lengthBytesRead + lengthValue
+      }else{
+        println("Midi unknown event $eventType")
       }
     }
 
@@ -406,7 +443,7 @@ private fun bytesToInt(
       (bytes[offset + 1].toInt() and 0xFF shl 16) or
       (bytes[offset + 2].toInt() and 0xFF shl 8) or
       (bytes[offset + 3].toInt() and 0xFF)
-  )
+    )
 
 /**
  * Convert 2 bytes to short (big-endian)
@@ -418,4 +455,4 @@ private fun bytesToShort(
   (
     (bytes[offset].toInt() and 0xFF shl 8) or
       (bytes[offset + 1].toInt() and 0xFF)
-  )
+    )
