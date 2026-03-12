@@ -34,8 +34,10 @@ class ParseKojoNoTsukiTest {
     assertEquals(41, song1.notes.size, "Note count mismatch, found ${song1.notes.size}")
 
     // Verifying first 5 notes
-    val notes = song1.notes.take(4)
-      .map { ShakuhachiNoteWithRegister(it.note, it.register, it.noteDuration, it.pauseDuration) }
+    val notes =
+      song1.notes
+        .take(4)
+        .map { ShakuhachiNoteWithRegister(it.note, it.register, it.noteDuration, it.pauseDuration) }
 
     val expected =
       listOf(
@@ -50,40 +52,39 @@ class ParseKojoNoTsukiTest {
     println("expected")
     printNotes(expected)
 
-
     for (i in notes.indices) {
       assertEquals(
         expected[i].note,
         notes[i].note,
-        "Note at index $i mismatch: ${expected[i].note} ${notes[i].note}"
+        "Note at index $i mismatch: ${expected[i].note} ${notes[i].note}",
       )
       assertEquals(
         expected[i].register,
         notes[i].register,
-        "Register at index $i mismatch: ${expected[i].register}, ${notes[i].register}"
+        "Register at index $i mismatch: ${expected[i].register}, ${notes[i].register}",
       )
       assertEquals(
         expected[i].noteDuration,
         notes[i].noteDuration,
-        "Duration at index $i mismatch: ${expected[i].noteDuration}, ${notes[i].noteDuration}"
+        "Duration at index $i mismatch: ${expected[i].noteDuration}, ${notes[i].noteDuration}",
       )
       assertEquals(
         expected[i].pauseDuration,
         notes[i].pauseDuration,
-        "Pause at index $i mismatch: ${expected[i].pauseDuration}, ${notes[i].pauseDuration}"
+        "Pause at index $i mismatch: ${expected[i].pauseDuration}, ${notes[i].pauseDuration}",
       )
     }
   }
 }
 
 fun printNotes(notes: List<ShakuhachiNoteWithRegister>) {
-  var prev: Int? = null;
+  var prev: Int? = null
   for (note in notes) {
-    var interval = 0;
+    var interval = 0
     if (prev != null) {
       interval = prev - note.note.intervalFromRo
     }
-    println("${interval} ${note.register} ${note.noteDuration} ${note.pauseDuration}")
+    println("$interval ${note.register} ${note.noteDuration} ${note.pauseDuration}")
     prev = note.note.intervalFromRo
   }
 }

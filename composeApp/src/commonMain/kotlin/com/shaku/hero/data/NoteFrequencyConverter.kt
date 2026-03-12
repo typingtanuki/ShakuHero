@@ -26,8 +26,8 @@ object NoteFrequencyConverter {
    * @throws IllegalArgumentException if the note name is invalid
    */
   fun noteToFrequency(noteName: String): Float {
-    val (note, octave) = parseNoteName(noteName)
-    val midiNote = midiNoteFromNoteAndOctave(note, octave)
+    val result = parseNoteName(noteName)
+    val midiNote = midiNoteFromNoteAndOctave(result.note, result.octave)
     return frequencyFromMidiNote(midiNote)
   }
 
@@ -82,19 +82,19 @@ object NoteFrequencyConverter {
    * @return MIDI note number
    */
   fun noteToMidiNote(noteName: String): Int {
-    val (note, octave) = parseNoteName(noteName)
-    return midiNoteFromNoteAndOctave(note, octave)
+    val result = parseNoteName(noteName)
+    return midiNoteFromNoteAndOctave(result.note, result.octave)
   }
 
   /**
    * Get all standard western notes with their frequencies for a given octave.
    */
-  fun getNotesInOctave(octave: Int): List<Pair<String, Float>> {
+  fun getNotesInOctave(octave: Int): List<NoteFrequency> {
     val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     return noteNames.map { note ->
       val midiNote = midiNoteFromNoteAndOctave(note, octave)
       val frequency = midiNoteToFrequency(midiNote)
-      Pair("$note$octave", frequency)
+      NoteFrequency("$note$octave", frequency)
     }
   }
 
@@ -104,8 +104,8 @@ object NoteFrequencyConverter {
   fun getAllNotes(
     minOctave: Int = 0,
     maxOctave: Int = 8,
-  ): List<Pair<String, Float>> {
-    val result = mutableListOf<Pair<String, Float>>()
+  ): List<NoteFrequency> {
+    val result = mutableListOf<NoteFrequency>()
     for (octave in minOctave..maxOctave) {
       result.addAll(getNotesInOctave(octave))
     }
@@ -114,7 +114,7 @@ object NoteFrequencyConverter {
 
   // Private helper functions
 
-  private fun parseNoteName(noteName: String): Pair<String, Int> {
+  private fun parseNoteName(noteName: String): ParsedNoteName {
     val noteRegex = "^([A-Ga-g][#b]?)(\\d+)?$".toRegex()
     val matchResult =
       noteRegex.matchEntire(noteName)
@@ -147,7 +147,7 @@ object NoteFrequencyConverter {
         octavePart.toInt()
       }
 
-    return Pair(normalizedNote, octave)
+    return ParsedNoteName(normalizedNote, octave)
   }
 
   private fun frequencyFromMidiNote(midiNote: Int): Float {

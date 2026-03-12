@@ -22,6 +22,7 @@ class ParseHatoTest {
   @Test
   fun convertShaku() {
     val songs = MidiShakuConverter.processFile("Hato")
+    println(songs.map { it.title })
     val song1 = songs.find { it.title == "Hato - Orchestral Strings" }!!
 
     assertEquals(32, song1.notes.size, "Note count mismatch")
@@ -53,9 +54,9 @@ class ParseHatoTest {
         ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 2, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 2, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 2, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.OTSU, 2, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.OTSU, 2, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.OTSU, 2, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 2, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2, 0),

@@ -78,7 +78,7 @@ object ShakuhachiPitchDatabase {
     frequency: Float,
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
-  ): Pair<ShakuhachiPitch, Float>? {
+  ): PitchDetectionResult? {
     val pitches = getPitches(length, register)
 
     if (pitches.isEmpty()) return null
@@ -116,7 +116,7 @@ object ShakuhachiPitchDatabase {
     val proximity =
       1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
 
-    return Pair(preferredPitch, proximity.coerceIn(0.0f, 1.0f))
+    return PitchDetectionResult(preferredPitch, proximity.coerceIn(0.0f, 1.0f))
   }
 
   /**
@@ -127,7 +127,7 @@ object ShakuhachiPitchDatabase {
     frequency: Float,
     length: ShakuhachiLength,
     register: ShakuhachiRegister,
-  ): Triple<ShakuhachiPitch?, ShakuhachiPitch?, ShakuhachiPitch?>? {
+  ): SurroundingPitches? {
     val pitches = getPitches(length, register)
     if (pitches.isEmpty()) return null
 
@@ -148,8 +148,8 @@ object ShakuhachiPitchDatabase {
     var currentNote: ShakuhachiPitch? = null // Closest note
 
     val closestPair = findClosestPairWithPreference(frequency, sortedPitches, mainNotes)
-    val upperNote = closestPair.first
-    val lowerNote = closestPair.second
+    val upperNote = closestPair.upper
+    val lowerNote = closestPair.lower
 
     // Find current note (closest overall), prefer main notes if equally close
     var minDifference = Float.MAX_VALUE
@@ -172,7 +172,7 @@ object ShakuhachiPitchDatabase {
       currentNote = ShakuhachiPitch(ShakuhachiNote.RO, frequency, "-", emptyList())
     }
 
-    return Triple(upperNote, currentNote, lowerNote)
+    return SurroundingPitches(upperNote, currentNote, lowerNote)
   }
 
   /**
@@ -182,7 +182,7 @@ object ShakuhachiPitchDatabase {
     targetFrequency: Float,
     sortedPitches: List<ShakuhachiPitch>,
     mainNotes: Set<ShakuhachiNote>,
-  ): Pair<ShakuhachiPitch?, ShakuhachiPitch?> {
+  ): SurroundingPitches {
     var upperNote: ShakuhachiPitch? = null // Highest note ≤ target
     var lowerNote: ShakuhachiPitch? = null // Lowest note ≥ target
 
@@ -216,20 +216,20 @@ object ShakuhachiPitchDatabase {
 
     // If all notes are below target, use the highest one as both upper and current
     if (preferredLower == null && preferredUpper != null) {
-      return Pair(preferredUpper, preferredUpper)
+      return SurroundingPitches(preferredUpper, preferredUpper, null)
     }
 
     // If all notes are above target, use the lowest one as both lower and current
     if (preferredUpper == null && preferredLower != null) {
-      return Pair(preferredLower, preferredLower)
+      return SurroundingPitches(null, preferredLower, preferredLower)
     }
 
     // If no notes found at all
     if (preferredUpper == null && preferredLower == null && sortedPitches.isNotEmpty()) {
-      return Pair(sortedPitches[0], sortedPitches[0])
+      return SurroundingPitches(null, sortedPitches[0], null)
     }
 
-    return Pair(preferredUpper, preferredLower)
+    return SurroundingPitches(preferredUpper, null, preferredLower)
   }
 
   /**

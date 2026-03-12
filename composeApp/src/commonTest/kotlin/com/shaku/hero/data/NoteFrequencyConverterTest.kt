@@ -99,7 +99,7 @@ class NoteFrequencyConverterTest {
     assertEquals(12, notes.size)
 
     // First note should be C4
-    assertEquals("C4", notes[0].first)
+    assertEquals("C4", notes[0].name)
   }
 
   @Test

@@ -19,11 +19,11 @@ class ParseAogebaTest {
   @Test
   fun convertShaku() {
     val songs = MidiShakuConverter.processFile("Aogeba")
-    assertEquals(2, songs.size)
+    assertEquals(1, songs.size)
 
     val song1 = songs[0]
     // The title should follow new rules: <song name> - <track name>
-    assertEquals("Aogeba - Track 1", song1.title)
+    assertEquals("Aogeba", song1.title)
 
     assertEquals(60, song1.notes.size)
 

@@ -352,11 +352,12 @@ class HeroViewModel(
     val allSongs = ShakuhachiSongDatabase.getAllSongs()
     val currentFilters = _uiState.value.filters
     val query = _uiState.value.searchQuery.lowercase()
-    val filteredSongs = allSongs.filter { song ->
-      val matchesFilters = !shouldFilterSong(song.notes, currentFilters)
-      val matchesSearch = query.isEmpty() || song.title.lowercase().contains(query)
-      matchesFilters && matchesSearch
-    }
+    val filteredSongs =
+      allSongs.filter { song ->
+        val matchesFilters = !shouldFilterSong(song.notes, currentFilters)
+        val matchesSearch = query.isEmpty() || song.title.lowercase().contains(query)
+        matchesFilters && matchesSearch
+      }
     _uiState.value = _uiState.value.copy(availableSongs = filteredSongs)
   }
 

@@ -84,7 +84,7 @@ fun heroScreen(
               viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
             },
             searchQuery = uiState.searchQuery,
-            onSearchQueryChanged = { viewModel.setSearchQuery(it) }
+            onSearchQueryChanged = { viewModel.setSearchQuery(it) },
           )
         }
 

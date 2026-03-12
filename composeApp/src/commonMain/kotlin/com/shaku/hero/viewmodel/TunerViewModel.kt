@@ -246,9 +246,9 @@ class TunerViewModel(
             _uiState.value.selectedRegister,
           )
 
-        val upperNote = surroundingPitches?.first?.let { Pitch(it.note.label, it.frequency) }
-        val currentNote = surroundingPitches?.second?.let { Pitch(it.note.label, it.frequency) }
-        val lowerNote = surroundingPitches?.third?.let { Pitch(it.note.label, it.frequency) }
+        val upperNote = surroundingPitches?.upper?.let { Pitch(it.note.label, it.frequency) }
+        val currentNote = surroundingPitches?.current?.let { Pitch(it.note.label, it.frequency) }
+        val lowerNote = surroundingPitches?.lower?.let { Pitch(it.note.label, it.frequency) }
 
         _uiState.value =
           _uiState.value.copy(

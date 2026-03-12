@@ -55,7 +55,7 @@ fun heroSettingsSection(
       if (!isCompact) {
         Row(
           modifier = Modifier.fillMaxWidth(),
-          verticalAlignment = Alignment.CenterVertically
+          verticalAlignment = Alignment.CenterVertically,
         ) {
           Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
           if (selectedSong != null) {
@@ -63,7 +63,7 @@ fun heroSettingsSection(
             Text(
               selectedSong.title,
               style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium),
-              color = MaterialTheme.colors.primary
+              color = MaterialTheme.colors.primary,
             )
           }
         }
@@ -88,14 +88,14 @@ fun heroSettingsSection(
             Spacer(modifier = Modifier.width(8.dp))
             notationSelector(notationStyle, onNotationStyleChanged)
           }
-          
+
           if (selectedSong != null) {
             Spacer(modifier = Modifier.weight(1f))
             Text(
               selectedSong.title,
               style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
               maxLines = 1,
-              modifier = Modifier.padding(start = 8.dp)
+              modifier = Modifier.padding(start = 8.dp),
             )
           }
         }

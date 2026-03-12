@@ -25,28 +25,37 @@ object MidiShakuConverter {
 
   private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
 
-  private fun formatName(track: TrackInfo): String {
-    val instrumentName = cleanName(track.instrumentName)
+  private fun formatName(
+    track: TrackInfo,
+    songName: String,
+  ): String {
+    val instrument = cleanName(track.instrumentName)
     val trackName = cleanName(track.trackName)
 
-    return listOf(instrumentName, trackName).filterNotNull().joinToString(separator = " - ")
+    return listOf(instrument, trackName)
+      .filter { !it.isNullOrBlank() }
+      .distinct()
+      .filter { it?.lowercase() != songName.lowercase() }
+      .joinToString(separator = " - ")
   }
 
   private fun cleanName(name: String?): String? {
-    if (name == null) {
-      return null;
+    if (name.isNullOrBlank()) {
+      return null
     }
 
-    return name
-      .split(Regex("[- _\\t]"))
-      .filter { it.isNotEmpty() }
-      .joinToString(" ") { word ->
-        word
-          .replace(Regex("([a-z])([A-Z])"), "$1 $2")
-          .split(" ")
-          .filter { it.isNotEmpty() }
-          .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
-      }
+    val cleaned =
+      name
+        .split(Regex("[- _\\t]"))
+        .filter { it.isNotEmpty() }
+        .joinToString(" ") { word ->
+          word
+            .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+            .split(" ")
+            .filter { it.isNotEmpty() }
+            .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
+        }
+    return cleaned.trim().takeIf { it.isNotEmpty() }
   }
 
   private fun applyRegisterOptimization(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
@@ -72,13 +81,6 @@ object MidiShakuConverter {
     return notes
   }
 
-  data class TrackInfo(
-    val track: MidiTrack,
-    val notes: List<ShakuhachiNoteWithRegister>,
-    val trackName: String?,
-    val instrumentName: String?,
-  )
-
   fun processFile(fileName: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
@@ -88,36 +90,38 @@ object MidiShakuConverter {
 
       val validTracks =
         midiData.tracks.mapNotNull { track ->
-          val (cause, notes) = convertMidiToShakuhachiNotes(track.notes, songName, track.tempoBPM)
-          if (cause == null && notes.isNotEmpty()) {
-            TrackInfo(track, notes, track.name, track.instrumentName)
+          val result = convertMidiToShakuhachiNotes(track.notes, songName, track.tempoBPM)
+          if (result.error == null && result.notes.isNotEmpty()) {
+            TrackInfo(track, result.notes, track.name, track.instrumentName)
           } else {
+            val trackId = listOfNotNull(track.name.takeIf { it.isNotBlank() }, track.instrumentName).joinToString(" / ")
+            println("Skipping track '$trackId' in $fileName: ${result.error}")
             null
           }
         }
 
-      if (validTracks.isEmpty()) return emptyList()
+      if (validTracks.isEmpty()) {
+        println("No valid tracks found in $fileName")
+        return emptyList()
+      }
 
-      val isSingleTrack = validTracks.size == 1
+      val trackNames = validTracks.map { formatName(it, songName) }
+      val trackNameCounts = trackNames.groupingBy { it }.eachCount()
       val trackNameIndices = mutableMapOf<String, Int>()
-      val trackNameCounts = mutableMapOf<String, Int>()
 
       validTracks.forEachIndexed { index, trackInfo ->
-        val rawTrackName = formatName(trackInfo)
+        val rawTrackName = trackNames[index]
+        val isSingleTrack = validTracks.size == 1
+
         val title =
           when {
-            isSingleTrack -> songName
-            trackNameCounts.getOrElse(rawTrackName) { 1 } > 1 -> {
-              val idx = trackNameIndices.getOrPut(rawTrackName) { 1 } + 1
+            isSingleTrack || rawTrackName.isBlank() -> songName
+            trackNameCounts[rawTrackName]!! > 1 -> {
+              val idx = trackNameIndices.getOrPut(rawTrackName) { 0 } + 1
               trackNameIndices[rawTrackName] = idx
               "$songName - $rawTrackName $idx"
             }
-
-            else -> {
-              val idx = trackNameIndices.getOrPut(rawTrackName) { 1 } + 1
-              trackNameIndices[rawTrackName] = idx
-              "$songName - $rawTrackName"
-            }
+            else -> "$songName - $rawTrackName"
           }
 
         songs.add(
@@ -131,7 +135,6 @@ object MidiShakuConverter {
       }
     } catch (e: Exception) {
       println("Error parsing MIDI file $fileName: ${e.message}")
-      e.printStackTrace()
     }
     return songs
   }
@@ -157,8 +160,8 @@ object MidiShakuConverter {
     midiNotes: List<MidiNote>,
     baseSongName: String,
     tempoBPM: Float,
-  ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
-    if (midiNotes.isEmpty()) return Pair("No notes in midi", emptyList())
+  ): MidiToShakuConversionResult {
+    if (midiNotes.isEmpty()) return MidiToShakuConversionResult("No notes in midi", emptyList())
 
     val detected = mutableSetOf<String>()
     for (n in midiNotes) {
@@ -171,12 +174,12 @@ object MidiShakuConverter {
       println("Song: $baseSongName, Features: ${detected.joinToString(", ")}")
     }
 
-    if (midiNotes.size < 10) return Pair("Track has less than 10 notes", emptyList())
+    if (midiNotes.size < 10) return MidiToShakuConversionResult("Track has too few notes (${midiNotes.size})", emptyList())
 
     val msPer16th = (60000.0 / tempoBPM / 4.0)
     val sortedInput = midiNotes.sortedBy { it.startTimeMs }
 
-    if (sortedInput.isEmpty()) return Pair("No notes after sorting", emptyList())
+    if (sortedInput.isEmpty()) return MidiToShakuConversionResult("No notes after sorting", emptyList())
 
     val preProcessedNotes = mutableListOf<MidiNote>()
     var current = sortedInput[0]
@@ -202,10 +205,9 @@ object MidiShakuConverter {
       println("In $baseSongName, midi had ${midiNotes.size} notes, but preProcessedNotes had ${preProcessedNotes.size}")
     }
 
-
     var bestScore = Int.MAX_VALUE
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
-    var invalidReason: String? = null
+    var lastError: String? = null
 
     for (startNote in shakuhachiIntervals.keys) {
       val candidate = mutableListOf<ShakuhachiNoteWithRegister>()
@@ -235,7 +237,12 @@ object MidiShakuConverter {
           nextInterval < (ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo) ||
           nextInterval > (ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo)
         ) {
-          invalidReason = if (nextNote == null) "No valid Shakuhachi note" else "Note out of range"
+          lastError =
+            if (nextNote == null) {
+              "No Shakuhachi note for interval $nextInterval (midi ${currentMidi.midiNumber})"
+            } else {
+              "Note out of range: interval $nextInterval (midi ${currentMidi.midiNumber})"
+            }
           valid = false
           break
         }
@@ -280,7 +287,11 @@ object MidiShakuConverter {
       }
     }
 
-    return if (bestCandidate.isNotEmpty()) Pair(null, bestCandidate) else Pair(invalidReason ?: "No valid candidate", emptyList())
+    return if (bestCandidate.isNotEmpty()) {
+      MidiToShakuConversionResult(null, bestCandidate)
+    } else {
+      MidiToShakuConversionResult(lastError ?: "No valid conversion found", emptyList())
+    }
   }
 
   fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
