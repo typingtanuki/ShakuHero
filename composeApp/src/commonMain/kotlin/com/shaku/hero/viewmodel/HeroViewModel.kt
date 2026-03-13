@@ -152,7 +152,7 @@ class HeroViewModel(
 
     hasPlayedOnce = true
     playJob?.cancel()
-    
+
     // In dynamic mode, start microphone automatically
     if (_uiState.value.notationStyle == NotationStyle.DYNAMIC) {
       startMicrophone()
@@ -172,31 +172,47 @@ class HeroViewModel(
           val leadInMs = (msPer16th * 16).toLong()
           val startTime = System.currentTimeMillis()
           val startProgress = _uiState.value.playbackProgress
-          
+
           while (System.currentTimeMillis() - startTime < leadInMs * (1f - startProgress) && _uiState.value.isPlaying) {
             val elapsed = System.currentTimeMillis() - startTime
             val newProgress = startProgress + (elapsed.toFloat() / leadInMs)
-            _uiState.value = _uiState.value.copy(
-              playbackProgress = newProgress.coerceAtMost(1f)
-            )
+            _uiState.value =
+              _uiState.value.copy(
+                playbackProgress = newProgress.coerceAtMost(1f),
+              )
             delay(16)
           }
-          
+
           if (_uiState.value.isPlaying) {
-            _uiState.value = _uiState.value.copy(
-              playbackNoteIndex = 0,
-              playbackProgress = 0f,
-              isPlaybackInPause = false
-            )
+            _uiState.value =
+              _uiState.value.copy(
+                playbackNoteIndex = 0,
+                playbackProgress = 0f,
+                isPlaybackInPause = false,
+              )
           }
         }
 
         for (i in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[i]
-          
+
           // If we were in the middle of a note/pause, handle progress
-          val startNoteProgress = if (i == _uiState.value.playbackNoteIndex && !_uiState.value.isPlaybackInPause) _uiState.value.playbackProgress else 0f
-          val startPauseProgress = if (i == _uiState.value.playbackNoteIndex && _uiState.value.isPlaybackInPause) _uiState.value.playbackProgress else 0f
+          val startNoteProgress =
+            if (i == _uiState.value.playbackNoteIndex &&
+              !_uiState.value.isPlaybackInPause
+            ) {
+              _uiState.value.playbackProgress
+            } else {
+              0f
+            }
+          val startPauseProgress =
+            if (i == _uiState.value.playbackNoteIndex &&
+              _uiState.value.isPlaybackInPause
+            ) {
+              _uiState.value.playbackProgress
+            } else {
+              0f
+            }
 
           if (startPauseProgress == 0f) {
             currentNoteIndex = i
@@ -253,7 +269,7 @@ class HeroViewModel(
             val pauseDurationMs = (msPer16th * noteWithRegister.pauseDuration).toLong()
             val pauseStartTime = System.currentTimeMillis()
             val remainingPauseMs = (pauseDurationMs * (1f - startPauseProgress)).toLong()
-            
+
             while (System.currentTimeMillis() - pauseStartTime < remainingPauseMs && _uiState.value.isPlaying) {
               val elapsed = System.currentTimeMillis() - pauseStartTime
               _uiState.value =
@@ -505,10 +521,10 @@ class HeroViewModel(
 
           val state = _uiState.value
           val notes = state.songNotes
-          
+
           // In dynamic mode, we use playbackNoteIndex for monitoring
           val currentIndex = if (state.notationStyle == NotationStyle.DYNAMIC) state.playbackNoteIndex else state.playAlongNoteIndex
-          
+
           if (currentIndex < -1 || currentIndex >= notes.size) return@collect
 
           val currentNote = if (currentIndex >= 0) notes[currentIndex] else null
@@ -519,17 +535,18 @@ class HeroViewModel(
             if (state.notationStyle == NotationStyle.DYNAMIC && (pitch == null || result.confidence < 0.3f)) {
               val pauseDurationUnits = if (currentIndex == -1) 16 else currentNote?.pauseDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
-              
+
               if (pauseDurationMs > 0) {
                 // Key: noteIdx * 2 + 1
                 val key = currentIndex * 2 + 1
                 val currentCorrectMs = (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
                 val nextCorrectMs = currentCorrectMs + dt
                 val nextProgress = (nextCorrectMs / pauseDurationMs).coerceAtMost(1f)
-                
-                _uiState.value = state.copy(
-                  noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress)
-                )
+
+                _uiState.value =
+                  state.copy(
+                    noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress),
+                  )
               }
             }
 
@@ -585,10 +602,11 @@ class HeroViewModel(
                     val currentCorrectMs = (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
                     val nextCorrectMs = currentCorrectMs + dt
                     val nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
-                    
-                    _uiState.value = state.copy(
-                      noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress)
-                    )
+
+                    _uiState.value =
+                      state.copy(
+                        noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress),
+                      )
                   } else {
                     // Original flow: progress the note based on pitch match duration
                     val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()

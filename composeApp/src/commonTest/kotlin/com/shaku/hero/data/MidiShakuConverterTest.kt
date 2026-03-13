@@ -1,0 +1,78 @@
+package com.shaku.hero.data
+
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class MidiShakuConverterTest {
+  @Test
+  fun testComputeSongComplexity() {
+    val otsuNotes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, 0),
+      )
+    // Complexity should be 0 (all Otsu, no meri)
+    assertEquals(0, MidiShakuConverter.computeSongComplexity(otsuNotes))
+
+    val kanNotes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 4, 0),
+      )
+    // Complexity: 5 (Kan) / 1 note = 5
+    assertEquals(5, MidiShakuConverter.computeSongComplexity(kanNotes))
+
+    val meriNotes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 4, 0),
+      )
+    // Complexity: 3 (Meri) / 1 note = 3
+    assertEquals(3, MidiShakuConverter.computeSongComplexity(meriNotes))
+  }
+
+  @Test
+  fun testConvertMidiToShakuhachiNotes_Simple() {
+    // RO in D (Standard 1.8 shakuhachi) is MIDI 62 (D4)
+    // Let's assume the converter finds a scale that fits.
+    // Ro=62, Tsu=65, Re=67, Chi=69, Ri=72, Hi=74
+    val tempoBPM = 120f
+
+    val midiNotes =
+      listOf(
+        MidiNote(62, 0, 500),
+        MidiNote(65, 500, 500),
+        MidiNote(67, 1000, 500),
+        MidiNote(69, 1500, 500),
+        MidiNote(72, 2000, 500),
+        MidiNote(74, 2500, 500),
+        // Need at least 10 notes for it not to be rejected by "too few notes"
+        MidiNote(74, 3000, 500),
+        MidiNote(72, 3500, 500),
+        MidiNote(69, 4000, 500),
+        MidiNote(67, 4500, 500),
+      )
+
+    val result = MidiShakuConverter.convertMidiToShakuhachiNotes(midiNotes, "Test", tempoBPM)
+
+    assertNull(result.error)
+    assertEquals(10, result.notes.size)
+    assertEquals(ShakuhachiNote.RO, result.notes[0].note)
+    assertEquals(ShakuhachiNote.TSU, result.notes[1].note)
+    assertEquals(ShakuhachiNote.RE, result.notes[2].note)
+    assertEquals(ShakuhachiNote.CHI, result.notes[3].note)
+    assertEquals(ShakuhachiNote.RI, result.notes[4].note)
+    assertEquals(ShakuhachiNote.HI, result.notes[5].note)
+  }
+
+  @Test
+  fun testConvertMidiToShakuhachiNotes_TooFewNotes() {
+    val midiNotes = listOf(MidiNote(60, 0, 500))
+    val result = MidiShakuConverter.convertMidiToShakuhachiNotes(midiNotes, "Test", 120f)
+    assertNotNull(result.error)
+    val errorMsg = result.error
+    assertNotNull(errorMsg)
+    assertEquals(true, errorMsg.contains("too few notes"))
+  }
+}

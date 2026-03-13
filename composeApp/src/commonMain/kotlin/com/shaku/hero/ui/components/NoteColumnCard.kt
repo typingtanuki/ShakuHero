@@ -73,21 +73,23 @@ fun noteColumnCard(
   ) {
     if (showPillBackground) {
       Box(
-        modifier = Modifier
-          .fillMaxSize()
-          .padding(horizontal = 4.dp, vertical = 2.dp)
-          .clip(RoundedCornerShape(30.dp))
-          .background(onSurfaceColor.copy(alpha = 0.05f))
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(30.dp))
+            .background(onSurfaceColor.copy(alpha = 0.05f)),
       ) {
         // Match progress fill - Fill background with color based on matching duration
         if (matchProgress > 0f) {
           val displayProgress = if (matchProgress >= 0.9f) 1f else matchProgress
           Box(
-            modifier = Modifier
-              .fillMaxWidth()
-              .fillMaxHeight(displayProgress)
-              .align(Alignment.TopCenter)
-              .background(primaryColor.copy(alpha = 0.2f))
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(displayProgress)
+                .align(Alignment.TopCenter)
+                .background(primaryColor.copy(alpha = 0.2f)),
           )
         }
       }

@@ -70,46 +70,48 @@ fun DynamicNoteColumn(
     val cardKey: Int,
   )
 
-  val cards = remember(songNotes) {
-    val list = mutableListOf<CardInfo>()
-    // Lead-in pause card (key: -1 * 2 + 1 = -1)
-    list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1))
+  val cards =
+    remember(songNotes) {
+      val list = mutableListOf<CardInfo>()
+      // Lead-in pause card (key: -1 * 2 + 1 = -1)
+      list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1))
 
-    songNotes.forEachIndexed { i, n ->
-      // Note card (key: i * 2)
-      list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2))
-      if (n.pauseDuration > 0) {
-        // Pause card (key: i * 2 + 1)
-        list.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, unitH * n.pauseDuration, i, i * 2 + 1))
+      songNotes.forEachIndexed { i, n ->
+        // Note card (key: i * 2)
+        list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2))
+        if (n.pauseDuration > 0) {
+          // Pause card (key: i * 2 + 1)
+          list.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, unitH * n.pauseDuration, i, i * 2 + 1))
+        }
       }
+      list
     }
-    list
-  }
 
   // Smooth scrolling logic
   val targetNoteIndex = uiState.playbackNoteIndex
   val targetProgress = uiState.playbackProgress
   val targetInPause = uiState.isPlaybackInPause
 
-  val scrollOffset = remember(targetNoteIndex, targetProgress, targetInPause, cards) {
-    var offset = 0.dp
-    // If we're at the very start (lead-in), scroll offset is 0 so lead-in top is at playLineY
-    if (targetNoteIndex == -1 && targetProgress == 0f) return@remember 0.dp
+  val scrollOffset =
+    remember(targetNoteIndex, targetProgress, targetInPause, cards) {
+      var offset = 0.dp
+      // If we're at the very start (lead-in), scroll offset is 0 so lead-in top is at playLineY
+      if (targetNoteIndex == -1 && targetProgress == 0f) return@remember 0.dp
 
-    for (card in cards) {
-      if (card.noteIdx == targetNoteIndex) {
-        if (card.type == CardType.NOTE && !targetInPause) {
-          offset += card.height * targetProgress
-          break
-        } else if (card.type == CardType.PAUSE && (targetInPause || targetNoteIndex == -1)) {
-          offset += card.height * targetProgress
-          break
+      for (card in cards) {
+        if (card.noteIdx == targetNoteIndex) {
+          if (card.type == CardType.NOTE && !targetInPause) {
+            offset += card.height * targetProgress
+            break
+          } else if (card.type == CardType.PAUSE && (targetInPause || targetNoteIndex == -1)) {
+            offset += card.height * targetProgress
+            break
+          }
         }
+        offset += card.height
       }
-      offset += card.height
+      offset
     }
-    offset
-  }
 
   LaunchedEffect(scrollOffset) {
     vScroll.scrollTo(with(density) { scrollOffset.toPx() }.toInt())

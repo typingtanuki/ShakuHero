@@ -142,7 +142,7 @@ fun songPlaybackSection(
 
       Column(
         modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
         Row(
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -183,9 +183,9 @@ fun songPlaybackSection(
             Spacer(modifier = Modifier.width(60.dp))
           }
         }
-        
+
         Spacer(modifier = Modifier.height(16.dp))
-        
+
         // Relocated pitch feedback to span under both charts
         pitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
       }
@@ -196,11 +196,11 @@ fun songPlaybackSection(
 @Composable
 private fun pitchDetectionMiniFeedback(
   uiState: HeroUiState,
-  modifier: Modifier = Modifier
+  modifier: Modifier = Modifier,
 ) {
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
-    modifier = modifier
+    modifier = modifier,
   ) {
     if (uiState.isListening) {
       val progress =
@@ -228,17 +228,17 @@ private fun pitchDetectionMiniFeedback(
             strokeWidth = 3.dp,
           )
         }
-        
+
         uiState.lastDetectedPitch?.let { (noteName, _) ->
           Text(
             noteName,
             fontSize = 10.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
           )
         }
       }
-      
+
       Text(
         when {
           uiState.pitchProximity > 0.8f -> "OK"
@@ -246,14 +246,14 @@ private fun pitchDetectionMiniFeedback(
           else -> "!!"
         },
         style = MaterialTheme.typography.overline,
-        fontSize = 8.sp
+        fontSize = 8.sp,
       )
     } else {
       Icon(
         Icons.Default.MicOff,
         contentDescription = null,
         modifier = Modifier.size(16.dp),
-        tint = MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+        tint = MaterialTheme.colors.onSurface.copy(alpha = 0.3f),
       )
     }
   }

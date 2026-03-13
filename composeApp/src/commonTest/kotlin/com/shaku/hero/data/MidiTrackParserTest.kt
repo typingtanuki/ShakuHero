@@ -1,0 +1,105 @@
+package com.shaku.hero.data
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+
+class MidiTrackParserTest {
+  @Test
+  fun testParseSimpleNote() {
+    // Delta 0, Note On (0x90), Note 60 (0x3C), Velocity 64 (0x40)
+    // Delta 480, Note Off (0x80), Note 60 (0x3C), Velocity 0 (0x00)
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x40,
+        0x81.toByte(),
+        0x70.toByte(),
+        0x80.toByte(),
+        0x3C,
+        0x00,
+      )
+    // 0x81 0x70 is 240 in VLQ? No. 1*128 + 112 = 240.
+    // Wait, 0x81 0x70 -> (1 << 7) | 0x70 = 128 + 112 = 240.
+
+    val reader = MidiByteReader(bytes)
+    val parser = MidiTrackParser(reader, 480) // 480 ticks per quarter note
+    val result = parser.parse(0, bytes.size)
+
+    val notes = result.notesByChannel[0]
+    assertNotNull(notes)
+    assertEquals(1, notes.size)
+    assertEquals(60, notes[0].midiNumber)
+    assertEquals(0L, notes[0].startTimeMs)
+    // 240 ticks at 120bpm (500ms/quarter) is 250ms.
+    // formula: (ticks * tempo) / (division * 1000)
+    // (240 * 500,000) / (480 * 1000) = 120,000,000 / 480,000 = 12000 / 48 = 250ms.
+    assertEquals(250, notes[0].durationMs)
+  }
+
+  @Test
+  fun testParseTempoChange() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0xFF.toByte(),
+        0x51,
+        0x03,
+        0x07.toByte(),
+        0xA1.toByte(),
+        0x20.toByte(),
+        // 0x07A120 = 500,000 (120 BPM)
+      )
+    val reader = MidiByteReader(bytes)
+    val parser = MidiTrackParser(reader, 480)
+    val result = parser.parse(0, bytes.size)
+
+    assertEquals(120.0f, result.tempoBPM)
+  }
+
+  @Test
+  fun testParseTrackName() {
+    val name = "Test Track"
+    val nameBytes = name.encodeToByteArray()
+    val bytes = mutableListOf<Byte>()
+    bytes.add(0x00) // Delta
+    bytes.add(0xFF.toByte()) // Meta
+    bytes.add(0x03) // Track Name
+    bytes.add(nameBytes.size.toByte()) // Length
+    bytes.addAll(nameBytes.toList())
+
+    val reader = MidiByteReader(bytes.toByteArray())
+    val parser = MidiTrackParser(reader, 480)
+    val result = parser.parse(0, bytes.size)
+
+    assertEquals(name, result.trackName)
+  }
+
+  @Test
+  fun testParseControllers() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0xB0.toByte(),
+        0x01,
+        0x7F, // Modulation (Vibrato) max
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x40, // Note On
+        0x40,
+        0x80.toByte(),
+        0x3C,
+        0x00, // Note Off
+      )
+    val reader = MidiByteReader(bytes)
+    val parser = MidiTrackParser(reader, 480)
+    val result = parser.parse(0, bytes.size)
+
+    val note = result.notesByChannel[0]?.get(0)
+    assertNotNull(note)
+    assertEquals(1.0f, note.vibrato)
+  }
+}
