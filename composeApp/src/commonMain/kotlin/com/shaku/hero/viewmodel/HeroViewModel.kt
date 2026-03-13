@@ -386,7 +386,7 @@ class HeroViewModel(
           _uiState.value =
             _uiState.value.copy(
               isListening = true,
-              playAlongNoteIndex = 0,
+              playAlongNoteIndex = currentNoteIndex,
               playAlongProgress = 0f,
               isPlayAlongInPause = false,
             )

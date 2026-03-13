@@ -38,8 +38,12 @@ The screen is split into two rows:
     *   Start/Stop/Pause buttons.
 *   **Bottom Row (Song Practice)**:
     *   **Song Display Area**: 
-        *   **Kinko-like**: A horizontal list of Kanji notes. The current and next notes are enlarged.
-        *   **Western-like**: A scrolling musical staff with standard notes.
+        *   **Notation**:
+            *   **Kinko-like**: A horizontal list of Kanji notes. The current and next notes are enlarged.
+            *   **Western-like**: A scrolling musical staff with standard notes.
+        *   **Target Fingering Chart**: A fixed-width column on the right showing the fingering for the target note.
+            *   Shows the currently played note during machine playback.
+            *   Shows the next required note during play-along/microphone mode.
     *   **Register Markers**: Kanji (乙, 甲, 大甲) displayed next to the first note of a register change.
     *   **Hole Indicators**: A vertical diagram showing which holes to close (●), open (○), or partially cover (◐).
     *   **Progress Bar**: A full-width bar at the bottom showing overall song completion.

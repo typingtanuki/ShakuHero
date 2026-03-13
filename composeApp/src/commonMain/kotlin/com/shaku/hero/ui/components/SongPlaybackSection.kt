@@ -98,23 +98,48 @@ fun songPlaybackSection(
       }
     }
 
-    // Horizontal note list - fills the available space
-    Box(
+    // Horizontal note list and target fingering chart
+    Row(
       modifier =
         Modifier
           .weight(1f)
           .fillMaxWidth(),
     ) {
-      if (uiState.notationStyle == NotationStyle.KINKO) {
-        noteColumnsRightToLeft(
-          uiState = uiState,
-          onNoteClick = onNoteClick,
-        )
-      } else {
-        WesternNoteSheet(
-          uiState = uiState,
-          onNoteClick = onNoteClick,
-        )
+      Box(
+        modifier = Modifier.weight(1f),
+      ) {
+        if (uiState.notationStyle == NotationStyle.KINKO) {
+          noteColumnsRightToLeft(
+            uiState = uiState,
+            onNoteClick = onNoteClick,
+          )
+        } else {
+          WesternNoteSheet(
+            uiState = uiState,
+            onNoteClick = onNoteClick,
+          )
+        }
+      }
+
+      // Fingering chart column for target note
+      // If listening (play-along/mic only), target is playAlongNoteIndex.
+      // Otherwise, target is playbackNoteIndex (machine playback).
+      val targetNoteIndex = if (uiState.isListening) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
+      val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
+
+      Column(
+        modifier = Modifier.width(60.dp).padding(vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+      ) {
+        if (targetNote != null) {
+          FingeringChart(note = targetNote)
+          Text(
+            targetNote.label,
+            style = MaterialTheme.typography.caption,
+            color = MaterialTheme.colors.primary,
+          )
+        }
       }
     }
 
