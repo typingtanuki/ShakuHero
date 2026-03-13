@@ -95,28 +95,33 @@ fun noteColumnsRightToLeft(
               when (n.pauseDuration) {
                 1 -> 30.dp
                 2 -> 30.dp
-                else -> baseH
+                else -> {
+                  // Long pause (half note or more) is considered end of phrase, quarter note size
+                  if (n.pauseDuration >= 8) baseH
+                  else baseH * (n.pauseDuration / 4).coerceAtLeast(1)
+                }
               }
             flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1))
           }
         }
 
-        // Split into columns based on height
+        // Split into columns based on height or long pauses
         val cols = mutableListOf<List<CardInfo>>()
         var curCol = mutableListOf<CardInfo>()
         var curH = 0.dp
+        var forceNewColumn = false
         flatCards.forEach { card ->
           val cardTotalHeight = card.height
 
-          if (curH + cardTotalHeight > availableH && curCol.isNotEmpty()) {
+          if ((curH + cardTotalHeight > availableH || forceNewColumn) && curCol.isNotEmpty()) {
             cols.add(curCol)
             curCol = mutableListOf()
-            curCol.add(card)
-            curH = card.height
-          } else {
-            curCol.add(card)
-            curH += cardTotalHeight
+            curH = 0.dp
           }
+          curCol.add(card)
+          curH += cardTotalHeight
+          // Long pause (half note or more) forces new column for the next element
+          forceNewColumn = card.type == CardType.PAUSE && card.duration >= 8
         }
         if (curCol.isNotEmpty()) cols.add(curCol)
 

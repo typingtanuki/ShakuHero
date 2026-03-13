@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -240,27 +242,11 @@ private fun StaffBackground() {
 
 @Composable
 private fun TrebleClef(modifier: Modifier) {
-  val color = MaterialTheme.colors.onSurface
-  Canvas(modifier = modifier) {
-    val centerY = size.height / 2
-    val spacing = 8.dp.toPx()
-    drawLine(
-      color = color,
-      start = Offset(size.width * 0.6f, centerY - 3 * spacing),
-      end = Offset(size.width * 0.6f, centerY + 3 * spacing),
-      strokeWidth = 2.dp.toPx(),
-    )
-    drawCircle(
-      color = color,
-      radius = spacing * 0.8f,
-      center = Offset(size.width * 0.6f, centerY - 2 * spacing),
-      style = Stroke(width = 2.dp.toPx()),
-    )
-    drawCircle(
-      color = color,
-      radius = spacing * 1.2f,
-      center = Offset(size.width * 0.5f, centerY + spacing),
-      style = Stroke(width = 2.dp.toPx()),
+  Box(modifier = modifier, contentAlignment = Alignment.Center) {
+    Text(
+      "𝄞",
+      fontSize = 38.sp,
+      color = MaterialTheme.colors.onSurface
     )
   }
 }
@@ -303,7 +289,7 @@ private fun NoteOnStaff(
     val staffPos = getStaffPosition(midiNote)
     val y = centerY - staffPos * (spacing / 2)
     drawLedgerLines(staffPos, centerY, spacing, color, startX)
-    drawNoteSymbol(y, staffPos, noteDuration, tremolo, pitchBend, spacing, color, startX)
+    drawNoteSymbol(y, staffPos, midiNote, noteDuration, tremolo, pitchBend, spacing, color, startX)
   }
 }
 
@@ -382,6 +368,7 @@ private fun DrawScope.drawLedgerLines(
 private fun DrawScope.drawNoteSymbol(
   y: Float,
   staffPos: Int,
+  midiNote: Int,
   duration: Int,
   tremolo: Float,
   pitchBend: Float,
@@ -402,6 +389,19 @@ private fun DrawScope.drawNoteSymbol(
 
   val ovalWidth = spacing * 1.2f
   val ovalHeight = spacing * 0.8f
+
+  // Accidentals
+  val noteInOctave = midiNote % 12
+  if (noteInOctave in listOf(1, 3, 6, 8, 10)) {
+    val accX = x - ovalWidth * 1.1f
+    val accY = y
+    val accSize = spacing * 0.8f
+    // Draw '#'
+    drawLine(color, Offset(accX - accSize * 0.2f, accY - accSize * 0.5f), Offset(accX - accSize * 0.2f, accY + accSize * 0.5f), 1.dp.toPx())
+    drawLine(color, Offset(accX + accSize * 0.2f, accY - accSize * 0.5f), Offset(accX + accSize * 0.2f, accY + accSize * 0.5f), 1.dp.toPx())
+    drawLine(color, Offset(accX - accSize * 0.4f, accY - accSize * 0.2f), Offset(accX + accSize * 0.4f, accY - accSize * 0.3f), 1.dp.toPx())
+    drawLine(color, Offset(accX - accSize * 0.4f, accY + accSize * 0.3f), Offset(accX + accSize * 0.4f, accY + accSize * 0.2f), 1.dp.toPx())
+  }
 
   if (baseDuration >= 64) {
     drawRect(color, Offset(x - ovalWidth / 2, y - spacing * 0.5f), Size(ovalWidth, spacing), style = Stroke(width = 2.dp.toPx()))

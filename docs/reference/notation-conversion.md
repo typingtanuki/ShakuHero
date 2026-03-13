@@ -17,6 +17,11 @@ Register changes are handled by the `SongNotationParser` and displayed in the UI
 *   **Kan (甲)**: Displayed as a prefix or marker for the second octave.
 *   **Dai Kan (大甲)**: Displayed for the third octave.
 
+### Layout and Proportions
+*   **Proportional Scaling**: Each note and pause card's height is scaled proportionally to its duration. For example, a quarter note (duration 4) is twice as tall as an eighth note (duration 2).
+*   **Pause Representation**: Pauses are shown as thin circles.
+*   **Phrase Breaks**: Long pauses (half-note/8 units or longer) trigger a column break. To keep the notation compact, these "end of phrase" pauses are displayed with a fixed quarter-note height regardless of their actual length.
+
 ## 2. Western-like Notation
 When the user selects the Western notation style, Shakuhachi notes are translated into standard Western musical staff elements.
 

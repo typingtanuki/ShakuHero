@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.viewmodel.HeroUiState
@@ -98,7 +99,7 @@ fun songPlaybackSection(
       }
     }
 
-    // Horizontal note list and target fingering chart
+    // Horizontal note list and target fingering charts
     Row(
       modifier =
         Modifier
@@ -121,24 +122,38 @@ fun songPlaybackSection(
         }
       }
 
-      // Fingering chart column for target note
-      // If listening (play-along/mic only), target is playAlongNoteIndex.
-      // Otherwise, target is playbackNoteIndex (machine playback).
+      // Fingering chart column for target and next notes
       val targetNoteIndex = if (uiState.isListening) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
       val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
+      val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
 
-      Column(
-        modifier = Modifier.width(60.dp).padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+      Row(
+        modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         if (targetNote != null) {
-          FingeringChart(note = targetNote)
-          Text(
-            targetNote.label,
-            style = MaterialTheme.typography.caption,
-            color = MaterialTheme.colors.primary,
-          )
+          Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            FingeringChart(note = targetNote)
+            Text(
+              targetNote.label,
+              style = MaterialTheme.typography.caption,
+              color = MaterialTheme.colors.primary,
+            )
+          }
+        }
+        if (nextNote != null) {
+          Column(
+            modifier = Modifier.alpha(0.4f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            FingeringChart(note = nextNote)
+            Text(
+              nextNote.label,
+              style = MaterialTheme.typography.caption,
+              color = MaterialTheme.colors.onSurface,
+            )
+          }
         }
       }
     }

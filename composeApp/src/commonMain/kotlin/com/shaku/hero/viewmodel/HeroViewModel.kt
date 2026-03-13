@@ -116,7 +116,7 @@ class HeroViewModel(
           isPlaying = false,
           songNotes = song.notes,
           currentNoteIndex = 0,
-          playbackNoteIndex = -1,
+          playbackNoteIndex = 0, // Set to 0 to show first note fingering by default
           playAlongNoteIndex = -1,
           totalNotes = song.notes.size,
         )
@@ -243,7 +243,7 @@ class HeroViewModel(
           isPlaying = false,
           isListening = false,
           currentNoteIndex = 0,
-          playbackNoteIndex = -1,
+          playbackNoteIndex = 0, // Keep first note fingering shown
           playbackProgress = 0f,
           playAlongNoteIndex = -1,
           playAlongProgress = 0f,

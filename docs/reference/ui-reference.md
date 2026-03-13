@@ -1,53 +1,65 @@
 # UI Reference
 
-This document describes the layout and components of the two primary modes in ShakuHero.
+This document describes the layout and components of the primary modes in ShakuHero.
 
-## Tuner View
+## Tuner Mode
 
-The Tuner View is designed for real-time pitch analysis.
+The Tuner Mode is designed for real-time pitch analysis and scale practice.
 
 ### Layout
 The screen is split into two columns:
 *   **Left Column (Settings)**:
-    *   **Shakuhachi length**: Selection for instrument length.
-    *   **Register**: Selection between Otsu, Kan, and Daikan.
-    *   **Start/Stop button**: Toggles audio capture.
-    *   **Status messages**: Displays current system state.
+    *   **Instrument Settings**: Selection for Shakuhachi length and target register (Otsu, Kan, Daikan).
+    *   **Controls**: Start/Stop button for audio capture.
+    *   **Status**: Displays system messages and connection state.
 *   **Right Column (Scale)**:
-    *   **Vertical Scale**: A line with ticks for semi-tones. RO is at the bottom.
-    *   **Highlighted Ticks**: RO, TSU, RE, CHI, RI, and RO' have highlighted ticks and labels.
-    *   **Pitch Mark**: A horizontal tick that moves up and down based on detected frequency.
-    *   **Color Coding**: The pitch mark and labels change from red to green based on proximity to the target semi-tone.
+    *   **Vertical Pitch Scale**: A linear scale with semi-tone ticks. RO is positioned at the base.
+    *   **Note Markers**: Traditional notes (RO, TSU, RE, CHI, RI, RO') are highlighted with labels.
+    *   **Dynamic Pitch Indicator**: A horizontal marker that moves vertically based on detected frequency.
+    *   **Feedback**: The indicator and labels transition from red to green as the detected pitch approaches the target semi-tone.
 
-### Bottom Information Display
-Displays details for the current sound:
-*   **Upper note**: The next higher note and its frequency.
-*   **Current note**: The name and frequency of the detected pitch.
-*   **Lower note**: The next lower note and its frequency.
+### Information Display
+Details for the detected sound:
+*   **Contextual Notes**: Displays the next higher and lower notes relative to the current pitch.
+*   **Pitch Data**: Shows the name and exact frequency (Hz) of the detected sound.
 
 ## Hero Mode
 
-The Hero Mode is designed for interactive song practice.
+Hero Mode provides an interactive environment for song practice with real-time feedback.
 
 ### Layout
-The screen is split into two rows:
-*   **Top Row (User Settings)**:
-    *   Shakuhachi length selection.
-    *   Song selector.
-    *   Notation Style: Toggle between **Kinko-like** and **Western-like**.
-    *   Start/Stop/Pause buttons.
-*   **Bottom Row (Song Practice)**:
-    *   **Song Display Area**: 
-        *   **Notation**:
-            *   **Kinko-like**: A horizontal list of Kanji notes. The current and next notes are enlarged.
-            *   **Western-like**: A scrolling musical staff with standard notes.
-        *   **Target Fingering Chart**: A fixed-width column on the right showing the fingering for the target note.
-            *   Shows the currently played note during machine playback.
-            *   Shows the next required note during play-along/microphone mode.
-    *   **Register Markers**: Kanji (乙, 甲, 大甲) displayed next to the first note of a register change.
-    *   **Hole Indicators**: A vertical diagram showing which holes to close (●), open (○), or partially cover (◐).
-    *   **Progress Bar**: A full-width bar at the bottom showing overall song completion.
+*   **Header (Settings & Controls)**:
+    *   **Instrument Context**: Shakuhachi length selection.
+    *   **Song Navigation**: Selector for available songs and difficulty filters.
+    *   **Notation Toggle**: Switch between **Kinko-like** and **Western-like** styles.
+    *   **Playback Controls**: Play, Pause, and Stop buttons.
+    *   **Microphone Toggle**: Enables real-time pitch detection for play-along practice.
+*   **Main Display (Notation Area)**:
+    *   **Kinko Notation**: A traditional right-to-left layout where notes are organized into vertical columns.
+    *   **Western Notation**: A scrolling staff based on standard Western musical theory.
+*   **Fingering Reference (Right Sidebar)**:
+    *   **Current Note**: Shows the fingering chart for the target note.
+    *   **Next Note**: Shows a faded (low-opacity) chart for the upcoming note to assist with transitions.
+    *   **Note Labels**: Traditional labels are displayed beneath each chart.
 
-### Practice Mechanics
-*   The song advances only when the player sustains the correct pitch for the current note.
-*   Successfully played notes slide to the left (in Kinko style) or highlight as completed (in Western style).
+### Playback & Visual Feedback
+*   **Progress Indicators**:
+    *   **Playback (Blue)**: A blue background overlay fills the note/pause card from top to bottom (Kinko) or left to right (Western) to show machine playback progress.
+    *   **Play-Along (Green)**: A green background overlay shows the user's progress during active practice.
+*   **Auto-Scrolling**:
+    *   In **Kinko mode**, the view automatically scrolls horizontally to keep the column containing the current note visible.
+    *   In **Western mode**, the view scrolls vertically to follow the active row on the staff.
+*   **Interactive Navigation**: Users can click any note in the notation area to jump to that position, stop playback, and view the corresponding fingering.
+
+### Notation Layout & Proportions
+#### Kinko Notation
+*   **Proportional Height**: Note and pause cards are scaled vertically based on duration (e.g., a quarter note is twice as tall as an eighth note).
+*   **Pause Symbols**: Represented by thin circles.
+*   **Phrase Breaks**: Pauses of a half-note or longer trigger a column break. These "long" pauses are displayed with a fixed quarter-note height for layout efficiency.
+*   **Centering**: Main characters are always horizontally centered. Meri (メ) and Dai (大) markers are positioned as overlapping offsets to maintain column alignment.
+
+#### Western Notation
+*   **Proportional Width**: The horizontal space allocated to each note on the staff is determined by its duration.
+*   **Clef**: A standard Treble Clef (𝄞) marks the start of the first staff.
+*   **Accidentals**: Chromatic notes are preceded by a sharp (#) symbol drawn on the staff.
+*   **Ledger Lines**: Automatically generated for notes extending above or below the primary five-staff lines.

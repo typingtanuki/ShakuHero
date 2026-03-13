@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -194,17 +195,7 @@ fun noteColumnCard(
     }
 
     // Main note text
-    val label =
-      if (note != null) {
-        note.note.label
-      } else if (type == CardType.DURATION) {
-        ""
-      } else if (type == CardType.PAUSE) {
-        "O"
-      } else {
-        ""
-      }
-
+    val label = if (note != null) note.note.label else ""
     val mainChar = label.firstOrNull()?.toString() ?: ""
     val meriMark = if (label.length > 1) label.substring(1) else ""
 
@@ -221,16 +212,32 @@ fun noteColumnCard(
           },
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
       )
-    } else {
-      Row(
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    } else if (type == CardType.PAUSE) {
+      Canvas(
+        modifier =
+          Modifier
+            .size(16.dp)
+            .align(Alignment.TopCenter)
+            .padding(top = 8.dp),
       ) {
-        // In RTL Row, items are placed Right to Left.
-        // We want the main glyph on the right and meri mark on the left.
+        drawCircle(
+          color =
+            when {
+              isCurrent -> primaryColor
+              isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+              else -> onSurfaceColor.copy(alpha = 0.85f)
+            },
+          radius = size.width / 2,
+          style = Stroke(width = 1.dp.toPx()),
+        )
+      }
+    } else {
+      Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+      ) {
         Text(
           mainChar,
-          fontSize = if (type == CardType.PAUSE) 14.sp else 18.sp,
+          fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
           color =
             when {
@@ -238,13 +245,17 @@ fun noteColumnCard(
               isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
               else -> onSurfaceColor.copy(alpha = 0.85f)
             },
+          modifier = Modifier.align(Alignment.TopCenter),
         )
         if (meriMark.isNotEmpty()) {
-          Spacer(Modifier.width(2.dp))
           Text(
-            meriMark,
+            if (meriMark.contains("大")) "大" else "メ",
             fontSize = 10.sp,
             color = onSurfaceColor.copy(alpha = 0.7f),
+            modifier =
+              Modifier
+                .align(Alignment.TopCenter)
+                .padding(start = 14.dp, top = 10.dp),
           )
         }
       }
