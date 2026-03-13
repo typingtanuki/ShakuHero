@@ -20,12 +20,10 @@ object MidiParser {
       throw Exception("Invalid MIDI file: wrong signature")
     }
 
-    val headerLength = reader.readInt()
-    val format = reader.readShort()
+    reader.readInt() // header length
+    reader.readShort() // version
     val trackCount = reader.readShort()
     val division = reader.readShort()
-
-    println("Parsing MIDI: $filePath (Format: $format, Tracks: $trackCount, Division: $division)")
 
     val tracks = mutableListOf<MidiTrack>()
     var songName: String? = null
@@ -42,8 +40,6 @@ object MidiParser {
       val chunkType = reader.readString(4)
       val chunkSize = reader.readInt().toLong() and 0xFFFFFFFFL
 
-      println("Track $i chunk: $chunkType, Size: $chunkSize")
-
       if (chunkType != "MTrk") {
         reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
         continue
@@ -52,7 +48,7 @@ object MidiParser {
       val trackParseResult = trackParser.parse(reader.pos, chunkSize.toInt())
 
       if (trackParseResult.notesByChannel.isEmpty()) {
-        println("Track $i ('${trackParseResult.trackName}') contains no valid note sequences.")
+        continue
       }
 
       trackParseResult.notesByChannel.forEach { (channel, notes) ->
@@ -78,7 +74,10 @@ object MidiParser {
       println("No notes found in any track of $filePath")
     }
 
-    return MidiData(tracks, songName)
+    val fileName = filePath.substringAfterLast('/').substringBeforeLast('.')
+    val finalSongName = NameUtils.cleanName(songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
+
+    return MidiData(tracks, finalSongName)
   }
 }
 

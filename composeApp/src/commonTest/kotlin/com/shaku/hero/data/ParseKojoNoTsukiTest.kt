@@ -12,7 +12,7 @@ class ParseKojoNoTsukiTest {
   @Test
   fun loadRawMidi() {
     val midiData = MidiParser.parseMidiFile("kojo_no_tsuki.mid")
-    assertEquals("Kojo no Tsuki  (ancient castle)", midiData.songName)
+    assertEquals("Kojo No Tsuki", midiData.songName)
     assertEquals(4, midiData.tracks.size)
 
     val instrumentNames = midiData.tracks.mapNotNull { it.instrumentName }
@@ -28,7 +28,7 @@ class ParseKojoNoTsukiTest {
   fun convertShaku() {
     val songs = MidiShakuConverter.processFile("kojo_no_tsuki")
     val song1 =
-      songs.find { it.title == "Kojo No Tsuki (ancient Castle) - Skakuhachi - Kojo No Tsuki Melody" }
+      songs.find { it.title == "Kojo No Tsuki - Skakuhachi - Kojo No Tsuki Melody" }
 
     assertNotNull(song1)
     assertEquals(41, song1.notes.size, "Note count mismatch, found ${song1.notes.size}")
@@ -41,16 +41,11 @@ class ParseKojoNoTsukiTest {
 
     val expected =
       listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 4, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 4, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RI_M, ShakuhachiRegister.OTSU, 8, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.KAN, 3, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.KAN, 4, 0),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 4, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.KAN, 4, 0),
       )
-
-    println("notes")
-    printNotes(notes)
-    println("expected")
-    printNotes(expected)
 
     for (i in notes.indices) {
       assertEquals(
@@ -74,17 +69,5 @@ class ParseKojoNoTsukiTest {
         "Pause at index $i mismatch: ${expected[i].pauseDuration}, ${notes[i].pauseDuration}",
       )
     }
-  }
-}
-
-fun printNotes(notes: List<ShakuhachiNoteWithRegister>) {
-  var prev: Int? = null
-  for (note in notes) {
-    var interval = 0
-    if (prev != null) {
-      interval = prev - note.note.intervalFromRo
-    }
-    println("$interval ${note.register} ${note.noteDuration} ${note.pauseDuration}")
-    prev = note.note.intervalFromRo
   }
 }

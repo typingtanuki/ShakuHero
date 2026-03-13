@@ -11,7 +11,7 @@ class ParseHatoTest {
   @Test
   fun loadRawMidi() {
     val midiData = MidiParser.parseMidiFile("Hato.mid")
-    assertEquals(null, midiData.songName)
+    assertEquals("Hato", midiData.songName)
     assertEquals(5, midiData.tracks.size)
 
     val song1 = midiData.tracks.find { it.instrumentName == "Orchestral Strings" }!!

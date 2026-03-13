@@ -25,39 +25,6 @@ object MidiShakuConverter {
 
   private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
 
-  private fun formatName(
-    track: TrackInfo,
-    songName: String,
-  ): String {
-    val instrument = cleanName(track.instrumentName)
-    val trackName = cleanName(track.trackName)
-
-    return listOf(instrument, trackName)
-      .filter { !it.isNullOrBlank() }
-      .distinct()
-      .filter { it?.lowercase() != songName.lowercase() }
-      .joinToString(separator = " - ")
-  }
-
-  private fun cleanName(name: String?): String? {
-    if (name.isNullOrBlank()) {
-      return null
-    }
-
-    val cleaned =
-      name
-        .split(Regex("[- _\\t]"))
-        .filter { it.isNotEmpty() }
-        .joinToString(" ") { word ->
-          word
-            .replace(Regex("([a-z])([A-Z])"), "$1 $2")
-            .split(" ")
-            .filter { it.isNotEmpty() }
-            .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
-        }
-    return cleaned.trim().takeIf { it.isNotEmpty() }
-  }
-
   private fun applyRegisterOptimization(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
     if (notes.isEmpty()) return notes
 
@@ -86,7 +53,7 @@ object MidiShakuConverter {
     try {
       val midiData = MidiParser.parseMidiFile("$fileName.mid")
       val songName =
-        cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
+        NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
 
       val validTracks =
         midiData.tracks.mapNotNull { track ->
@@ -94,7 +61,11 @@ object MidiShakuConverter {
           if (result.error == null && result.notes.isNotEmpty()) {
             TrackInfo(track, result.notes, track.name, track.instrumentName)
           } else {
-            val trackId = listOfNotNull(track.name.takeIf { it.isNotBlank() }, track.instrumentName).joinToString(" / ")
+            val trackId =
+              listOfNotNull(
+                track.name.takeIf { it.isNotBlank() },
+                track.instrumentName,
+              ).joinToString(" / ")
             println("Skipping track '$trackId' in $fileName: ${result.error}")
             null
           }
@@ -105,7 +76,8 @@ object MidiShakuConverter {
         return emptyList()
       }
 
-      val trackNames = validTracks.map { formatName(it, songName) }
+      val trackNames =
+        validTracks.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
       val trackNameCounts = trackNames.groupingBy { it }.eachCount()
       val trackNameIndices = mutableMapOf<String, Int>()
 
@@ -121,6 +93,7 @@ object MidiShakuConverter {
               trackNameIndices[rawTrackName] = idx
               "$songName - $rawTrackName $idx"
             }
+
             else -> "$songName - $rawTrackName"
           }
 
@@ -163,23 +136,24 @@ object MidiShakuConverter {
   ): MidiToShakuConversionResult {
     if (midiNotes.isEmpty()) return MidiToShakuConversionResult("No notes in midi", emptyList())
 
-    val detected = mutableSetOf<String>()
-    for (n in midiNotes) {
-      if (n.velocity > 0.8f) detected.add("strong attacks")
-      if (n.tremolo > 0f) detected.add("tremolo")
-      if (n.pitchBend != 0f) detected.add("pitch bend")
-      if (n.expression < 0.9f) detected.add("volume changes")
-    }
-    if (detected.isNotEmpty()) {
-      println("Song: $baseSongName, Features: ${detected.joinToString(", ")}")
+    if (midiNotes.size < 10) {
+      return MidiToShakuConversionResult(
+        "Track has too few notes (${midiNotes.size})",
+        emptyList(),
+      )
     }
 
-    if (midiNotes.size < 10) return MidiToShakuConversionResult("Track has too few notes (${midiNotes.size})", emptyList())
+    val uniqueNodes = midiNotes.map { it.midiNumber }.distinct().count()
+
+    if (uniqueNodes == 1) {
+      return MidiToShakuConversionResult(
+        "Track has a single note repeated ${midiNotes.size} times",
+        emptyList(),
+      )
+    }
 
     val msPer16th = (60000.0 / tempoBPM / 4.0)
     val sortedInput = midiNotes.sortedBy { it.startTimeMs }
-
-    if (sortedInput.isEmpty()) return MidiToShakuConversionResult("No notes after sorting", emptyList())
 
     val preProcessedNotes = mutableListOf<MidiNote>()
     var current = sortedInput[0]
@@ -188,12 +162,16 @@ object MidiShakuConverter {
       val next = sortedInput[i]
       val gap = next.startTimeMs - (current.startTimeMs + current.durationMs)
       if (next.midiNumber == current.midiNumber && gap <= 0) {
-        val newEndTime = max(current.startTimeMs + current.durationMs, next.startTimeMs + next.durationMs)
+        val newEndTime =
+          max(current.startTimeMs + current.durationMs, next.startTimeMs + next.durationMs)
         current = current.copy(durationMs = (newEndTime - current.startTimeMs).toInt())
         preProcessedNotes.add(current)
       } else {
         if (gap < 0) {
-          current = current.copy(durationMs = (next.startTimeMs - current.startTimeMs).toInt().coerceAtLeast(1))
+          current =
+            current.copy(
+              durationMs = (next.startTimeMs - current.startTimeMs).toInt().coerceAtLeast(1),
+            )
         }
         preProcessedNotes.add(current)
         current = next
@@ -250,7 +228,10 @@ object MidiShakuConverter {
         val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
         val pauseMs =
           if (i < preProcessedNotes.size - 1) {
-            max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble()).toLong()
+            max(
+              0.0,
+              (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble(),
+            ).toLong()
           } else {
             0L
           }
