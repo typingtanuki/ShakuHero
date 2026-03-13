@@ -105,26 +105,9 @@ An interactive song player that helps users learn and practice Shakuhachi songs 
 * **Song Database** - Collection of traditional and practice songs
 * **Notation Parser** - Converts Japanese characters to playable notes
 
-## User Experience
-
-### Navigation
-* **Main Menu** - Access both Tuner and Hero modes
-* **Intuitive UI** - Clear visual hierarchy and feedback
-* **Responsive Design** - Works on phones, tablets, and desktops
-* **Theme Support** - Light and dark mode
-
-### Accessibility
-* **Visual Feedback** - Color-coded indicators for pitch accuracy
-* **Clear Instructions** - Help text and tooltips
-* **Progress Indicators** - Shows advancement through songs
-
 ## Future Enhancements
 
-* **Song Editor** - Create and share custom songs
-* **Recording Feature** - Record and playback practice sessions
-* **Metronome** - Optional timing assistance
-* **Tuning History** - Track progress over time
-* **Social Features** - Share achievements and progress
+* **Song Editor** - Create custom songs
 
 ## Platform-Specific Notes
 
@@ -133,32 +116,8 @@ An interactive song player that helps users learn and practice Shakuhachi songs 
 * Handles runtime permission requests
 * Optimized for various screen sizes
 
-### iOS
-* Includes `NSMicrophoneUsageDescription` in Info.plist
-* Native audio session management
-* Proper background audio handling
-
-### Linux/Desktop
+### Desktop
 * Uses Java Sound API for microphone access
 * Full feature parity for testing
 * No special permissions required
 
-## Development Status
-
-✅ **Completed Features:**
-- Tuner mode with real-time pitch detection
-- Hero mode with song playback
-- Cross-platform audio capture
-- Complete UI/UX implementation
-- Song database with notation parser
-- Register change handling
-
-🚧 **In Progress:**
-- Advanced song editor
-- Recording functionality
-- Social sharing features
-
-📋 **Planned:**
-- Metronome integration
-- Tuning history tracking
-- Custom song sharing
