@@ -74,7 +74,7 @@ object MidiParser {
       println("No notes found in any track of $filePath")
     }
 
-    val fileName = filePath.substringAfterLast('/').substringBeforeLast('.')
+    val fileName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
     val finalSongName = NameUtils.cleanName(songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
 
     return MidiData(tracks, finalSongName)

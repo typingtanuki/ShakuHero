@@ -21,7 +21,7 @@ class ParseHatoTest {
 
   @Test
   fun convertShaku() {
-    val songs = MidiShakuConverter.processFile("Hato")
+    val songs = MidiShakuConverter.processFile("Hato.mid")
     println(songs.map { it.title })
     val song1 = songs.find { it.title == "Hato - Orchestral Strings" }!!
 

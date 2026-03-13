@@ -18,6 +18,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
@@ -45,6 +46,7 @@ fun songPlaybackSection(
   onStop: () -> Unit,
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
+  onCopySong: () -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxWidth(),
@@ -75,6 +77,12 @@ fun songPlaybackSection(
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
+        // Copy song string button
+        IconButton(onClick = onCopySong) {
+          Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+
         // Microphone toggle button - Hidden in dynamic mode as it's automatic
         if (uiState.notationStyle != NotationStyle.DYNAMIC) {
           IconButton(onClick = onToggleMicrophone) {

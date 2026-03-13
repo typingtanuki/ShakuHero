@@ -21,6 +21,10 @@ object MidiShakuConverter {
         }
       }.toMap()
 
+  private val intervalsToNotes: Map<Int, List<ShakuhachiNoteWithRegister>> =
+    shakuhachiIntervals.entries
+      .groupBy({ it.value }, { it.key })
+
   private fun quantizeNoteDuration(duration16th: Double): Int = validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
 
   private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
@@ -48,10 +52,11 @@ object MidiShakuConverter {
     return notes
   }
 
-  fun processFile(fileName: String): List<ShakuhachiSong> {
+  fun processFile(filePath: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
-      val midiData = MidiParser.parseMidiFile("$fileName.mid")
+      val midiData = MidiParser.parseMidiFile(filePath)
+      val fileName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
       val songName =
         NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
 
@@ -107,14 +112,14 @@ object MidiShakuConverter {
         )
       }
     } catch (e: Exception) {
-      println("Error parsing MIDI file $fileName: ${e.message}")
+      println("Error parsing MIDI file $filePath: ${e.message}")
     }
     return songs
   }
 
   fun loadMidiSongs(): List<ShakuhachiSong> {
     val midiFiles: List<String> = getMidiFilesFromResources()
-    val allSongs = midiFiles.flatMap { processFile(it) }
+    val allSongs = midiFiles.flatMap { processFile(it + ".mid") }
 
     val result = mutableListOf<ShakuhachiSong>()
     allSongs.groupBy { it.title }.forEach { (_, songsWithTitle) ->
@@ -139,15 +144,6 @@ object MidiShakuConverter {
     if (midiNotes.size < 10) {
       return MidiToShakuConversionResult(
         "Track has too few notes (${midiNotes.size})",
-        emptyList(),
-      )
-    }
-
-    val uniqueNodes = midiNotes.map { it.midiNumber }.distinct().count()
-
-    if (uniqueNodes == 1) {
-      return MidiToShakuConversionResult(
-        "Track has a single note repeated ${midiNotes.size} times",
         emptyList(),
       )
     }
@@ -179,10 +175,6 @@ object MidiShakuConverter {
     }
     preProcessedNotes.add(current)
 
-    if (midiNotes.size != preProcessedNotes.size) {
-      println("In $baseSongName, midi had ${midiNotes.size} notes, but preProcessedNotes had ${preProcessedNotes.size}")
-    }
-
     var bestScore = Int.MAX_VALUE
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
     var lastError: String? = null
@@ -202,7 +194,7 @@ object MidiShakuConverter {
         } else {
           val midiInterval = currentMidi.midiNumber - preProcessedNotes[i - 1].midiNumber
           nextInterval = lastShakuInterval + midiInterval
-          val possibleNotes = shakuhachiIntervals.filter { it.value == nextInterval }.keys
+          val possibleNotes = intervalsToNotes[nextInterval] ?: emptyList()
           val preferred =
             possibleNotes
               .filter { !it.note.isMeri() && !it.note.isDaiMeri() }
@@ -215,12 +207,7 @@ object MidiShakuConverter {
           nextInterval < (ShakuhachiRegister.OTSU.registerShift + ShakuhachiNote.RO.intervalFromRo) ||
           nextInterval > (ShakuhachiRegister.DAI_KAN.registerShift + ShakuhachiNote.HI.intervalFromRo)
         ) {
-          lastError =
-            if (nextNote == null) {
-              "No Shakuhachi note for interval $nextInterval (midi ${currentMidi.midiNumber})"
-            } else {
-              "Note out of range: interval $nextInterval (midi ${currentMidi.midiNumber})"
-            }
+          lastError = "Note out of range: interval $nextInterval (midi ${currentMidi.midiNumber})"
           valid = false
           break
         }
@@ -276,30 +263,27 @@ object MidiShakuConverter {
   }
 
   fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
+    if (notes.isEmpty()) return 0
     var complexity = 0
     var lastRegister: ShakuhachiRegister? = null
     for (note in notes) {
-      if (note === null) return 100000
+      if (note === null) continue
       if (lastRegister != note.register) {
         complexity +=
-          if (note.register === ShakuhachiRegister.KAN) {
-            5
-          } else if (note.register === ShakuhachiRegister.DAI_KAN) {
-            100
-          } else {
-            0
+          when (note.register) {
+            ShakuhachiRegister.KAN -> 5
+            ShakuhachiRegister.DAI_KAN -> 100
+            else -> 0
           }
         lastRegister = note.register
       }
       complexity +=
-        if (note.note.isDaiMeri()) {
-          15
-        } else if (note.note.isMeri()) {
-          3
-        } else {
-          0
+        when {
+          note.note.isDaiMeri() -> 15
+          note.note.isMeri() -> 3
+          else -> 0
         }
     }
-    return if (notes.isEmpty()) 0 else round(complexity.toDouble() / notes.size).toInt()
+    return round(complexity.toDouble() / notes.size).toInt()
   }
 }

@@ -18,7 +18,7 @@ class ParseAogebaTest {
 
   @Test
   fun convertShaku() {
-    val songs = MidiShakuConverter.processFile("Aogeba")
+    val songs = MidiShakuConverter.processFile("Aogeba.mid")
     assertEquals(2, songs.size)
 
     val song1 = songs[0]

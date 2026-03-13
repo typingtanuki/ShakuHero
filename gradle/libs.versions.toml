@@ -13,6 +13,7 @@ androidx-material = "1.13.0"
 junit = "4.13.2"
 androidx-testExtJunit = "1.3.0"
 androidx-espressoCore = "3.7.0"
+filekit = "0.8.8"
 
 [libraries]
 # Kotlin
@@ -24,6 +25,9 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "androidx-appcompat" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidx-coreKtx" }
 androidx-material = { module = "com.google.android.material:material", version.ref = "androidx-material" }
+
+# FileKit
+filekit-compose = { module = "io.github.vinceglb:filekit-compose", version.ref = "filekit" }
 
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }

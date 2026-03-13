@@ -26,7 +26,7 @@ class ParseKojoNoTsukiTest {
 
   @Test
   fun convertShaku() {
-    val songs = MidiShakuConverter.processFile("kojo_no_tsuki")
+    val songs = MidiShakuConverter.processFile("kojo_no_tsuki.mid")
     val song1 =
       songs.find { it.title == "Kojo No Tsuki - Skakuhachi - Kojo No Tsuki Melody" }
 

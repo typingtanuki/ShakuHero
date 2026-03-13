@@ -8,6 +8,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayerFactory
 import com.shaku.hero.ui.BackHandler
@@ -27,6 +29,7 @@ fun heroScreen(
   viewModel: HeroViewModel = remember { HeroViewModel(audioCapture, TonePlayerFactory.create()) },
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  val clipboardManager = LocalClipboardManager.current
 
   // Handle back gesture specifically for Hero screen internal state
   BackHandler(enabled = true) {
@@ -71,20 +74,22 @@ fun heroScreen(
       when {
         uiState.showSongSelection -> {
           songSelectionSection(
-            songs = uiState.availableSongs,
-            selectedSong = uiState.selectedSong,
+            uiState = uiState,
             onSongSelected = { song ->
               viewModel.selectSong(song)
             },
-            filters = uiState.filters,
             onFiltersChanged = { filters ->
               viewModel.setMeriFilter(filters.enableMeriFilter)
               viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
               viewModel.setKanFilter(filters.enableKanFilter)
               viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
             },
-            searchQuery = uiState.searchQuery,
             onSearchQueryChanged = { viewModel.setSearchQuery(it) },
+            onTabSelected = { viewModel.setSongSelectionTab(it) },
+            onSongStringInputChanged = { viewModel.setSongStringInput(it) },
+            onImportSongString = { viewModel.importSongString() },
+            onImportMidiFile = { viewModel.importMidiFile(it) },
+            onClearError = { viewModel.clearError() },
           )
         }
 
@@ -109,6 +114,10 @@ fun heroScreen(
             },
             onNoteClick = { index ->
               viewModel.onNoteClicked(index)
+            },
+            onCopySong = {
+              val songString = viewModel.getSongNotationString()
+              clipboardManager.setText(AnnotatedString(songString))
             },
           )
         }

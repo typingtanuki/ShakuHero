@@ -4,11 +4,13 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.createPitchDetector
+import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,15 @@ enum class NotationStyle {
   KINKO,
   WESTERN,
   DYNAMIC,
+}
+
+/**
+ * Song selection tabs
+ */
+enum class SongSelectionTab {
+  LIST,
+  IMPORT_STRING,
+  IMPORT_MIDI,
 }
 
 /**
@@ -61,6 +72,11 @@ data class HeroUiState(
   val filters: DifficultyFilters = DifficultyFilters(),
   val searchQuery: String = "",
   val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
+  val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
+  val songStringInput: String = "",
+  val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
+  val errorTitle: String? = null,
+  val errorMessage: String? = null,
 )
 
 /**
@@ -647,5 +663,77 @@ class HeroViewModel(
           }
         }
       }
+  }
+
+  fun setSongSelectionTab(tab: SongSelectionTab) {
+    _uiState.value = _uiState.value.copy(selectedTab = tab)
+  }
+
+  fun setSongStringInput(input: String) {
+    _uiState.value = _uiState.value.copy(songStringInput = input)
+  }
+
+  fun importSongString() {
+    val input = _uiState.value.songStringInput
+    if (input.isBlank()) return
+
+    try {
+      val notes = SongNotationParser.parseNotation(input)
+      if (notes.isEmpty()) {
+        showError("Parse Error", "No valid notes found in the input string.")
+        return
+      }
+      val song =
+        ShakuhachiSong(
+          id = "imported_${System.currentTimeMillis()}",
+          title = "Imported Song",
+          notes = notes,
+          difficulty = MidiShakuConverter.computeSongComplexity(notes),
+        )
+      selectSong(song)
+    } catch (e: Exception) {
+      showError("Parse Error", e.message ?: "Failed to parse song string.")
+    }
+  }
+
+  fun importMidiFile(fileName: String) {
+    processingScope.launch {
+      try {
+        val tracks = MidiShakuConverter.processFile(fileName)
+        if (tracks.isEmpty()) {
+          // Need to know why it failed. MidiShakuConverter.processFile prints to stdout.
+          // For now, general error if empty.
+          showError("Import Error", "No tracks could be imported from the MIDI file.")
+        } else {
+          _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+        }
+      } catch (e: Exception) {
+        showError("Import Error", e.message ?: "Failed to import MIDI file.")
+      }
+    }
+  }
+
+  private fun showError(
+    title: String,
+    message: String,
+  ) {
+    _uiState.value =
+      _uiState.value.copy(
+        errorTitle = title,
+        errorMessage = message,
+      )
+  }
+
+  fun clearError() {
+    _uiState.value =
+      _uiState.value.copy(
+        errorTitle = null,
+        errorMessage = null,
+      )
+  }
+
+  fun getSongNotationString(): String {
+    val song = _uiState.value.selectedSong ?: return ""
+    return SongNotationParser.toNotationString(song.notes)
   }
 }
