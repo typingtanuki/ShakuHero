@@ -83,6 +83,12 @@ class ToneGenerator(
 
   fun triggerAtari() {
     atariRemainingSamples = atariDurationSamples
+    // Start immediately at the lowered frequency for consistent "hit"
+    currentFreqFactor = 0.94f
+    // Reset sustain decay to make the atari audible even if the note was decaying
+    sustainDecayFactor = 1f
+    // Boost envelope to simulate a re-articulation
+    envelopeValue = (envelopeValue + 0.2f).coerceAtMost(1f)
   }
 
   fun nextSample(): Double {

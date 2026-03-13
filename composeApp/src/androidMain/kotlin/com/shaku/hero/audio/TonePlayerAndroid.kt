@@ -3,6 +3,7 @@ package com.shaku.hero.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
 import kotlin.math.abs
 
 class TonePlayerAndroid : TonePlayer {
@@ -30,29 +31,35 @@ class TonePlayerAndroid : TonePlayer {
             AudioFormat.ENCODING_PCM_16BIT,
           )
 
-        audioTrack =
-          AudioTrack
-            .Builder()
-            .setAudioAttributes(
-              AudioAttributes
-                .Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build(),
-            ).setAudioFormat(
-              AudioFormat
-                .Builder()
-                .setSampleRate(SAMPLE_RATE)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .build(),
-            ).setBufferSizeInBytes(minBufSize)
-            .build()
+        val attributesBuilder = AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_GAME)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        
+        @Suppress("DEPRECATION")
+        attributesBuilder.setFlags(AudioAttributes.FLAG_LOW_LATENCY)
+
+        val format = AudioFormat.Builder()
+          .setSampleRate(SAMPLE_RATE)
+          .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+          .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+          .build()
+
+        val trackBuilder = AudioTrack.Builder()
+          .setAudioAttributes(attributesBuilder.build())
+          .setAudioFormat(format)
+          .setBufferSizeInBytes(minBufSize)
+          .setTransferMode(AudioTrack.MODE_STREAM)
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+        }
+
+        audioTrack = trackBuilder.build()
 
         val track = audioTrack ?: return@Thread
         track.play()
 
-        val chunkSize = 128
+        val chunkSize = 64
         val buffer = ShortArray(chunkSize)
 
         while (isRunning) {
