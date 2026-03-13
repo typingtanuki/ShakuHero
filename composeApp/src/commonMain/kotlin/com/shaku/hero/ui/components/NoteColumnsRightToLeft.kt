@@ -97,8 +97,11 @@ fun noteColumnsRightToLeft(
                 2 -> 30.dp
                 else -> {
                   // Long pause (half note or more) is considered end of phrase, quarter note size
-                  if (n.pauseDuration >= 8) baseH
-                  else baseH * (n.pauseDuration / 4).coerceAtLeast(1)
+                  if (n.pauseDuration >= 8) {
+                    baseH
+                  } else {
+                    baseH * (n.pauseDuration / 4).coerceAtLeast(1)
+                  }
                 }
               }
             flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1))

@@ -246,7 +246,7 @@ private fun TrebleClef(modifier: Modifier) {
     Text(
       "𝄞",
       fontSize = 38.sp,
-      color = MaterialTheme.colors.onSurface
+      color = MaterialTheme.colors.onSurface,
     )
   }
 }

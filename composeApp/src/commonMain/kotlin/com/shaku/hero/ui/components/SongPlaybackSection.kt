@@ -28,7 +28,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.NotationStyle
 
@@ -73,15 +75,17 @@ fun songPlaybackSection(
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        // Microphone toggle button with visual feedback when active
-        IconButton(onClick = onToggleMicrophone) {
-          Icon(
-            if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-            contentDescription = "Toggle microphone",
-            tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
-          )
+        // Microphone toggle button - Hidden in dynamic mode as it's automatic
+        if (uiState.notationStyle != NotationStyle.DYNAMIC) {
+          IconButton(onClick = onToggleMicrophone) {
+            Icon(
+              if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+              contentDescription = "Toggle microphone",
+              tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
+            )
+          }
+          Spacer(modifier = Modifier.width(8.dp))
         }
-        Spacer(modifier = Modifier.width(8.dp))
 
         // Play/Pause button - show correct icon based on playing state
         IconButton(onClick = onPlayPause) {
@@ -109,16 +113,25 @@ fun songPlaybackSection(
       Box(
         modifier = Modifier.weight(1f),
       ) {
-        if (uiState.notationStyle == NotationStyle.KINKO) {
-          noteColumnsRightToLeft(
-            uiState = uiState,
-            onNoteClick = onNoteClick,
-          )
-        } else {
-          WesternNoteSheet(
-            uiState = uiState,
-            onNoteClick = onNoteClick,
-          )
+        when (uiState.notationStyle) {
+          NotationStyle.KINKO -> {
+            noteColumnsRightToLeft(
+              uiState = uiState,
+              onNoteClick = onNoteClick,
+            )
+          }
+          NotationStyle.DYNAMIC -> {
+            DynamicNoteColumn(
+              uiState = uiState,
+              onNoteClick = onNoteClick,
+            )
+          }
+          else -> {
+            WesternNoteSheet(
+              uiState = uiState,
+              onNoteClick = onNoteClick,
+            )
+          }
         }
       }
 
@@ -127,95 +140,120 @@ fun songPlaybackSection(
       val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
       val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
 
-      Row(
+      Column(
         modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = Alignment.CenterHorizontally
       ) {
-        if (targetNote != null) {
-          Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            FingeringChart(note = targetNote)
-            Text(
-              targetNote.label,
-              style = MaterialTheme.typography.caption,
-              color = MaterialTheme.colors.primary,
-            )
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.Top,
+        ) {
+          if (targetNote != null) {
+            Column(
+              modifier = Modifier.width(60.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              FingeringChart(note = targetNote)
+              Text(
+                targetNote.label,
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.primary,
+              )
+            }
+          } else {
+            Spacer(modifier = Modifier.width(60.dp))
+          }
+
+          if (nextNote != null) {
+            Column(
+              modifier =
+                Modifier
+                  .width(60.dp)
+                  .alpha(0.4f),
+              horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+              FingeringChart(note = nextNote)
+              Text(
+                nextNote.label,
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.onSurface,
+              )
+            }
+          } else {
+            Spacer(modifier = Modifier.width(60.dp))
           }
         }
-        if (nextNote != null) {
-          Column(
-            modifier = Modifier.alpha(0.4f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
-            FingeringChart(note = nextNote)
-            Text(
-              nextNote.label,
-              style = MaterialTheme.typography.caption,
-              color = MaterialTheme.colors.onSurface,
-            )
-          }
-        }
+        
+        Spacer(modifier = Modifier.height(16.dp))
+        
+        // Relocated pitch feedback to span under both charts
+        pitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
       }
     }
+  }
+}
 
-    // Pitch detection feedback at the bottom of the note list area
-    Column(
-      horizontalAlignment = Alignment.CenterHorizontally,
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(16.dp),
-    ) {
-      if (uiState.isListening) {
-        uiState.lastDetectedPitch?.let { (noteName, frequency) ->
-          Text("Detected: $noteName (${frequency.toInt()} Hz)", style = MaterialTheme.typography.body1)
-        } ?: run {
-          Text("Listening for pitch...", style = MaterialTheme.typography.body2)
-        }
-      } else {
-        Text("Microphone is OFF", style = MaterialTheme.typography.body2)
-      }
-
-      Spacer(modifier = Modifier.height(8.dp))
-
+@Composable
+private fun pitchDetectionMiniFeedback(
+  uiState: HeroUiState,
+  modifier: Modifier = Modifier
+) {
+  Column(
+    horizontalAlignment = Alignment.CenterHorizontally,
+    modifier = modifier
+  ) {
+    if (uiState.isListening) {
       val progress =
         when {
-          !uiState.isListening -> 0.0f
           uiState.pitchProximity == 0.0f -> null
           else -> uiState.pitchProximity
         }
 
-      // Pitch proximity indicator
-      if (progress == null) {
-        CircularProgressIndicator(
-          modifier = Modifier.size(60.dp),
-          strokeWidth = 6.dp,
-        )
-      } else {
-        CircularProgressIndicator(
-          progress = progress,
-          modifier = Modifier.size(60.dp),
-          color =
-            when {
-              !uiState.isListening -> Color.Black
-              uiState.pitchProximity > 0.8f -> Color.Green
-              uiState.pitchProximity > 0.5f -> Color.Yellow
-              else -> Color.Red
-            },
-          strokeWidth = 6.dp,
-        )
+      Box(contentAlignment = Alignment.Center) {
+        if (progress == null) {
+          CircularProgressIndicator(
+            modifier = Modifier.size(32.dp),
+            strokeWidth = 3.dp,
+          )
+        } else {
+          CircularProgressIndicator(
+            progress = progress,
+            modifier = Modifier.size(32.dp),
+            color =
+              when {
+                uiState.pitchProximity > 0.8f -> Color.Green
+                uiState.pitchProximity > 0.5f -> Color.Yellow
+                else -> Color.Red
+              },
+            strokeWidth = 3.dp,
+          )
+        }
+        
+        uiState.lastDetectedPitch?.let { (noteName, _) ->
+          Text(
+            noteName,
+            fontSize = 10.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            textAlign = TextAlign.Center
+          )
+        }
       }
-
-      Spacer(modifier = Modifier.height(4.dp))
-
+      
       Text(
         when {
-          !uiState.isListening -> "Off"
-          uiState.pitchProximity > 0.8f -> "Perfect!"
-          uiState.pitchProximity > 0.5f -> "Close"
-          else -> "Try again"
+          uiState.pitchProximity > 0.8f -> "OK"
+          uiState.pitchProximity > 0.5f -> "..."
+          else -> "!!"
         },
-        style = MaterialTheme.typography.caption,
+        style = MaterialTheme.typography.overline,
+        fontSize = 8.sp
+      )
+    } else {
+      Icon(
+        Icons.Default.MicOff,
+        contentDescription = null,
+        modifier = Modifier.size(16.dp),
+        tint = MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
       )
     }
   }

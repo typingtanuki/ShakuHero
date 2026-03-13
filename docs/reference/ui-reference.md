@@ -31,35 +31,35 @@ Hero Mode provides an interactive environment for song practice with real-time f
 *   **Header (Settings & Controls)**:
     *   **Instrument Context**: Shakuhachi length selection.
     *   **Song Navigation**: Selector for available songs and difficulty filters.
-    *   **Notation Toggle**: Switch between **Kinko-like** and **Western-like** styles.
+    *   **Notation Toggle**: Switch between **Kinko**, **Western**, and **Dynamic** styles.
     *   **Playback Controls**: Play, Pause, and Stop buttons.
-    *   **Microphone Toggle**: Enables real-time pitch detection for play-along practice.
+    *   **Microphone Toggle**: Enables real-time pitch detection (hidden in Dynamic mode).
 *   **Main Display (Notation Area)**:
     *   **Kinko Notation**: A traditional right-to-left layout where notes are organized into vertical columns.
     *   **Western Notation**: A scrolling staff based on standard Western musical theory.
-*   **Fingering Reference (Right Sidebar)**:
+    *   **Dynamic Notation**: A single-column pill-style view that scrolls vertically at uniform speed.
+*   **Fingering & Feedback Area (Right Sidebar)**:
     *   **Current Note**: Shows the fingering chart for the target note.
-    *   **Next Note**: Shows a faded (low-opacity) chart for the upcoming note to assist with transitions.
-    *   **Note Labels**: Traditional labels are displayed beneath each chart.
+    *   **Next Note**: Shows a faded chart for the upcoming note.
+    *   **Pitch Feedback**: A mini circular indicator under the charts showing detected pitch and accuracy.
 
 ### Playback & Visual Feedback
 *   **Progress Indicators**:
-    *   **Playback (Blue)**: A blue background overlay fills the note/pause card from top to bottom (Kinko) or left to right (Western) to show machine playback progress.
-    *   **Play-Along (Green)**: A green background overlay shows the user's progress during active practice.
+    *   **Standard Styles (Kinko/Western)**: Blue background fills the card for playback; green for user pitch match.
+    *   **Dynamic Style**: Note cards are filled top-to-bottom with matching progress based on pitch detection (or silence for pauses).
 *   **Auto-Scrolling**:
-    *   In **Kinko mode**, the view automatically scrolls horizontally to keep the column containing the current note visible.
-    *   In **Western mode**, the view scrolls vertically to follow the active row on the staff.
-*   **Interactive Navigation**: Users can click any note in the notation area to jump to that position, stop playback, and view the corresponding fingering.
+    *   **Kinko**: Scrolls horizontally by column.
+    *   **Western**: Scrolls vertically by staff row.
+    *   **Dynamic**: Scrolls vertically towards a fixed horizontal "play line".
+*   **Interactive Navigation**: Click any note to jump to its position and view fingering.
 
 ### Notation Layout & Proportions
 #### Kinko Notation
-*   **Proportional Height**: Note and pause cards are scaled vertically based on duration (e.g., a quarter note is twice as tall as an eighth note).
-*   **Pause Symbols**: Represented by thin circles.
-*   **Phrase Breaks**: Pauses of a half-note or longer trigger a column break. These "long" pauses are displayed with a fixed quarter-note height for layout efficiency.
-*   **Centering**: Main characters are always horizontally centered. Meri (メ) and Dai (大) markers are positioned as overlapping offsets to maintain column alignment.
+*   **Proportional Height**: Note cards scaled vertically based on duration.
+*   **Phrase Breaks**: Half-note pauses trigger a new column.
 
-#### Western Notation
-*   **Proportional Width**: The horizontal space allocated to each note on the staff is determined by its duration.
-*   **Clef**: A standard Treble Clef (𝄞) marks the start of the first staff.
-*   **Accidentals**: Chromatic notes are preceded by a sharp (#) symbol drawn on the staff.
-*   **Ledger Lines**: Automatically generated for notes extending above or below the primary five-staff lines.
+#### Dynamic Notation
+*   **Pill Appearance**: Rounded box background for each note.
+*   **Lead-in**: Automatic 1-bar pause at the start.
+*   **Auto-Microphone**: Pitch detection starts/stops automatically with playback.
+*   **Match Threshold**: Progress snaps to full if matching duration exceeds 90%.

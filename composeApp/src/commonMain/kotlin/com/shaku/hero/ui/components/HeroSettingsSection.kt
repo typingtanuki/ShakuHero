@@ -189,7 +189,14 @@ private fun notationSelector(
       border = ButtonDefaults.outlinedBorder,
       modifier = Modifier.height(36.dp),
     ) {
-      Text(if (notationStyle == NotationStyle.KINKO) "Kinko" else "Western", fontSize = 13.sp)
+      Text(
+        when (notationStyle) {
+          NotationStyle.KINKO -> "Kinko"
+          NotationStyle.WESTERN -> "Western"
+          NotationStyle.DYNAMIC -> "Dynamic"
+        },
+        fontSize = 13.sp,
+      )
       Icon(Icons.Default.ArrowDropDown, contentDescription = null)
     }
 
@@ -202,7 +209,13 @@ private fun notationSelector(
           onNotationStyleChanged(style)
           expanded = false
         }) {
-          Text(if (style == NotationStyle.KINKO) "Kinko" else "Western")
+          Text(
+            when (style) {
+              NotationStyle.KINKO -> "Kinko"
+              NotationStyle.WESTERN -> "Western"
+              NotationStyle.DYNAMIC -> "Dynamic"
+            },
+          )
         }
       }
     }

@@ -1,22 +1,24 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -54,6 +56,8 @@ fun noteColumnCard(
   dotPosition: String?,
   dotCount: Int? = null,
   onClick: () -> Unit = {},
+  showPillBackground: Boolean = false,
+  matchProgress: Float = 0f,
   modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colors
@@ -64,24 +68,48 @@ fun noteColumnCard(
   Box(
     modifier =
       modifier
-        .width(40.dp)
+        .width(if (showPillBackground) 60.dp else 40.dp)
         .clickable { onClick() },
   ) {
-    // Progress backgrounds - Top to Bottom
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      if (playbackProgress > 0f) {
-        drawRect(
-          color = Color(0x202196F3),
-          topLeft = Offset(0f, 0f),
-          size = Size(size.width / 2, size.height * playbackProgress),
-        )
+    if (showPillBackground) {
+      Box(
+        modifier = Modifier
+          .fillMaxSize()
+          .padding(horizontal = 4.dp, vertical = 2.dp)
+          .clip(RoundedCornerShape(30.dp))
+          .background(onSurfaceColor.copy(alpha = 0.05f))
+      ) {
+        // Match progress fill - Fill background with color based on matching duration
+        if (matchProgress > 0f) {
+          val displayProgress = if (matchProgress >= 0.9f) 1f else matchProgress
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .fillMaxHeight(displayProgress)
+              .align(Alignment.TopCenter)
+              .background(primaryColor.copy(alpha = 0.2f))
+          )
+        }
       }
-      if (playAlongProgress > 0f) {
-        drawRect(
-          color = Color(0x204CAF50),
-          topLeft = Offset(size.width / 2, 0f),
-          size = Size(size.width / 2, size.height * playAlongProgress),
-        )
+    }
+
+    // Progress backgrounds - Top to Bottom (Legacy Kinko style)
+    if (!showPillBackground) {
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        if (playbackProgress > 0f) {
+          drawRect(
+            color = Color(0x202196F3),
+            topLeft = Offset(0f, 0f),
+            size = Size(size.width / 2, size.height * playbackProgress),
+          )
+        }
+        if (playAlongProgress > 0f) {
+          drawRect(
+            color = Color(0x204CAF50),
+            topLeft = Offset(size.width / 2, 0f),
+            size = Size(size.width / 2, size.height * playAlongProgress),
+          )
+        }
       }
     }
 
