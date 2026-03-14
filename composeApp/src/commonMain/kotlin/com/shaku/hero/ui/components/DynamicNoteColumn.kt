@@ -150,6 +150,7 @@ fun DynamicNoteColumn(
                 onClick = { if (ni >= 0) onNoteClick(ni) },
                 showPillBackground = true,
                 matchProgress = uiState.noteCorrectDurationProgress[card.cardKey] ?: 0f,
+                cardStyle = uiState.cardStyle,
                 modifier =
                   Modifier
                     .width(60.dp)

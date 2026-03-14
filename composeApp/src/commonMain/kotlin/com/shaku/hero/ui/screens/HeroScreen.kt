@@ -54,6 +54,7 @@ fun heroScreen(
       selectedLength = uiState.selectedLength,
       bpm = uiState.bpm,
       notationStyle = uiState.notationStyle,
+      cardStyle = uiState.cardStyle,
       showNotationSelector = !uiState.showSongSelection,
       isCompact = !uiState.showSongSelection,
       selectedSong = uiState.selectedSong,
@@ -65,6 +66,9 @@ fun heroScreen(
       },
       onNotationStyleChanged = { style ->
         viewModel.setNotationStyle(style)
+      },
+      onCardStyleChanged = { style ->
+        viewModel.setCardStyle(style)
       },
     )
 

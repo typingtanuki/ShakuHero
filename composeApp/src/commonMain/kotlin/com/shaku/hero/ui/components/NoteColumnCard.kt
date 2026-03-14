@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.CardStyle
 import kotlin.math.abs
 
 /**
@@ -58,6 +59,7 @@ fun noteColumnCard(
   onClick: () -> Unit = {},
   showPillBackground: Boolean = false,
   matchProgress: Float = 0f,
+  cardStyle: CardStyle = CardStyle.KANA,
   modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colors
@@ -213,8 +215,13 @@ fun noteColumnCard(
 
     // Register label - top-right of the card
     if (showRegister && note != null) {
+      val regLabel =
+        when (cardStyle) {
+          CardStyle.KANA -> note.register.label
+          CardStyle.ENGLISH, CardStyle.NUMBER -> note.register.englishLabel
+        }
       Text(
-        note.register.label,
+        regLabel,
         fontSize = 9.sp,
         color = secondaryColor,
         modifier =
@@ -265,28 +272,86 @@ fun noteColumnCard(
       Box(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
       ) {
-        Text(
-          mainChar,
-          fontSize = 18.sp,
-          fontWeight = FontWeight.Bold,
-          color =
-            when {
-              isCurrent -> primaryColor
-              isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-              else -> onSurfaceColor.copy(alpha = 0.85f)
-            },
-          modifier = Modifier.align(Alignment.TopCenter),
-        )
-        if (meriMark.isNotEmpty()) {
-          Text(
-            if (meriMark.contains("大")) "大" else "メ",
-            fontSize = 10.sp,
-            color = onSurfaceColor.copy(alpha = 0.7f),
-            modifier =
-              Modifier
-                .align(Alignment.TopCenter)
-                .padding(start = 14.dp, top = 10.dp),
-          )
+        when (cardStyle) {
+          CardStyle.KANA -> {
+            Text(
+              mainChar,
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Bold,
+              color =
+                when {
+                  isCurrent -> primaryColor
+                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+                  else -> onSurfaceColor.copy(alpha = 0.85f)
+                },
+              modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (meriMark.isNotEmpty()) {
+              Text(
+                if (meriMark.contains("大")) "大" else "メ",
+                fontSize = 10.sp,
+                color = onSurfaceColor.copy(alpha = 0.7f),
+                modifier =
+                  Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 14.dp, top = 10.dp),
+              )
+            }
+          }
+          CardStyle.ENGLISH -> {
+            val englishLabel = note?.note?.englishLabel ?: ""
+            val baseNote = englishLabel.take(2)
+            val mark = englishLabel.drop(2)
+            
+            Text(
+              baseNote,
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Bold,
+              color =
+                when {
+                  isCurrent -> primaryColor
+                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+                  else -> onSurfaceColor.copy(alpha = 0.85f)
+                },
+              modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (mark.isNotEmpty()) {
+               Text(
+                mark,
+                fontSize = 10.sp,
+                color = onSurfaceColor.copy(alpha = 0.7f),
+                modifier =
+                  Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 16.dp, top = 10.dp),
+              )
+            }
+          }
+          CardStyle.NUMBER -> {
+            Text(
+              note?.note?.holeCount?.toString() ?: "",
+              fontSize = 18.sp,
+              fontWeight = FontWeight.Bold,
+              color =
+                when {
+                  isCurrent -> primaryColor
+                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+                  else -> onSurfaceColor.copy(alpha = 0.85f)
+                },
+              modifier = Modifier.align(Alignment.TopCenter),
+            )
+            if (note?.note?.isMeri() == true) {
+              Text(
+                if (note.note.isDaiMeri()) "d" else "m",
+                fontSize = 10.sp,
+                color = onSurfaceColor.copy(alpha = 0.7f),
+                modifier =
+                  Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(start = 14.dp, top = 10.dp),
+              )
+            }
+          }
         }
       }
     }

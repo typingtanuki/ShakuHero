@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.os.Build
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
 
 class TonePlayerAndroid : TonePlayer {
@@ -21,6 +22,9 @@ class TonePlayerAndroid : TonePlayer {
     private var isRunning = true
 
     private var audioTrack: AudioTrack? = null
+    
+    // Track the current note instance to prevent older stop-timers from killing new notes
+    private val currentNoteId = AtomicLong(0)
 
     private val audioThread =
       Thread {
@@ -85,6 +89,7 @@ class TonePlayerAndroid : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
+    atariFrequency: Float?,
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
@@ -99,9 +104,11 @@ class TonePlayerAndroid : TonePlayer {
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
     val isRecent = (now - lastStopTime) < 300
+    
+    val myNoteId = currentNoteId.incrementAndGet()
 
     if (isSameNote && (generator.isNoteActive || isRecent)) {
-      generator.triggerAtari()
+      generator.triggerAtari(atariFrequency)
     }
 
     generator.targetFrequency = frequency
@@ -122,7 +129,8 @@ class TonePlayerAndroid : TonePlayer {
 
     if (durationMs > 0) {
       android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-        if (abs(generator.targetFrequency - frequency) < 0.1f) {
+        // Only stop if this specific note instance is still the active one
+        if (currentNoteId.get() == myNoteId) {
           stopTone()
         }
       }, durationMs)

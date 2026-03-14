@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.viewmodel.CardStyle
 import com.shaku.hero.viewmodel.NotationStyle
 
 /**
@@ -39,12 +40,14 @@ fun heroSettingsSection(
   selectedLength: ShakuhachiLength,
   bpm: Int,
   notationStyle: NotationStyle,
+  cardStyle: CardStyle,
   showNotationSelector: Boolean,
   isCompact: Boolean,
   selectedSong: ShakuhachiSong? = null,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
   onNotationStyleChanged: (NotationStyle) -> Unit,
+  onCardStyleChanged: (CardStyle) -> Unit,
 ) {
   Surface(
     elevation = if (isCompact) 1.dp else 2.dp,
@@ -87,6 +90,8 @@ fun heroSettingsSection(
           if (showNotationSelector) {
             Spacer(modifier = Modifier.width(8.dp))
             notationSelector(notationStyle, onNotationStyleChanged)
+            Spacer(modifier = Modifier.width(8.dp))
+            cardStyleSelector(cardStyle, onCardStyleChanged)
           }
 
           if (selectedSong != null) {
@@ -125,6 +130,12 @@ fun heroSettingsSection(
             Text("Notation:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
             Spacer(modifier = Modifier.width(8.dp))
             notationSelector(notationStyle, onNotationStyleChanged)
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Style:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            cardStyleSelector(cardStyle, onCardStyleChanged)
           }
         }
       }
@@ -214,6 +225,57 @@ private fun notationSelector(
               NotationStyle.KINKO -> "Kinko"
               NotationStyle.WESTERN -> "Western"
               NotationStyle.DYNAMIC -> "Dynamic"
+            },
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun cardStyleSelector(
+  cardStyle: CardStyle,
+  onCardStyleChanged: (CardStyle) -> Unit,
+) {
+  var expanded by remember { mutableStateOf(false) }
+
+  androidx.compose.foundation.layout.Box {
+    Button(
+      onClick = { expanded = true },
+      colors =
+        ButtonDefaults.buttonColors(
+          backgroundColor = MaterialTheme.colors.surface,
+          contentColor = MaterialTheme.colors.onSurface,
+        ),
+      border = ButtonDefaults.outlinedBorder,
+      modifier = Modifier.height(36.dp),
+    ) {
+      Text(
+        when (cardStyle) {
+          CardStyle.KANA -> "Kana"
+          CardStyle.ENGLISH -> "English"
+          CardStyle.NUMBER -> "Number"
+        },
+        fontSize = 13.sp,
+      )
+      Icon(Icons.Default.ArrowDropDown, contentDescription = null)
+    }
+
+    DropdownMenu(
+      expanded = expanded,
+      onDismissRequest = { expanded = false },
+    ) {
+      CardStyle.entries.forEach { style ->
+        DropdownMenuItem(onClick = {
+          onCardStyleChanged(style)
+          expanded = false
+        }) {
+          Text(
+            when (style) {
+              CardStyle.KANA -> "Kana"
+              CardStyle.ENGLISH -> "English"
+              CardStyle.NUMBER -> "Number"
             },
           )
         }

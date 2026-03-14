@@ -12,6 +12,7 @@ interface TonePlayer {
    * @param frequency Frequency in Hz
    * @param durationMs Duration in milliseconds
    * @param volume Volume (0.0 to 1.0)
+   * @param atariFrequency Optional frequency to use for 'atari' (strike) effects
    * @param attackStrength Attack strength (0.1 to 2.0)
    * @param releaseStrength Release strength (0.01 to 2.0)
    * @param vibrato Vibrato depth (0 to 1)
@@ -27,6 +28,7 @@ interface TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
+    atariFrequency: Float? = null,
     attackStrength: Float = 1.0f,
     releaseStrength: Float = 0.5f,
     vibrato: Float = 0f,

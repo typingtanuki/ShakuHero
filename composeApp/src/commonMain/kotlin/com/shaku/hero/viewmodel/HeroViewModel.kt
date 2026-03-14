@@ -32,6 +32,15 @@ enum class NotationStyle {
 }
 
 /**
+ * Card display styles
+ */
+enum class CardStyle {
+  KANA,
+  ENGLISH,
+  NUMBER,
+}
+
+/**
  * Song selection tabs
  */
 enum class SongSelectionTab {
@@ -69,6 +78,7 @@ data class HeroUiState(
   val bpm: Int = 80,
   val isMicrophoneEnabled: Boolean = false,
   val notationStyle: NotationStyle = NotationStyle.KINKO,
+  val cardStyle: CardStyle = CardStyle.KANA,
   val filters: DifficultyFilters = DifficultyFilters(),
   val searchQuery: String = "",
   val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
@@ -118,6 +128,10 @@ class HeroViewModel(
 
   fun setNotationStyle(style: NotationStyle) {
     _uiState.value = _uiState.value.copy(notationStyle = style)
+  }
+
+  fun setCardStyle(style: CardStyle) {
+    _uiState.value = _uiState.value.copy(cardStyle = style)
   }
 
   private suspend fun loadSongs() {
@@ -252,6 +266,7 @@ class HeroViewModel(
                 frequency = pitch.frequency,
                 durationMs = (noteDurationMs * (1f - startNoteProgress)).toLong(),
                 volume = 1.0f,
+                atariFrequency = pitch.atariFrequency,
                 attackStrength = noteWithRegister.attackStrength,
                 releaseStrength = noteWithRegister.releaseStrength,
                 vibrato = noteWithRegister.vibrato,
@@ -393,6 +408,7 @@ class HeroViewModel(
           frequency = pitch.frequency,
           durationMs = durationMs,
           volume = 1.0f,
+          atariFrequency = pitch.atariFrequency,
           attackStrength = note.attackStrength,
           releaseStrength = note.releaseStrength,
           vibrato = note.vibrato,

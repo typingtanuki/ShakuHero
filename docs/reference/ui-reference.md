@@ -32,6 +32,7 @@ Hero Mode provides an interactive environment for song practice with real-time f
     *   **Instrument Context**: Shakuhachi length selection.
     *   **Song Navigation**: Selector for available songs and difficulty filters.
     *   **Notation Toggle**: Switch between **Kinko**, **Western**, and **Dynamic** styles.
+    *   **Card Style Toggle**: Switch between **Kana**, **English**, and **Number** styles (visible in playback/dynamic mode).
     *   **Playback Controls**: Play, Pause, and Stop buttons.
     *   **Microphone Toggle**: Enables real-time pitch detection (hidden in Dynamic mode).
 *   **Main Display (Notation Area)**:
@@ -52,6 +53,11 @@ Hero Mode provides an interactive environment for song practice with real-time f
     *   **Western**: Scrolls vertically by staff row.
     *   **Dynamic**: Scrolls vertically towards a fixed horizontal "play line".
 *   **Interactive Navigation**: Click any note to jump to its position and view fingering.
+
+### Card Styles
+*   **Kana**: Traditional Japanese notation (ロ, ツ, 乙, 甲...).
+*   **English**: 2-character Romanized labels (Ro, Ts, Ot, Ka...).
+*   **Number**: Hole count representation (0-5) with meri/dai-meri suffixes (m/d).
 
 ### Notation Layout & Proportions
 #### Kinko Notation

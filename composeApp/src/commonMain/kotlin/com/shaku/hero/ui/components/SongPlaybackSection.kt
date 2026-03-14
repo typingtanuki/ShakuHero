@@ -32,6 +32,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.viewmodel.CardStyle
 import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.NotationStyle
 
@@ -163,7 +165,7 @@ fun songPlaybackSection(
             ) {
               FingeringChart(note = targetNote)
               Text(
-                targetNote.label,
+                getNoteLabel(targetNote, uiState.cardStyle),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.primary,
               )
@@ -182,7 +184,7 @@ fun songPlaybackSection(
             ) {
               FingeringChart(note = nextNote)
               Text(
-                nextNote.label,
+                getNoteLabel(nextNote, uiState.cardStyle),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.onSurface,
               )
@@ -200,6 +202,25 @@ fun songPlaybackSection(
     }
   }
 }
+
+private fun getNoteLabel(
+  note: ShakuhachiNote,
+  style: CardStyle,
+): String =
+  when (style) {
+    CardStyle.KANA -> note.label
+    CardStyle.ENGLISH -> note.englishLabel
+    CardStyle.NUMBER -> {
+      val base = note.holeCount.toString()
+      val suffix =
+        when {
+          note.isDaiMeri() -> "d"
+          note.isMeri() -> "m"
+          else -> ""
+        }
+      base + suffix
+    }
+  }
 
 @Composable
 private fun pitchDetectionMiniFeedback(

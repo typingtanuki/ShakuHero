@@ -10,6 +10,7 @@ data class ShakuhachiPitch(
   val frequency: Float,
   val westernNote: String,
   val holeStates: List<HoleState>,
+  val atariFrequency: Float = frequency * 1.059463f, // Default to a semitone higher if not specified
 )
 
 /**
@@ -40,9 +41,14 @@ object ShakuhachiPitchDatabase {
           ShakuhachiNote.entries.map { note ->
             val interval = note.intervalFromRo + reg.registerShift
             val midi = roMidi + interval
-            val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
             val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-            ShakuhachiPitch(note, freq, westernNote, note.holeStates)
+            
+            val atariNote = note.atariNote()
+            val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
+            val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
+            
+            val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+            ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
           }
 
         for (pitch in pitchesForRegister) {
@@ -64,9 +70,14 @@ object ShakuhachiPitchDatabase {
       return ShakuhachiNote.entries.map { note ->
         val interval = note.intervalFromRo + register.registerShift
         val midi = roMidi + interval
-        val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
         val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-        ShakuhachiPitch(note, freq, westernNote, note.holeStates)
+        
+        val atariNote = note.atariNote()
+        val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
+        val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
+        
+        val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+        ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
       }
     }
   }
@@ -169,7 +180,7 @@ object ShakuhachiPitchDatabase {
     // it should match upper/lower to avoid confusion
     currentNote = equallyClose.firstOrNull { it.note in mainNotes } ?: equallyClose.firstOrNull()
     if (currentNote == null || Math.abs(currentNote.frequency - frequency) > 5) {
-      currentNote = ShakuhachiPitch(ShakuhachiNote.RO, frequency, "-", emptyList())
+      currentNote = ShakuhachiPitch(ShakuhachiNote.RO, frequency, "-", emptyList(), frequency * 1.059463f)
     }
 
     return SurroundingPitches(upperNote, currentNote, lowerNote)

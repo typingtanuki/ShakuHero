@@ -231,6 +231,7 @@ fun noteColumnsRightToLeft(
                       dotPosition = dot,
                       dotCount = dotsCount,
                       onClick = { onNoteClick(ni) },
+                      cardStyle = uiState.cardStyle,
                       modifier =
                         Modifier
                           .width(40.dp)

@@ -1,6 +1,7 @@
 package com.shaku.hero.audio
 
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
 
@@ -80,15 +81,27 @@ class ToneGenerator(
   private var atariRemainingSamples: Int = 0
   private val atariDurationSamples = (sampleRate * 0.03f).toInt()
   private var currentFreqFactor: Float = 1.0f
+  private var targetAtariFreqFactor: Float = 1.0f
 
-  fun triggerAtari() {
+  fun triggerAtari(atariFrequency: Float? = null) {
     atariRemainingSamples = atariDurationSamples
-    // Start immediately at the lowered frequency for consistent "hit"
-    currentFreqFactor = 0.94f
+    
+    // If an explicit atari frequency is provided, calculate the factor
+    // otherwise use the default 0.94f
+    targetAtariFreqFactor = if (atariFrequency != null && targetFrequency > 0) {
+      atariFrequency / targetFrequency
+    } else {
+      0.94f
+    }
+    
+    currentFreqFactor = targetAtariFreqFactor
+    
     // Reset sustain decay to make the atari audible even if the note was decaying
     sustainDecayFactor = 1f
-    // Boost envelope to simulate a re-articulation
-    envelopeValue = (envelopeValue + 0.2f).coerceAtMost(1f)
+    // Ensure envelope is high enough to be heard clearly during re-articulation
+    if (envelopeValue < 0.5f) {
+      envelopeValue = 0.5f
+    }
   }
 
   fun nextSample(): Double {
@@ -162,7 +175,15 @@ class ToneGenerator(
         20000.0,
       )
 
-    val f = (2.0 * PI * cutoff / sampleRate).coerceAtMost(1.0)
+    // More stable filter mapping
+    val omega = 2.0 * PI * cutoff / sampleRate
+    val f = (1.0 - exp(-omega)).coerceIn(0.0, 0.9)
+
+    // Handle potential filter instability
+    if (f4.isNaN()) {
+      f1 = 0.0; f2 = 0.0; f3 = 0.0; f4 = 0.0
+    }
+
     val input = rawSignal - (res * 4.0 * f4)
     f1 += f * (input - f1)
     f2 += f * (f1 - f2)
@@ -174,7 +195,7 @@ class ToneGenerator(
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
 
-    val targetFreqF = if (atariRemainingSamples > 0) 0.94f else 1.0f
+    val targetFreqF = if (atariRemainingSamples > 0) targetAtariFreqFactor else 1.0f
     currentFreqFactor += (targetFreqF - currentFreqFactor) * 0.1f
     if (atariRemainingSamples > 0) atariRemainingSamples--
 

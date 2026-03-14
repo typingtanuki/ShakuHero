@@ -103,6 +103,7 @@ class TonePlayerJvm : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
+    atariFrequency: Float?,
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
@@ -119,7 +120,7 @@ class TonePlayerJvm : TonePlayer {
     val isRecent = (now - lastStopTime) < 300
 
     if (isSameNote && (generator.isNoteActive || isRecent)) {
-      generator.triggerAtari()
+      generator.triggerAtari(atariFrequency)
     }
 
     generator.targetFrequency = frequency

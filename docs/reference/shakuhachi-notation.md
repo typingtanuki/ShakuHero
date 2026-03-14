@@ -20,8 +20,14 @@ A modern, simplified view designed for intuitive practice.
 
 *   **Visual Representation**: Notes are displayed as vertical "pills" (rounded boxes).
 *   **Single Column**: Notes are organized in a single, centered vertical column.
-*   **Lead-in**: Starts with a 1-bar (full note) silent pause to allow the player to prepare.
 *   **Uniform Speed**: Notes scroll vertically at a constant speed towards a fixed "play line".
+
+## Card Display Styles
+In Kinko and Dynamic modes, the text displayed on the note cards can be changed:
+
+*   **Kana (Default)**: Traditional Japanese characters (ロ, ツ, 乙...).
+*   **English**: 2-character Romanized labels (Ro, Ts, Ot, Ka...).
+*   **Number**: Number of open holes (0-5) with suffixes for meri (m) and dai-meri (d).
 
 ## Notation Parser Syntax
 The internal `SongNotationParser` reads strings in the format:
@@ -33,8 +39,8 @@ The internal `SongNotationParser` reads strings in the format:
 *   **Duration**: Note length in 16th notes (default 4).
 *   **Pause**: Silence after the note in 16th notes (default 0).
 
-**Example**: `ロ甲(8,0)ツ(4,4)`
-(2-beat Ro in Kan, followed by 1-beat Tsu and a 1-beat rest).
+**Example**: `ロ乙(8,0)ツ(4,4)`
+(2-beat Ro in Otsu, followed by 1-beat Tsu and a 1-beat rest).
 
 ## Visual Elements in Hero Mode
 *   **Hole Indicators**: Vertical diagram showing closed (●), open (○), or partially covered (◐) holes.
