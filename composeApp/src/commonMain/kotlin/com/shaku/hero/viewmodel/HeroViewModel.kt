@@ -1,10 +1,14 @@
 package com.shaku.hero.viewmodel
 
+import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.audio.TonePlayer
-import com.shaku.hero.audio.createPitchDetector
+import com.shaku.hero.data.AppLanguage
+import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.CardStyle
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.NotationStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
@@ -20,25 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-
-/**
- * Supported notation styles
- */
-enum class NotationStyle {
-  KINKO,
-  WESTERN,
-  DYNAMIC,
-}
-
-/**
- * Card display styles
- */
-enum class CardStyle {
-  KANA,
-  ENGLISH,
-  NUMBER,
-}
 
 /**
  * Song selection tabs
@@ -78,6 +65,7 @@ data class HeroUiState(
   val bpm: Int = 80,
   val isMicrophoneEnabled: Boolean = false,
   val notationStyle: NotationStyle = NotationStyle.KINKO,
+  val language: AppLanguage = AppLanguage.ENGLISH,
   val cardStyle: CardStyle = CardStyle.KANA,
   val filters: DifficultyFilters = DifficultyFilters(),
   val searchQuery: String = "",
@@ -101,12 +89,14 @@ data class DifficultyFilters(
 
 class HeroViewModel(
   private val audioCapture: AudioCapture,
+  private val pitchDetector: PitchDetector,
+  private val preferences: AppPreferences,
+  private val songDatabase: ShakuhachiSongDatabase,
   private val tonePlayer: TonePlayer? = null,
-) {
+) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
 
-  private val pitchDetector: PitchDetector = createPitchDetector()
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
 
@@ -120,6 +110,18 @@ class HeroViewModel(
     processingScope.launch {
       loadSongs()
     }
+
+    processingScope.launch {
+      preferences.notationStyle.collectLatest { style ->
+        _uiState.value = _uiState.value.copy(notationStyle = style)
+      }
+    }
+
+    processingScope.launch {
+      preferences.language.collectLatest { lang ->
+        _uiState.value = _uiState.value.copy(language = lang)
+      }
+    }
   }
 
   fun setBpm(newBpm: Int) {
@@ -127,7 +129,15 @@ class HeroViewModel(
   }
 
   fun setNotationStyle(style: NotationStyle) {
-    _uiState.value = _uiState.value.copy(notationStyle = style)
+    processingScope.launch {
+      preferences.setNotationStyle(style)
+    }
+  }
+
+  fun setLanguage(language: AppLanguage) {
+    processingScope.launch {
+      preferences.setLanguage(language)
+    }
   }
 
   fun setCardStyle(style: CardStyle) {
@@ -450,7 +460,7 @@ class HeroViewModel(
   }
 
   private suspend fun reloadSongsWithFilters() {
-    val allSongs = ShakuhachiSongDatabase.getAllSongs()
+    val allSongs = songDatabase.getAllSongs()
     val currentFilters = _uiState.value.filters
     val query = _uiState.value.searchQuery.lowercase()
     val filteredSongs =
@@ -715,10 +725,8 @@ class HeroViewModel(
   fun importMidiFile(fileName: String) {
     processingScope.launch {
       try {
-        val tracks = MidiShakuConverter.processFile(fileName)
+        val tracks = songDatabase.getMidiShakuConverter().processFile(fileName)
         if (tracks.isEmpty()) {
-          // Need to know why it failed. MidiShakuConverter.processFile prints to stdout.
-          // For now, general error if empty.
           showError("Import Error", "No tracks could be imported from the MIDI file.")
         } else {
           _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
@@ -751,5 +759,10 @@ class HeroViewModel(
   fun getSongNotationString(): String {
     val song = _uiState.value.selectedSong ?: return ""
     return SongNotationParser.toNotationString(song.notes)
+  }
+
+  override fun onCleared() {
+    super.onCleared()
+    cleanup()
   }
 }

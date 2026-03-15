@@ -6,7 +6,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.ui.screens.heroScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
@@ -15,7 +14,7 @@ import com.shaku.hero.ui.screens.tunerScreen
  * Android-specific navigation component that handles the system back button
  */
 @Composable
-fun AndroidNavigation(audioCapture: AudioCapture) {
+fun AndroidNavigation() {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 
@@ -36,7 +35,6 @@ fun AndroidNavigation(audioCapture: AudioCapture) {
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
-        audioCapture,
       )
 
     AppRoute.HERO ->
@@ -44,7 +42,6 @@ fun AndroidNavigation(audioCapture: AudioCapture) {
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
-        audioCapture,
       )
   }
 }

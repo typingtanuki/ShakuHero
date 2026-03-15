@@ -1,8 +1,8 @@
 package com.shaku.hero.viewmodel
 
+import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
-import com.shaku.hero.audio.createPitchDetector
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitch
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -23,13 +23,13 @@ import kotlinx.coroutines.launch
  */
 class TunerViewModel(
   private val audioCapture: AudioCapture,
-) {
+  private val pitchDetector: PitchDetector,
+) : ViewModel() {
   // State for UI
   private val _uiState = MutableStateFlow(TunerUiState())
   val uiState: StateFlow<TunerUiState> = _uiState.asStateFlow()
 
   // Audio processing
-  private val pitchDetector: PitchDetector = createPitchDetector()
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
 
@@ -296,6 +296,11 @@ class TunerViewModel(
       _uiState.value.copy(
         availablePitches = pitches,
       )
+  }
+
+  override fun onCleared() {
+    super.onCleared()
+    cleanup()
   }
 }
 

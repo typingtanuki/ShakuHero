@@ -5,7 +5,7 @@ package com.shaku.hero
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.createAudioCapture
+import com.shaku.hero.di.initKoin
 import com.shaku.hero.ui.shakuHeroApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -177,6 +177,8 @@ class DesktopAudioCapture : AudioCapture {
   }
 }
 
+private val koin = initKoin {}.koin
+
 fun main() =
   application {
     Window(
@@ -186,7 +188,6 @@ fun main() =
       title = "ShakuHero - Desktop",
       icon = painterResource(Res.drawable.logo),
     ) {
-      val audioCapture = createAudioCapture()
-      shakuHeroApp(audioCapture)
+      shakuHeroApp()
     }
   }

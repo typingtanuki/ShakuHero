@@ -11,22 +11,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.ui.theme.ShakuHeroTheme
+import org.koin.compose.koinInject
 
 /**
  * Android-specific application entry point that uses Android back button handling
  */
 @Composable
-fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
+fun AndroidShakuHeroApp() {
+  val audioCapture: AudioCapture = koinInject()
+
   ShakuHeroTheme {
     Surface(
       modifier = Modifier.fillMaxSize(),
       color = MaterialTheme.colors.background,
     ) {
       var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
-      val context = LocalContext.current
 
       // Launch a side effect to check permission on first composition
       LaunchedEffect(Unit) {
@@ -48,7 +49,7 @@ fun AndroidShakuHeroApp(audioCapture: AudioCapture) {
 
           true -> {
             // Use Android-specific navigation with back button support
-            AndroidNavigation(audioCapture)
+            AndroidNavigation()
           }
 
           false -> {

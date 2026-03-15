@@ -45,6 +45,11 @@ kotlin {
         implementation(compose.components.resources)
         implementation(compose.materialIconsExtended)
         implementation(libs.filekit.compose)
+
+        implementation(libs.koin.core)
+        implementation(libs.koin.compose)
+        implementation(libs.koin.compose.viewmodel)
+        implementation(libs.androidx.datastore.preferences)
       }
     }
 
@@ -63,6 +68,7 @@ kotlin {
         implementation(libs.androidx.activity.compose)
         implementation(libs.androidx.appcompat)
         implementation(libs.androidx.core.ktx)
+        implementation(libs.koin.android)
       }
     }
 

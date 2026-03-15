@@ -42,11 +42,11 @@ object ShakuhachiPitchDatabase {
             val interval = note.intervalFromRo + reg.registerShift
             val midi = roMidi + interval
             val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-            
+
             val atariNote = note.atariNote()
             val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
             val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
-            
+
             val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
             ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
           }
@@ -71,11 +71,11 @@ object ShakuhachiPitchDatabase {
         val interval = note.intervalFromRo + register.registerShift
         val midi = roMidi + interval
         val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
-        
+
         val atariNote = note.atariNote()
         val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
         val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
-        
+
         val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
         ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
       }

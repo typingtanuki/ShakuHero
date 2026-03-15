@@ -2,7 +2,6 @@ package com.shaku.hero.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class ShakuhachiAtariTest {
   @Test
@@ -35,10 +34,10 @@ class ShakuhachiAtariTest {
     val length = ShakuhachiLength.L_1_8
     val register = ShakuhachiRegister.OTSU
     val pitches = ShakuhachiPitchDatabase.getPitches(length, register)
-    
+
     val roPitch = pitches.find { it.note == ShakuhachiNote.RO }!!
     val tsuPitch = pitches.find { it.note == ShakuhachiNote.TSU }!!
-    
+
     // RO atari frequency should match TSU's base frequency
     assertEquals(tsuPitch.frequency, roPitch.atariFrequency, 0.1f)
   }

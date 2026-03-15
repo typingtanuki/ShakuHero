@@ -22,7 +22,7 @@ class TonePlayerAndroid : TonePlayer {
     private var isRunning = true
 
     private var audioTrack: AudioTrack? = null
-    
+
     // Track the current note instance to prevent older stop-timers from killing new notes
     private val currentNoteId = AtomicLong(0)
 
@@ -35,24 +35,30 @@ class TonePlayerAndroid : TonePlayer {
             AudioFormat.ENCODING_PCM_16BIT,
           )
 
-        val attributesBuilder = AudioAttributes.Builder()
-          .setUsage(AudioAttributes.USAGE_GAME)
-          .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        
+        val attributesBuilder =
+          AudioAttributes
+            .Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+
         @Suppress("DEPRECATION")
         attributesBuilder.setFlags(AudioAttributes.FLAG_LOW_LATENCY)
 
-        val format = AudioFormat.Builder()
-          .setSampleRate(SAMPLE_RATE)
-          .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-          .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-          .build()
+        val format =
+          AudioFormat
+            .Builder()
+            .setSampleRate(SAMPLE_RATE)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .build()
 
-        val trackBuilder = AudioTrack.Builder()
-          .setAudioAttributes(attributesBuilder.build())
-          .setAudioFormat(format)
-          .setBufferSizeInBytes(minBufSize)
-          .setTransferMode(AudioTrack.MODE_STREAM)
+        val trackBuilder =
+          AudioTrack
+            .Builder()
+            .setAudioAttributes(attributesBuilder.build())
+            .setAudioFormat(format)
+            .setBufferSizeInBytes(minBufSize)
+            .setTransferMode(AudioTrack.MODE_STREAM)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
           trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
@@ -104,7 +110,7 @@ class TonePlayerAndroid : TonePlayer {
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
     val isRecent = (now - lastStopTime) < 300
-    
+
     val myNoteId = currentNoteId.incrementAndGet()
 
     if (isSameNote && (generator.isNoteActive || isRecent)) {

@@ -1,12 +1,27 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class MidiShakuConverterTest {
+  private lateinit var converter: MidiShakuConverter
+
+  @BeforeTest
+  fun setup() {
+    val reader =
+      object : MidiResourceReader {
+        override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+        override fun readFileAsBytes(filePath: String): ByteArray = ByteArray(0)
+      }
+    val parser = MidiParser(reader)
+    converter = MidiShakuConverter(parser)
+  }
+
   @Test
   fun testComputeSongComplexity() {
     val otsuNotes =
@@ -54,7 +69,7 @@ class MidiShakuConverterTest {
         MidiNote(67, 4500, 500),
       )
 
-    val result = MidiShakuConverter.convertMidiToShakuhachiNotes(midiNotes, "Test", tempoBPM)
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, "Test", tempoBPM)
 
     assertNull(result.error)
     assertEquals(10, result.notes.size)
@@ -69,7 +84,7 @@ class MidiShakuConverterTest {
   @Test
   fun testConvertMidiToShakuhachiNotes_TooFewNotes() {
     val midiNotes = listOf(MidiNote(60, 0, 500))
-    val result = MidiShakuConverter.convertMidiToShakuhachiNotes(midiNotes, "Test", 120f)
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, "Test", 120f)
     assertNotNull(result.error)
     val errorMsg = result.error
     assertNotNull(errorMsg)

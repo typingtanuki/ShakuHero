@@ -8,7 +8,9 @@ import kotlin.math.round
 /**
  * MIDI file parser for Shakuhachi songs
  */
-object MidiShakuConverter {
+class MidiShakuConverter(
+  private val midiParser: MidiParser,
+) {
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
   private val validPauseDurations = listOf(0, 1, 2, 3, 4, 6, 8, 12, 16, 24)
 
@@ -55,7 +57,7 @@ object MidiShakuConverter {
   fun processFile(filePath: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
-      val midiData = MidiParser.parseMidiFile(filePath)
+      val midiData = midiParser.parseMidiFile(filePath)
       val fileName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
       val songName =
         NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
@@ -118,7 +120,7 @@ object MidiShakuConverter {
   }
 
   fun loadMidiSongs(): List<ShakuhachiSong> {
-    val midiFiles: List<String> = getMidiFilesFromResources()
+    val midiFiles: List<String> = midiParser.getMidiFilesFromResources()
     val allSongs = midiFiles.flatMap { processFile(it + ".mid") }
 
     val result = mutableListOf<ShakuhachiSong>()
@@ -262,28 +264,30 @@ object MidiShakuConverter {
     }
   }
 
-  fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
-    if (notes.isEmpty()) return 0
-    var complexity = 0
-    var lastRegister: ShakuhachiRegister? = null
-    for (note in notes) {
-      if (note === null) continue
-      if (lastRegister != note.register) {
+  companion object {
+    fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
+      if (notes.isEmpty()) return 0
+      var complexity = 0
+      var lastRegister: ShakuhachiRegister? = null
+      for (note in notes) {
+        if (note === null) continue
+        if (lastRegister != note.register) {
+          complexity +=
+            when (note.register) {
+              ShakuhachiRegister.KAN -> 5
+              ShakuhachiRegister.DAI_KAN -> 100
+              else -> 0
+            }
+          lastRegister = note.register
+        }
         complexity +=
-          when (note.register) {
-            ShakuhachiRegister.KAN -> 5
-            ShakuhachiRegister.DAI_KAN -> 100
+          when {
+            note.note.isDaiMeri() -> 15
+            note.note.isMeri() -> 3
             else -> 0
           }
-        lastRegister = note.register
       }
-      complexity +=
-        when {
-          note.note.isDaiMeri() -> 15
-          note.note.isMeri() -> 3
-          else -> 0
-        }
+      return round(complexity.toDouble() / notes.size).toInt()
     }
-    return round(complexity.toDouble() / notes.size).toInt()
   }
 }

@@ -3,7 +3,9 @@ package com.shaku.hero.data
 /**
  * Song database containing Shakuhachi songs
  */
-object ShakuhachiSongDatabase {
+class ShakuhachiSongDatabase(
+  private val midiShakuConverter: MidiShakuConverter,
+) {
   // Sample songs - these would be expanded in a real app
   private val sampleSongs =
     listOf(
@@ -47,7 +49,7 @@ object ShakuhachiSongDatabase {
 
     // Load MIDI songs lazily and add them at the end (bottom of list)
     if (midiSongs == null) {
-      midiSongs = MidiShakuConverter.loadMidiSongs()
+      midiSongs = midiShakuConverter.loadMidiSongs()
     }
 
     if (midiSongs != null) {
@@ -67,7 +69,7 @@ object ShakuhachiSongDatabase {
 
     // Then check MIDI songs
     if (midiSongs == null) {
-      midiSongs = MidiShakuConverter.loadMidiSongs()
+      midiSongs = midiShakuConverter.loadMidiSongs()
     }
 
     return midiSongs?.find { it.id == id }
@@ -84,7 +86,7 @@ object ShakuhachiSongDatabase {
 
     // Add MIDI songs
     if (midiSongs == null) {
-      midiSongs = MidiShakuConverter.loadMidiSongs()
+      midiSongs = midiShakuConverter.loadMidiSongs()
     }
 
     if (midiSongs != null) {
@@ -93,4 +95,6 @@ object ShakuhachiSongDatabase {
 
     return allSongs.sortedBy { it.title }
   }
+
+  fun getMidiShakuConverter() = midiShakuConverter
 }

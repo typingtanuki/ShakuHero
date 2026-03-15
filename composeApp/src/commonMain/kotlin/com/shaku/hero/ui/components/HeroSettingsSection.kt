@@ -27,10 +27,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.CardStyle
+import com.shaku.hero.data.NotationStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
-import com.shaku.hero.viewmodel.CardStyle
-import com.shaku.hero.viewmodel.NotationStyle
 
 /**
  * Hero mode settings section

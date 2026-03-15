@@ -18,9 +18,9 @@ class ShakuhachiNoteTest {
   @Test
   fun testEnglishLabels() {
     assertEquals("Ro", ShakuhachiNote.RO.englishLabel)
-    assertEquals("rm", ShakuhachiNote.RO_M.englishLabel)
+    assertEquals("RoM", ShakuhachiNote.RO_M.englishLabel)
     assertEquals("Ts", ShakuhachiNote.TSU.englishLabel)
-    assertEquals("tm", ShakuhachiNote.TSU_M.englishLabel)
-    assertEquals("td", ShakuhachiNote.TSU_DM.englishLabel)
+    assertEquals("TsM", ShakuhachiNote.TSU_M.englishLabel)
+    assertEquals("TsD", ShakuhachiNote.TSU_DM.englishLabel)
   }
 }

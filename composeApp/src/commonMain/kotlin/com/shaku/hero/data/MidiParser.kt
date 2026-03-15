@@ -3,12 +3,14 @@ package com.shaku.hero.data
 /**
  * MIDI file parser
  */
-object MidiParser {
+class MidiParser(
+  private val midiResourceReader: MidiResourceReader,
+) {
   /**
    * Parse a MIDI file and extract note information
    */
   fun parseMidiFile(filePath: String): MidiData {
-    val midiBytes = readFileAsBytes(filePath)
+    val midiBytes = midiResourceReader.readFileAsBytes(filePath)
     val reader = MidiByteReader(midiBytes)
 
     if (reader.size < 14) {
@@ -79,14 +81,6 @@ object MidiParser {
 
     return MidiData(tracks, finalSongName)
   }
+
+  fun getMidiFilesFromResources(): List<String> = midiResourceReader.getMidiFilesFromResources()
 }
-
-/**
- * Helper method to get list of MIDI files from resources
- */
-expect fun getMidiFilesFromResources(): List<String>
-
-/**
- * Helper method to read file as bytes
- */
-expect fun readFileAsBytes(filePath: String): ByteArray

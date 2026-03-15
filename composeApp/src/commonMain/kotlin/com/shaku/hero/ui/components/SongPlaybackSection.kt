@@ -32,10 +32,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.CardStyle
+import com.shaku.hero.data.NotationStyle
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.viewmodel.CardStyle
 import com.shaku.hero.viewmodel.HeroUiState
-import com.shaku.hero.viewmodel.NotationStyle
 
 /**
  * Song playback section - horizontal note list
@@ -136,7 +136,7 @@ fun songPlaybackSection(
               onNoteClick = onNoteClick,
             )
           }
-          else -> {
+          NotationStyle.WESTERN -> {
             WesternNoteSheet(
               uiState = uiState,
               onNoteClick = onNoteClick,

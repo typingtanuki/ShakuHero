@@ -1,0 +1,33 @@
+package com.shaku.hero.di
+
+import com.shaku.hero.audio.PitchDetector
+import com.shaku.hero.audio.SimplePitchDetector
+import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.viewmodel.HeroViewModel
+import com.shaku.hero.viewmodel.TunerViewModel
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.singleOf
+import org.koin.dsl.KoinAppDeclaration
+import org.koin.dsl.module
+
+fun initKoin(appDeclaration: KoinAppDeclaration = {}) =
+  startKoin {
+    appDeclaration()
+    modules(commonModule, platformModule())
+  }
+
+val commonModule =
+  module {
+    singleOf(::MidiParser)
+    singleOf(::MidiShakuConverter)
+    singleOf(::ShakuhachiSongDatabase)
+    single<PitchDetector> { SimplePitchDetector() }
+    factory { HeroViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
+    factory { TunerViewModel(get(), get()) }
+  }
+
+expect fun platformModule(): Module

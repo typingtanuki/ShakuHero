@@ -6,18 +6,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.TonePlayerFactory
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.heroSettingsSection
 import com.shaku.hero.ui.components.songPlaybackSection
 import com.shaku.hero.ui.components.songProgressBar
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.viewmodel.HeroViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Hero screen with song selection and playback
@@ -25,8 +23,7 @@ import com.shaku.hero.viewmodel.HeroViewModel
 @Composable
 fun heroScreen(
   onBack: () -> Unit,
-  audioCapture: AudioCapture,
-  viewModel: HeroViewModel = remember { HeroViewModel(audioCapture, TonePlayerFactory.create()) },
+  viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val clipboardManager = LocalClipboardManager.current

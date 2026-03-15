@@ -1,0 +1,21 @@
+package com.shaku.hero.di
+
+import com.shaku.hero.audio.AndroidAudioCapture
+import com.shaku.hero.audio.AudioCapture
+import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.TonePlayerAndroid
+import com.shaku.hero.data.AndroidAppPreferences
+import com.shaku.hero.data.AndroidMidiResourceReader
+import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.MidiResourceReader
+import org.koin.android.ext.koin.androidContext
+import org.koin.core.module.Module
+import org.koin.dsl.module
+
+actual fun platformModule(): Module =
+  module {
+    single<AppPreferences> { AndroidAppPreferences(androidContext()) }
+    single<MidiResourceReader> { AndroidMidiResourceReader(androidContext()) }
+    single<AudioCapture> { AndroidAudioCapture(androidContext()) }
+    single<TonePlayer> { TonePlayerAndroid() }
+  }

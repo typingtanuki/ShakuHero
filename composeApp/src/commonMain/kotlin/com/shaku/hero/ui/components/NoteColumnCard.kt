@@ -27,8 +27,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.CardStyle
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.viewmodel.CardStyle
 import kotlin.math.abs
 
 /**
@@ -218,7 +218,8 @@ fun noteColumnCard(
       val regLabel =
         when (cardStyle) {
           CardStyle.KANA -> note.register.label
-          CardStyle.ENGLISH, CardStyle.NUMBER -> note.register.englishLabel
+          CardStyle.ENGLISH -> note.register.englishLabel
+          CardStyle.NUMBER -> note.register.englishLabel
         }
       Text(
         regLabel,
@@ -302,7 +303,7 @@ fun noteColumnCard(
             val englishLabel = note?.note?.englishLabel ?: ""
             val baseNote = englishLabel.take(2)
             val mark = englishLabel.drop(2)
-            
+
             Text(
               baseNote,
               fontSize = 16.sp,
@@ -316,7 +317,7 @@ fun noteColumnCard(
               modifier = Modifier.align(Alignment.TopCenter),
             )
             if (mark.isNotEmpty()) {
-               Text(
+              Text(
                 mark,
                 fontSize = 10.sp,
                 color = onSurfaceColor.copy(alpha = 0.7f),

@@ -80,22 +80,23 @@ class ToneGenerator(
 
   private var atariRemainingSamples: Int = 0
   private val atariDurationSamples = (sampleRate * 0.03f).toInt()
-  private var currentFreqFactor: Float = 1.0f
+  internal var currentFreqFactor: Float = 1.0f
   private var targetAtariFreqFactor: Float = 1.0f
 
   fun triggerAtari(atariFrequency: Float? = null) {
     atariRemainingSamples = atariDurationSamples
-    
+
     // If an explicit atari frequency is provided, calculate the factor
     // otherwise use the default 0.94f
-    targetAtariFreqFactor = if (atariFrequency != null && targetFrequency > 0) {
-      atariFrequency / targetFrequency
-    } else {
-      0.94f
-    }
-    
+    targetAtariFreqFactor =
+      if (atariFrequency != null && targetFrequency > 0) {
+        atariFrequency / targetFrequency
+      } else {
+        0.94f
+      }
+
     currentFreqFactor = targetAtariFreqFactor
-    
+
     // Reset sustain decay to make the atari audible even if the note was decaying
     sustainDecayFactor = 1f
     // Ensure envelope is high enough to be heard clearly during re-articulation
@@ -146,7 +147,7 @@ class ToneGenerator(
     lfoPhase += 2.0 * PI * 5.5 / sampleRate
     if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
 
-    val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0).toDouble() / 12.0).toFloat()
+    val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0) / 12.0).toFloat()
 
     val targetF = targetFrequency * currentFreqFactor * bendFactor * vibratoFactor
 
@@ -181,7 +182,10 @@ class ToneGenerator(
 
     // Handle potential filter instability
     if (f4.isNaN()) {
-      f1 = 0.0; f2 = 0.0; f3 = 0.0; f4 = 0.0
+      f1 = 0.0
+      f2 = 0.0
+      f3 = 0.0
+      f4 = 0.0
     }
 
     val input = rawSignal - (res * 4.0 * f4)

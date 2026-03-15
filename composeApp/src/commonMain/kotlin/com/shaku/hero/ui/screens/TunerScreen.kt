@@ -22,17 +22,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.ui.components.shakuhachiDropdownSelector
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Tuner screen
@@ -40,8 +39,7 @@ import com.shaku.hero.viewmodel.TunerViewModel
 @Composable
 fun tunerScreen(
   onBack: () -> Unit,
-  audioCapture: AudioCapture,
-  viewModel: TunerViewModel = remember { TunerViewModel(audioCapture) },
+  viewModel: TunerViewModel = koinViewModel<TunerViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
 
