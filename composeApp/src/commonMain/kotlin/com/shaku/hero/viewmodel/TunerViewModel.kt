@@ -3,6 +3,7 @@ package com.shaku.hero.viewmodel
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
+import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitch
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -14,6 +15,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -24,6 +26,7 @@ import kotlinx.coroutines.launch
 class TunerViewModel(
   private val audioCapture: AudioCapture,
   private val pitchDetector: PitchDetector,
+  private val preferences: AppPreferences,
 ) : ViewModel() {
   // State for UI
   private val _uiState = MutableStateFlow(TunerUiState())
@@ -36,6 +39,20 @@ class TunerViewModel(
   init {
     // Set up audio capture state monitoring
     setupAudioCaptureMonitoring()
+
+    processingScope.launch {
+      preferences.shakuhachiLength.collectLatest { length ->
+        _uiState.value = _uiState.value.copy(selectedLength = length)
+        updateAvailablePitches()
+      }
+    }
+
+    processingScope.launch {
+      preferences.shakuhachiRegister.collectLatest { register ->
+        _uiState.value = _uiState.value.copy(selectedRegister = register)
+        updateAvailablePitches()
+      }
+    }
   }
 
   /**
@@ -43,11 +60,7 @@ class TunerViewModel(
    */
   fun setLength(length: ShakuhachiLength) {
     processingScope.launch {
-      _uiState.value =
-        _uiState.value.copy(
-          selectedLength = length,
-        )
-      updateAvailablePitches()
+      preferences.setShakuhachiLength(length)
     }
   }
 
@@ -56,11 +69,7 @@ class TunerViewModel(
    */
   fun setRegister(register: ShakuhachiRegister) {
     processingScope.launch {
-      _uiState.value =
-        _uiState.value.copy(
-          selectedRegister = register,
-        )
-      updateAvailablePitches()
+      preferences.setShakuhachiRegister(register)
     }
   }
 

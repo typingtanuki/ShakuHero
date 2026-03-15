@@ -27,7 +27,7 @@ val commonModule =
     singleOf(::ShakuhachiSongDatabase)
     single<PitchDetector> { SimplePitchDetector() }
     factory { HeroViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
-    factory { TunerViewModel(get(), get()) }
+    factory { TunerViewModel(get(), get(), get()) }
   }
 
 expect fun platformModule(): Module

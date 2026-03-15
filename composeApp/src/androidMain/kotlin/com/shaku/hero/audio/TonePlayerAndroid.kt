@@ -149,4 +149,16 @@ class TonePlayerAndroid : TonePlayer {
       generator.isNoteActive = false
     }
   }
+
+  override fun getLatencyMs(): Long {
+    val track = audioTrack ?: return 0
+    return try {
+      // AudioTrack.getLatency() is a hidden method that returns the latency in ms.
+      val method = track.javaClass.getMethod("getLatency")
+      (method.invoke(track) as Int).toLong()
+    } catch (e: Exception) {
+      // Fallback: estimate from buffer size
+      (track.bufferSizeInFrames * 1000L) / SAMPLE_RATE
+    }
+  }
 }

@@ -45,4 +45,9 @@ interface TonePlayer {
    * Stop any currently playing tone.
    */
   fun stopTone()
+
+  /**
+   * Returns the current estimated audio output latency in milliseconds.
+   */
+  fun getLatencyMs(): Long = 0
 }

@@ -122,6 +122,18 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(language = lang)
       }
     }
+
+    processingScope.launch {
+      preferences.shakuhachiLength.collectLatest { length ->
+        _uiState.value = _uiState.value.copy(selectedLength = length)
+      }
+    }
+
+    processingScope.launch {
+      preferences.shakuhachiRegister.collectLatest { register ->
+        _uiState.value = _uiState.value.copy(selectedRegister = register)
+      }
+    }
   }
 
   fun setBpm(newBpm: Int) {
@@ -484,7 +496,9 @@ class HeroViewModel(
     }
 
   fun setLength(length: ShakuhachiLength) {
-    _uiState.value = _uiState.value.copy(selectedLength = length)
+    processingScope.launch {
+      preferences.setShakuhachiLength(length)
+    }
   }
 
   fun toggleMicrophone() {

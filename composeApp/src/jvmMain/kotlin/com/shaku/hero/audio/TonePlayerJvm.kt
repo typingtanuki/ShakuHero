@@ -146,4 +146,10 @@ class TonePlayerJvm : TonePlayer {
       noteEndTime.set(0)
     }
   }
+
+  override fun getLatencyMs(): Long {
+    val line = activeLine ?: return 0
+    val format = line.format
+    return (line.bufferSize.toLong() * 1000L) / (format.frameSize * format.frameRate).toLong()
+  }
 }
