@@ -69,7 +69,7 @@ class MidiShakuConverterTest {
         MidiNote(67, 4500, 500),
       )
 
-    val result = converter.convertMidiToShakuhachiNotes(midiNotes, "Test", tempoBPM)
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, tempoBPM)
 
     assertNull(result.error)
     assertEquals(10, result.notes.size)
@@ -84,7 +84,7 @@ class MidiShakuConverterTest {
   @Test
   fun testConvertMidiToShakuhachiNotes_TooFewNotes() {
     val midiNotes = listOf(MidiNote(60, 0, 500))
-    val result = converter.convertMidiToShakuhachiNotes(midiNotes, "Test", 120f)
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
     assertNotNull(result.error)
     val errorMsg = result.error
     assertNotNull(errorMsg)

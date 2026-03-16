@@ -9,6 +9,8 @@ import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.NotationStyle
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,10 +39,17 @@ class FakeAudioCapture : AudioCapture {
 class FakePreferences : AppPreferences {
   override val notationStyle: Flow<NotationStyle> = MutableStateFlow(NotationStyle.KINKO)
   override val language: Flow<AppLanguage> = MutableStateFlow(AppLanguage.ENGLISH)
+  override val shakuhachiLength: Flow<ShakuhachiLength> = MutableStateFlow(ShakuhachiLength.L_2_1)
+  override val shakuhachiRegister: Flow<ShakuhachiRegister> =
+    MutableStateFlow(ShakuhachiRegister.KAN)
 
   override suspend fun setNotationStyle(style: NotationStyle) {}
 
   override suspend fun setLanguage(language: AppLanguage) {}
+
+  override suspend fun setShakuhachiLength(length: ShakuhachiLength) {}
+
+  override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {}
 }
 
 class HeroViewModelTest {

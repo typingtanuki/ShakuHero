@@ -1,14 +1,28 @@
 package com.shaku.hero.ui.screens
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.heroSettingsSection
 import com.shaku.hero.ui.components.songPlaybackSection
@@ -46,6 +60,22 @@ fun heroScreen(
   Column(
     modifier = Modifier.fillMaxSize(),
   ) {
+    if (uiState.showSongSelection) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+      ) {
+        IconButton(onClick = onBack) {
+          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Main Menu")
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          "Hero Mode",
+          style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
+        )
+      }
+    }
+
     // TOP ROW: User Settings
     heroSettingsSection(
       selectedLength = uiState.selectedLength,

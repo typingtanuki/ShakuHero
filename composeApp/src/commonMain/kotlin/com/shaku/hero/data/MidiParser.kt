@@ -28,8 +28,6 @@ class MidiParser(
     val division = reader.readShort()
 
     val tracks = mutableListOf<MidiTrack>()
-    var songName: String? = null
-
     val trackParser = MidiTrackParser(reader, division)
 
     for (i in 0 until trackCount) {
@@ -65,10 +63,6 @@ class MidiParser(
         )
       }
 
-      if (i == 0 && !trackParseResult.songName.isNullOrBlank()) {
-        songName = trackParseResult.songName
-      }
-
       reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
     }
 
@@ -76,8 +70,9 @@ class MidiParser(
       println("No notes found in any track of $filePath")
     }
 
-    val fileName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-    val finalSongName = NameUtils.cleanName(songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
+    val fileName =
+      filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+    val finalSongName = NameUtils.cleanName(fileName) ?: fileName
 
     return MidiData(tracks, finalSongName)
   }

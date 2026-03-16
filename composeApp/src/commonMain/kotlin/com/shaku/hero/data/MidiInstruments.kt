@@ -1,8 +1,9 @@
 package com.shaku.hero.data
 
-val MidiInstruments =
+// Order in this file must match MIDI instrument order
+
+val MidiPiano =
   listOf(
-    // PIANO
     "Acoustic Grand",
     "Bright Acoustic",
     "Electric Grand",
@@ -11,7 +12,10 @@ val MidiInstruments =
     "Electric Piano 2",
     "Harpsichord",
     "Clavinet",
-    // CHROM. PERCUS.
+  )
+
+val MidiXylo =
+  listOf(
     "Celesta",
     "Glockenspiel",
     "Music Box",
@@ -20,7 +24,10 @@ val MidiInstruments =
     "Xylophone",
     "Tubular Bells",
     "Dulcimer",
-    // ORGAN
+  )
+
+val MidiOrgan =
+  listOf(
     "Drawbar Organ",
     "Percussive Organ",
     "Rock Organ",
@@ -29,7 +36,10 @@ val MidiInstruments =
     "Accoridan",
     "Harmonica",
     "Tango Accordian",
-    // GUITAR
+  )
+
+val MidiGuitar =
+  listOf(
     "Nylon String Guitar",
     "Steel String Guitar",
     "Electric Jazz Guitar",
@@ -38,7 +48,10 @@ val MidiInstruments =
     "Overdriven Guitar",
     "Distortion Guitar",
     "Guitar Harmonics",
-    // BASS
+  )
+
+val MidiBass =
+  listOf(
     "Acoustic Bass",
     "Electric Bass(finger)",
     "Electric Bass(pick)",
@@ -47,7 +60,10 @@ val MidiInstruments =
     "Slap Bass 2",
     "Synth Bass 1",
     "Synth Bass 2",
-    // SOLO STRINGS
+  )
+
+val MidiStringSolo =
+  listOf(
     "Violin",
     "Viola",
     "Cello",
@@ -56,7 +72,10 @@ val MidiInstruments =
     "Pizzicato Strings",
     "Orchestral Strings",
     "Timpani",
-    // ENSEMBLE
+  )
+
+val MidiStringEnsemble =
+  listOf(
     "String Ensemble 1",
     "String Ensemble 2",
     "SynthStrings 1",
@@ -65,7 +84,10 @@ val MidiInstruments =
     "Voice Oohs",
     "Synth Voice",
     "Orchestra Hit",
-    // BRASS
+  )
+
+val MidiBrass =
+  listOf(
     "Trumpet",
     "Trombone",
     "Tuba",
@@ -74,7 +96,10 @@ val MidiInstruments =
     "Brass Section",
     "SynthBrass 1",
     "SynthBrass 2",
-    // REED
+  )
+
+val MidiReed =
+  listOf(
     "Soprano Sax",
     "Alto Sax",
     "Tenor Sax",
@@ -83,16 +108,22 @@ val MidiInstruments =
     "English Horn",
     "Bassoon",
     "Clarinet",
-    // PIPE
+  )
+
+val MidiPipe =
+  listOf(
     "Piccolo",
     "Flute",
     "Recorder",
     "Pan Flute",
     "Blown Bottle",
-    "Skakuhachi",
+    "Shakuhachi",
     "Whistle",
     "Ocarina",
-    // SYNTH LEAD
+  )
+
+val MidiSynth =
+  listOf(
     "Square Wave",
     "Saw Wave",
     "Syn. Calliope",
@@ -101,7 +132,6 @@ val MidiInstruments =
     "Solo Vox",
     "5th Saw Wave",
     "Bass& Lead",
-    // SYNTH PAD
     "Fantasia",
     "Warm Pad",
     "Polysynth",
@@ -110,7 +140,9 @@ val MidiInstruments =
     "Metal Pad",
     "Halo Pad",
     "Sweep Pad",
-    // SYNTH EFFECTS
+  )
+val MidiEffects =
+  listOf(
     "Ice Rain",
     "Soundtrack",
     "Crystal",
@@ -119,7 +151,10 @@ val MidiInstruments =
     "Goblin",
     "Echo Drops",
     "Star Theme",
-    // ETHNIC
+  )
+
+val MidiEthnic =
+  listOf(
     "Sitar",
     "Banjo",
     "Shamisen",
@@ -128,7 +163,9 @@ val MidiInstruments =
     "Bagpipe",
     "Fiddle",
     "Shanai",
-    // PERCUSSIVE
+  )
+val MidiPercussive =
+  listOf(
     "Tinkle Bell",
     "Agogo",
     "Steel Drums",
@@ -137,7 +174,10 @@ val MidiInstruments =
     "Melodic Tom",
     "Synth Drum",
     "Reverse Cymbal",
-    // SOUND EFFECTS
+  )
+
+val MidiSfx =
+  listOf(
     "Guitar Fret Noise",
     "Breath Noise",
     "Seashore",
@@ -147,3 +187,20 @@ val MidiInstruments =
     "Applause",
     "Gunshot",
   )
+
+val MidiInstruments =
+  MidiPiano +
+    MidiXylo +
+    MidiOrgan +
+    MidiGuitar +
+    MidiBass +
+    MidiStringSolo +
+    MidiStringEnsemble +
+    MidiBrass +
+    MidiReed +
+    MidiPipe +
+    MidiSynth +
+    MidiEffects +
+    MidiEthnic +
+    MidiPercussive +
+    MidiSfx

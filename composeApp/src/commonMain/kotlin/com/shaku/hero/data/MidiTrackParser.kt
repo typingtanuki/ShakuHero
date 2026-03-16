@@ -34,7 +34,6 @@ class MidiTrackParser(
     val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
     var trackName = ""
     val instrumentNames = mutableMapOf<Int, String?>()
-    var songName: String? = null
     var tempoBPM: Float? = null
 
     var absoluteTime = 0L
@@ -276,7 +275,6 @@ class MidiTrackParser(
       notesByChannel,
       trackName,
       instrumentNames,
-      songName,
       tempoBPM ?: 120.0f,
     )
   }

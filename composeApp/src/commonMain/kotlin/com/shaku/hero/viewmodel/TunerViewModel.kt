@@ -135,37 +135,6 @@ class TunerViewModel(
   }
 
   /**
-   * Request microphone permission
-   */
-  fun requestMicrophonePermission() {
-    processingScope.launch {
-      val granted = audioCapture.requestMicrophonePermission()
-      _uiState.value =
-        _uiState.value.copy(
-          showPermissionDialog = !granted,
-          targetPitch =
-            _uiState.value.availablePitches.firstOrNull()?.let {
-              Pitch(it.note.label, it.frequency)
-            },
-        )
-
-      if (granted) {
-        startTuning()
-      }
-    }
-  }
-
-  /**
-   * Dismiss permission dialog
-   */
-  fun dismissPermissionDialog() {
-    _uiState.value =
-      _uiState.value.copy(
-        showPermissionDialog = false,
-      )
-  }
-
-  /**
    * Clean up resources
    */
   fun cleanup() {

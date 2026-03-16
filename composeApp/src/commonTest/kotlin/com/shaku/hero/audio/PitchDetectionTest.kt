@@ -180,24 +180,23 @@ class PitchDetectionTest {
     val length = ShakuhachiLength.L_1_8
     val register = ShakuhachiRegister.OTSU
 
-    // Test with a frequency between RO (D4 ~294Hz) and TSU (Eb4 ~311Hz)
-    val testFrequency = 302.5f
+    // Test with a frequency between RO (~294Hz) and TSU_DM (Eb4 ~311Hz)
+    val testFrequency = 300f
 
     val result = ShakuhachiPitchDatabase.findSurroundingPitches(testFrequency, length, register)
     assertNotNull(result, "Should find surrounding pitches")
 
-    val (lowerNote, currentNote, upperNote) = result
-
     // Lower note should be RO (just below the frequency)
-    assertNotNull(lowerNote, "Should have lower note")
-    assertEquals(ShakuhachiNote.RO, lowerNote.note, "Lower note should be RO")
+    assertNotNull(result.lower, "Should have lower note")
+    assertEquals(ShakuhachiNote.RO, result.lower.note, "Lower note should be RO")
 
     // Current note should be the closest (could be either RO or TSU depending on implementation)
-    assertNotNull(currentNote, "Should have current note")
+    assertNotNull(result.current, "Should have current note")
+    assertEquals(ShakuhachiNote.RO, result.current.note, "Current note should be RO")
 
-    // Upper note should be TSU_DM (just above the frequency, as per current pitch table)
-    assertNotNull(upperNote, "Should have upper note")
-    assertEquals(ShakuhachiNote.TSU_DM, upperNote.note, "Upper note should be TSU_DM")
+    // Upper note should be RO (just above the frequency, as per current pitch table)
+    assertNotNull(result.upper, "Should have upper note")
+    assertEquals(ShakuhachiNote.TSU_DM, result.upper.note, "Upper note should be TSU_DM")
   }
 
   /**

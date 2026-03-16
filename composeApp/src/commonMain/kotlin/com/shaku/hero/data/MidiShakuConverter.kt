@@ -54,43 +54,102 @@ class MidiShakuConverter(
     return notes
   }
 
+  fun listTrackForInstrument(
+    tracks: List<TrackInfo>,
+    possibleInstruments: List<String>,
+  ): List<TrackInfo> =
+    tracks.mapNotNull { track ->
+      val instrumentMatch = track.instrumentName in possibleInstruments
+
+      if (!instrumentMatch) {
+        null
+      } else {
+        track
+      }
+    }
+
   fun processFile(filePath: String): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
       val midiData = midiParser.parseMidiFile(filePath)
-      val fileName = filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+      val fileName =
+        filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
       val songName =
         NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
 
-      val validTracks =
+      val validTracks: List<TrackInfo> =
         midiData.tracks.mapNotNull { track ->
-          val result = convertMidiToShakuhachiNotes(track.notes, songName, track.tempoBPM)
-          if (result.error == null && result.notes.isNotEmpty()) {
+          val impossibleInstruments =
+            MidiXylo + MidiEffects + MidiPercussive + MidiSfx + MidiBass
+          val instrumentMatch =
+            track.instrumentName == null || track.instrumentName !in impossibleInstruments
+
+          val result = convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
+
+          val trackId =
+            listOfNotNull(
+              track.name.takeIf { it.isNotBlank() },
+              track.instrumentName,
+            ).joinToString(" / ")
+
+          if (!instrumentMatch) {
+            null
+          } else if (result.error == null && result.notes.isNotEmpty()) {
             TrackInfo(track, result.notes, track.name, track.instrumentName)
           } else {
-            val trackId =
-              listOfNotNull(
-                track.name.takeIf { it.isNotBlank() },
-                track.instrumentName,
-              ).joinToString(" / ")
             println("Skipping track '$trackId' in $fileName: ${result.error}")
             null
           }
         }
 
-      if (validTracks.isEmpty()) {
+      val tracksForShakuhachi: List<TrackInfo> =
+        listTrackForInstrument(
+          validTracks,
+          listOf("Shakuhachi"),
+        )
+
+      val tracksForJapaneseInstruments: List<TrackInfo> =
+        listTrackForInstrument(
+          validTracks,
+          listOf("Shamisen", "Koto"),
+        )
+
+      val tracksForWindInstruments: List<TrackInfo> =
+        listTrackForInstrument(
+          validTracks,
+          MidiBrass + MidiReed + MidiPipe + listOf("Harmonica"),
+        )
+
+      val tracksForSynth: List<TrackInfo> =
+        listTrackForInstrument(
+          validTracks,
+          MidiSynth,
+        )
+
+      val parsedTrack: List<TrackInfo> =
+        tracksForShakuhachi.ifEmpty {
+          tracksForJapaneseInstruments.ifEmpty {
+            tracksForWindInstruments.ifEmpty {
+              tracksForSynth.ifEmpty {
+                validTracks
+              }
+            }
+          }
+        }
+
+      if (parsedTrack.isEmpty()) {
         println("No valid tracks found in $fileName")
         return emptyList()
       }
 
       val trackNames =
-        validTracks.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
+        parsedTrack.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
       val trackNameCounts = trackNames.groupingBy { it }.eachCount()
       val trackNameIndices = mutableMapOf<String, Int>()
 
-      validTracks.forEachIndexed { index, trackInfo ->
+      parsedTrack.forEachIndexed { index, trackInfo ->
         val rawTrackName = trackNames[index]
-        val isSingleTrack = validTracks.size == 1
+        val isSingleTrack = parsedTrack.size == 1
 
         val title =
           when {
@@ -138,7 +197,6 @@ class MidiShakuConverter(
 
   fun convertMidiToShakuhachiNotes(
     midiNotes: List<MidiNote>,
-    baseSongName: String,
     tempoBPM: Float,
   ): MidiToShakuConversionResult {
     if (midiNotes.isEmpty()) return MidiToShakuConversionResult("No notes in midi", emptyList())
@@ -146,6 +204,25 @@ class MidiShakuConverter(
     if (midiNotes.size < 10) {
       return MidiToShakuConversionResult(
         "Track has too few notes (${midiNotes.size})",
+        emptyList(),
+      )
+    }
+
+    var first: Int? = null
+    var allSame = true
+    for (note in midiNotes) {
+      if (first == null) {
+        first = note.midiNumber
+        continue
+      }
+      if (first != note.midiNumber) {
+        allSame = false
+        break
+      }
+    }
+    if (allSame) {
+      return MidiToShakuConversionResult(
+        "Track has only one note $first repeated ${midiNotes.size} times",
         emptyList(),
       )
     }
