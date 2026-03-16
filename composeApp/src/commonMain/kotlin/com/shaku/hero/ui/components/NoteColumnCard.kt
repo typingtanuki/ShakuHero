@@ -27,7 +27,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shaku.hero.data.CardStyle
+import com.shaku.hero.data.notation.DurationMarkup
+import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 
@@ -54,12 +55,11 @@ fun noteColumnCard(
   playbackProgress: Float = 0f,
   playAlongProgress: Float = 0f,
   isRepeat: Boolean = false,
-  dotPosition: String?,
-  dotCount: Int? = null,
+  markup: DurationMarkup,
+  notation: ShakuhachiNotation,
   onClick: () -> Unit = {},
   showPillBackground: Boolean = false,
   matchProgress: Float = 0f,
-  cardStyle: CardStyle = CardStyle.KANA,
   modifier: Modifier = Modifier,
 ) {
   val colors = MaterialTheme.colors
@@ -127,28 +127,27 @@ fun noteColumnCard(
         }
       Canvas(modifier = Modifier.fillMaxSize()) {
         val centerX = size.width / 2
-        if (type == CardType.DURATION || duration == 2) {
-          if (note?.tremolo ?: 0f > 0f) {
-            val path =
-              Path().apply {
-                moveTo(centerX, 0f)
-                val segments = 12
-                val dy = size.height / segments
-                for (i in 1..segments) {
-                  val offsetX = if (i % 2 == 1) 3f else -3f
-                  lineTo(centerX + offsetX, i * dy)
-                }
+        if (markup.isTremolo || (note?.tremolo ?: 0f > 0f)) {
+          val path =
+            Path().apply {
+              moveTo(centerX, 0f)
+              val segments = 12
+              val dy = size.height / segments
+              for (i in 1..segments) {
+                val offsetX = if (i % 2 == 1) 3f else -3f
+                lineTo(centerX + offsetX, i * dy)
               }
-            drawPath(path, lineColor, style = Stroke(width = if (type == CardType.DURATION) 2f else 1f))
-          } else {
-            drawLine(
-              color = lineColor,
-              start = Offset(centerX, 0f),
-              end = Offset(centerX, size.height),
-              strokeWidth = if (type == CardType.DURATION) 2f else 1f,
-            )
-          }
-        } else if (duration == 1) {
+            }
+          drawPath(path, lineColor, style = Stroke(width = if (type == CardType.DURATION) 2f else 1f))
+        } else if (markup.lineCount == 1 || (markup.lineCount == 0 && (type == CardType.DURATION || duration == 2))) {
+          // Fallback logic to preserve old behavior if lineCount is not explicitly set but it's a duration card
+          drawLine(
+            color = lineColor,
+            start = Offset(centerX, 0f),
+            end = Offset(centerX, size.height),
+            strokeWidth = if (type == CardType.DURATION) 2f else 1f,
+          )
+        } else if (markup.lineCount == 2 || (markup.lineCount == 0 && duration == 1)) {
           drawLine(
             color = lineColor,
             start = Offset(centerX - 2f, 0f),
@@ -166,9 +165,9 @@ fun noteColumnCard(
     }
 
     // Side dots and Pitch bend
-    if ((dotPosition != null && dotCount != null && dotCount > 0) || (note != null && abs(note.pitchBend) > 0.1f)) {
+    if ((markup.dotPosition != null && markup.dotCount > 0) || (note != null && abs(note.pitchBend) > 0.1f)) {
       // In RTL, Start is Right (Kinko traditional) and End is Left
-      val alignment = if (dotPosition == "right") Alignment.TopStart else Alignment.TopEnd
+      val alignment = if (markup.dotPosition == "right") Alignment.TopStart else Alignment.TopEnd
       val symbol = if (type == CardType.PAUSE) "▲" else "•"
 
       Column(
@@ -200,8 +199,8 @@ fun noteColumnCard(
           }
         }
 
-        if (dotCount != null) {
-          for (i in 0 until dotCount) {
+        if (markup.dotCount > 0) {
+          for (i in 0 until markup.dotCount) {
             Text(
               symbol,
               fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
@@ -215,12 +214,7 @@ fun noteColumnCard(
 
     // Register label - top-right of the card
     if (showRegister && note != null) {
-      val regLabel =
-        when (cardStyle) {
-          CardStyle.KANA -> note.register.label
-          CardStyle.ENGLISH -> note.register.englishLabel
-          CardStyle.NUMBER -> note.register.englishLabel
-        }
+      val regLabel = notation.getRegisterLabel(note.register)
       Text(
         regLabel,
         fontSize = 9.sp,
@@ -233,10 +227,6 @@ fun noteColumnCard(
     }
 
     // Main note text
-    val label = if (note != null) note.note.label else ""
-    val mainChar = label.firstOrNull()?.toString() ?: ""
-    val meriMark = if (label.length > 1) label.substring(1) else ""
-
     if (isRepeat) {
       Text(
         ">",
@@ -269,90 +259,35 @@ fun noteColumnCard(
           style = Stroke(width = 1.dp.toPx()),
         )
       }
-    } else {
+    } else if (note != null) {
       Box(
         modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
       ) {
-        when (cardStyle) {
-          CardStyle.KANA -> {
-            Text(
-              mainChar,
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Bold,
-              color =
-                when {
-                  isCurrent -> primaryColor
-                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-                  else -> onSurfaceColor.copy(alpha = 0.85f)
-                },
-              modifier = Modifier.align(Alignment.TopCenter),
-            )
-            if (meriMark.isNotEmpty()) {
-              Text(
-                if (meriMark.contains("大")) "大" else "メ",
-                fontSize = 10.sp,
-                color = onSurfaceColor.copy(alpha = 0.7f),
-                modifier =
-                  Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(start = 14.dp, top = 10.dp),
-              )
-            }
-          }
-          CardStyle.ENGLISH -> {
-            val englishLabel = note?.note?.englishLabel ?: ""
-            val baseNote = englishLabel.take(2)
-            val mark = englishLabel.drop(2)
+        val glyph = notation.getNoteGlyph(note.note)
+        val meriMark = notation.getMeriSymbol(note.note)
 
-            Text(
-              baseNote,
-              fontSize = 16.sp,
-              fontWeight = FontWeight.Bold,
-              color =
-                when {
-                  isCurrent -> primaryColor
-                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-                  else -> onSurfaceColor.copy(alpha = 0.85f)
-                },
-              modifier = Modifier.align(Alignment.TopCenter),
-            )
-            if (mark.isNotEmpty()) {
-              Text(
-                mark,
-                fontSize = 10.sp,
-                color = onSurfaceColor.copy(alpha = 0.7f),
-                modifier =
-                  Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(start = 16.dp, top = 10.dp),
-              )
-            }
-          }
-          CardStyle.NUMBER -> {
-            Text(
-              note?.note?.holeCount?.toString() ?: "",
-              fontSize = 18.sp,
-              fontWeight = FontWeight.Bold,
-              color =
-                when {
-                  isCurrent -> primaryColor
-                  isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-                  else -> onSurfaceColor.copy(alpha = 0.85f)
-                },
-              modifier = Modifier.align(Alignment.TopCenter),
-            )
-            if (note?.note?.isMeri() == true) {
-              Text(
-                if (note.note.isDaiMeri()) "d" else "m",
-                fontSize = 10.sp,
-                color = onSurfaceColor.copy(alpha = 0.7f),
-                modifier =
-                  Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(start = 14.dp, top = 10.dp),
-              )
-            }
-          }
+        Text(
+          glyph,
+          fontSize = 18.sp,
+          fontWeight = FontWeight.Bold,
+          color =
+            when {
+              isCurrent -> primaryColor
+              isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+              else -> onSurfaceColor.copy(alpha = 0.85f)
+            },
+          modifier = Modifier.align(Alignment.TopCenter),
+        )
+        if (meriMark.isNotEmpty()) {
+          Text(
+            meriMark,
+            fontSize = 10.sp,
+            color = onSurfaceColor.copy(alpha = 0.7f),
+            modifier =
+              Modifier
+                .align(Alignment.TopCenter)
+                .padding(start = 14.dp, top = 10.dp),
+          )
         }
       }
     }

@@ -143,7 +143,7 @@ fun heroScreen(
             onToggleMicrophone = {
               viewModel.toggleMicrophone()
             },
-            onNoteClick = { index ->
+            onNoteClick = { index: Int ->
               viewModel.onNoteClicked(index)
             },
             onCopySong = {

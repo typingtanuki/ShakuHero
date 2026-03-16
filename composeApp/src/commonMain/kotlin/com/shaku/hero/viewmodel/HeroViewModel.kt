@@ -15,6 +15,8 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.notation.NotationFactory
+import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +77,7 @@ data class HeroUiState(
   val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
   val errorTitle: String? = null,
   val errorMessage: String? = null,
+  val notation: ShakuhachiNotation = NotationFactory.getNotation(NotationStyle.KINKO, CardStyle.KANA),
 )
 
 /**
@@ -113,7 +116,11 @@ class HeroViewModel(
 
     processingScope.launch {
       preferences.notationStyle.collectLatest { style ->
-        _uiState.value = _uiState.value.copy(notationStyle = style)
+        _uiState.value =
+          _uiState.value.copy(
+            notationStyle = style,
+            notation = NotationFactory.getNotation(style, _uiState.value.cardStyle),
+          )
       }
     }
 
@@ -153,7 +160,11 @@ class HeroViewModel(
   }
 
   fun setCardStyle(style: CardStyle) {
-    _uiState.value = _uiState.value.copy(cardStyle = style)
+    _uiState.value =
+      _uiState.value.copy(
+        cardStyle = style,
+        notation = NotationFactory.getNotation(_uiState.value.notationStyle, style),
+      )
   }
 
   private suspend fun loadSongs() {

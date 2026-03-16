@@ -40,6 +40,7 @@ fun DynamicNoteColumn(
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
+  val notation = uiState.notation
 
   val showReg =
     remember(songNotes) {
@@ -135,6 +136,16 @@ fun DynamicNoteColumn(
 
             cards.forEach { card ->
               val ni = card.noteIdx
+              val prev16 = if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } else 0
+
+              val markup =
+                if (card.type == CardType.PAUSE) {
+                  val prevPlusNote = if (ni >= 0) prev16 + songNotes[ni].noteDuration else 0
+                  notation.getPauseDurationMarkup(card.duration, prevPlusNote)
+                } else {
+                  notation.getNoteDurationMarkup(card.duration, prev16, (ni >= 0 && songNotes[ni].tremolo > 0f))
+                }
+
               noteColumnCard(
                 type = card.type,
                 note = card.note,
@@ -145,12 +156,11 @@ fun DynamicNoteColumn(
                 playbackProgress = 0f,
                 playAlongProgress = 0f,
                 isRepeat = card.type == CardType.NOTE && ni >= 0 && isRep[ni],
-                dotPosition = null,
-                dotCount = null,
+                markup = markup,
+                notation = notation,
                 onClick = { if (ni >= 0) onNoteClick(ni) },
                 showPillBackground = true,
                 matchProgress = uiState.noteCorrectDurationProgress[card.cardKey] ?: 0f,
-                cardStyle = uiState.cardStyle,
                 modifier =
                   Modifier
                     .width(60.dp)

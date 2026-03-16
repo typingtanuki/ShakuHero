@@ -40,6 +40,7 @@ fun noteColumnsRightToLeft(
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
+  val notation = uiState.notation
 
   val showReg =
     remember(songNotes) {
@@ -160,22 +161,15 @@ fun noteColumnsRightToLeft(
                 Column {
                   cc.forEach { card ->
                     val ni = card.noteIdx
-                    var dot: String? = null
-                    var dotsCount: Int? = null
-
                     val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
                     val subIdx = card.subIdx
 
-                    if (card.type == CardType.NOTE) {
-                      val numDots = card.duration / 4
-                      if (numDots > 0) {
-                        dot = if ((prev16 / 4) % 2 == 0) "right" else "left"
-                        dotsCount = numDots
+                    val markup =
+                      if (card.type == CardType.PAUSE) {
+                        notation.getPauseDurationMarkup(card.duration, prev16 + songNotes[ni].noteDuration)
+                      } else {
+                        notation.getNoteDurationMarkup(card.duration, prev16, songNotes[ni].tremolo > 0f)
                       }
-                    } else if (card.type == CardType.PAUSE) {
-                      dot = if (((prev16 + songNotes[ni].noteDuration) / 4) % 2 == 0) "right" else "left"
-                      if (card.duration >= 4) dotsCount = card.duration / 4
-                    }
 
                     fun getCardProg(
                       total: Float,
@@ -228,10 +222,9 @@ fun noteColumnsRightToLeft(
                       playbackProgress = pbProg,
                       playAlongProgress = paProg,
                       isRepeat = isRep[ni],
-                      dotPosition = dot,
-                      dotCount = dotsCount,
+                      markup = markup,
+                      notation = notation,
                       onClick = { onNoteClick(ni) },
-                      cardStyle = uiState.cardStyle,
                       modifier =
                         Modifier
                           .width(40.dp)

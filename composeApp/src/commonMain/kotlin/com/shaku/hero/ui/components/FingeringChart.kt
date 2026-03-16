@@ -8,6 +8,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.notation.ShakuhachiNotation
 
 /**
  * Vertical column of hole indicators representing a fingering.
@@ -16,14 +17,16 @@ import com.shaku.hero.data.ShakuhachiNote
 @Composable
 fun FingeringChart(
   note: ShakuhachiNote,
+  notation: ShakuhachiNotation,
   modifier: Modifier = Modifier,
 ) {
+  val holeStates = notation.getFingering(note)
   Column(
     modifier = modifier.padding(vertical = 8.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    note.holeStates.forEach { state ->
+    holeStates.forEach { state ->
       holeIndicator(state = state)
     }
   }

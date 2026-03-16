@@ -29,12 +29,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shaku.hero.data.CardStyle
 import com.shaku.hero.data.NotationStyle
-import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.viewmodel.HeroUiState
 
 /**
@@ -163,9 +162,9 @@ fun songPlaybackSection(
               modifier = Modifier.width(60.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              FingeringChart(note = targetNote)
+              FingeringChart(note = targetNote, notation = uiState.notation)
               Text(
-                getNoteLabel(targetNote, uiState.cardStyle),
+                uiState.notation.getNoteLabel(targetNote),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.primary,
               )
@@ -182,9 +181,9 @@ fun songPlaybackSection(
                   .alpha(0.4f),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              FingeringChart(note = nextNote)
+              FingeringChart(note = nextNote, notation = uiState.notation)
               Text(
-                getNoteLabel(nextNote, uiState.cardStyle),
+                uiState.notation.getNoteLabel(nextNote),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.onSurface,
               )
@@ -202,25 +201,6 @@ fun songPlaybackSection(
     }
   }
 }
-
-private fun getNoteLabel(
-  note: ShakuhachiNote,
-  style: CardStyle,
-): String =
-  when (style) {
-    CardStyle.KANA -> note.label
-    CardStyle.ENGLISH -> note.englishLabel
-    CardStyle.NUMBER -> {
-      val base = note.holeCount.toString()
-      val suffix =
-        when {
-          note.isDaiMeri() -> "d"
-          note.isMeri() -> "m"
-          else -> ""
-        }
-      base + suffix
-    }
-  }
 
 @Composable
 private fun pitchDetectionMiniFeedback(
@@ -262,7 +242,7 @@ private fun pitchDetectionMiniFeedback(
           Text(
             noteName,
             fontSize = 10.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+            fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
           )
         }
