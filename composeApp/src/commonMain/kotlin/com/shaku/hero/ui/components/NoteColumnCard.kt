@@ -18,6 +18,7 @@ import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -27,8 +28,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
 import com.shaku.hero.data.notation.ShakuhachiNotation
+import com.shaku.hero.data.notation.TickType
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 
@@ -117,15 +120,48 @@ fun noteColumnCard(
       }
     }
 
-    // Kinko duration lines
-    if (type == CardType.NOTE || type == CardType.DURATION) {
-      val lineColor =
-        when {
-          isCurrent && type == CardType.DURATION -> primaryColor
-          isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-          else -> onSurfaceColor.copy(alpha = 0.75f)
+    // Debug duration in beats
+    Text(
+      text = "$duration",
+      fontSize = 8.sp,
+      modifier = Modifier.align(Alignment.BottomEnd).padding(2.dp).alpha(0.4f),
+    )
+
+    // Ticks (Chikuho) and Duration lines (Kinko)
+    val indicatorColor =
+      when {
+        isCurrent && type == CardType.DURATION -> primaryColor
+        isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+        else -> onSurfaceColor.copy(alpha = 0.75f)
+      }
+
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      // Ticks
+      markup.ticks.forEach { tick ->
+        val tickWidth = 8.dp.toPx()
+        val tickThickness = 2.dp.toPx()
+        val x = size.width // Right side in LTR, but we are in RTL box
+        val y = size.height * tick.yOffsetFraction
+
+        if (tick.type == TickType.HORIZONTAL) {
+          drawLine(
+            color = indicatorColor,
+            start = Offset(x, y),
+            end = Offset(x - tickWidth, y),
+            strokeWidth = tickThickness,
+          )
+        } else if (tick.type == TickType.VERTICAL) {
+          drawLine(
+            color = indicatorColor,
+            start = Offset(x, y),
+            end = Offset(x, y + tickWidth),
+            strokeWidth = tickThickness,
+          )
         }
-      Canvas(modifier = Modifier.fillMaxSize()) {
+      }
+
+      // Kinko duration lines
+      if (markup.lineCount > 0 || markup.isTremolo || (note?.tremolo ?: 0f > 0f)) {
         val centerX = size.width / 2
         if (markup.isTremolo || (note?.tremolo ?: 0f > 0f)) {
           val path =
@@ -138,24 +174,23 @@ fun noteColumnCard(
                 lineTo(centerX + offsetX, i * dy)
               }
             }
-          drawPath(path, lineColor, style = Stroke(width = if (type == CardType.DURATION) 2f else 1f))
-        } else if (markup.lineCount == 1 || (markup.lineCount == 0 && (type == CardType.DURATION || duration == 2))) {
-          // Fallback logic to preserve old behavior if lineCount is not explicitly set but it's a duration card
+          drawPath(path, indicatorColor, style = Stroke(width = if (type == CardType.DURATION) 2f else 1f))
+        } else if (markup.lineCount == 1) {
           drawLine(
-            color = lineColor,
+            color = indicatorColor,
             start = Offset(centerX, 0f),
             end = Offset(centerX, size.height),
             strokeWidth = if (type == CardType.DURATION) 2f else 1f,
           )
-        } else if (markup.lineCount == 2 || (markup.lineCount == 0 && duration == 1)) {
+        } else if (markup.lineCount == 2) {
           drawLine(
-            color = lineColor,
+            color = indicatorColor,
             start = Offset(centerX - 2f, 0f),
             end = Offset(centerX - 2f, size.height),
             strokeWidth = 1f,
           )
           drawLine(
-            color = lineColor,
+            color = indicatorColor,
             start = Offset(centerX + 2f, 0f),
             end = Offset(centerX + 2f, size.height),
             strokeWidth = 1f,
@@ -165,13 +200,31 @@ fun noteColumnCard(
     }
 
     // Side dots and Pitch bend
-    if ((markup.dotPosition != null && markup.dotCount > 0) || (note != null && abs(note.pitchBend) > 0.1f)) {
-      // In RTL, Start is Right (Kinko traditional) and End is Left
-      val alignment = if (markup.dotPosition == "right") Alignment.TopStart else Alignment.TopEnd
-      val symbol = if (type == CardType.PAUSE) "▲" else "•"
+    if (markup.dots.isNotEmpty() || (note != null && abs(note.pitchBend) > 0.1f)) {
+      val dotsLeft = markup.dots.filter { it.side == DotSide.LEFT }
+      val dotsRight = markup.dots.filter { it.side == DotSide.RIGHT }
 
+      // Draw left dots
+      if (dotsLeft.isNotEmpty()) {
+        Column(
+          modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 2.dp).padding(top = 24.dp),
+          verticalArrangement = Arrangement.spacedBy((-2).dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          dotsLeft.forEach { dot ->
+            Text(
+              dot.symbol,
+              fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
+              color = secondaryColor,
+              lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
+            )
+          }
+        }
+      }
+
+      // Draw right dots and Pitch bend
       Column(
-        modifier = Modifier.align(alignment).padding(horizontal = 2.dp).padding(top = 24.dp),
+        modifier = Modifier.align(Alignment.TopStart).padding(horizontal = 2.dp).padding(top = 24.dp),
         verticalArrangement = Arrangement.spacedBy((-2).dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
@@ -199,15 +252,13 @@ fun noteColumnCard(
           }
         }
 
-        if (markup.dotCount > 0) {
-          for (i in 0 until markup.dotCount) {
-            Text(
-              symbol,
-              fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
-              color = secondaryColor,
-              lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
-            )
-          }
+        dotsRight.forEach { dot ->
+          Text(
+            dot.symbol,
+            fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
+            color = secondaryColor,
+            lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
+          )
         }
       }
     }
@@ -241,23 +292,25 @@ fun noteColumnCard(
         modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp),
       )
     } else if (type == CardType.PAUSE) {
-      Canvas(
-        modifier =
-          Modifier
-            .size(16.dp)
-            .align(Alignment.TopCenter)
-            .padding(top = 8.dp),
-      ) {
-        drawCircle(
-          color =
-            when {
-              isCurrent -> primaryColor
-              isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-              else -> onSurfaceColor.copy(alpha = 0.85f)
-            },
-          radius = size.width / 2,
-          style = Stroke(width = 1.dp.toPx()),
-        )
+      if (markup.showPauseCircle) {
+        Canvas(
+          modifier =
+            Modifier
+              .size(16.dp)
+              .align(Alignment.TopCenter)
+              .padding(top = 8.dp),
+        ) {
+          drawCircle(
+            color =
+              when {
+                isCurrent -> primaryColor
+                isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+                else -> onSurfaceColor.copy(alpha = 0.85f)
+              },
+            radius = size.width / 2,
+            style = Stroke(width = 1.dp.toPx()),
+          )
+        }
       }
     } else if (note != null) {
       Box(

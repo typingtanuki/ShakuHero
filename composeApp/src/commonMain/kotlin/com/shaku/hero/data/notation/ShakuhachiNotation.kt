@@ -8,11 +8,33 @@ import com.shaku.hero.data.ShakuhachiRegister
  * Data class representing how duration/timing is displayed.
  */
 data class DurationMarkup(
-  val dotPosition: String? = null, // "left", "right"
-  val dotCount: Int = 0,
+  val dots: List<DotMark> = emptyList(),
+  val ticks: List<TickMark> = emptyList(),
   val lineCount: Int = 0, // 0: none, 1: single, 2: double
   val isTremolo: Boolean = false,
+  val showPauseCircle: Boolean = false,
 )
+
+data class DotMark(
+  val side: DotSide,
+  val symbol: String,
+)
+
+enum class DotSide {
+  LEFT,
+  RIGHT,
+}
+
+data class TickMark(
+  val type: TickType,
+  val yOffsetFraction: Float = 0f,
+)
+
+enum class TickType {
+  NONE,
+  HORIZONTAL,
+  VERTICAL,
+}
 
 /**
  * Interface for different shakuhachi notation systems.

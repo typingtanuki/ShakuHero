@@ -138,7 +138,7 @@ object SongNotationParser {
       i = currentPos
     }
 
-    return notes
+    return normalizeDurations(notes)
   }
 
   private fun validateBrackets(notation: String) {
@@ -149,6 +149,21 @@ object SongNotationParser {
       if (depth < 0) throw IllegalArgumentException("Unmatched closing bracket")
     }
     if (depth != 0) throw IllegalArgumentException("Unmatched opening bracket")
+  }
+
+  private fun normalizeDurations(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+    if (notes.isEmpty()) return notes
+    var currentNotes = notes
+    while (currentNotes.all { it.noteDuration < 4 }) {
+      currentNotes =
+        currentNotes.map {
+          it.copy(
+            noteDuration = it.noteDuration * 2,
+            pauseDuration = it.pauseDuration * 2,
+          )
+        }
+    }
+    return currentNotes
   }
 
   /**

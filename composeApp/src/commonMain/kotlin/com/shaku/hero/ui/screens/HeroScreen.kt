@@ -17,10 +17,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.BackHandler
@@ -28,19 +28,22 @@ import com.shaku.hero.ui.components.heroSettingsSection
 import com.shaku.hero.ui.components.songPlaybackSection
 import com.shaku.hero.ui.components.songProgressBar
 import com.shaku.hero.ui.components.songSelectionSection
+import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.HeroViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Hero screen with song selection and playback
  */
 @Composable
-fun heroScreen(
+fun HeroScreen(
   onBack: () -> Unit,
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
-  val clipboardManager = LocalClipboardManager.current
+  val clipboard = LocalClipboard.current
+  val scope = rememberCoroutineScope()
 
   // Handle back gesture specifically for Hero screen internal state
   BackHandler(enabled = true) {
@@ -148,7 +151,9 @@ fun heroScreen(
             },
             onCopySong = {
               val songString = viewModel.getSongNotationString()
-              clipboardManager.setText(AnnotatedString(songString))
+              scope.launch {
+                clipboard.setClipEntry(songString.toClipEntry())
+              }
             },
           )
         }

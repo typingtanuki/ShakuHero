@@ -173,6 +173,7 @@ class HeroViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     processingScope.launch {
+      val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -181,7 +182,7 @@ class HeroViewModel(
           isPlaying = false,
           songNotes = song.notes,
           currentNoteIndex = 0,
-          playbackNoteIndex = -1, // Start at lead-in
+          playbackNoteIndex = if (isDynamic) -1 else 0,
           playAlongNoteIndex = -1,
           totalNotes = song.notes.size,
           noteCorrectDurationProgress = emptyMap(),
@@ -192,23 +193,24 @@ class HeroViewModel(
   }
 
   fun playSongByMachine() {
+    val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
     if (isPaused) {
       isPaused = false
     } else if (!hasPlayedOnce) {
       // Starting from beginning or selected note
       _uiState.value =
         _uiState.value.copy(
-          playbackNoteIndex = if (currentNoteIndex == 0) -1 else currentNoteIndex,
+          playbackNoteIndex = if (currentNoteIndex == 0 && isDynamic) -1 else currentNoteIndex,
           playbackProgress = 0f,
-          isPlaybackInPause = currentNoteIndex == 0,
+          isPlaybackInPause = currentNoteIndex == 0 && isDynamic,
         )
     } else {
       currentNoteIndex = 0
       _uiState.value =
         _uiState.value.copy(
-          playbackNoteIndex = -1,
+          playbackNoteIndex = if (isDynamic) -1 else 0,
           playbackProgress = 0f,
-          isPlaybackInPause = true,
+          isPlaybackInPause = isDynamic,
           noteCorrectDurationProgress = emptyMap(),
         )
     }
@@ -231,7 +233,7 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(isPlaying = true)
 
         // Lead-in pause (1 bar = 16 16th units)
-        if (_uiState.value.playbackNoteIndex == -1) {
+        if (_uiState.value.playbackNoteIndex == -1 && _uiState.value.notationStyle == NotationStyle.DYNAMIC) {
           val leadInMs = (msPer16th * 16).toLong()
           val startTime = System.currentTimeMillis()
           val startProgress = _uiState.value.playbackProgress
@@ -367,13 +369,14 @@ class HeroViewModel(
       isPaused = false
       audioCapture.stopCapture()
 
+      val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
       _uiState.value =
         _uiState.value.copy(
           isPlaying = false,
           isListening = false,
           isMicrophoneEnabled = false,
           currentNoteIndex = 0,
-          playbackNoteIndex = -1, // Reset to lead-in
+          playbackNoteIndex = if (isDynamic) -1 else 0,
           playbackProgress = 0f,
           playAlongNoteIndex = -1,
           playAlongProgress = 0f,
@@ -654,7 +657,7 @@ class HeroViewModel(
               if (closestResult != null) {
                 _uiState.value =
                   _uiState.value.copy(
-                    lastDetectedPitch = closestResult.pitch.note.label to pitch,
+                    lastDetectedPitch = state.notation.getNoteLabel(closestResult.pitch.note) to pitch,
                     pitchProximity = closestResult.proximity,
                   )
 

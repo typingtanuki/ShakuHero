@@ -1,44 +1,107 @@
 # AGENTS.md
 
-## Communication
+## Commands
 
-* Use bullet points and very short explanations.
-* Use as few words as possible.
-* Never use full sentences in chat.
+### Build & Run
+* **Full Build**: `./gradlew assemble`
+* **Desktop App**: `./gradlew :composeApp:run`
+* **Android App**: `./gradlew :composeApp:installDebug`
+
+### Testing
+* **All Tests**: `./gradlew :composeApp:desktopTest --no-daemon --rerun --info`
+* **Single Test**: `./gradlew :composeApp:desktopTest --tests "com.shaku.hero.viewmodel.HeroViewModelTest"`
+* **Verification**: Run tests after every change to critical logic (notation, pitch, audio).
+
+### Linting & Formatting
+* **Check Style**: `./gradlew :composeApp:ktlintCheck`
+* **Fix Style**: `./gradlew :composeApp:ktlintFormat`
+* **Conventions**: ktlint is enforced; 2-space indentation is standard.
 
 ## Strategy
 
-* **Context First**: Always search for existing patterns (`find_usages`, `code_search`) before implementing.
-* **KMP Native**: Prefer `commonMain` implementation. Only use `expect/actual` when platform APIs are strictly necessary.
-* **Audio Constraints**: Avoid memory allocations in the audio processing loop (e.g., `PitchDetector`).
+### Context First
+* Always search for existing patterns (`find_usages`, `code_search`) before implementing.
+* Check `composeApp/src/commonMain/kotlin/com/shaku/hero/data/notation/` for notation logic patterns.
+* Check `composeApp/src/commonMain/kotlin/com/shaku/hero/viewmodel/` for UI state patterns.
 
-## Source code
+### Platform Target (KMP Native)
+* Prefer `commonMain` implementation.
+* Only use `expect/actual` when platform-specific APIs (e.g., AudioRecord, Midi) are strictly necessary.
+* Current targets: `androidTarget`, `jvm("desktop")`.
 
-* Use Kotlin Coroutines and Flow for asynchronous data.
-* Follow MVVM: Logic in `ViewModel`, state in `Compose UI`.
-* **Never use Kotlin destructuring** (e.g. `val (a, b) = pair`). Access properties by name for safety.
-* Write comments for complex logic; omit for self-explanatory code.
+### Audio Processing Constraints
+* **Avoid Allocations**: Do not allocate memory (objects, lists, etc.) inside the audio processing loop (e.g., `PitchDetector.detectPitch`).
+* **Performance**: Use primitive arrays where possible for sample data.
+* **Cleanup**: Always release audio resources (Microphone, TonePlayer) in `onCleared()` or lifecycle-aware hooks.
+
+## Source Code Guidelines
+
+### Architecture (MVVM)
+* **Logic**: Keep business and playback logic in `ViewModel`.
+* **State**: Use `MutableStateFlow` in `ViewModel` and expose as `StateFlow`.
+* **UI**: Keep `Compose UI` stateless or driven by `StateFlow`. Use `collectAsStateWithLifecycle` (or equivalent) in Composables.
+* **DI**: Use Koin for dependency injection. Definitions are in `com.shaku.hero.di.Koin`.
+
+### Kotlin Style
+* **No Destructuring**: NEVER use Kotlin destructuring (e.g., `val (a, b) = pair`). Access properties by name (`pair.first`, `pair.second`) to prevent bugs when property order changes.
+* **Imports**: Use explicit imports; NEVER use wildcard imports (`import com.shaku.*`). Sort imports alphabetically.
+* **Naming**:
+    * Classes/Objects: `PascalCase`.
+    * Functions/Variables: `camelCase`.
+    * UI States: `HeroUiState`, `TunerUiState`.
+* **Flows**: Use `collectLatest` for preference updates to ensure only the most recent setting is applied.
+
+### Error Handling
+* Use `Result<T>` or custom result types for expected failures.
+* Propagate error messages to the UI state via `errorTitle` and `errorMessage` fields.
+* Handle exceptions in `CoroutineScope` using `try-catch` blocks, especially for MIDI/File I/O.
+
+### Comments
+* Add comments only for complex algorithms or "why" something is done.
+* Omit comments for self-explanatory code (e.g., standard getters/setters).
+* NEVER use comments to communicate with users or describe trivial changes.
 
 ## Documentation
 
-* Keep Diátaxis-based documentation (`docs/`) up to date.
-* Update `architecture.md` if components change.
+### Diátaxis Framework
+* Keep the `docs/` folder updated following the Diátaxis framework:
+    * `tutorials/`: Step-by-step learning.
+    * `how-to/`: Goal-oriented guides.
+    * `reference/`: Technical descriptions (APIs, notation rules).
+    * `explanation/`: Deep dives into architecture or mechanisms.
+* Update `docs/explanation/architecture.md` if high-level component structures change.
 
-## Quality
+## Quality Standards
 
-* No "TBD", "TODO", or missing parts.
-* Proper error handling (use `Result` or similar for expected failures).
-* Resources must be closed (use `.use {}` or lifecycle-aware cleanup).
+### Integrity
+* No "TBD", "TODO", or missing implementations in submitted code.
+* Ensure all resources (files, streams, audio) are closed using `.use {}` or explicit cleanup.
+* Verify that new UI components follow the project's `Theme` (`com.shaku.hero.ui.theme`).
 
-## Verification
+### Git Safety
+* **Drafting**: Analyze all staged changes and draft a concise (1-2 sentences) commit message.
+* **Focus**: Focus on "why" (the purpose) rather than "what" (the implementation details).
+* **Secrets**: NEVER commit files containing secrets (.env, keys).
 
-* **Build**: `./gradlew assemble`
-* **Tests**: `./gradlew desktoptest --no-daemon --rerun --info`
-* If a test fails:
-    * Spec change? Update test.
-    * Regression? Fix code.
+## Tool Usage Rules
 
-## Cost
+### Path Construction
+* ALWAYS use absolute paths for file system tools (`read`, `write`, `edit`).
+* Resolve relative paths against the project root: `/home/tanuq/dev/shaku_hero/`.
 
-* Tool use (reading, searching) is free.
-* Chatting and writing code is expensive. Minimize output length.
+### Parallelism
+* Call tools in parallel when operations are independent (e.g., searching multiple directories).
+
+### Verification Loop
+1. Implement change.
+2. Run relevant tests: `./gradlew :composeApp:desktopTest --tests "package.ClassName"`.
+3. Run linting: `./gradlew :composeApp:ktlintCheck`.
+4. Ensure build succeeds: `./gradlew assemble`.
+
+## Project Context
+
+* **Notation**: Supports Kinko, Chikuho, and Western notation. Logic is centralized in `NotationFactory`.
+* **Pitch**: Pitch database is defined in `ShakuhachiPitchDatabase`. Supports different lengths (1.8, 1.6, etc.) and registers (Otsu, Kan, Dai-Kan).
+* **MIDI**: Custom MIDI parser and converter to Shakuhachi notation.
+
+(End of AGENTS.md)

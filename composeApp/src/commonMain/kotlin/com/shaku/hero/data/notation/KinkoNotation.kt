@@ -78,11 +78,12 @@ class KinkoNotation(
         else -> 0
       }
     val dotCount = (noteDuration / 4).coerceAtLeast(0)
-    val dotPosition = if ((prevTotalDuration / 4) % 2 == 0) "right" else "left"
+    val dotSide = if ((prevTotalDuration / 4) % 2 == 0) DotSide.RIGHT else DotSide.LEFT
+
+    val dots = List(dotCount) { DotMark(dotSide, "•") }
 
     return DurationMarkup(
-      dotPosition = if (dotCount > 0) dotPosition else null,
-      dotCount = dotCount,
+      dots = dots,
       lineCount = lineCount,
       isTremolo = hasTremolo,
     )
@@ -93,11 +94,13 @@ class KinkoNotation(
     prevTotalDuration: Int,
   ): DurationMarkup {
     val dotCount = if (pauseDuration >= 4) pauseDuration / 4 else 0
-    val dotPosition = if ((prevTotalDuration / 4) % 2 == 0) "right" else "left"
+    val dotSide = if ((prevTotalDuration / 4) % 2 == 0) DotSide.RIGHT else DotSide.LEFT
+    val dots = List(dotCount) { DotMark(dotSide, "▲") }
 
     return DurationMarkup(
-      dotPosition = if (dotCount > 0) dotPosition else null,
-      dotCount = dotCount,
+      dots = dots,
+      showPauseCircle = true,
+      lineCount = 1,
     )
   }
 }

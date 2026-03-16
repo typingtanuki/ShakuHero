@@ -54,6 +54,21 @@ class MidiShakuConverter(
     return notes
   }
 
+  private fun normalizeDurations(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+    if (notes.isEmpty()) return notes
+    var currentNotes = notes
+    while (currentNotes.all { it.noteDuration < 4 }) {
+      currentNotes =
+        currentNotes.map {
+          it.copy(
+            noteDuration = it.noteDuration * 2,
+            pauseDuration = it.pauseDuration * 2,
+          )
+        }
+    }
+    return currentNotes
+  }
+
   fun listTrackForInstrument(
     tracks: List<TrackInfo>,
     possibleInstruments: List<String>,
@@ -335,7 +350,7 @@ class MidiShakuConverter(
     }
 
     return if (bestCandidate.isNotEmpty()) {
-      MidiToShakuConversionResult(null, bestCandidate)
+      MidiToShakuConversionResult(null, normalizeDurations(bestCandidate))
     } else {
       MidiToShakuConversionResult(lastError ?: "No valid conversion found", emptyList())
     }

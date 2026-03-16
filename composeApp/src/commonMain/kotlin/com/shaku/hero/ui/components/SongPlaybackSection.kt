@@ -123,7 +123,7 @@ fun songPlaybackSection(
         modifier = Modifier.weight(1f),
       ) {
         when (uiState.notationStyle) {
-          NotationStyle.KINKO -> {
+          NotationStyle.KINKO, NotationStyle.CHIKUHO -> {
             noteColumnsRightToLeft(
               uiState = uiState,
               onNoteClick = onNoteClick,
@@ -238,9 +238,9 @@ private fun pitchDetectionMiniFeedback(
           )
         }
 
-        uiState.lastDetectedPitch?.let { (noteName, _) ->
+        uiState.lastDetectedPitch?.let { pitch ->
           Text(
-            noteName,
+            pitch.first,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,

@@ -29,8 +29,9 @@ class WesternNotation : ShakuhachiNotation {
   ): DurationMarkup {
     // Basic mapping for dots
     val isDotted = noteDuration in listOf(3, 6, 12, 24, 48, 96)
+    val dots = if (isDotted) listOf(DotMark(DotSide.RIGHT, "•")) else emptyList()
     return DurationMarkup(
-      dotCount = if (isDotted) 1 else 0,
+      dots = dots,
       isTremolo = hasTremolo,
     )
   }
@@ -40,8 +41,9 @@ class WesternNotation : ShakuhachiNotation {
     prevTotalDuration: Int,
   ): DurationMarkup {
     val isDotted = pauseDuration in listOf(3, 6, 12, 24, 48, 96)
+    val dots = if (isDotted) listOf(DotMark(DotSide.RIGHT, "•")) else emptyList()
     return DurationMarkup(
-      dotCount = if (isDotted) 1 else 0,
+      dots = dots,
     )
   }
 }

@@ -9,6 +9,7 @@ object NotationFactory {
     cardStyle: CardStyle,
   ): ShakuhachiNotation =
     when (notationStyle) {
+      NotationStyle.CHIKUHO -> ChikuhoNotation(cardStyle)
       NotationStyle.WESTERN -> WesternNotation()
       else -> KinkoNotation(cardStyle)
     }

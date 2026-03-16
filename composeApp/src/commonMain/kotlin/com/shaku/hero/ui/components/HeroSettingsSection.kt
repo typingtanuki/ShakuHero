@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.CardStyle
@@ -67,6 +68,8 @@ fun heroSettingsSection(
               selectedSong.title,
               style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Medium),
               color = MaterialTheme.colors.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -100,6 +103,7 @@ fun heroSettingsSection(
               selectedSong.title,
               style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
               maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
               modifier = Modifier.padding(start = 8.dp),
             )
           }
@@ -203,6 +207,7 @@ private fun notationSelector(
       Text(
         when (notationStyle) {
           NotationStyle.KINKO -> "Kinko"
+          NotationStyle.CHIKUHO -> "Chikuho"
           NotationStyle.WESTERN -> "Western"
           NotationStyle.DYNAMIC -> "Dynamic"
         },
@@ -223,6 +228,7 @@ private fun notationSelector(
           Text(
             when (style) {
               NotationStyle.KINKO -> "Kinko"
+              NotationStyle.CHIKUHO -> "Chikuho"
               NotationStyle.WESTERN -> "Western"
               NotationStyle.DYNAMIC -> "Dynamic"
             },

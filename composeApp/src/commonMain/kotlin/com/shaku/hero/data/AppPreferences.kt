@@ -9,6 +9,7 @@ enum class AppLanguage {
 
 enum class NotationStyle {
   KINKO,
+  CHIKUHO,
   WESTERN,
   DYNAMIC,
 }

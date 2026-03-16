@@ -5,7 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import com.shaku.hero.ui.screens.heroScreen
+import com.shaku.hero.ui.screens.HeroScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
 
@@ -41,7 +41,7 @@ fun commonNavigation() {
       )
 
     AppRoute.HERO ->
-      heroScreen(
+      HeroScreen(
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
