@@ -19,8 +19,7 @@ class DebugWesternNotesTest {
     testFreqs.forEach { freq ->
       val result = ShakuhachiPitchDatabase.findClosestPitch(freq, length, register)
       if (result != null) {
-        val (pitch, proximity) = result
-        assertEquals(1.0f, proximity)
+        assertEquals(1.0f, result.proximity)
       }
     }
   }

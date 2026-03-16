@@ -206,16 +206,14 @@ class TunerViewModel(
 
     if (rawPitch != null) {
       // Find closest Shakuhachi pitch
-      val closestPitch =
+      val closestResult =
         ShakuhachiPitchDatabase.findClosestPitch(
           rawPitch,
           _uiState.value.selectedLength,
           _uiState.value.selectedRegister,
         )
 
-      if (closestPitch != null) {
-        val (pitch, proximity) = closestPitch
-
+      if (closestResult != null) {
         // Find surrounding notes
         val surroundingPitches =
           ShakuhachiPitchDatabase.findSurroundingPitches(
@@ -230,10 +228,10 @@ class TunerViewModel(
 
         _uiState.value =
           _uiState.value.copy(
-            detectedPitch = Pitch(pitch.note.label, pitch.frequency),
-            targetPitch = Pitch(pitch.note.label, pitch.frequency),
-            pitchProximity = proximity,
-            statusMessage = "Detected: ${pitch.note.label} (${pitch.frequency.toInt()} Hz)",
+            detectedPitch = Pitch(closestResult.pitch.note.label, closestResult.pitch.frequency),
+            targetPitch = Pitch(closestResult.pitch.note.label, closestResult.pitch.frequency),
+            pitchProximity = closestResult.proximity,
+            statusMessage = "Detected: ${closestResult.pitch.note.label} (${closestResult.pitch.frequency.toInt()} Hz)",
             upperNote = upperNote,
             currentNote = currentNote,
             lowerNote = lowerNote,

@@ -90,7 +90,11 @@ class PitchDetectionTest {
         Triple(ShakuhachiLength.L_2_8, 185.0f, "F#"),
       )
 
-    for ((length, expectedFrequency, expectedNotePrefix) in testCases) {
+    testCases.forEach { testCase ->
+      val length = testCase.first
+      val expectedFrequency = testCase.second
+      val expectedNotePrefix = testCase.third
+
       val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
       assertNotNull(pitches, "Should have pitches for length $length")
 
@@ -158,17 +162,19 @@ class PitchDetectionTest {
         587.0f to ShakuhachiNote.HI,
       )
 
-    for ((testFrequency, expectedNote) in testCases) {
+    testCases.forEach { testCase ->
+      val testFrequency = testCase.first
+      val expectedNote = testCase.second
+
       val result = ShakuhachiPitchDatabase.findClosestPitch(testFrequency, length, register)
       assertNotNull(result, "Should find closest pitch for frequency $testFrequency")
 
-      val (closestPitch, proximity) = result
       assertEquals(
         expectedNote,
-        closestPitch.note,
+        result.pitch.note,
         "Should match expected note for frequency $testFrequency",
       )
-      assertTrue(proximity > 0.9f, "Should have high proximity for exact frequency match")
+      assertTrue(result.proximity > 0.9f, "Should have high proximity for exact frequency match")
     }
   }
 
@@ -214,7 +220,11 @@ class PitchDetectionTest {
         Triple(ShakuhachiLength.L_2_8, 185.0f, "F#3"),
       )
 
-    for ((length, expectedFrequency, expectedNote) in testCases) {
+    testCases.forEach { testCase ->
+      val length = testCase.first
+      val expectedFrequency = testCase.second
+      val expectedNote = testCase.third
+
       val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
       assertNotNull(pitches, "Should have pitches for length $length")
 

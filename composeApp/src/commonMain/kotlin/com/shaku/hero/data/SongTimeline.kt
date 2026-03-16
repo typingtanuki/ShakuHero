@@ -41,7 +41,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
   val events = mutableListOf<TimelineEvent>()
   var currentTime = 0L
 
-  for ((index, note) in notes.withIndex()) {
+  notes.forEachIndexed { index, note ->
     // Add note event
     if (note.noteDuration > 0) {
       events.add(

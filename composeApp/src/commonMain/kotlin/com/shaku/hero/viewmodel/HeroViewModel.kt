@@ -641,15 +641,14 @@ class HeroViewModel(
               val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, register)
 
               if (closestResult != null) {
-                val (closestPitch, proximity) = closestResult
                 _uiState.value =
                   _uiState.value.copy(
-                    lastDetectedPitch = closestPitch.note.label to pitch,
-                    pitchProximity = proximity,
+                    lastDetectedPitch = closestResult.pitch.note.label to pitch,
+                    pitchProximity = closestResult.proximity,
                   )
 
                 // Check if it's the right note
-                if (closestPitch.note == currentNote.note && proximity > 0.8f) {
+                if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
                   if (state.notationStyle == NotationStyle.DYNAMIC) {
                     // Accumulate correct duration progress for current note card
                     // Key: noteIdx * 2

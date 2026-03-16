@@ -16,6 +16,7 @@
 
 * Use Kotlin Coroutines and Flow for asynchronous data.
 * Follow MVVM: Logic in `ViewModel`, state in `Compose UI`.
+* **Never use Kotlin destructuring** (e.g. `val (a, b) = pair`). Access properties by name for safety.
 * Write comments for complex logic; omit for self-explanatory code.
 
 ## Documentation

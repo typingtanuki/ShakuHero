@@ -29,8 +29,7 @@ fun main() {
   val length18 = ShakuhachiLength.L_1_8
   val result = ShakuhachiPitchDatabase.findClosestPitch(311.0f, length18, ShakuhachiRegister.OTSU)
   if (result != null) {
-    val (pitch, proximity) = result
-    println("Found: ${pitch.note.label} at ${pitch.frequency} Hz (proximity: $proximity)")
+    println("Found: ${result.pitch.note.label} at ${result.pitch.frequency} Hz (proximity: ${result.proximity})")
   } else {
     println("No pitch found")
   }

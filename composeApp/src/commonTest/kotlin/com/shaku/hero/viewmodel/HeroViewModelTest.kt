@@ -38,7 +38,7 @@ class FakeAudioCapture : AudioCapture {
 
 class FakePreferences : AppPreferences {
   override val notationStyle: Flow<NotationStyle> = MutableStateFlow(NotationStyle.KINKO)
-  override val language: Flow<AppLanguage> = MutableStateFlow(AppLanguage.ENGLISH)
+  override val language: Flow<AppLanguage> = MutableStateFlow(AppLanguage.JAPANESE)
   override val shakuhachiLength: Flow<ShakuhachiLength> = MutableStateFlow(ShakuhachiLength.L_2_1)
   override val shakuhachiRegister: Flow<ShakuhachiRegister> =
     MutableStateFlow(ShakuhachiRegister.KAN)
