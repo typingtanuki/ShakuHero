@@ -100,7 +100,7 @@ class KinkoNotation(
     return DurationMarkup(
       dots = dots,
       showPauseCircle = true,
-      lineCount = 1,
+      lineCount = 0,
     )
   }
 }

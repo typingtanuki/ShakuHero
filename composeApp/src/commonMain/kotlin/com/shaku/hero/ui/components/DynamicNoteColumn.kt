@@ -146,7 +146,7 @@ fun DynamicNoteColumn(
                   notation.getNoteDurationMarkup(card.duration, prev16, (ni >= 0 && songNotes[ni].tremolo > 0f))
                 }
 
-              noteColumnCard(
+              NoteColumnCard(
                 type = card.type,
                 note = card.note,
                 duration = card.duration,

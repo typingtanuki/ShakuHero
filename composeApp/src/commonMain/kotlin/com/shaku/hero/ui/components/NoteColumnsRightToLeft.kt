@@ -243,7 +243,7 @@ fun noteColumnsRightToLeft(
                         0f
                       }
 
-                    noteColumnCard(
+                    NoteColumnCard(
                       type = card.type,
                       note = card.note,
                       duration = card.duration,

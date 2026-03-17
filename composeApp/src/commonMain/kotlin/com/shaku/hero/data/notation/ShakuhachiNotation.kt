@@ -27,7 +27,6 @@ enum class DotSide {
 
 data class TickMark(
   val type: TickType,
-  val yOffsetFraction: Float = 0f,
 )
 
 enum class TickType {
