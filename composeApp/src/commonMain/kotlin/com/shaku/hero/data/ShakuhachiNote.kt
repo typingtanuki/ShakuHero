@@ -13,6 +13,8 @@ fun holeStatesFromString(pattern: String): List<HoleState> =
 enum class ShakuhachiNote(
   val label: String,
   val englishLabel: String,
+  val fuhouLabel: String,
+  val fuhouEnglishLabel: String,
   val intervalFromRo: Int,
   val holeStates: List<HoleState>,
   val holeCount: Int,
@@ -20,6 +22,8 @@ enum class ShakuhachiNote(
   RO(
     "ロ",
     "Ro",
+    "フ",
+    "Fu",
     0,
     holeStatesFromString("*****"),
     0,
@@ -27,6 +31,8 @@ enum class ShakuhachiNote(
   RO_M(
     "ロメ",
     "RoM",
+    "フメ",
+    "FuM",
     -1,
     holeStatesFromString("****/"),
     0,
@@ -34,6 +40,8 @@ enum class ShakuhachiNote(
   TSU(
     "ツ",
     "Ts",
+    "ホ",
+    "Ho",
     3,
     holeStatesFromString("****O"),
     1,
@@ -41,6 +49,8 @@ enum class ShakuhachiNote(
   TSU_M(
     "ツメ",
     "TsM",
+    "ホメ",
+    "HoM",
     2,
     holeStatesFromString("***/O"),
     1,
@@ -48,6 +58,8 @@ enum class ShakuhachiNote(
   TSU_DM(
     "ツ大メ",
     "TsD",
+    "ホ大メ",
+    "HoD",
     1,
     holeStatesFromString("**//O"),
     1,
@@ -55,6 +67,8 @@ enum class ShakuhachiNote(
   RE(
     "レ",
     "Re",
+    "ウ",
+    "U",
     5,
     holeStatesFromString("***OO"),
     2,
@@ -62,6 +76,8 @@ enum class ShakuhachiNote(
   RE_M(
     "レメ",
     "ReM",
+    "ウメ",
+    "UM",
     4,
     holeStatesFromString("***/O"),
     2,
@@ -69,6 +85,8 @@ enum class ShakuhachiNote(
   CHI(
     "チ",
     "Ch",
+    "エ",
+    "E",
     7,
     holeStatesFromString("**OOO"),
     3,
@@ -76,6 +94,8 @@ enum class ShakuhachiNote(
   CHI_M(
     "チメ",
     "ChM",
+    "エメ",
+    "EM",
     6,
     holeStatesFromString("**/OO"),
     3,
@@ -83,6 +103,8 @@ enum class ShakuhachiNote(
   RI(
     "リ",
     "Ri",
+    "ヤ",
+    "Ya",
     10,
     holeStatesFromString("*OOOO"),
     4,
@@ -90,6 +112,8 @@ enum class ShakuhachiNote(
   RI_M(
     "リメ",
     "RiM",
+    "ヤメ",
+    "YaM",
     9,
     holeStatesFromString("*/OOO"),
     4,
@@ -97,6 +121,8 @@ enum class ShakuhachiNote(
   RI_DM(
     "リ大メ",
     "RiD",
+    "ヤ大メ",
+    "YaD",
     8,
     holeStatesFromString("//OOO"),
     4,
@@ -104,6 +130,8 @@ enum class ShakuhachiNote(
   HI(
     "ヒ",
     "Hi",
+    "イ",
+    "I",
     12,
     holeStatesFromString("OOO**"),
     5,
@@ -111,6 +139,8 @@ enum class ShakuhachiNote(
   HI_M(
     "ヒメ",
     "HiM",
+    "イメ",
+    "IM",
     11,
     holeStatesFromString("OOO*/"),
     5,

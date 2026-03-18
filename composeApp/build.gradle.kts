@@ -8,6 +8,7 @@ plugins {
   alias(libs.plugins.jetbrainsCompose)
   id("org.jetbrains.kotlin.plugin.compose") version "2.3.10"
   id("org.jlleitschuh.gradle.ktlint") version "14.1.0"
+  alias(libs.plugins.kotlin.serialization)
 }
 
 tasks.withType<Test> {
@@ -50,6 +51,7 @@ kotlin {
         implementation(libs.koin.compose)
         implementation(libs.koin.compose.viewmodel)
         implementation(libs.androidx.datastore.preferences)
+        implementation(libs.kotlinx.serialization.json)
       }
     }
 

@@ -1,67 +1,86 @@
 package com.shaku.hero.data
 
-import kotlinx.coroutines.flow.Flow
+import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationSettings
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.util.prefs.Preferences
 
 class JvmAppPreferences : AppPreferences {
+  private val lengthKey = "shakuhachi_length"
+  private val registerKey = "shakuhachi_register"
+  private val notationKey = "notation"
+  private val customNotationKey = "custom_notation"
+
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
-  private val _notationStyle =
+  override val notation =
     MutableStateFlow(
       try {
-        NotationStyle.valueOf(prefs.get("notation_style", NotationStyle.KINKO.name))
-      } catch (e: Exception) {
-        NotationStyle.KINKO
+        Json.decodeFromString<NotationSettings>(
+          prefs.get(
+            notationKey,
+            Json.encodeToString(
+              NotationPreset.Kinko.toSettings(),
+            ),
+          ),
+        )
+      } catch (_: Exception) {
+        NotationPreset.Kinko.toSettings()
       },
     )
-  private val _language =
+
+  override val customNotation =
     MutableStateFlow(
       try {
-        AppLanguage.valueOf(prefs.get("language", AppLanguage.ENGLISH.name))
-      } catch (e: Exception) {
-        AppLanguage.ENGLISH
+        Json.decodeFromString<NotationSettings>(
+          prefs.get(
+            customNotationKey,
+            Json.encodeToString(
+              NotationPreset.Kinko.toSettings(),
+            ),
+          ),
+        )
+      } catch (_: Exception) {
+        NotationPreset.Kinko.toSettings()
       },
     )
-  private val _shakuhachiLength =
+
+  override val shakuhachiLength =
     MutableStateFlow(
       try {
-        ShakuhachiLength.valueOf(prefs.get("shakuhachi_length", ShakuhachiLength.L_1_8.name))
-      } catch (e: Exception) {
+        ShakuhachiLength.valueOf(prefs.get(lengthKey, ShakuhachiLength.L_1_8.name))
+      } catch (_: Exception) {
         ShakuhachiLength.L_1_8
       },
     )
-  private val _shakuhachiRegister =
+  override val shakuhachiRegister =
     MutableStateFlow(
       try {
-        ShakuhachiRegister.valueOf(prefs.get("shakuhachi_register", ShakuhachiRegister.OTSU.name))
-      } catch (e: Exception) {
+        ShakuhachiRegister.valueOf(prefs.get(registerKey, ShakuhachiRegister.OTSU.name))
+      } catch (_: Exception) {
         ShakuhachiRegister.OTSU
       },
     )
 
-  override val notationStyle: Flow<NotationStyle> = _notationStyle
-  override val language: Flow<AppLanguage> = _language
-  override val shakuhachiLength: Flow<ShakuhachiLength> = _shakuhachiLength
-  override val shakuhachiRegister: Flow<ShakuhachiRegister> = _shakuhachiRegister
-
-  override suspend fun setNotationStyle(style: NotationStyle) {
-    prefs.put("notation_style", style.name)
-    _notationStyle.value = style
+  override suspend fun setCustomNotation(notation: NotationSettings) {
+    prefs.put(customNotationKey, Json.encodeToString(notation))
+    customNotation.value = notation
   }
 
-  override suspend fun setLanguage(language: AppLanguage) {
-    prefs.put("language", language.name)
-    _language.value = language
+  override suspend fun setNotation(newNotation: NotationSettings) {
+    prefs.put(notationKey, Json.encodeToString(newNotation))
+    this.notation.value = newNotation
   }
 
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {
-    prefs.put("shakuhachi_length", length.name)
-    _shakuhachiLength.value = length
+    prefs.put(lengthKey, length.name)
+    shakuhachiLength.value = length
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {
-    prefs.put("shakuhachi_register", register.name)
-    _shakuhachiRegister.value = register
+    prefs.put(registerKey, register.name)
+    shakuhachiRegister.value = register
   }
 }

@@ -6,42 +6,28 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 class AndroidAppPreferences(
   private val context: Context,
 ) : AppPreferences {
-  private val notationKey = stringPreferencesKey("notation_style")
-  private val languageKey = stringPreferencesKey("language")
   private val lengthKey = stringPreferencesKey("shakuhachi_length")
   private val registerKey = stringPreferencesKey("shakuhachi_register")
-
-  override val notationStyle: Flow<NotationStyle> =
-    context.dataStore.data.map { prefs ->
-      try {
-        NotationStyle.valueOf(prefs[notationKey] ?: NotationStyle.KINKO.name)
-      } catch (e: Exception) {
-        NotationStyle.KINKO
-      }
-    }
-
-  override val language: Flow<AppLanguage> =
-    context.dataStore.data.map { prefs ->
-      try {
-        AppLanguage.valueOf(prefs[languageKey] ?: AppLanguage.ENGLISH.name)
-      } catch (e: Exception) {
-        AppLanguage.ENGLISH
-      }
-    }
+  private val notationKey = stringPreferencesKey("notation")
+  private val customNotationKey = stringPreferencesKey("custom_notation")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
     context.dataStore.data.map { prefs ->
       try {
         ShakuhachiLength.valueOf(prefs[lengthKey] ?: ShakuhachiLength.L_1_8.name)
-      } catch (e: Exception) {
+      } catch (_: Exception) {
         ShakuhachiLength.L_1_8
       }
     }
@@ -50,17 +36,45 @@ class AndroidAppPreferences(
     context.dataStore.data.map { prefs ->
       try {
         ShakuhachiRegister.valueOf(prefs[registerKey] ?: ShakuhachiRegister.OTSU.name)
-      } catch (e: Exception) {
+      } catch (_: Exception) {
         ShakuhachiRegister.OTSU
       }
     }
 
-  override suspend fun setNotationStyle(style: NotationStyle) {
-    context.dataStore.edit { it[notationKey] = style.name }
+  override val notation: Flow<NotationSettings> =
+    context.dataStore.data.map { prefs ->
+      val value = prefs[notationKey]
+      if (value === null) {
+        NotationPreset.Kinko.toSettings()
+      } else {
+        try {
+          Json.decodeFromString(value)
+        } catch (_: Exception) {
+          NotationPreset.Kinko.toSettings()
+        }
+      }
+    }
+
+  override val customNotation: Flow<NotationSettings> =
+    context.dataStore.data.map { prefs ->
+      val value = prefs[customNotationKey]
+      if (value === null) {
+        NotationPreset.Kinko.toSettings()
+      } else {
+        try {
+          Json.decodeFromString(value)
+        } catch (_: Exception) {
+          NotationPreset.Kinko.toSettings()
+        }
+      }
+    }
+
+  override suspend fun setCustomNotation(notation: NotationSettings) {
+    context.dataStore.edit { it[customNotationKey] = Json.encodeToString(notation) }
   }
 
-  override suspend fun setLanguage(language: AppLanguage) {
-    context.dataStore.edit { it[languageKey] = language.name }
+  override suspend fun setNotation(newNotation: NotationSettings) {
+    context.dataStore.edit { it[notationKey] = Json.encodeToString(notation) }
   }
 
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {

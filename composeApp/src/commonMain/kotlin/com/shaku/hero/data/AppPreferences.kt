@@ -1,34 +1,17 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.notation.NotationSettings
 import kotlinx.coroutines.flow.Flow
 
-enum class AppLanguage {
-  ENGLISH,
-  JAPANESE,
-}
-
-enum class NotationStyle {
-  KINKO,
-  CHIKUHO,
-  WESTERN,
-  DYNAMIC,
-}
-
-enum class CardStyle {
-  KANA,
-  ENGLISH,
-  NUMBER,
-}
-
 interface AppPreferences {
-  val notationStyle: Flow<NotationStyle>
-  val language: Flow<AppLanguage>
   val shakuhachiLength: Flow<ShakuhachiLength>
   val shakuhachiRegister: Flow<ShakuhachiRegister>
+  val notation: Flow<NotationSettings>
+  val customNotation: Flow<NotationSettings>
 
-  suspend fun setNotationStyle(style: NotationStyle)
+  suspend fun setCustomNotation(notation: NotationSettings)
 
-  suspend fun setLanguage(language: AppLanguage)
+  suspend fun setNotation(newNotation: NotationSettings)
 
   suspend fun setShakuhachiLength(length: ShakuhachiLength)
 

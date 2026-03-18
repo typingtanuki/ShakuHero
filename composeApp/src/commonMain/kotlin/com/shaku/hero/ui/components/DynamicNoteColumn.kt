@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroUiState
 
@@ -40,7 +41,7 @@ fun DynamicNoteColumn(
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
-  val notation = uiState.notation
+  val notation = ShakuhachiNotation(uiState.notation)
 
   val showReg =
     remember(songNotes) {
@@ -82,7 +83,16 @@ fun DynamicNoteColumn(
         list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2))
         if (n.pauseDuration > 0) {
           // Pause card (key: i * 2 + 1)
-          list.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, unitH * n.pauseDuration, i, i * 2 + 1))
+          list.add(
+            CardInfo(
+              CardType.PAUSE,
+              null,
+              n.pauseDuration,
+              unitH * n.pauseDuration,
+              i,
+              i * 2 + 1,
+            ),
+          )
         }
       }
       list
@@ -136,14 +146,19 @@ fun DynamicNoteColumn(
 
             cards.forEach { card ->
               val ni = card.noteIdx
-              val prev16 = if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } else 0
+              val prev16 =
+                if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } else 0
 
               val markup =
                 if (card.type == CardType.PAUSE) {
                   val prevPlusNote = if (ni >= 0) prev16 + songNotes[ni].noteDuration else 0
                   notation.getPauseDurationMarkup(card.duration, prevPlusNote)
                 } else {
-                  notation.getNoteDurationMarkup(card.duration, prev16, (ni >= 0 && songNotes[ni].tremolo > 0f))
+                  notation.getNoteDurationMarkup(
+                    card.duration,
+                    prev16,
+                    (ni >= 0 && songNotes[ni].tremolo > 0f),
+                  )
                 }
 
               NoteColumnCard(

@@ -4,18 +4,16 @@ import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.audio.TonePlayer
-import com.shaku.hero.data.AppLanguage
 import com.shaku.hero.data.AppPreferences
-import com.shaku.hero.data.CardStyle
 import com.shaku.hero.data.MidiShakuConverter
-import com.shaku.hero.data.NotationStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
-import com.shaku.hero.data.notation.NotationFactory
+import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CoroutineScope
@@ -65,10 +63,8 @@ data class HeroUiState(
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,
   val bpm: Int = 80,
+  val isDynamic: Boolean = false,
   val isMicrophoneEnabled: Boolean = false,
-  val notationStyle: NotationStyle = NotationStyle.KINKO,
-  val language: AppLanguage = AppLanguage.ENGLISH,
-  val cardStyle: CardStyle = CardStyle.KANA,
   val filters: DifficultyFilters = DifficultyFilters(),
   val searchQuery: String = "",
   val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
@@ -77,7 +73,8 @@ data class HeroUiState(
   val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
   val errorTitle: String? = null,
   val errorMessage: String? = null,
-  val notation: ShakuhachiNotation = NotationFactory.getNotation(NotationStyle.KINKO, CardStyle.KANA),
+  val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
+  val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
 )
 
 /**
@@ -115,18 +112,14 @@ class HeroViewModel(
     }
 
     processingScope.launch {
-      preferences.notationStyle.collectLatest { style ->
-        _uiState.value =
-          _uiState.value.copy(
-            notationStyle = style,
-            notation = NotationFactory.getNotation(style, _uiState.value.cardStyle),
-          )
+      preferences.notation.collectLatest { notation ->
+        _uiState.value = _uiState.value.copy(notation = notation)
       }
     }
 
     processingScope.launch {
-      preferences.language.collectLatest { lang ->
-        _uiState.value = _uiState.value.copy(language = lang)
+      preferences.customNotation.collectLatest { customNotation ->
+        _uiState.value = _uiState.value.copy(customNotation = customNotation)
       }
     }
 
@@ -147,24 +140,17 @@ class HeroViewModel(
     _uiState.value = _uiState.value.copy(bpm = newBpm)
   }
 
-  fun setNotationStyle(style: NotationStyle) {
+  fun setNotation(notation: NotationSettings?) {
     processingScope.launch {
-      preferences.setNotationStyle(style)
+      if (notation == null) {
+        preferences.customNotation.collectLatest {
+          preferences.setNotation(it)
+        }
+      } else {
+        println(notation.timingNotation)
+        preferences.setNotation(notation)
+      }
     }
-  }
-
-  fun setLanguage(language: AppLanguage) {
-    processingScope.launch {
-      preferences.setLanguage(language)
-    }
-  }
-
-  fun setCardStyle(style: CardStyle) {
-    _uiState.value =
-      _uiState.value.copy(
-        cardStyle = style,
-        notation = NotationFactory.getNotation(_uiState.value.notationStyle, style),
-      )
   }
 
   private suspend fun loadSongs() {
@@ -173,7 +159,7 @@ class HeroViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     processingScope.launch {
-      val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
+      val isDynamic = _uiState.value.isDynamic
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -193,7 +179,7 @@ class HeroViewModel(
   }
 
   fun playSongByMachine() {
-    val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
+    val isDynamic = _uiState.value.isDynamic
     if (isPaused) {
       isPaused = false
     } else if (!hasPlayedOnce) {
@@ -219,7 +205,7 @@ class HeroViewModel(
     playJob?.cancel()
 
     // In dynamic mode, start microphone automatically
-    if (_uiState.value.notationStyle == NotationStyle.DYNAMIC) {
+    if (_uiState.value.isDynamic) {
       startMicrophone()
     }
 
@@ -233,7 +219,7 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(isPlaying = true)
 
         // Lead-in pause (1 bar = 16 16th units)
-        if (_uiState.value.playbackNoteIndex == -1 && _uiState.value.notationStyle == NotationStyle.DYNAMIC) {
+        if (_uiState.value.playbackNoteIndex == -1 && _uiState.value.isDynamic) {
           val leadInMs = (msPer16th * 16).toLong()
           val startTime = System.currentTimeMillis()
           val startProgress = _uiState.value.playbackProgress
@@ -294,7 +280,8 @@ class HeroViewModel(
                 .getPitches(length, noteWithRegister.register)
                 .find { it.note == noteWithRegister.note }
 
-            val noteDurationMs = (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
+            val noteDurationMs =
+              (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
 
             if (pitch != null && tonePlayer != null) {
               tonePlayer.playTone(
@@ -322,7 +309,10 @@ class HeroViewModel(
               val elapsed = System.currentTimeMillis() - noteStartTime
               _uiState.value =
                 _uiState.value.copy(
-                  playbackProgress = (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(1f),
+                  playbackProgress =
+                    (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(
+                      1f,
+                    ),
                 )
               delay(16)
             }
@@ -331,7 +321,8 @@ class HeroViewModel(
           }
 
           if (noteWithRegister.pauseDuration > 0 && _uiState.value.isPlaying) {
-            _uiState.value = _uiState.value.copy(isPlaybackInPause = true, playbackProgress = startPauseProgress)
+            _uiState.value =
+              _uiState.value.copy(isPlaybackInPause = true, playbackProgress = startPauseProgress)
             val pauseDurationMs = (msPer16th * noteWithRegister.pauseDuration).toLong()
             val pauseStartTime = System.currentTimeMillis()
             val remainingPauseMs = (pauseDurationMs * (1f - startPauseProgress)).toLong()
@@ -340,7 +331,10 @@ class HeroViewModel(
               val elapsed = System.currentTimeMillis() - pauseStartTime
               _uiState.value =
                 _uiState.value.copy(
-                  playbackProgress = (startPauseProgress + elapsed.toFloat() / pauseDurationMs).coerceAtMost(1f),
+                  playbackProgress =
+                    (startPauseProgress + elapsed.toFloat() / pauseDurationMs).coerceAtMost(
+                      1f,
+                    ),
                 )
               delay(16)
             }
@@ -348,7 +342,7 @@ class HeroViewModel(
           }
         }
 
-        if (_uiState.value.notationStyle == NotationStyle.DYNAMIC) {
+        if (_uiState.value.isDynamic) {
           stopMicrophone()
         }
 
@@ -369,7 +363,7 @@ class HeroViewModel(
       isPaused = false
       audioCapture.stopCapture()
 
-      val isDynamic = _uiState.value.notationStyle == NotationStyle.DYNAMIC
+      val isDynamic = _uiState.value.isDynamic
       _uiState.value =
         _uiState.value.copy(
           isPlaying = false,
@@ -403,7 +397,7 @@ class HeroViewModel(
       isPaused = true
       _uiState.value = _uiState.value.copy(isPlaying = false)
       tonePlayer?.stopTone()
-      if (_uiState.value.notationStyle == NotationStyle.DYNAMIC) {
+      if (_uiState.value.isDynamic) {
         stopMicrophone()
       }
     }
@@ -466,22 +460,26 @@ class HeroViewModel(
   }
 
   fun setKanFilter(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableKanFilter = enabled))
+    _uiState.value =
+      _uiState.value.copy(filters = _uiState.value.filters.copy(enableKanFilter = enabled))
     processingScope.launch { reloadSongsWithFilters() }
   }
 
   fun setDaiKanFilter(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiKanFilter = enabled))
+    _uiState.value =
+      _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiKanFilter = enabled))
     processingScope.launch { reloadSongsWithFilters() }
   }
 
   fun setMeriFilter(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableMeriFilter = enabled))
+    _uiState.value =
+      _uiState.value.copy(filters = _uiState.value.filters.copy(enableMeriFilter = enabled))
     processingScope.launch { reloadSongsWithFilters() }
   }
 
   fun setDaiMeriFilter(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiMeriFilter = enabled))
+    _uiState.value =
+      _uiState.value.copy(filters = _uiState.value.filters.copy(enableDaiMeriFilter = enabled))
     processingScope.launch { reloadSongsWithFilters() }
   }
 
@@ -560,9 +558,11 @@ class HeroViewModel(
           AudioCapture.CaptureState.IDLE, AudioCapture.CaptureState.STOPPING -> {
             _uiState.value = _uiState.value.copy(isListening = false)
           }
+
           AudioCapture.CaptureState.CAPTURING, AudioCapture.CaptureState.STARTING -> {
             _uiState.value = _uiState.value.copy(isListening = true)
           }
+
           AudioCapture.CaptureState.ERROR -> {
             _uiState.value =
               _uiState.value.copy(
@@ -593,7 +593,8 @@ class HeroViewModel(
           val notes = state.songNotes
 
           // In dynamic mode, we use playbackNoteIndex for monitoring
-          val currentIndex = if (state.notationStyle == NotationStyle.DYNAMIC) state.playbackNoteIndex else state.playAlongNoteIndex
+          val currentIndex =
+            if (state.isDynamic) state.playbackNoteIndex else state.playAlongNoteIndex
 
           if (currentIndex < -1 || currentIndex >= notes.size) return@collect
 
@@ -602,14 +603,16 @@ class HeroViewModel(
 
           if (state.isPlaybackInPause || state.isPlayAlongInPause || currentIndex == -1) {
             // Check for silence during pauses or lead-in in dynamic mode
-            if (state.notationStyle == NotationStyle.DYNAMIC && (pitch == null || result.confidence < 0.3f)) {
-              val pauseDurationUnits = if (currentIndex == -1) 16 else currentNote?.pauseDuration ?: 0
+            if (state.isDynamic && (pitch == null || result.confidence < 0.3f)) {
+              val pauseDurationUnits =
+                if (currentIndex == -1) 16 else currentNote?.pauseDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
 
               if (pauseDurationMs > 0) {
                 // Key: noteIdx * 2 + 1
                 val key = currentIndex * 2 + 1
-                val currentCorrectMs = (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
+                val currentCorrectMs =
+                  (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
                 val nextCorrectMs = currentCorrectMs + dt
                 val nextProgress = (nextCorrectMs / pauseDurationMs).coerceAtMost(1f)
 
@@ -621,7 +624,7 @@ class HeroViewModel(
             }
 
             // Handle pause progression if not in dynamic mode (which follows system playback)
-            if (state.notationStyle != NotationStyle.DYNAMIC && currentIndex >= 0 && currentNote != null) {
+            if (state.isDynamic && currentIndex >= 0 && currentNote != null) {
               val pauseDurationMs = (msPer16th * currentNote.pauseDuration).toLong()
               val currentProgressMs = (state.playAlongProgress * pauseDurationMs).toLong()
               val newProgressMs = currentProgressMs + dt
@@ -636,7 +639,8 @@ class HeroViewModel(
                       isPlayAlongInPause = false,
                     )
                 } else {
-                  _uiState.value = state.copy(isListening = false, statusMessage = "Play along finished")
+                  _uiState.value =
+                    state.copy(isListening = false, statusMessage = "Play along finished")
                   audioCapture.stopCapture()
                   audioProcessingJob?.cancel()
                 }
@@ -657,18 +661,21 @@ class HeroViewModel(
               if (closestResult != null) {
                 _uiState.value =
                   _uiState.value.copy(
-                    lastDetectedPitch = state.notation.getNoteLabel(closestResult.pitch.note) to pitch,
+                    lastDetectedPitch =
+                      ShakuhachiNotation(state.notation)
+                        .getNoteLabel(closestResult.pitch.note) to pitch,
                     pitchProximity = closestResult.proximity,
                   )
 
                 // Check if it's the right note
                 if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
-                  if (state.notationStyle == NotationStyle.DYNAMIC) {
+                  if (state.isDynamic) {
                     // Accumulate correct duration progress for current note card
                     // Key: noteIdx * 2
                     val key = currentIndex * 2
                     val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
-                    val currentCorrectMs = (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
+                    val currentCorrectMs =
+                      (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
                     val nextCorrectMs = currentCorrectMs + dt
                     val nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
 
@@ -698,7 +705,8 @@ class HeroViewModel(
                               playAlongProgress = 0f,
                             )
                         } else {
-                          _uiState.value = state.copy(isListening = false, statusMessage = "Play along finished")
+                          _uiState.value =
+                            state.copy(isListening = false, statusMessage = "Play along finished")
                           audioCapture.stopCapture()
                           audioProcessingJob?.cancel()
                         }

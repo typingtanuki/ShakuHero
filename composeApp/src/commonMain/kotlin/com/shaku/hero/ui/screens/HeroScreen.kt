@@ -24,8 +24,8 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.BackHandler
-import com.shaku.hero.ui.components.heroSettingsSection
-import com.shaku.hero.ui.components.songPlaybackSection
+import com.shaku.hero.ui.components.HeroSettingsSection
+import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.songProgressBar
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
@@ -80,11 +80,10 @@ fun HeroScreen(
     }
 
     // TOP ROW: User Settings
-    heroSettingsSection(
+    HeroSettingsSection(
       selectedLength = uiState.selectedLength,
       bpm = uiState.bpm,
-      notationStyle = uiState.notationStyle,
-      cardStyle = uiState.cardStyle,
+      notation = uiState.notation,
       showNotationSelector = !uiState.showSongSelection,
       isCompact = !uiState.showSongSelection,
       selectedSong = uiState.selectedSong,
@@ -94,11 +93,8 @@ fun HeroScreen(
       onBpmChanged = { bpm ->
         viewModel.setBpm(bpm)
       },
-      onNotationStyleChanged = { style ->
-        viewModel.setNotationStyle(style)
-      },
-      onCardStyleChanged = { style ->
-        viewModel.setCardStyle(style)
+      onNotationChanged = { notation ->
+        viewModel.setNotation(notation)
       },
     )
 
@@ -128,7 +124,7 @@ fun HeroScreen(
         }
 
         uiState.showSongPlayback && uiState.selectedSong != null -> {
-          songPlaybackSection(
+          SongPlaybackSection(
             uiState = uiState,
             onBackToSelection = {
               viewModel.backToSelection()

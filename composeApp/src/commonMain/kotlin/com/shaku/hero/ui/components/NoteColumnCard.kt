@@ -21,12 +21,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.TickType
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import kotlin.div
 import kotlin.math.abs
 
 /**
@@ -65,10 +65,17 @@ fun NoteColumnCard(
   val onSurfaceColor = colors.onSurface
   val textMeasurer = rememberTextMeasurer()
 
+  val cardWidth =
+    when (notation.cardSize()) {
+      CardSize.FIXED -> 40.dp
+      CardSize.SEMI_PROPORTIONAL -> if (duration >= 4) 45.dp else 35.dp
+      CardSize.PROPORTIONAL -> (20 + duration * 5).dp.coerceAtMost(60.dp)
+    }
+
   Canvas(
     modifier =
       modifier
-        .width(if (showPillBackground) 60.dp else 40.dp)
+        .width(if (showPillBackground) 60.dp else cardWidth)
         .clickable { onClick() }
         .fillMaxSize(),
   ) {
@@ -77,8 +84,6 @@ fun NoteColumnCard(
     } else {
       drawProgressBackgrounds(playbackProgress, playAlongProgress)
     }
-
-    drawDurationDebugText(duration, textMeasurer)
 
     val indicatorColor =
       when {
@@ -183,31 +188,11 @@ private fun DrawScope.drawProgressBackgrounds(
   }
 }
 
-private fun DrawScope.drawDurationDebugText(
-  duration: Int,
-  textMeasurer: TextMeasurer,
-) {
-  val text = duration.toString()
-  val textLayoutResult =
-    textMeasurer.measure(
-      text,
-      style = TextStyle(fontSize = 8.sp, color = Color.Black.copy(alpha = 0.4f)),
-    )
-  drawText(
-    textLayoutResult,
-    topLeft =
-      Offset(
-        size.width - textLayoutResult.size.width - 2.dp.toPx(),
-        size.height - textLayoutResult.size.height - 2.dp.toPx(),
-      ),
-  )
-}
-
 private fun DrawScope.drawTicks(
   markup: DurationMarkup,
   indicatorColor: Color,
 ) {
-  var y = 2.0f;
+  var y = 2.0f
 
   markup.ticks.forEach { tick ->
     val tickWidth = 8.dp.toPx()
@@ -310,16 +295,17 @@ private fun DrawScope.drawSideDots(
         )
       drawText(
         textLayoutResult,
-        topLeft = Offset(
-          size.width - textLayoutResult.size.width - horizontalPadding,
-          yOffset
-        ),
+        topLeft =
+          Offset(
+            size.width - textLayoutResult.size.width - horizontalPadding,
+            yOffset,
+          ),
       )
       yOffset += textLayoutResult.size.height - 2.dp.toPx()
     }
   }
 
-  // Draw right dots and Pitch bend
+  // Draw right dots
   var yOffset = topPadding
   dotsRight.forEach { dot ->
     val textLayoutResult =
@@ -400,9 +386,7 @@ private fun DrawScope.drawRepeat(
   )
 }
 
-private fun DrawScope.drawPause(
-  textColor: Color,
-) {
+private fun DrawScope.drawPause(textColor: Color) {
   drawCircle(
     color = textColor,
     radius = 8.dp.toPx(),

@@ -25,7 +25,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.data.NotationStyle
+import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroUiState
 
@@ -35,14 +36,13 @@ import com.shaku.hero.viewmodel.HeroUiState
  * Redistributes notes into columns based on available height.
  */
 @Composable
-fun noteColumnsRightToLeft(
+fun NoteColumnsRightToLeft(
   uiState: HeroUiState,
   onNoteClick: (Int) -> Unit,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
-  val notation = uiState.notation
-  val isChikuho = uiState.notationStyle == NotationStyle.CHIKUHO
+  val notation = ShakuhachiNotation(uiState.notation)
 
   val showReg =
     remember(songNotes) {
@@ -83,7 +83,7 @@ fun noteColumnsRightToLeft(
 
         val flatCards = mutableListOf<CardInfo>()
         songNotes.forEachIndexed { i, n ->
-          if (isChikuho) {
+          if (!notation.useDurationCard()) {
             flatCards.add(CardInfo(CardType.NOTE, n, n.noteDuration, baseH, i, 0, n.noteDuration))
           } else {
             val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
@@ -117,16 +117,47 @@ fun noteColumnsRightToLeft(
 
           if (n.pauseDuration > 0) {
             val h =
-              if (isChikuho) {
-                baseH
-              } else {
-                when (n.pauseDuration) {
-                  1 -> 30.dp
-                  2 -> 30.dp
-                  else -> if (n.pauseDuration >= 8) baseH else baseH * (n.pauseDuration / 4).coerceAtLeast(1)
+              when (notation.cardSize()) {
+                CardSize.FIXED -> baseH
+
+                CardSize.SEMI_PROPORTIONAL -> {
+                  when (n.pauseDuration) {
+                    1 -> 30.dp
+                    2 -> 30.dp
+                    else ->
+                      if (n.pauseDuration >= 8) {
+                        baseH
+                      } else {
+                        baseH *
+                          (n.pauseDuration / 4).coerceAtLeast(
+                            1,
+                          )
+                      }
+                  }
+                }
+
+                CardSize.PROPORTIONAL -> {
+                  if (n.pauseDuration >= 8) {
+                    baseH
+                  } else {
+                    baseH *
+                      (n.pauseDuration / 4).coerceAtLeast(
+                        1,
+                      )
+                  }
                 }
               }
-            flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1, n.pauseDuration))
+            flatCards.add(
+              CardInfo(
+                CardType.PAUSE,
+                null,
+                n.pauseDuration,
+                h,
+                i,
+                -1,
+                n.pauseDuration,
+              ),
+            )
           }
         }
 
@@ -134,29 +165,16 @@ fun noteColumnsRightToLeft(
         val cols = mutableListOf<List<CardInfo>>()
         var curCol = mutableListOf<CardInfo>()
         var curH = 0.dp
-        var curUnits = 0
         var forceNewColumn = false
         flatCards.forEach { card ->
-          if (isChikuho) {
-            // Chikuho: wrap every 16 units (4 beats)
-            if ((curUnits + card.units > 16 || forceNewColumn) && curCol.isNotEmpty()) {
-              cols.add(curCol)
-              curCol = mutableListOf()
-              curUnits = 0
-            }
-            curCol.add(card)
-            curUnits += card.units
-          } else {
-            // Kinko: split by height
-            if ((curH + card.height > availableH || forceNewColumn) && curCol.isNotEmpty()) {
-              cols.add(curCol)
-              curCol = mutableListOf()
-              curH = 0.dp
-            }
-            curCol.add(card)
-            curH += card.height
-            forceNewColumn = card.type == CardType.PAUSE && card.duration >= 8
+          if ((curH + card.height > availableH || forceNewColumn) && curCol.isNotEmpty()) {
+            cols.add(curCol)
+            curCol = mutableListOf()
+            curH = 0.dp
           }
+          curCol.add(card)
+          curH += card.height
+          forceNewColumn = card.type == CardType.PAUSE && card.duration >= 8
         }
         if (curCol.isNotEmpty()) cols.add(curCol)
 
@@ -197,9 +215,16 @@ fun noteColumnsRightToLeft(
 
                     val markup =
                       if (card.type == CardType.PAUSE) {
-                        notation.getPauseDurationMarkup(card.duration, prev16 + songNotes[ni].noteDuration)
+                        notation.getPauseDurationMarkup(
+                          card.duration,
+                          prev16 + songNotes[ni].noteDuration,
+                        )
                       } else {
-                        notation.getNoteDurationMarkup(card.duration, prev16, songNotes[ni].tremolo > 0f)
+                        notation.getNoteDurationMarkup(
+                          card.duration,
+                          prev16,
+                          songNotes[ni].tremolo > 0f,
+                        )
                       }
 
                     fun getCardProg(
@@ -216,7 +241,14 @@ fun noteColumnsRightToLeft(
                     val pbProg =
                       if (uiState.playbackNoteIndex == ni) {
                         if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
-                          if (!uiState.isPlaybackInPause) getCardProg(uiState.playbackProgress, subIdx) else 1f
+                          if (!uiState.isPlaybackInPause) {
+                            getCardProg(
+                              uiState.playbackProgress,
+                              subIdx,
+                            )
+                          } else {
+                            1f
+                          }
                         } else if (card.type == CardType.PAUSE) {
                           if (uiState.isPlaybackInPause) uiState.playbackProgress else 0f
                         } else {
@@ -231,7 +263,14 @@ fun noteColumnsRightToLeft(
                     val paProg =
                       if (uiState.playAlongNoteIndex == ni) {
                         if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
-                          if (!uiState.isPlayAlongInPause) getCardProg(uiState.playAlongProgress, subIdx) else 1f
+                          if (!uiState.isPlayAlongInPause) {
+                            getCardProg(
+                              uiState.playAlongProgress,
+                              subIdx,
+                            )
+                          } else {
+                            1f
+                          }
                         } else if (card.type == CardType.PAUSE) {
                           if (uiState.isPlayAlongInPause) uiState.playAlongProgress else 0f
                         } else {
@@ -252,7 +291,7 @@ fun noteColumnsRightToLeft(
                       isPlayed = (ni < currentNoteIndex),
                       playbackProgress = pbProg,
                       playAlongProgress = paProg,
-                      isRepeat = isChikuho.not() && isRep[ni],
+                      isRepeat = notation.useRepeatGlyph() && isRep[ni],
                       markup = markup,
                       notation = notation,
                       onClick = { onNoteClick(ni) },
@@ -273,7 +312,11 @@ fun noteColumnsRightToLeft(
           )
           CommonHorizontalScrollbar(
             scrollState = hScroll,
-            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 8.dp),
+            modifier =
+              Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
           )
         }
       }

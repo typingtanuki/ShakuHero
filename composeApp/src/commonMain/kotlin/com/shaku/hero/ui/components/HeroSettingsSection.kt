@@ -28,27 +28,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shaku.hero.data.CardStyle
-import com.shaku.hero.data.NotationStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationSettings
 
 /**
  * Hero mode settings section
  */
 @Composable
-fun heroSettingsSection(
+fun HeroSettingsSection(
   selectedLength: ShakuhachiLength,
   bpm: Int,
-  notationStyle: NotationStyle,
-  cardStyle: CardStyle,
+  notation: NotationSettings,
   showNotationSelector: Boolean,
   isCompact: Boolean,
   selectedSong: ShakuhachiSong? = null,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
-  onNotationStyleChanged: (NotationStyle) -> Unit,
-  onCardStyleChanged: (CardStyle) -> Unit,
+  onNotationChanged: (NotationSettings?) -> Unit,
 ) {
   Surface(
     elevation = if (isCompact) 1.dp else 2.dp,
@@ -61,7 +59,10 @@ fun heroSettingsSection(
           modifier = Modifier.fillMaxWidth(),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Text("Settings", style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold))
+          Text(
+            "Settings",
+            style = MaterialTheme.typography.subtitle2.copy(fontWeight = FontWeight.Bold),
+          )
           if (selectedSong != null) {
             Spacer(modifier = Modifier.weight(1f))
             Text(
@@ -88,13 +89,11 @@ fun heroSettingsSection(
           Spacer(modifier = Modifier.width(8.dp))
 
           // BPM
-          bpmSelector(bpm, onBpmChanged)
+          BpmSelector(bpm, onBpmChanged)
 
           if (showNotationSelector) {
             Spacer(modifier = Modifier.width(8.dp))
-            notationSelector(notationStyle, onNotationStyleChanged)
-            Spacer(modifier = Modifier.width(8.dp))
-            cardStyleSelector(cardStyle, onCardStyleChanged)
+            NotationStyleSelector(notation, onNotationChanged)
           }
 
           if (selectedSong != null) {
@@ -125,21 +124,15 @@ fun heroSettingsSection(
         Row(verticalAlignment = Alignment.CenterVertically) {
           Text("Tempo:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
           Spacer(modifier = Modifier.width(8.dp))
-          bpmSelector(bpm, onBpmChanged)
+          BpmSelector(bpm, onBpmChanged)
         }
 
         if (showNotationSelector) {
           Spacer(modifier = Modifier.height(8.dp))
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Notation:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
+            Text("Preset:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
             Spacer(modifier = Modifier.width(8.dp))
-            notationSelector(notationStyle, onNotationStyleChanged)
-          }
-          Spacer(modifier = Modifier.height(8.dp))
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Style:", modifier = Modifier.width(80.dp), fontSize = 14.sp)
-            Spacer(modifier = Modifier.width(8.dp))
-            cardStyleSelector(cardStyle, onCardStyleChanged)
+            NotationStyleSelector(notation, onNotationChanged)
           }
         }
       }
@@ -148,7 +141,7 @@ fun heroSettingsSection(
 }
 
 @Composable
-private fun bpmSelector(
+private fun BpmSelector(
   bpm: Int,
   onBpmChanged: (Int) -> Unit,
 ) {
@@ -187,9 +180,9 @@ private fun bpmSelector(
 }
 
 @Composable
-private fun notationSelector(
-  notationStyle: NotationStyle,
-  onNotationStyleChanged: (NotationStyle) -> Unit,
+private fun NotationStyleSelector(
+  notation: NotationSettings,
+  onNotationChanged: (NotationSettings?) -> Unit,
 ) {
   var expanded by remember { mutableStateOf(false) }
 
@@ -204,12 +197,22 @@ private fun notationSelector(
       border = ButtonDefaults.outlinedBorder,
       modifier = Modifier.height(36.dp),
     ) {
+      val isKinko = NotationPreset.Kinko.isSame(notation)
+      val isChikuho = NotationPreset.Chikuho.isSame(notation)
+      val isWestern = NotationPreset.Western.isSame(notation)
+      val isDynamic = NotationPreset.Dynamic.isSame(notation)
+
       Text(
-        when (notationStyle) {
-          NotationStyle.KINKO -> "Kinko"
-          NotationStyle.CHIKUHO -> "Chikuho"
-          NotationStyle.WESTERN -> "Western"
-          NotationStyle.DYNAMIC -> "Dynamic"
+        if (isKinko) {
+          "Kinko"
+        } else if (isChikuho) {
+          "Chikuho"
+        } else if (isWestern) {
+          "Western"
+        } else if (isDynamic) {
+          "Dynamic"
+        } else {
+          "Custom"
         },
         fontSize = 13.sp,
       )
@@ -220,71 +223,43 @@ private fun notationSelector(
       expanded = expanded,
       onDismissRequest = { expanded = false },
     ) {
-      NotationStyle.entries.forEach { style ->
+      listOf(
+        NotationPreset.Kinko,
+        NotationPreset.Chikuho,
+        NotationPreset.Western,
+        NotationPreset.Dynamic,
+      ).forEach { preset ->
+        val isKinko = NotationPreset.Kinko.isSame(preset.toSettings())
+        val isChikuho = NotationPreset.Chikuho.isSame(preset.toSettings())
+        val isWestern = NotationPreset.Western.isSame(preset.toSettings())
+        val isDynamic = NotationPreset.Dynamic.isSame(preset.toSettings())
+
         DropdownMenuItem(onClick = {
-          onNotationStyleChanged(style)
+          onNotationChanged(preset.toSettings())
           expanded = false
         }) {
           Text(
-            when (style) {
-              NotationStyle.KINKO -> "Kinko"
-              NotationStyle.CHIKUHO -> "Chikuho"
-              NotationStyle.WESTERN -> "Western"
-              NotationStyle.DYNAMIC -> "Dynamic"
+            if (isKinko) {
+              "Kinko"
+            } else if (isChikuho) {
+              "Chikuho"
+            } else if (isWestern) {
+              "Western"
+            } else if (isDynamic) {
+              "Dynamic"
+            } else {
+              "Unknown"
             },
           )
         }
       }
-    }
-  }
-}
-
-@Composable
-private fun cardStyleSelector(
-  cardStyle: CardStyle,
-  onCardStyleChanged: (CardStyle) -> Unit,
-) {
-  var expanded by remember { mutableStateOf(false) }
-
-  androidx.compose.foundation.layout.Box {
-    Button(
-      onClick = { expanded = true },
-      colors =
-        ButtonDefaults.buttonColors(
-          backgroundColor = MaterialTheme.colors.surface,
-          contentColor = MaterialTheme.colors.onSurface,
-        ),
-      border = ButtonDefaults.outlinedBorder,
-      modifier = Modifier.height(36.dp),
-    ) {
-      Text(
-        when (cardStyle) {
-          CardStyle.KANA -> "Kana"
-          CardStyle.ENGLISH -> "English"
-          CardStyle.NUMBER -> "Number"
-        },
-        fontSize = 13.sp,
-      )
-      Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-    }
-
-    DropdownMenu(
-      expanded = expanded,
-      onDismissRequest = { expanded = false },
-    ) {
-      CardStyle.entries.forEach { style ->
-        DropdownMenuItem(onClick = {
-          onCardStyleChanged(style)
-          expanded = false
-        }) {
-          Text(
-            when (style) {
-              CardStyle.KANA -> "Kana"
-              CardStyle.ENGLISH -> "English"
-              CardStyle.NUMBER -> "Number"
-            },
-          )
-        }
+      DropdownMenuItem(onClick = {
+        onNotationChanged(null)
+        expanded = false
+      }) {
+        Text(
+          "Custom",
+        )
       }
     }
   }

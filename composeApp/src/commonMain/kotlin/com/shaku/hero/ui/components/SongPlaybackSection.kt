@@ -33,14 +33,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shaku.hero.data.NotationStyle
+import com.shaku.hero.data.notation.NoteLayout
+import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.viewmodel.HeroUiState
 
 /**
  * Song playback section - horizontal note list
  */
 @Composable
-fun songPlaybackSection(
+fun SongPlaybackSection(
   uiState: HeroUiState,
   onBackToSelection: () -> Unit,
   onPlayPause: () -> Unit,
@@ -85,7 +86,7 @@ fun songPlaybackSection(
         Spacer(modifier = Modifier.width(8.dp))
 
         // Microphone toggle button - Hidden in dynamic mode as it's automatic
-        if (uiState.notationStyle != NotationStyle.DYNAMIC) {
+        if (!uiState.isDynamic) {
           IconButton(onClick = onToggleMicrophone) {
             Icon(
               if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
@@ -122,21 +123,22 @@ fun songPlaybackSection(
       Box(
         modifier = Modifier.weight(1f),
       ) {
-        when (uiState.notationStyle) {
-          NotationStyle.KINKO, NotationStyle.CHIKUHO -> {
-            noteColumnsRightToLeft(
-              uiState = uiState,
-              onNoteClick = onNoteClick,
-            )
-          }
-          NotationStyle.DYNAMIC -> {
+        when (uiState.notation.layout) {
+          NoteLayout.DYNAMIC ->
             DynamicNoteColumn(
               uiState = uiState,
               onNoteClick = onNoteClick,
             )
-          }
-          NotationStyle.WESTERN -> {
+
+          NoteLayout.WESTERN ->
             WesternNoteSheet(
+              uiState = uiState,
+              onNoteClick = onNoteClick,
+            )
+
+          NoteLayout.CARD,
+          -> {
+            NoteColumnsRightToLeft(
               uiState = uiState,
               onNoteClick = onNoteClick,
             )
@@ -145,9 +147,11 @@ fun songPlaybackSection(
       }
 
       // Fingering chart column for target and next notes
-      val targetNoteIndex = if (uiState.isListening) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
+      val targetNoteIndex =
+        if (uiState.isListening) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
       val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
       val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
+      val notationSettings = ShakuhachiNotation(uiState.notation)
 
       Column(
         modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
@@ -162,9 +166,9 @@ fun songPlaybackSection(
               modifier = Modifier.width(60.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              FingeringChart(note = targetNote, notation = uiState.notation)
+              FingeringChart(note = targetNote, notation = notationSettings)
               Text(
-                uiState.notation.getNoteLabel(targetNote),
+                notationSettings.getNoteLabel(targetNote),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.primary,
               )
@@ -181,9 +185,9 @@ fun songPlaybackSection(
                   .alpha(0.4f),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              FingeringChart(note = nextNote, notation = uiState.notation)
+              FingeringChart(note = nextNote, notation = notationSettings)
               Text(
-                uiState.notation.getNoteLabel(nextNote),
+                notationSettings.getNoteLabel(nextNote),
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.onSurface,
               )
@@ -196,14 +200,14 @@ fun songPlaybackSection(
         Spacer(modifier = Modifier.height(16.dp))
 
         // Relocated pitch feedback to span under both charts
-        pitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
+        PitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
       }
     }
   }
 }
 
 @Composable
-private fun pitchDetectionMiniFeedback(
+private fun PitchDetectionMiniFeedback(
   uiState: HeroUiState,
   modifier: Modifier = Modifier,
 ) {
