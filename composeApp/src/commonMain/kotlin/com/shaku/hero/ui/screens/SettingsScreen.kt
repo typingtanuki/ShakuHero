@@ -43,11 +43,12 @@ import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.RegisterGlyphSet
-import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.ui.components.CardType
-import com.shaku.hero.ui.components.NoteColumnCard
+import com.shaku.hero.ui.components.DynamicNoteColumn
+import com.shaku.hero.ui.components.NoteColumnsRightToLeft
+import com.shaku.hero.ui.components.WesternNoteSheet
+import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.SettingsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -138,11 +139,21 @@ fun SettingsScreen(
             .background(MaterialTheme.colors.surface),
         contentAlignment = Alignment.Center,
       ) {
-        PreviewNotation(customNotation = ShakuhachiNotation(customNotation))
+        PreviewNotation(uiState = HeroUiState(notation = customNotation, songNotes = PREVIEW_NOTES))
       }
     }
   }
 }
+
+private val PREVIEW_NOTES =
+  listOf(
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, 0),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 2, 2),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 1, 0),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.KAN, 1, 4),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.KAN, 8, 0),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.KAN, 2, 0),
+  )
 
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
@@ -185,15 +196,7 @@ fun <T : Enum<T>> SettingsDropdown(
 }
 
 @Composable
-fun PreviewNotation(customNotation: ShakuhachiNotation) {
-  val notes =
-    listOf(
-      ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, 0),
-      ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 2, 2),
-      ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 1, 0),
-      ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.KAN, 1, 4),
-    )
-
+fun PreviewNotation(uiState: HeroUiState) {
   Column(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
@@ -204,50 +207,37 @@ fun PreviewNotation(customNotation: ShakuhachiNotation) {
       modifier = Modifier.padding(bottom = 16.dp),
     )
 
-    Row(
-      modifier = Modifier.height(120.dp),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(300.dp)
+          .padding(horizontal = 32.dp),
     ) {
-      var prevTotal = 0
-      notes.forEachIndexed { index, note ->
-        // Note Card
-        val markup =
-          customNotation.getNoteDurationMarkup(note.noteDuration, prevTotal, note.tremolo > 0)
-        NoteColumnCard(
-          type = CardType.NOTE,
-          note = note,
-          duration = note.noteDuration,
-          showRegister = true,
-          isCurrent = index == 1,
-          isPlayed = index == 0,
-          markup = markup,
-          notation = customNotation,
-        )
-
-        // If Kinko Dots, and duration <= 2, we might need duration cards, but let's keep it simple for preview
-        // Or if there is a pause
-        if (note.pauseDuration > 0) {
-          val pauseMarkup =
-            customNotation.getPauseDurationMarkup(note.pauseDuration, prevTotal + note.noteDuration)
-          NoteColumnCard(
-            type = CardType.PAUSE,
-            note = null,
-            duration = note.pauseDuration,
-            showRegister = false,
-            isCurrent = false,
-            isPlayed = false,
-            markup = pauseMarkup,
-            notation = customNotation,
+      when (uiState.notation.layout) {
+        NoteLayout.DYNAMIC ->
+          DynamicNoteColumn(
+            uiState = uiState,
+            onNoteClick = {},
           )
-        }
 
-        prevTotal += note.noteDuration + note.pauseDuration
+        NoteLayout.WESTERN ->
+          WesternNoteSheet(
+            uiState = uiState,
+            onNoteClick = {},
+          )
+
+        NoteLayout.CARD ->
+          NoteColumnsRightToLeft(
+            uiState = uiState,
+            onNoteClick = {},
+          )
       }
     }
 
     Spacer(modifier = Modifier.height(16.dp))
     Text(
-      "The preview shows mixed notes and pauses.",
+      "The preview shows mixed notes and pauses using the actual game layout.",
       style = MaterialTheme.typography.caption,
     )
   }

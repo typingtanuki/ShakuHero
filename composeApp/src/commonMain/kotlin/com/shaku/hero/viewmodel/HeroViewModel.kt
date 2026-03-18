@@ -158,6 +158,7 @@ class HeroViewModel(
   }
 
   fun selectSong(song: ShakuhachiSong) {
+    println("Selecting song: ${song.title}")
     processingScope.launch {
       val isDynamic = _uiState.value.isDynamic
       _uiState.value =
@@ -547,8 +548,10 @@ class HeroViewModel(
 
   fun cleanup() {
     stopPlaying()
-    processingScope.cancel()
-    audioCapture.release()
+    // Do not cancel processingScope here as it might be shared or lead to issues if re-entering
+    // Instead, just cancel the specific jobs
+    playJob?.cancel()
+    audioProcessingJob?.cancel()
   }
 
   private fun setupAudioCaptureMonitoring() {
@@ -799,5 +802,6 @@ class HeroViewModel(
   override fun onCleared() {
     super.onCleared()
     cleanup()
+    processingScope.cancel()
   }
 }
