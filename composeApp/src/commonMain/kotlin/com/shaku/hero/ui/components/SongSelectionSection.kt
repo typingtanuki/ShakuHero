@@ -2,7 +2,6 @@ package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,14 +9,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
-import androidx.compose.material.Checkbox
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -163,27 +158,26 @@ private fun songListTab(
         style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
       )
 
-      Box {
-        IconButton(onClick = { onShowFiltersChanged(true) }) {
-          Icon(Icons.Default.FilterList, contentDescription = "Filter")
+      HeroFilterDropdown(
+        label = {
+          IconButton(onClick = { onShowFiltersChanged(true) }) {
+            Icon(Icons.Default.FilterList, contentDescription = "Filter")
+          }
+        },
+        expanded = showFilters,
+        onExpandedChange = onShowFiltersChanged,
+      ) {
+        HeroFilterCheckboxItem("meri notes", filters.enableMeriFilter) {
+          onFiltersChanged(filters.copy(enableMeriFilter = it))
         }
-
-        DropdownMenu(
-          expanded = showFilters,
-          onDismissRequest = { onShowFiltersChanged(false) },
-        ) {
-          filterCheckbox("meri notes", filters.enableMeriFilter) {
-            onFiltersChanged(filters.copy(enableMeriFilter = it))
-          }
-          filterCheckbox("dai meri notes", filters.enableDaiMeriFilter) {
-            onFiltersChanged(filters.copy(enableDaiMeriFilter = it))
-          }
-          filterCheckbox("Kan register", filters.enableKanFilter) {
-            onFiltersChanged(filters.copy(enableKanFilter = it))
-          }
-          filterCheckbox("dai kan register", filters.enableDaiKanFilter) {
-            onFiltersChanged(filters.copy(enableDaiKanFilter = it))
-          }
+        HeroFilterCheckboxItem("dai meri notes", filters.enableDaiMeriFilter) {
+          onFiltersChanged(filters.copy(enableDaiMeriFilter = it))
+        }
+        HeroFilterCheckboxItem("Kan register", filters.enableKanFilter) {
+          onFiltersChanged(filters.copy(enableKanFilter = it))
+        }
+        HeroFilterCheckboxItem("dai kan register", filters.enableDaiKanFilter) {
+          onFiltersChanged(filters.copy(enableDaiKanFilter = it))
         }
       }
     }
@@ -237,7 +231,7 @@ private fun importStringTab(
     Spacer(modifier = Modifier.height(16.dp))
     Button(
       onClick = onImport,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
       Text("Load Song")
     }
@@ -253,7 +247,7 @@ private fun importMidiTab(
   Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
     Button(
       onClick = onImportClick,
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
       Text("Import MIDI File")
     }
@@ -281,21 +275,6 @@ private fun importMidiTab(
           )
         }
       }
-    }
-  }
-}
-
-@Composable
-private fun filterCheckbox(
-  label: String,
-  checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
-) {
-  DropdownMenuItem(onClick = { onCheckedChange(!checked) }) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-      Checkbox(checked = checked, onCheckedChange = null)
-      Spacer(modifier = Modifier.width(8.dp))
-      Text(label)
     }
   }
 }

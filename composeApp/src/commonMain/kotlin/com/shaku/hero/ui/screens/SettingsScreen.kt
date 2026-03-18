@@ -15,14 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.ExperimentalMaterialApi
-import androidx.compose.material.ExposedDropdownMenuBox
-import androidx.compose.material.ExposedDropdownMenuDefaults
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
@@ -31,9 +26,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -46,6 +38,7 @@ import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
+import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.NoteColumnsRightToLeft
 import com.shaku.hero.ui.components.WesternNoteSheet
 import com.shaku.hero.viewmodel.HeroUiState
@@ -87,39 +80,44 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        SettingsDropdown(
+        HeroDropdown(
           label = "Note Style",
           options = NoteGlyphSet.entries,
           selected = customNotation.noteGlyphSet,
           onSelected = viewModel::updateNoteGlyphSet,
+          optionToText = { it.name.replace("_", " ") },
         )
 
-        SettingsDropdown(
+        HeroDropdown(
           label = "Register Style",
           options = RegisterGlyphSet.entries,
           selected = customNotation.registerGlyphSet,
           onSelected = viewModel::updateRegisterGlyphSet,
+          optionToText = { it.name.replace("_", " ") },
         )
 
-        SettingsDropdown(
+        HeroDropdown(
           label = "Card Style",
           options = CardSize.entries,
           selected = customNotation.cardSize,
           onSelected = viewModel::updateCardSize,
+          optionToText = { it.name.replace("_", " ") },
         )
 
-        SettingsDropdown(
+        HeroDropdown(
           label = "Timing Style",
           options = TimingNotation.entries,
           selected = customNotation.timingNotation,
           onSelected = viewModel::updateTimingNotation,
+          optionToText = { it.name.replace("_", " ") },
         )
 
-        SettingsDropdown(
+        HeroDropdown(
           label = "Layout",
           options = NoteLayout.entries,
           selected = customNotation.layout,
           onSelected = viewModel::updateNoteLayout,
+          optionToText = { it.name.replace("_", " ") },
         )
       }
 
@@ -154,46 +152,6 @@ private val PREVIEW_NOTES =
     ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.KAN, 8, 0),
     ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.KAN, 2, 0),
   )
-
-@OptIn(ExperimentalMaterialApi::class)
-@Composable
-fun <T : Enum<T>> SettingsDropdown(
-  label: String,
-  options: List<T>,
-  selected: T,
-  onSelected: (T) -> Unit,
-) {
-  var expanded by remember { mutableStateOf(false) }
-
-  ExposedDropdownMenuBox(
-    expanded = expanded,
-    onExpandedChange = { expanded = !expanded },
-  ) {
-    OutlinedTextField(
-      value = selected.name.replace("_", " "),
-      onValueChange = {},
-      readOnly = true,
-      label = { Text(label) },
-      trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
-      modifier = Modifier.fillMaxWidth(),
-    )
-    ExposedDropdownMenu(
-      expanded = expanded,
-      onDismissRequest = { expanded = false },
-    ) {
-      options.forEach { option ->
-        DropdownMenuItem(
-          onClick = {
-            onSelected(option)
-            expanded = false
-          },
-        ) {
-          Text(text = option.name.replace("_", " "))
-        }
-      }
-    }
-  }
-}
 
 @Composable
 fun PreviewNotation(uiState: HeroUiState) {

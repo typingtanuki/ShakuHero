@@ -1,25 +1,13 @@
 package com.shaku.hero.ui.components
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.height
-import androidx.compose.material.Button
-import androidx.compose.material.DropdownMenu
-import androidx.compose.material.DropdownMenuItem
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 
 /**
  * Reusable dropdown selector component for Shakuhachi length and register selections.
+ * This is now a wrapper around the generic [HeroDropdown].
  */
 @Composable
 fun shakuhachiDropdownSelector(
@@ -29,68 +17,21 @@ fun shakuhachiDropdownSelector(
   onRegisterChanged: ((ShakuhachiRegister) -> Unit)? = null,
   showRegister: Boolean = false,
 ) {
-  var isLengthDropdownExpanded by remember { mutableStateOf(false) }
-  var isRegisterDropdownExpanded by remember { mutableStateOf(false) }
+  HeroDropdown(
+    label = "Length",
+    options = ShakuhachiPitchDatabase.getAllLengths(),
+    selected = selectedLength,
+    onSelected = onLengthChanged,
+    optionToText = { "${it.value} shaku" },
+  )
 
-  // Length dropdown selector
-  Box {
-    Button(
-      onClick = { isLengthDropdownExpanded = true },
-      colors =
-        androidx.compose.material.ButtonDefaults.buttonColors(
-          backgroundColor = MaterialTheme.colors.surface,
-          contentColor = MaterialTheme.colors.onSurface,
-        ),
-      border = androidx.compose.material.ButtonDefaults.outlinedBorder,
-      modifier = Modifier.height(36.dp),
-    ) {
-      Text("${selectedLength.value} shaku")
-    }
-
-    DropdownMenu(
-      expanded = isLengthDropdownExpanded,
-      onDismissRequest = { isLengthDropdownExpanded = false },
-    ) {
-      ShakuhachiPitchDatabase.getAllLengths().forEach { length ->
-        DropdownMenuItem(onClick = {
-          isLengthDropdownExpanded = false
-          onLengthChanged(length)
-        }) {
-          Text("${length.value} shaku")
-        }
-      }
-    }
-  }
-
-  // Register dropdown selector (optional)
   if (showRegister && selectedRegister != null && onRegisterChanged != null) {
-    Box {
-      Button(
-        onClick = { isRegisterDropdownExpanded = true },
-        colors =
-          androidx.compose.material.ButtonDefaults.buttonColors(
-            backgroundColor = MaterialTheme.colors.surface,
-            contentColor = MaterialTheme.colors.onSurface,
-          ),
-        border = androidx.compose.material.ButtonDefaults.outlinedBorder,
-        modifier = Modifier.height(36.dp),
-      ) {
-        Text(selectedRegister.label)
-      }
-
-      DropdownMenu(
-        expanded = isRegisterDropdownExpanded,
-        onDismissRequest = { isRegisterDropdownExpanded = false },
-      ) {
-        ShakuhachiPitchDatabase.getAllRegisters().forEach { register ->
-          DropdownMenuItem(onClick = {
-            isRegisterDropdownExpanded = false
-            onRegisterChanged(register)
-          }) {
-            Text(register.label)
-          }
-        }
-      }
-    }
+    HeroDropdown(
+      label = "Register",
+      options = ShakuhachiPitchDatabase.getAllRegisters(),
+      selected = selectedRegister,
+      onSelected = onRegisterChanged,
+      optionToText = { it.label },
+    )
   }
 }

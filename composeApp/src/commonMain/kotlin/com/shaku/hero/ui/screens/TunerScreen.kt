@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,9 +27,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiRegister
-import com.shaku.hero.ui.components.shakuhachiDropdownSelector
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -84,30 +84,37 @@ fun tunerScreen(
 
       // Shakuhachi settings
       Surface(
-        elevation = 4.dp,
+        elevation = 2.dp,
         shape = MaterialTheme.shapes.medium,
         modifier = Modifier.fillMaxWidth(),
       ) {
         Column(modifier = Modifier.padding(16.dp)) {
           Text(
-            "Shakuhachi Settings",
+            "Settings",
             style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
           )
 
           Spacer(modifier = Modifier.height(16.dp))
 
           // Length selector
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            shakuhachiDropdownSelector(
-              selectedLength = uiState.selectedLength,
-              onLengthChanged = { length: ShakuhachiLength -> viewModel.setLength(length) },
-              selectedRegister = uiState.selectedRegister,
-              onRegisterChanged = { register: ShakuhachiRegister -> viewModel.setRegister(register) },
-              showRegister = true,
-            )
-          }
+          HeroDropdown(
+            label = "Length",
+            options = ShakuhachiPitchDatabase.getAllLengths(),
+            selected = uiState.selectedLength,
+            onSelected = viewModel::setLength,
+            optionToText = { "${it.value} shaku" },
+          )
 
-          Spacer(modifier = Modifier.height(12.dp))
+          Spacer(modifier = Modifier.height(16.dp))
+
+          // Register selector
+          HeroDropdown(
+            label = "Register",
+            options = ShakuhachiPitchDatabase.getAllRegisters(),
+            selected = uiState.selectedRegister,
+            onSelected = viewModel::setRegister,
+            optionToText = { it.label },
+          )
         }
       }
 
@@ -122,20 +129,21 @@ fun tunerScreen(
             viewModel.stopTuning()
           }
         },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().height(56.dp),
         colors =
           ButtonDefaults.buttonColors(
             backgroundColor =
               if (uiState.isListening) {
-                MaterialTheme.colors.error.copy(alpha = 0.8f)
+                MaterialTheme.colors.error
               } else {
                 MaterialTheme.colors.primary
               },
+            contentColor = MaterialTheme.colors.onPrimary,
           ),
       ) {
         Text(
-          if (uiState.isListening) "Stop Recording" else "Start Recording",
-          modifier = Modifier.padding(vertical = 8.dp),
+          if (uiState.isListening) "STOP RECORDING" else "START RECORDING",
+          style = MaterialTheme.typography.button,
         )
       }
     }
@@ -166,80 +174,35 @@ fun tunerScreen(
       }
 
       // Note information display at bottom of scale
-      val upperNoteText =
-        if (!uiState.isListening) {
-          "-"
-        } else {
-          uiState.upperNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-        }
-
-      val currentNoteText =
-        if (!uiState.isListening) {
-          "-"
-        } else {
-          uiState.currentNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-        }
-
-      val lowerNoteText =
-        if (!uiState.isListening) {
-          "-"
-        } else {
-          uiState.lowerNote?.let { "${it.name} (${it.frequency.toInt()} Hz)" } ?: "-"
-        }
-
       Surface(
         elevation = 2.dp,
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
       ) {
-        Column(modifier = Modifier.padding(8.dp)) {
-          // Upper note
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("Upper:", style = MaterialTheme.typography.caption)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              upperNoteText,
-              style = MaterialTheme.typography.body2,
-              color = MaterialTheme.colors.primary,
-            )
-          }
-
-          Spacer(modifier = Modifier.height(4.dp))
-
-          // Current note
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("Current:", style = MaterialTheme.typography.caption)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              currentNoteText,
-              style = MaterialTheme.typography.body2,
-              color = MaterialTheme.colors.primary,
-            )
-          }
-
-          Spacer(modifier = Modifier.height(4.dp))
-
-          // Lower note - for now, same as current until we implement proper note finding
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("Lower:", style = MaterialTheme.typography.caption)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              lowerNoteText,
-              style = MaterialTheme.typography.body2,
-              color = MaterialTheme.colors.primary,
-            )
-          }
+        Row(
+          modifier = Modifier.padding(16.dp),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+          NoteInfoItem("Lower", if (uiState.isListening) uiState.lowerNote?.name ?: "-" else "-")
+          NoteInfoItem("Current", if (uiState.isListening) uiState.currentNote?.name ?: "-" else "-")
+          NoteInfoItem("Upper", if (uiState.isListening) uiState.upperNote?.name ?: "-" else "-")
         }
       }
     }
+  }
+}
+
+@Composable
+private fun NoteInfoItem(
+  label: String,
+  value: String,
+) {
+  Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Text(label, style = MaterialTheme.typography.caption)
+    Text(
+      value,
+      style = MaterialTheme.typography.h6.copy(fontWeight = FontWeight.Bold),
+      color = MaterialTheme.colors.primary,
+    )
   }
 }

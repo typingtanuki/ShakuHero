@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
@@ -81,15 +82,17 @@ fun mainMenuScreen(
         ),
     )
 
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(32.dp))
+
+    val buttonModifier =
+      Modifier
+        .width(220.dp)
+        .height(64.dp)
 
     // Tuner Button
     Button(
       onClick = onNavigateToTuner,
-      modifier =
-        Modifier
-          .height(64.dp)
-          .padding(horizontal = 16.dp),
+      modifier = buttonModifier,
       colors =
         ButtonDefaults.buttonColors(
           backgroundColor = MaterialTheme.colors.primary,
@@ -101,19 +104,16 @@ fun mainMenuScreen(
         contentDescription = "Tuner",
         modifier = Modifier.size(24.dp),
       )
-      Spacer(modifier = Modifier.size(8.dp))
+      Spacer(modifier = Modifier.size(12.dp))
       Text("Tuner Mode", fontSize = 18.sp)
     }
 
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
     // Hero Button
     Button(
       onClick = onNavigateToHero,
-      modifier =
-        Modifier
-          .height(64.dp)
-          .padding(horizontal = 16.dp),
+      modifier = buttonModifier,
       colors =
         ButtonDefaults.buttonColors(
           backgroundColor = MaterialTheme.colors.secondary,
@@ -125,19 +125,16 @@ fun mainMenuScreen(
         contentDescription = "Hero",
         modifier = Modifier.size(24.dp),
       )
-      Spacer(modifier = Modifier.size(8.dp))
+      Spacer(modifier = Modifier.size(12.dp))
       Text("Hero Mode", fontSize = 18.sp)
     }
 
-    Spacer(modifier = Modifier.height(5.dp))
+    Spacer(modifier = Modifier.height(12.dp))
 
     // Settings Button
     Button(
       onClick = onNavigateToSettings,
-      modifier =
-        Modifier
-          .height(64.dp)
-          .padding(horizontal = 16.dp),
+      modifier = buttonModifier,
       colors =
         ButtonDefaults.buttonColors(
           backgroundColor = MaterialTheme.colors.surface,
@@ -149,7 +146,7 @@ fun mainMenuScreen(
         contentDescription = "Settings",
         modifier = Modifier.size(24.dp),
       )
-      Spacer(modifier = Modifier.size(8.dp))
+      Spacer(modifier = Modifier.size(12.dp))
       Text("Settings", fontSize = 18.sp)
     }
   }
