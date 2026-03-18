@@ -7,6 +7,7 @@ import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.viewmodel.HeroViewModel
+import com.shaku.hero.viewmodel.SettingsViewModel
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.core.context.startKoin
 import org.koin.core.module.Module
@@ -28,6 +29,7 @@ val commonModule =
     single<PitchDetector> { SimplePitchDetector() }
     factory { HeroViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
+    factory { SettingsViewModel(get()) }
   }
 
 expect fun platformModule(): Module

@@ -52,6 +52,7 @@ kotlin {
         implementation(libs.koin.compose.viewmodel)
         implementation(libs.androidx.datastore.preferences)
         implementation(libs.kotlinx.serialization.json)
+        implementation(libs.kotlinx.coroutines.core)
       }
     }
 
@@ -78,6 +79,7 @@ kotlin {
       dependsOn(jvmMain)
       dependencies {
         implementation(compose.desktop.currentOs)
+        implementation(libs.kotlinx.coroutines.swing)
       }
     }
   }

@@ -15,6 +15,7 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import shaku_hero.composeapp.generated.resources.logo
 fun mainMenuScreen(
   onNavigateToTuner: () -> Unit,
   onNavigateToHero: () -> Unit,
+  onNavigateToSettings: () -> Unit,
 ) {
   Column(
     modifier =
@@ -79,7 +81,7 @@ fun mainMenuScreen(
         ),
     )
 
-    Spacer(modifier = Modifier.height(64.dp))
+    Spacer(modifier = Modifier.height(5.dp))
 
     // Tuner Button
     Button(
@@ -103,7 +105,7 @@ fun mainMenuScreen(
       Text("Tuner Mode", fontSize = 18.sp)
     }
 
-    Spacer(modifier = Modifier.height(24.dp))
+    Spacer(modifier = Modifier.height(5.dp))
 
     // Hero Button
     Button(
@@ -127,17 +129,28 @@ fun mainMenuScreen(
       Text("Hero Mode", fontSize = 18.sp)
     }
 
-    Spacer(modifier = Modifier.height(32.dp))
+    Spacer(modifier = Modifier.height(5.dp))
 
-    // App description
-    Text(
-      text = "Train your Shakuhachi playing with real-time pitch detection",
-      style =
-        MaterialTheme.typography.body2.copy(
-          fontSize = 14.sp,
-          color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+    // Settings Button
+    Button(
+      onClick = onNavigateToSettings,
+      modifier =
+        Modifier
+          .height(64.dp)
+          .padding(horizontal = 16.dp),
+      colors =
+        ButtonDefaults.buttonColors(
+          backgroundColor = MaterialTheme.colors.surface,
+          contentColor = MaterialTheme.colors.onSurface,
         ),
-      modifier = Modifier.padding(horizontal = 24.dp),
-    )
+    ) {
+      Icon(
+        imageVector = Icons.Default.Settings,
+        contentDescription = "Settings",
+        modifier = Modifier.size(24.dp),
+      )
+      Spacer(modifier = Modifier.size(8.dp))
+      Text("Settings", fontSize = 18.sp)
+    }
   }
 }

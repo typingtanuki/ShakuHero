@@ -1,0 +1,69 @@
+package com.shaku.hero.viewmodel
+
+import androidx.lifecycle.ViewModel
+import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.NoteLayout
+import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.TimingNotation
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+class SettingsViewModel(
+  private val preferences: AppPreferences,
+) : ViewModel() {
+  private val settingsScope = CoroutineScope(Dispatchers.Default + SupervisorJob())
+
+  val customNotation: StateFlow<NotationSettings> =
+    preferences.customNotation.stateIn(
+      scope = settingsScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue =
+        NotationSettings(
+          noteGlyphSet = NoteGlyphSet.KINKO_KANA,
+          registerGlyphSet = RegisterGlyphSet.KANJI,
+          cardSize = CardSize.SEMI_PROPORTIONAL,
+          timingNotation = TimingNotation.KINKO_DOTS,
+          layout = NoteLayout.CARD,
+        ),
+    )
+
+  fun updateNoteGlyphSet(value: NoteGlyphSet) {
+    updateSettings(customNotation.value.copy(noteGlyphSet = value))
+  }
+
+  fun updateRegisterGlyphSet(value: RegisterGlyphSet) {
+    updateSettings(customNotation.value.copy(registerGlyphSet = value))
+  }
+
+  fun updateCardSize(value: CardSize) {
+    updateSettings(customNotation.value.copy(cardSize = value))
+  }
+
+  fun updateTimingNotation(value: TimingNotation) {
+    updateSettings(customNotation.value.copy(timingNotation = value))
+  }
+
+  fun updateNoteLayout(value: NoteLayout) {
+    updateSettings(customNotation.value.copy(layout = value))
+  }
+
+  private fun updateSettings(settings: NotationSettings) {
+    settingsScope.launch {
+      preferences.setCustomNotation(settings)
+    }
+  }
+
+  override fun onCleared() {
+    super.onCleared()
+    settingsScope.cancel()
+  }
+}
