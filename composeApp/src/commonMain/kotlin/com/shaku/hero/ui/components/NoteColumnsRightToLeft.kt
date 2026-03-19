@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,18 +15,22 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
@@ -38,10 +43,16 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
+  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
+  val renderInfo =
+    remember(songNotes, timeSignature) {
+      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
+    }
 
   val showReg =
     remember(songNotes) {
@@ -69,7 +80,6 @@ fun NoteColumnsRightToLeft(
         val pad = 8.dp
         val availableH = maxHeight - pad
 
-        // flattening all cards with their heights
         data class CardInfo(
           val type: CardType,
           val note: ShakuhachiNoteWithRegister?,
@@ -78,89 +88,51 @@ fun NoteColumnsRightToLeft(
           val noteIdx: Int,
           val subIdx: Int,
           val units: Int,
+          val renderIdx: Int,
         )
 
         val flatCards = mutableListOf<CardInfo>()
+        var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           if (!notation.useDurationCard()) {
-            flatCards.add(CardInfo(CardType.NOTE, n, n.noteDuration, baseH, i, 0, n.noteDuration))
+            val infoIdx = renderIdx
+            renderIdx++
+            flatCards.add(CardInfo(CardType.NOTE, n, n.noteDuration, baseH, i, 0, n.noteDuration, infoIdx))
+            if (n.pauseDuration > 0) {
+              val pauseInfoIdx = renderIdx
+              renderIdx++
+              val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
+              flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1, n.pauseDuration, pauseInfoIdx))
+            }
           } else {
             val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
             for (cardIdx in 0 until noteCards) {
               val type = if (cardIdx == 0) CardType.NOTE else CardType.DURATION
-              val height =
-                when (n.noteDuration) {
-                  1 -> 30.dp // 16th
-                  2 -> 30.dp // 8th
-                  else -> baseH
-                }
+              val h = getNoteHeight(n.noteDuration, baseH)
+              val infoIdx = renderIdx
+              renderIdx++
               flatCards.add(
                 CardInfo(
                   type,
-                  if (cardIdx ==
-                    0
-                  ) {
-                    n
-                  } else {
-                    null
-                  },
+                  if (cardIdx == 0) n else null,
                   n.noteDuration,
-                  height,
+                  h,
                   i,
                   cardIdx,
                   if (n.noteDuration < 4) n.noteDuration else 4,
+                  infoIdx,
                 ),
               )
             }
-          }
-
-          if (n.pauseDuration > 0) {
-            val h =
-              when (notation.cardSize()) {
-                CardSize.FIXED -> baseH
-
-                CardSize.SEMI_PROPORTIONAL -> {
-                  when (n.pauseDuration) {
-                    1 -> 30.dp
-                    2 -> 30.dp
-                    else ->
-                      if (n.pauseDuration >= 8) {
-                        baseH
-                      } else {
-                        baseH *
-                          (n.pauseDuration / 4).coerceAtLeast(
-                            1,
-                          )
-                      }
-                  }
-                }
-
-                CardSize.PROPORTIONAL -> {
-                  if (n.pauseDuration >= 8) {
-                    baseH
-                  } else {
-                    baseH *
-                      (n.pauseDuration / 4).coerceAtLeast(
-                        1,
-                      )
-                  }
-                }
-              }
-            flatCards.add(
-              CardInfo(
-                CardType.PAUSE,
-                null,
-                n.pauseDuration,
-                h,
-                i,
-                -1,
-                n.pauseDuration,
-              ),
-            )
+            if (n.pauseDuration > 0) {
+              val pauseInfoIdx = renderIdx
+              renderIdx++
+              val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
+              flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1, n.pauseDuration, pauseInfoIdx))
+            }
           }
         }
 
-        // Split into columns
         val cols = mutableListOf<List<CardInfo>>()
         var curCol = mutableListOf<CardInfo>()
         var curH = 0.dp
@@ -177,7 +149,6 @@ fun NoteColumnsRightToLeft(
         }
         if (curCol.isNotEmpty()) cols.add(curCol)
 
-        // Auto-scroll logic
         LaunchedEffect(currentNoteIndex) {
           if (currentNoteIndex >= 0) {
             val colIdx = cols.indexOfFirst { col -> col.any { it.noteIdx == currentNoteIndex } }
@@ -241,10 +212,7 @@ fun NoteColumnsRightToLeft(
                       if (uiState.playbackNoteIndex == ni) {
                         if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
                           if (!uiState.isPlaybackInPause) {
-                            getCardProg(
-                              uiState.playbackProgress,
-                              subIdx,
-                            )
+                            getCardProg(uiState.playbackProgress, subIdx)
                           } else {
                             1f
                           }
@@ -263,10 +231,7 @@ fun NoteColumnsRightToLeft(
                       if (uiState.playAlongNoteIndex == ni) {
                         if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
                           if (!uiState.isPlayAlongInPause) {
-                            getCardProg(
-                              uiState.playAlongProgress,
-                              subIdx,
-                            )
+                            getCardProg(uiState.playAlongProgress, subIdx)
                           } else {
                             1f
                           }
@@ -320,5 +285,56 @@ fun NoteColumnsRightToLeft(
         }
       }
     }
+  }
+}
+
+private fun getNoteHeight(
+  noteDuration: Int,
+  baseH: androidx.compose.ui.unit.Dp,
+): androidx.compose.ui.unit.Dp =
+  when (noteDuration) {
+    1 -> 30.dp
+    2 -> 30.dp
+    else -> baseH
+  }
+
+private fun getPauseHeight(
+  pauseDuration: Int,
+  cardSize: CardSize,
+  baseH: androidx.compose.ui.unit.Dp,
+): androidx.compose.ui.unit.Dp =
+  when (cardSize) {
+    CardSize.FIXED -> baseH
+    CardSize.SEMI_PROPORTIONAL -> {
+      when (pauseDuration) {
+        1 -> 30.dp
+        2 -> 30.dp
+        else ->
+          if (pauseDuration >= 8) {
+            baseH
+          } else {
+            baseH * (pauseDuration / 4).coerceAtLeast(1)
+          }
+      }
+    }
+    CardSize.PROPORTIONAL -> {
+      if (pauseDuration >= 8) {
+        baseH
+      } else {
+        baseH * (pauseDuration / 4).coerceAtLeast(1)
+      }
+    }
+  }
+
+@Composable
+private fun HorizontalMeasureLine(modifier: Modifier = Modifier) {
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
+  Canvas(modifier = modifier.height(2.dp)) {
+    drawLine(
+      color = lineColor,
+      start = Offset(0f, size.height / 2),
+      end = Offset(size.width, size.height / 2),
+      strokeWidth = 1.5.dp.toPx(),
+    )
   }
 }

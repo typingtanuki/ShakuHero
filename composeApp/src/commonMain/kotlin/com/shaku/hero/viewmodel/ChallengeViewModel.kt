@@ -12,6 +12,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
@@ -69,6 +70,7 @@ data class ChallengeUiState(
       .toSettings()
       .copy(layout = NoteLayout.DYNAMIC),
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
+  val showTimeSignatures: Boolean = false,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState {
@@ -607,6 +609,7 @@ class ChallengeViewModel(
           title = "Imported Song",
           notes = notes,
           difficulty = MidiShakuConverter.computeSongComplexity(notes),
+          timeSignature = TimeSignature.COMMON_TIME,
         )
       selectSong(song)
     } catch (e: Exception) {

@@ -18,6 +18,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 
@@ -32,6 +33,7 @@ fun HeroSettingsSection(
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
   onNotationChanged: (NotationSettings?) -> Unit,
+  showTimeSignatureMarker: Boolean = true,
 ) {
   val selectedLength = uiState.selectedLength
   val bpm = uiState.bpm
@@ -103,14 +105,16 @@ fun HeroSettingsSection(
             )
           }
 
-          if (selectedSong != null) {
-            Spacer(modifier = Modifier.weight(0.5f))
+          if (selectedSong != null && showTimeSignatureMarker) {
+            Spacer(modifier = Modifier.weight(0.3f))
+            TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
               selectedSong.title,
               style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.padding(start = 8.dp),
+              modifier = Modifier.padding(start = 4.dp),
             )
           }
         }
@@ -148,10 +152,34 @@ fun HeroSettingsSection(
               modifier = Modifier.weight(1.2f),
             )
           }
+
+          if (selectedSong != null && showTimeSignatureMarker) {
+            Spacer(modifier = Modifier.width(16.dp))
+            TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
+          }
         }
       }
     }
   }
+}
+
+/**
+ * Displays the current time signature as a formatted string (e.g., "4/4", "6/8").
+ *
+ * @param timeSignature The time signature to display.
+ * @param modifier Modifier for styling and layout.
+ */
+@Composable
+private fun TimeSignatureMarker(
+  timeSignature: TimeSignature,
+  modifier: Modifier = Modifier,
+) {
+  Text(
+    text = timeSignature.format(),
+    style = MaterialTheme.typography.body2.copy(fontWeight = FontWeight.Bold),
+    color = MaterialTheme.colors.primary,
+    modifier = modifier,
+  )
 }
 
 @Composable

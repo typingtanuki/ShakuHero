@@ -35,6 +35,7 @@ class MidiTrackParser(
     var trackName = ""
     val instrumentNames = mutableMapOf<Int, String?>()
     var tempoBPM: Float? = null
+    var timeSignature: TimeSignature = TimeSignature.COMMON_TIME
 
     var absoluteTime = 0L
     val heldNotesByChannel = mutableMapOf<Int, MutableList<ActiveNote>>()
@@ -205,6 +206,18 @@ class MidiTrackParser(
                   reader.skip(metaLength)
                 }
               }
+              0x58 -> {
+                // Time Signature
+                if (metaLength >= 4) {
+                  val nn = reader.readByte()
+                  val dd = reader.readByte()
+                  val mm = reader.readByte()
+                  reader.skip(metaLength - 3)
+                  timeSignature = TimeSignature.fromMidiBytes(nn, dd, mm)
+                } else {
+                  reader.skip(metaLength)
+                }
+              }
               else -> reader.skip(metaLength)
             }
             reader.setPosition(metaStart + metaLength)
@@ -276,6 +289,7 @@ class MidiTrackParser(
       trackName,
       instrumentNames,
       tempoBPM ?: 120.0f,
+      timeSignature,
     )
   }
 }

@@ -48,6 +48,7 @@ fun SongPlaybackSection(
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
   onCopySong: () -> Unit,
+  showTimeSignatures: Boolean = true,
 ) {
   Column(
     modifier = Modifier.fillMaxWidth(),
@@ -127,12 +128,14 @@ fun SongPlaybackSection(
             DynamicNoteColumn(
               uiState = uiState,
               onNoteClick = onNoteClick,
+              showTimeSignatures = showTimeSignatures,
             )
 
           NoteLayout.WESTERN ->
             WesternNoteSheet(
               uiState = uiState,
               onNoteClick = onNoteClick,
+              showTimeSignatures = showTimeSignatures,
             )
 
           NoteLayout.CARD,
@@ -140,6 +143,7 @@ fun SongPlaybackSection(
             NoteColumnsRightToLeft(
               uiState = uiState,
               onNoteClick = onNoteClick,
+              showTimeSignatures = showTimeSignatures,
             )
           }
         }

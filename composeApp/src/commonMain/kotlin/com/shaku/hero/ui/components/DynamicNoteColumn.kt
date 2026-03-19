@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,11 +21,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.TimeSignature
+import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
@@ -37,10 +41,16 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
+  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
+  val renderInfo =
+    remember(songNotes, timeSignature) {
+      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
+    }
 
   val showReg =
     remember(songNotes) {
@@ -69,17 +79,20 @@ fun DynamicNoteColumn(
     val height: Dp,
     val noteIdx: Int,
     val cardKey: Int,
+    val renderIdx: Int,
   )
 
   val cards =
     remember(songNotes) {
       val list = mutableListOf<CardInfo>()
-      // Lead-in pause card (key: -1 * 2 + 1 = -1)
-      list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1))
+      // Lead-in pause card (key: -1 * 2 + 1 = -1) - no bar line for lead-in
+      list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1, -1))
 
+      var renderIdx = 0
       songNotes.forEachIndexed { i, n ->
         // Note card (key: i * 2)
-        list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2))
+        list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2, renderIdx))
+        renderIdx++
         if (n.pauseDuration > 0) {
           // Pause card (key: i * 2 + 1)
           list.add(
@@ -90,8 +103,10 @@ fun DynamicNoteColumn(
               unitH * n.pauseDuration,
               i,
               i * 2 + 1,
+              renderIdx,
             ),
           )
+          renderIdx++
         }
       }
       list
@@ -202,5 +217,18 @@ fun DynamicNoteColumn(
         }
       }
     }
+  }
+}
+
+@Composable
+private fun DynamicHorizontalMeasureLine(modifier: Modifier = Modifier) {
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
+  Canvas(modifier = modifier.height(2.dp)) {
+    drawLine(
+      color = lineColor,
+      start = Offset(0f, size.height / 2),
+      end = Offset(size.width, size.height / 2),
+      strokeWidth = 1.5.dp.toPx(),
+    )
   }
 }

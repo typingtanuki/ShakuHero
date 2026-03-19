@@ -8,4 +8,5 @@ data class TrackParseResult(
   val trackName: String,
   val instrumentNames: Map<Int, String?>,
   val tempoBPM: Float?,
+  val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
 )

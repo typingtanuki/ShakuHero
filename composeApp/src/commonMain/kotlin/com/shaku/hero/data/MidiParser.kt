@@ -59,6 +59,7 @@ class MidiParser(
             notes,
             instrumentName,
             trackParseResult.tempoBPM ?: 120.0f,
+            trackParseResult.timeSignature,
           ),
         )
       }

@@ -184,6 +184,7 @@ class MidiShakuConverter(
             title = title,
             notes = trackInfo.notes,
             difficulty = computeSongComplexity(trackInfo.notes),
+            timeSignature = trackInfo.track.timeSignature,
           ),
         )
       }

@@ -34,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.TimeSignature
+import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 
@@ -48,10 +50,20 @@ private data class WesternElementInfo(
 fun WesternNoteSheet(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val selectedLength = uiState.selectedLength
+  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
+  val tiedNoteSegments =
+    remember(songNotes, timeSignature) {
+      MeasureCalculator.getTiedNoteSegments(songNotes, timeSignature)
+    }
+  val renderInfo =
+    remember(songNotes, timeSignature) {
+      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
+    }
 
   val unitWidth = 20.dp
   val minSymbolWidth = 40.dp
@@ -79,7 +91,7 @@ fun WesternNoteSheet(
     val maxWidth = constraints.maxWidth
 
     val rows =
-      remember(elements, maxWidth) {
+      remember(elements, maxWidth, renderInfo) {
         val result = mutableListOf<List<WesternElementInfo>>()
         var currentRow = mutableListOf<WesternElementInfo>()
         var currentRowWidth = 0.dp
@@ -140,10 +152,11 @@ fun WesternNoteSheet(
                   .fillMaxSize()
                   .padding(start = rowStartOffset),
             ) {
-              rowElements.forEach { info ->
+              rowElements.forEachIndexed { elementIdx, info ->
                 val ni = info.ni
                 val isCurrent = ni == currentNoteIndex && !info.isPause
                 val isPlayed = ni < currentNoteIndex
+                val tiedSegments = tiedNoteSegments[ni]
 
                 val pbProg =
                   if (uiState.playbackNoteIndex == ni) {
@@ -194,15 +207,19 @@ fun WesternNoteSheet(
                       60
                     }
 
+                  val noteDuration = tiedSegments?.firstOrNull()?.noteDuration ?: info.note.noteDuration
+                  val hasTie = tiedSegments != null && (tiedSegments.size > 1 || !tiedSegments.first().isLast)
+
                   NoteOnStaff(
                     midiNote = midiNote,
-                    noteDuration = info.note.noteDuration,
+                    noteDuration = noteDuration,
                     tremolo = info.note.tremolo,
                     pitchBend = info.note.pitchBend,
                     playbackProgress = pbProg,
                     playAlongProgress = paProg,
                     isCurrent = isCurrent,
                     isPlayed = isPlayed,
+                    hasTie = hasTie,
                     onClick = { onNoteClick(ni) },
                     modifier = Modifier.width(info.width).fillMaxHeight(),
                   )
@@ -251,6 +268,19 @@ private fun TrebleClef(modifier: Modifier) {
 }
 
 @Composable
+private fun BarLine(modifier: Modifier) {
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
+  Canvas(modifier = modifier) {
+    drawLine(
+      color = lineColor,
+      start = Offset(0f, 0f),
+      end = Offset(0f, size.height),
+      strokeWidth = 1.5.dp.toPx(),
+    )
+  }
+}
+
+@Composable
 private fun NoteOnStaff(
   midiNote: Int,
   noteDuration: Int,
@@ -260,6 +290,7 @@ private fun NoteOnStaff(
   playAlongProgress: Float,
   isCurrent: Boolean,
   isPlayed: Boolean,
+  hasTie: Boolean = false,
   onClick: () -> Unit,
   modifier: Modifier,
 ) {
@@ -288,7 +319,7 @@ private fun NoteOnStaff(
     val staffPos = getStaffPosition(midiNote)
     val y = centerY - staffPos * (spacing / 2)
     drawLedgerLines(staffPos, centerY, spacing, color, startX)
-    drawNoteSymbol(y, staffPos, midiNote, noteDuration, tremolo, pitchBend, spacing, color, startX)
+    drawNoteSymbol(y, staffPos, midiNote, noteDuration, tremolo, pitchBend, spacing, color, startX, hasTie)
   }
 }
 
@@ -374,6 +405,7 @@ private fun DrawScope.drawNoteSymbol(
   spacing: Float,
   color: Color,
   x: Float,
+  hasTie: Boolean = false,
 ) {
   val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
   val baseDuration = if (isDotted) (duration * 2) / 3 else duration
@@ -471,6 +503,19 @@ private fun DrawScope.drawNoteSymbol(
     val dotX = x + ovalWidth * 0.8f
     val dotY = if (staffPos % 2 == 0) y - spacing * 0.25f else y
     drawCircle(color, radius = spacing * 0.12f, center = Offset(dotX, dotY))
+  }
+
+  if (hasTie) {
+    val stemUp = staffPos < 0
+    val tieX = if (stemUp) x + ovalWidth * 0.6f else x - ovalWidth * 0.6f
+    val tieY = y + if (stemUp) -spacing * 0.5f else spacing * 0.5f
+    val tiePath =
+      Path().apply {
+        moveTo(tieX, tieY)
+        quadraticTo(tieX + spacing * 0.3f, tieY - spacing * 0.2f, tieX + spacing * 0.6f, tieY)
+        quadraticTo(tieX + spacing * 0.3f, tieY + spacing * 0.2f, tieX, tieY)
+      }
+    drawPath(tiePath, color, style = Stroke(width = 1.5.dp.toPx()))
   }
 }
 

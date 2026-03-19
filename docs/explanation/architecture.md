@@ -28,13 +28,33 @@ The core of ShakuHero is its real-time audio processing pipeline:
 *   **Playback**: `TonePlayer` generates synthetic guide tones.
 *   **Practice**: Uses `AudioCapture` to advance the song only when the correct pitch is sustained by the player.
 
+### Time Signature Flow
+
+```
+MIDI File (meta event 0x58)
+       ↓
+MidiTrackParser (TimeSignature.fromMidiBytes)
+       ↓
+TrackParseResult.timeSignature
+       ↓
+MidiShakuConverter (propagates to ShakuhachiSong)
+       ↓
+ShakuhachiSong.timeSignature
+       ↓
+MeasureCalculator (calculates boundaries, render info, tied segments)
+       ↓
+UI Components (WesternNoteSheet, NoteColumnsRightToLeft, DynamicNoteColumn)
+```
+
 ## Key Components
 
 | Component | Responsibility |
 | :--- | :--- |
-| `MidiParser` | Processes MIDI files to extract notes and tempo. |
+| `MidiParser` | Processes MIDI files to extract notes, tempo, and time signature. |
 | `MidiShakuConverter` | Converts MIDI data into Shakuhachi-specific note sequences. |
 | `ShakuhachiPitchDatabase` | Stores and computes frequencies for different lengths and registers. |
 | `HeroViewModel` | Manages the practice session, including song progress and BPM. |
 | `NoteFrequencyConverter` | Handles conversions between MIDI notes, Hz, and Western note names. |
 | `SongNotationParser` | Parses Kinko-like notation strings into playable notes. |
+| `TimeSignature` | Data class representing musical time signatures (e.g., 4/4, 6/8). |
+| `MeasureCalculator` | Calculates measure boundaries and provides rendering information for bar lines. |

@@ -91,6 +91,7 @@ fun ChallengeScreen(
         onLengthChanged = { viewModel.setLength(it) },
         onBpmChanged = { viewModel.setBpm(it) },
         onNotationChanged = { viewModel.setNotation(it) },
+        showTimeSignatureMarker = uiState.showTimeSignatures,
       )
     }
 
@@ -137,6 +138,7 @@ fun ChallengeScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
+            showTimeSignatures = uiState.showTimeSignatures,
           )
 
           if (uiState.countdownSeconds > 0) {
