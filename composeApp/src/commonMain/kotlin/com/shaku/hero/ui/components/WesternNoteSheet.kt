@@ -2,6 +2,9 @@ package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -18,9 +21,12 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -67,6 +73,7 @@ fun WesternNoteSheet(
 
   val unitWidth = 20.dp
   val minSymbolWidth = 40.dp
+  val symbolWidth = 40.dp
 
   val elements =
     remember(songNotes) {
@@ -210,19 +217,24 @@ fun WesternNoteSheet(
                   val noteDuration = tiedSegments?.firstOrNull()?.noteDuration ?: info.note.noteDuration
                   val hasTie = tiedSegments != null && (tiedSegments.size > 1 || !tiedSegments.first().isLast)
 
-                  NoteOnStaff(
-                    midiNote = midiNote,
-                    noteDuration = noteDuration,
-                    tremolo = info.note.tremolo,
-                    pitchBend = info.note.pitchBend,
-                    playbackProgress = pbProg,
-                    playAlongProgress = paProg,
-                    isCurrent = isCurrent,
-                    isPlayed = isPlayed,
-                    hasTie = hasTie,
-                    onClick = { onNoteClick(ni) },
-                    modifier = Modifier.width(info.width).fillMaxHeight(),
-                  )
+                  Row(modifier = Modifier.width(info.width).fillMaxHeight()) {
+                    NoteSymbol(
+                      midiNote = midiNote,
+                      noteDuration = noteDuration,
+                      tremolo = info.note.tremolo,
+                      pitchBend = info.note.pitchBend,
+                      isCurrent = isCurrent,
+                      isPlayed = isPlayed,
+                      hasTie = hasTie,
+                      onClick = { onNoteClick(ni) },
+                      modifier = Modifier.width(symbolWidth).fillMaxHeight(),
+                    )
+                    NoteSpace(
+                      playbackProgress = pbProg,
+                      playAlongProgress = paProg,
+                      modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                  }
                 }
               }
             }
@@ -281,13 +293,63 @@ private fun BarLine(modifier: Modifier) {
 }
 
 @Composable
-private fun NoteOnStaff(
+private fun PauseOnStaff(
+  pauseDuration: Int,
+  playbackProgress: Float,
+  playAlongProgress: Float,
+  isPlayed: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier,
+) {
+  val color = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
+  val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
+  val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
+  val hoverColor = MaterialTheme.colors.primary.copy(alpha = 0.1f)
+  val interactionSource = remember { MutableInteractionSource() }
+  val isHovered by interactionSource.collectIsHoveredAsState()
+
+  Canvas(
+    modifier =
+      modifier
+        .hoverable(interactionSource = interactionSource)
+        .clickable { onClick() },
+  ) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    val startX = 0f
+    val pauseWidth = spacing * 1.5f
+
+    // Hover highlight centered on pause
+    if (isHovered) {
+      val hoverPadding = spacing * 0.3f
+      val highlightWidth = pauseWidth + hoverPadding * 2
+      val highlightX = startX - highlightWidth / 2
+      drawRoundRect(
+        color = hoverColor,
+        topLeft = Offset(highlightX, 0f),
+        size = Size(highlightWidth, size.height),
+        cornerRadius = CornerRadius(8.dp.toPx()),
+      )
+    }
+
+    // Progress backgrounds
+    if (playbackProgress > 0f) {
+      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+    }
+    if (playAlongProgress > 0f) {
+      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+    }
+
+    drawPauseSymbol(centerY, pauseDuration, spacing, color, startX)
+  }
+}
+
+@Composable
+private fun NoteSymbol(
   midiNote: Int,
   noteDuration: Int,
   tremolo: Float,
   pitchBend: Float,
-  playbackProgress: Float,
-  playAlongProgress: Float,
   isCurrent: Boolean,
   isPlayed: Boolean,
   hasTie: Boolean = false,
@@ -300,23 +362,34 @@ private fun NoteOnStaff(
       isPlayed -> MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
       else -> MaterialTheme.colors.onSurface
     }
-  val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
-  val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
+  val hoverColor = MaterialTheme.colors.primary.copy(alpha = 0.1f)
+  val interactionSource = remember { MutableInteractionSource() }
+  val isHovered by interactionSource.collectIsHoveredAsState()
 
-  Canvas(modifier = modifier.clickable { onClick() }) {
+  Canvas(
+    modifier =
+      modifier
+        .hoverable(interactionSource = interactionSource)
+        .clickable { onClick() },
+  ) {
     val spacing = 8.dp.toPx()
     val centerY = size.height / 2
-    val startX = 0f
-
-    // Progress backgrounds
-    if (playbackProgress > 0f) {
-      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
-    }
-    if (playAlongProgress > 0f) {
-      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
-    }
-
+    val startX = size.width / 2
+    val ovalWidth = spacing * 1.2f
     val staffPos = getStaffPosition(midiNote)
+
+    if (isHovered) {
+      val hoverPadding = spacing * 0.5f
+      val highlightWidth = ovalWidth + hoverPadding * 2
+      val highlightX = startX - highlightWidth / 2
+      drawRoundRect(
+        color = hoverColor,
+        topLeft = Offset(highlightX, 0f),
+        size = Size(highlightWidth, size.height),
+        cornerRadius = CornerRadius(8.dp.toPx()),
+      )
+    }
+
     val y = centerY - staffPos * (spacing / 2)
     drawLedgerLines(staffPos, centerY, spacing, color, startX)
     drawNoteSymbol(y, staffPos, midiNote, noteDuration, tremolo, pitchBend, spacing, color, startX, hasTie)
@@ -324,32 +397,21 @@ private fun NoteOnStaff(
 }
 
 @Composable
-private fun PauseOnStaff(
-  pauseDuration: Int,
+private fun NoteSpace(
   playbackProgress: Float,
   playAlongProgress: Float,
-  isPlayed: Boolean,
-  onClick: () -> Unit,
-  modifier: Modifier,
+  modifier: Modifier = Modifier,
 ) {
-  val color = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
   val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
   val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
 
-  Canvas(modifier = modifier.clickable { onClick() }) {
-    val spacing = 8.dp.toPx()
-    val centerY = size.height / 2
-    val startX = 0f
-
-    // Progress backgrounds
+  Canvas(modifier = modifier) {
     if (playbackProgress > 0f) {
-      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+      drawRect(playbackColor, Offset(0f, 0f), Size(size.width * playbackProgress, size.height / 2))
     }
     if (playAlongProgress > 0f) {
-      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+      drawRect(playAlongColor, Offset(0f, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
     }
-
-    drawPauseSymbol(centerY, pauseDuration, spacing, color, startX)
   }
 }
 
