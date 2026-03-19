@@ -35,14 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
-import com.shaku.hero.viewmodel.HeroUiState
 
 /**
  * Song playback section - horizontal note list
  */
 @Composable
 fun SongPlaybackSection(
-  uiState: HeroUiState,
+  uiState: SongPlaybackUiState,
   onBackToSelection: () -> Unit,
   onPlayPause: () -> Unit,
   onStop: () -> Unit,
@@ -148,7 +147,7 @@ fun SongPlaybackSection(
 
       // Fingering chart column for target and next notes
       val targetNoteIndex =
-        if (uiState.isListening) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
+        if (uiState.isListening && !uiState.isDynamic) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
       val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
       val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
       val notationSettings = ShakuhachiNotation(uiState.notation)
@@ -208,7 +207,7 @@ fun SongPlaybackSection(
 
 @Composable
 private fun PitchDetectionMiniFeedback(
-  uiState: HeroUiState,
+  uiState: SongPlaybackUiState,
   modifier: Modifier = Modifier,
 ) {
   Column(

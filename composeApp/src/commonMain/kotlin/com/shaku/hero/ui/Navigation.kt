@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
@@ -17,6 +18,7 @@ enum class AppRoute {
   MAIN_MENU,
   TUNER,
   HERO,
+  CHALLENGE,
   SETTINGS,
 }
 
@@ -33,6 +35,7 @@ fun commonNavigation() {
       mainMenuScreen(
         onNavigateToTuner = { currentRoute = AppRoute.TUNER },
         onNavigateToHero = { currentRoute = AppRoute.HERO },
+        onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
       )
 
@@ -45,6 +48,13 @@ fun commonNavigation() {
 
     AppRoute.HERO ->
       HeroScreen(
+        onBack = {
+          currentRoute = AppRoute.MAIN_MENU
+        },
+      )
+
+    AppRoute.CHALLENGE ->
+      ChallengeScreen(
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },

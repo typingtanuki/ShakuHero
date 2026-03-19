@@ -111,14 +111,6 @@ fun SettingsScreen(
           onSelected = viewModel::updateTimingNotation,
           optionToText = { it.name.replace("_", " ") },
         )
-
-        HeroDropdown(
-          label = "Layout",
-          options = NoteLayout.entries,
-          selected = customNotation.layout,
-          onSelected = viewModel::updateNoteLayout,
-          optionToText = { it.name.replace("_", " ") },
-        )
       }
 
       Divider(

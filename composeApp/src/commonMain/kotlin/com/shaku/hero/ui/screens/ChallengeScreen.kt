@@ -1,0 +1,169 @@
+package com.shaku.hero.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.shaku.hero.ui.BackHandler
+import com.shaku.hero.ui.components.HeroSettingsSection
+import com.shaku.hero.ui.components.SongPlaybackSection
+import com.shaku.hero.ui.components.SongProgressBar
+import com.shaku.hero.ui.components.songSelectionSection
+import com.shaku.hero.ui.toClipEntry
+import com.shaku.hero.viewmodel.ChallengeViewModel
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
+
+/**
+ * Challenge screen with song selection and playback using Dynamic layout
+ */
+@Composable
+fun ChallengeScreen(
+  onBack: () -> Unit,
+  viewModel: ChallengeViewModel = koinViewModel<ChallengeViewModel>(),
+) {
+  val uiState by viewModel.uiState.collectAsState()
+  val clipboard = LocalClipboard.current
+  val scope = rememberCoroutineScope()
+
+  // Handle back gesture
+  BackHandler(enabled = true) {
+    if (uiState.showSongPlayback) {
+      viewModel.backToSelection()
+    } else {
+      onBack()
+    }
+  }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      viewModel.cleanup()
+    }
+  }
+
+  Column(
+    modifier = Modifier.fillMaxSize(),
+  ) {
+    if (uiState.showSongSelection) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth().padding(8.dp),
+      ) {
+        IconButton(onClick = onBack) {
+          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Main Menu")
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+          "Challenge Mode",
+          style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
+        )
+      }
+    }
+
+    if (!uiState.showSongSelection) {
+      HeroSettingsSection(
+        uiState = uiState,
+        showNotationSelector = false, // Always Dynamic in Challenge
+        isCompact = true,
+        onLengthChanged = { viewModel.setLength(it) },
+        onBpmChanged = { viewModel.setBpm(it) },
+        onNotationChanged = { viewModel.setNotation(it) },
+      )
+    }
+
+    Box(
+      modifier = Modifier.weight(1f),
+    ) {
+      when {
+        uiState.showSongSelection -> {
+          songSelectionSection(
+            uiState = uiState,
+            onSongSelected = { viewModel.selectSong(it) },
+            onFiltersChanged = { filters ->
+              viewModel.setMeriFilter(filters.enableMeriFilter)
+              viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
+              viewModel.setKanFilter(filters.enableKanFilter)
+              viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
+            },
+            onSearchQueryChanged = { viewModel.setSearchQuery(it) },
+            onTabSelected = { viewModel.setSongSelectionTab(it) },
+            onSongStringInputChanged = { viewModel.setSongStringInput(it) },
+            onImportSongString = { viewModel.importSongString() },
+            onImportMidiFile = { viewModel.importMidiFile(it) },
+            onClearError = { viewModel.clearError() },
+          )
+        }
+
+        uiState.showSongPlayback && uiState.selectedSong != null -> {
+          SongPlaybackSection(
+            uiState = uiState,
+            onBackToSelection = { viewModel.backToSelection() },
+            onPlayPause = {
+              if (uiState.isPlaying || uiState.countdownSeconds > 0) {
+                viewModel.pausePlaying()
+              } else {
+                viewModel.playSongByMachine()
+              }
+            },
+            onStop = { viewModel.stopPlaying() },
+            onToggleMicrophone = { viewModel.toggleMicrophone() },
+            onNoteClick = { viewModel.onNoteClicked(it) },
+            onCopySong = {
+              val songString = viewModel.getSongNotationString()
+              scope.launch {
+                clipboard.setClipEntry(songString.toClipEntry())
+              }
+            },
+          )
+
+          if (uiState.countdownSeconds > 0) {
+            Box(
+              modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = uiState.countdownSeconds.toString(),
+                style =
+                  MaterialTheme.typography.h1.copy(
+                    color = Color.White,
+                    fontSize = 120.sp,
+                    fontWeight = FontWeight.Bold,
+                  ),
+              )
+            }
+          }
+        }
+      }
+    }
+
+    if (uiState.showSongPlayback && uiState.selectedSong != null) {
+      SongProgressBar(
+        currentNoteIndex = uiState.currentNoteIndex,
+        totalNotes = uiState.totalNotes,
+      )
+    }
+  }
+}

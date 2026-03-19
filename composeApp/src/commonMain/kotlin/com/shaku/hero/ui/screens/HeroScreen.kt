@@ -1,5 +1,7 @@
 package com.shaku.hero.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,13 +22,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.HeroSettingsSection
 import com.shaku.hero.ui.components.SongPlaybackSection
-import com.shaku.hero.ui.components.songProgressBar
+import com.shaku.hero.ui.components.SongProgressBar
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.HeroViewModel
@@ -73,32 +77,31 @@ fun HeroScreen(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-          "Hero Mode",
+          "Play Along",
           style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
         )
       }
     }
 
-    // TOP ROW: User Settings
-    HeroSettingsSection(
-      selectedLength = uiState.selectedLength,
-      bpm = uiState.bpm,
-      notation = uiState.notation,
-      showNotationSelector = !uiState.showSongSelection,
-      isCompact = !uiState.showSongSelection,
-      selectedSong = uiState.selectedSong,
-      onLengthChanged = { length ->
-        viewModel.setLength(length)
-      },
-      onBpmChanged = { bpm ->
-        viewModel.setBpm(bpm)
-      },
-      onNotationChanged = { notation ->
-        viewModel.setNotation(notation)
-      },
-    )
+    if (!uiState.showSongSelection) {
+      // TOP ROW: User Settings - Only show when NOT in selection
+      HeroSettingsSection(
+        uiState = uiState,
+        showNotationSelector = true,
+        isCompact = true,
+        onLengthChanged = { length ->
+          viewModel.setLength(length)
+        },
+        onBpmChanged = { bpm ->
+          viewModel.setBpm(bpm)
+        },
+        onNotationChanged = { notation ->
+          viewModel.setNotation(notation)
+        },
+      )
+    }
 
-    androidx.compose.foundation.layout.Box(
+    Box(
       modifier = Modifier.weight(1f),
     ) {
       when {
@@ -130,7 +133,7 @@ fun HeroScreen(
               viewModel.backToSelection()
             },
             onPlayPause = {
-              if (uiState.isPlaying) {
+              if (uiState.isPlaying || uiState.countdownSeconds > 0) {
                 viewModel.pausePlaying()
               } else {
                 viewModel.playSongByMachine()
@@ -152,12 +155,29 @@ fun HeroScreen(
               }
             },
           )
+
+          if (uiState.countdownSeconds > 0) {
+            Box(
+              modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = uiState.countdownSeconds.toString(),
+                style =
+                  MaterialTheme.typography.h1.copy(
+                    color = Color.White,
+                    fontSize = 120.sp,
+                    fontWeight = FontWeight.Bold,
+                  ),
+              )
+            }
+          }
         }
       }
     }
 
     if (uiState.showSongPlayback && uiState.selectedSong != null) {
-      songProgressBar(
+      SongProgressBar(
         currentNoteIndex = uiState.currentNoteIndex,
         totalNotes = uiState.totalNotes,
       )

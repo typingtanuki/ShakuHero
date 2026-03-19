@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.viewmodel.DifficultyFilters
-import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.SongSelectionTab
 import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.core.PickerType
@@ -45,7 +44,7 @@ import io.github.vinceglb.filekit.core.PickerType
  */
 @Composable
 fun songSelectionSection(
-  uiState: HeroUiState,
+  uiState: SongSelectionUiState,
   onSongSelected: (ShakuhachiSong) -> Unit,
   onFiltersChanged: (DifficultyFilters) -> Unit,
   onSearchQueryChanged: (String) -> Unit,
@@ -124,8 +123,8 @@ fun songSelectionSection(
   if (uiState.errorTitle != null && uiState.errorMessage != null) {
     AlertDialog(
       onDismissRequest = onClearError,
-      title = { Text(uiState.errorTitle) },
-      text = { Text(uiState.errorMessage) },
+      title = { Text(uiState.errorTitle!!) },
+      text = { Text(uiState.errorMessage!!) },
       confirmButton = {
         TextButton(onClick = onClearError) {
           Text("OK")

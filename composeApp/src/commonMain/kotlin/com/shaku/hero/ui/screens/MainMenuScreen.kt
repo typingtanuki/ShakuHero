@@ -3,8 +3,10 @@ package com.shaku.hero.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -17,6 +19,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,6 +41,7 @@ import shaku_hero.composeapp.generated.resources.logo
 fun mainMenuScreen(
   onNavigateToTuner: () -> Unit,
   onNavigateToHero: () -> Unit,
+  onNavigateToChallenge: () -> Unit,
   onNavigateToSettings: () -> Unit,
 ) {
   Column(
@@ -86,68 +90,105 @@ fun mainMenuScreen(
 
     val buttonModifier =
       Modifier
-        .width(220.dp)
-        .height(64.dp)
+        .height(80.dp)
+        .padding(4.dp)
 
-    // Tuner Button
-    Button(
-      onClick = onNavigateToTuner,
-      modifier = buttonModifier,
-      colors =
-        ButtonDefaults.buttonColors(
-          backgroundColor = MaterialTheme.colors.primary,
-          contentColor = Color.White,
-        ),
+    // Row 1: Play Along and Challenge
+    Row(
+      modifier = Modifier.fillMaxWidth().width(460.dp),
+      horizontalArrangement = Arrangement.Center,
     ) {
-      Icon(
-        imageVector = Icons.Default.Tune,
-        contentDescription = "Tuner",
-        modifier = Modifier.size(24.dp),
-      )
-      Spacer(modifier = Modifier.size(12.dp))
-      Text("Tuner Mode", fontSize = 18.sp)
+      // Play Along (Hero) Button
+      Button(
+        onClick = onNavigateToHero,
+        modifier = buttonModifier.weight(1f),
+        colors =
+          ButtonDefaults.buttonColors(
+            backgroundColor = MaterialTheme.colors.secondary,
+            contentColor = Color.White,
+          ),
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(
+            imageVector = Icons.Default.MusicNote,
+            contentDescription = "Play Along",
+            modifier = Modifier.size(24.dp),
+          )
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Play Along", fontSize = 16.sp)
+        }
+      }
+
+      // Challenge Button
+      Button(
+        onClick = onNavigateToChallenge,
+        modifier = buttonModifier.weight(1f),
+        colors =
+          ButtonDefaults.buttonColors(
+            backgroundColor = Color(0xFFE91E63), // Pinkish color for challenge
+            contentColor = Color.White,
+          ),
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(
+            imageVector = Icons.Default.Star,
+            contentDescription = "Challenge",
+            modifier = Modifier.size(24.dp),
+          )
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Challenge", fontSize = 16.sp)
+        }
+      }
     }
 
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(8.dp))
 
-    // Hero Button
-    Button(
-      onClick = onNavigateToHero,
-      modifier = buttonModifier,
-      colors =
-        ButtonDefaults.buttonColors(
-          backgroundColor = MaterialTheme.colors.secondary,
-          contentColor = Color.White,
-        ),
+    // Row 2: Tuner and Settings
+    Row(
+      modifier = Modifier.fillMaxWidth().width(460.dp),
+      horizontalArrangement = Arrangement.Center,
     ) {
-      Icon(
-        imageVector = Icons.Default.MusicNote,
-        contentDescription = "Hero",
-        modifier = Modifier.size(24.dp),
-      )
-      Spacer(modifier = Modifier.size(12.dp))
-      Text("Hero Mode", fontSize = 18.sp)
-    }
+      // Tuner Button
+      Button(
+        onClick = onNavigateToTuner,
+        modifier = buttonModifier.weight(1f),
+        colors =
+          ButtonDefaults.buttonColors(
+            backgroundColor = MaterialTheme.colors.primary,
+            contentColor = Color.White,
+          ),
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(
+            imageVector = Icons.Default.Tune,
+            contentDescription = "Tuner",
+            modifier = Modifier.size(24.dp),
+          )
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Tuner Mode", fontSize = 16.sp)
+        }
+      }
 
-    Spacer(modifier = Modifier.height(12.dp))
-
-    // Settings Button
-    Button(
-      onClick = onNavigateToSettings,
-      modifier = buttonModifier,
-      colors =
-        ButtonDefaults.buttonColors(
-          backgroundColor = MaterialTheme.colors.surface,
-          contentColor = MaterialTheme.colors.onSurface,
-        ),
-    ) {
-      Icon(
-        imageVector = Icons.Default.Settings,
-        contentDescription = "Settings",
-        modifier = Modifier.size(24.dp),
-      )
-      Spacer(modifier = Modifier.size(12.dp))
-      Text("Settings", fontSize = 18.sp)
+      // Settings Button
+      Button(
+        onClick = onNavigateToSettings,
+        modifier = buttonModifier.weight(1f),
+        colors =
+          ButtonDefaults.buttonColors(
+            backgroundColor = MaterialTheme.colors.surface,
+            contentColor = MaterialTheme.colors.onSurface,
+          ),
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(
+            imageVector = Icons.Default.Settings,
+            contentDescription = "Settings",
+            modifier = Modifier.size(24.dp),
+          )
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Settings", fontSize = 16.sp)
+        }
+      }
     }
   }
 }

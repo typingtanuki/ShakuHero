@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.viewmodel.HeroUiState
 import kotlin.math.abs
 
 private data class WesternElementInfo(
@@ -47,7 +46,7 @@ private data class WesternElementInfo(
 
 @Composable
 fun WesternNoteSheet(
-  uiState: HeroUiState,
+  uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
   val songNotes = uiState.songNotes

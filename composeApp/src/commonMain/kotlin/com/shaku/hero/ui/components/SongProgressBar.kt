@@ -11,12 +11,12 @@ import androidx.compose.ui.unit.dp
  * Song progress bar at the very bottom of the screen
  */
 @Composable
-fun songProgressBar(
+fun SongProgressBar(
   currentNoteIndex: Int,
   totalNotes: Int,
 ) {
   LinearProgressIndicator(
-    progress = (currentNoteIndex + 1).toFloat() / totalNotes.toFloat(),
+    progress = currentNoteIndex.toFloat() / totalNotes.toFloat(),
     modifier =
       Modifier
         .fillMaxWidth()

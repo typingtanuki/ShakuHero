@@ -14,8 +14,12 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.ui.components.HeroSettingsUiState
+import com.shaku.hero.ui.components.SongPlaybackUiState
+import com.shaku.hero.ui.components.SongSelectionUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -42,40 +46,43 @@ enum class SongSelectionTab {
 data class HeroUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
-  val availableSongs: List<ShakuhachiSong> = emptyList(),
-  val selectedSong: ShakuhachiSong? = null,
-  val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
-  val currentNoteIndex: Int = 0,
-  val playbackNoteIndex: Int = -1,
-  val playbackProgress: Float = 0f,
-  val isPlaybackInPause: Boolean = false,
-  val playAlongNoteIndex: Int = -1,
-  val playAlongProgress: Float = 0f,
-  val isPlayAlongInPause: Boolean = false,
-  val totalNotes: Int = 0,
-  val isPlaying: Boolean = false,
-  val isListening: Boolean = false,
-  val lastDetectedPitch: Pair<String, Float>? = null,
-  val pitchProximity: Float = 0.0f,
-  val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
-  val selectedRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+  override val availableSongs: List<ShakuhachiSong> = emptyList(),
+  override val selectedSong: ShakuhachiSong? = null,
+  override val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
+  override val currentNoteIndex: Int = 0,
+  override val playbackNoteIndex: Int = -1,
+  override val playbackProgress: Float = 0f,
+  override val isPlaybackInPause: Boolean = false,
+  override val playAlongNoteIndex: Int = -1,
+  override val playAlongProgress: Float = 0f,
+  override val isPlayAlongInPause: Boolean = false,
+  override val totalNotes: Int = 0,
+  override val isPlaying: Boolean = false,
+  override val isListening: Boolean = false,
+  override val lastDetectedPitch: Pair<String, Float>? = null,
+  override val pitchProximity: Float = 0.0f,
+  override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   val statusMessage: String = "Ready to play",
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,
-  val bpm: Int = 80,
-  val isDynamic: Boolean = false,
-  val isMicrophoneEnabled: Boolean = false,
-  val filters: DifficultyFilters = DifficultyFilters(),
-  val searchQuery: String = "",
-  val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
-  val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
-  val songStringInput: String = "",
-  val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
-  val errorTitle: String? = null,
-  val errorMessage: String? = null,
-  val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
+  override val bpm: Int = 80,
+  override val isDynamic: Boolean = false,
+  val isChallengeMode: Boolean = false,
+  val countdownSeconds: Int = 0,
+  override val isMicrophoneEnabled: Boolean = false,
+  override val filters: DifficultyFilters = DifficultyFilters(),
+  override val searchQuery: String = "",
+  override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
+  override val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
+  override val songStringInput: String = "",
+  override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
+  override val errorTitle: String? = null,
+  override val errorMessage: String? = null,
+  override val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
-)
+) : SongSelectionUiState,
+  SongPlaybackUiState,
+  HeroSettingsUiState
 
 /**
  * Difficulty filter settings
@@ -113,7 +120,15 @@ class HeroViewModel(
 
     processingScope.launch {
       preferences.notation.collectLatest { notation ->
-        _uiState.value = _uiState.value.copy(notation = notation)
+        _uiState.value =
+          _uiState.value.copy(
+            notation =
+              if (notation.layout == NoteLayout.DYNAMIC) {
+                notation.copy(layout = NoteLayout.CARD)
+              } else {
+                notation
+              },
+          )
       }
     }
 
@@ -128,12 +143,6 @@ class HeroViewModel(
         _uiState.value = _uiState.value.copy(selectedLength = length)
       }
     }
-
-    processingScope.launch {
-      preferences.shakuhachiRegister.collectLatest { register ->
-        _uiState.value = _uiState.value.copy(selectedRegister = register)
-      }
-    }
   }
 
   fun setBpm(newBpm: Int) {
@@ -142,14 +151,21 @@ class HeroViewModel(
 
   fun setNotation(notation: NotationSettings?) {
     processingScope.launch {
-      if (notation == null) {
-        preferences.customNotation.collectLatest {
-          preferences.setNotation(it)
+      val targetNotation =
+        if (notation == null) {
+          var custom = _uiState.value.customNotation
+          if (custom.layout == NoteLayout.DYNAMIC) {
+            custom = custom.copy(layout = NoteLayout.CARD)
+          }
+          custom
+        } else {
+          if (notation.layout == NoteLayout.DYNAMIC) {
+            notation.copy(layout = NoteLayout.CARD)
+          } else {
+            notation
+          }
         }
-      } else {
-        println(notation.timingNotation)
-        preferences.setNotation(notation)
-      }
+      preferences.setNotation(targetNotation)
     }
   }
 
@@ -160,7 +176,6 @@ class HeroViewModel(
   fun selectSong(song: ShakuhachiSong) {
     println("Selecting song: ${song.title}")
     processingScope.launch {
-      val isDynamic = _uiState.value.isDynamic
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -169,7 +184,7 @@ class HeroViewModel(
           isPlaying = false,
           songNotes = song.notes,
           currentNoteIndex = 0,
-          playbackNoteIndex = if (isDynamic) -1 else 0,
+          playbackNoteIndex = 0,
           playAlongNoteIndex = -1,
           totalNotes = song.notes.size,
           noteCorrectDurationProgress = emptyMap(),
@@ -180,24 +195,23 @@ class HeroViewModel(
   }
 
   fun playSongByMachine() {
-    val isDynamic = _uiState.value.isDynamic
     if (isPaused) {
       isPaused = false
     } else if (!hasPlayedOnce) {
       // Starting from beginning or selected note
       _uiState.value =
         _uiState.value.copy(
-          playbackNoteIndex = if (currentNoteIndex == 0 && isDynamic) -1 else currentNoteIndex,
+          playbackNoteIndex = currentNoteIndex,
           playbackProgress = 0f,
-          isPlaybackInPause = currentNoteIndex == 0 && isDynamic,
+          isPlaybackInPause = false,
         )
     } else {
       currentNoteIndex = 0
       _uiState.value =
         _uiState.value.copy(
-          playbackNoteIndex = if (isDynamic) -1 else 0,
+          playbackNoteIndex = 0,
           playbackProgress = 0f,
-          isPlaybackInPause = isDynamic,
+          isPlaybackInPause = false,
           noteCorrectDurationProgress = emptyMap(),
         )
     }
@@ -205,45 +219,13 @@ class HeroViewModel(
     hasPlayedOnce = true
     playJob?.cancel()
 
-    // In dynamic mode, start microphone automatically
-    if (_uiState.value.isDynamic) {
-      startMicrophone()
-    }
-
     playJob =
       processingScope.launch {
         val song = _uiState.value.selectedSong ?: return@launch
         val notes = song.notes
-        val length = _uiState.value.selectedLength
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
 
         _uiState.value = _uiState.value.copy(isPlaying = true)
-
-        // Lead-in pause (1 bar = 16 16th units)
-        if (_uiState.value.playbackNoteIndex == -1 && _uiState.value.isDynamic) {
-          val leadInMs = (msPer16th * 16).toLong()
-          val startTime = System.currentTimeMillis()
-          val startProgress = _uiState.value.playbackProgress
-
-          while (System.currentTimeMillis() - startTime < leadInMs * (1f - startProgress) && _uiState.value.isPlaying) {
-            val elapsed = System.currentTimeMillis() - startTime
-            val newProgress = startProgress + (elapsed.toFloat() / leadInMs)
-            _uiState.value =
-              _uiState.value.copy(
-                playbackProgress = newProgress.coerceAtMost(1f),
-              )
-            delay(16)
-          }
-
-          if (_uiState.value.isPlaying) {
-            _uiState.value =
-              _uiState.value.copy(
-                playbackNoteIndex = 0,
-                playbackProgress = 0f,
-                isPlaybackInPause = false,
-              )
-          }
-        }
 
         for (i in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[i]
@@ -278,7 +260,7 @@ class HeroViewModel(
 
             val pitch =
               ShakuhachiPitchDatabase
-                .getPitches(length, noteWithRegister.register)
+                .getPitches(_uiState.value.selectedLength, noteWithRegister.register)
                 .find { it.note == noteWithRegister.note }
 
             val noteDurationMs =
@@ -343,10 +325,6 @@ class HeroViewModel(
           }
         }
 
-        if (_uiState.value.isDynamic) {
-          stopMicrophone()
-        }
-
         _uiState.value =
           _uiState.value.copy(
             isPlaying = false,
@@ -364,14 +342,13 @@ class HeroViewModel(
       isPaused = false
       audioCapture.stopCapture()
 
-      val isDynamic = _uiState.value.isDynamic
       _uiState.value =
         _uiState.value.copy(
           isPlaying = false,
           isListening = false,
           isMicrophoneEnabled = false,
           currentNoteIndex = 0,
-          playbackNoteIndex = if (isDynamic) -1 else 0,
+          playbackNoteIndex = 0,
           playbackProgress = 0f,
           playAlongNoteIndex = -1,
           playAlongProgress = 0f,
@@ -398,9 +375,6 @@ class HeroViewModel(
       isPaused = true
       _uiState.value = _uiState.value.copy(isPlaying = false)
       tonePlayer?.stopTone()
-      if (_uiState.value.isDynamic) {
-        stopMicrophone()
-      }
     }
   }
 
@@ -595,71 +569,46 @@ class HeroViewModel(
           val state = _uiState.value
           val notes = state.songNotes
 
-          // In dynamic mode, we use playbackNoteIndex for monitoring
-          val currentIndex =
-            if (state.isDynamic) state.playbackNoteIndex else state.playAlongNoteIndex
+          // In Hero mode, we use playAlongNoteIndex for monitoring
+          val currentIndex = state.playAlongNoteIndex
 
-          if (currentIndex < -1 || currentIndex >= notes.size) return@collect
+          if (currentIndex < 0 || currentIndex >= notes.size) return@collect
 
-          val currentNote = if (currentIndex >= 0) notes[currentIndex] else null
+          val currentNote = notes[currentIndex]
           val msPer16th = 60000.0 / state.bpm / 4.0
 
-          if (state.isPlaybackInPause || state.isPlayAlongInPause || currentIndex == -1) {
-            // Check for silence during pauses or lead-in in dynamic mode
-            if (state.isDynamic && (pitch == null || result.confidence < 0.3f)) {
-              val pauseDurationUnits =
-                if (currentIndex == -1) 16 else currentNote?.pauseDuration ?: 0
-              val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
+          if (state.isPlayAlongInPause) {
+            // Original flow: progress the note based on pitch match duration
+            val pauseDurationMs = (msPer16th * currentNote.pauseDuration).toLong()
+            val currentProgressMs = (state.playAlongProgress * pauseDurationMs).toLong()
+            val newProgressMs = currentProgressMs + dt
 
-              if (pauseDurationMs > 0) {
-                // Key: noteIdx * 2 + 1
-                val key = currentIndex * 2 + 1
-                val currentCorrectMs =
-                  (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
-                val nextCorrectMs = currentCorrectMs + dt
-                val nextProgress = (nextCorrectMs / pauseDurationMs).coerceAtMost(1f)
-
+            if (newProgressMs >= pauseDurationMs) {
+              val nextIndex = currentIndex + 1
+              if (nextIndex < notes.size) {
                 _uiState.value =
                   state.copy(
-                    noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress),
+                    playAlongNoteIndex = nextIndex,
+                    playAlongProgress = 0f,
+                    isPlayAlongInPause = false,
                   )
-              }
-            }
-
-            // Handle pause progression if not in dynamic mode (which follows system playback)
-            if (state.isDynamic && currentIndex >= 0 && currentNote != null) {
-              val pauseDurationMs = (msPer16th * currentNote.pauseDuration).toLong()
-              val currentProgressMs = (state.playAlongProgress * pauseDurationMs).toLong()
-              val newProgressMs = currentProgressMs + dt
-
-              if (newProgressMs >= pauseDurationMs) {
-                val nextIndex = currentIndex + 1
-                if (nextIndex < notes.size) {
-                  _uiState.value =
-                    state.copy(
-                      playAlongNoteIndex = nextIndex,
-                      playAlongProgress = 0f,
-                      isPlayAlongInPause = false,
-                    )
-                } else {
-                  _uiState.value =
-                    state.copy(isListening = false, statusMessage = "Play along finished")
-                  audioCapture.stopCapture()
-                  audioProcessingJob?.cancel()
-                }
               } else {
                 _uiState.value =
-                  state.copy(
-                    playAlongProgress = newProgressMs.toFloat() / pauseDurationMs,
-                  )
+                  state.copy(isListening = false, statusMessage = "Play along finished")
+                audioCapture.stopCapture()
+                audioProcessingJob?.cancel()
               }
+            } else {
+              _uiState.value =
+                state.copy(
+                  playAlongProgress = newProgressMs.toFloat() / pauseDurationMs,
+                )
             }
-          } else if (currentNote != null) {
+          } else {
             // Checking for pitch
             if (pitch != null && result.confidence > 0.5f) {
               val length = state.selectedLength
-              val register = state.selectedRegister
-              val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, register)
+              val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, null)
 
               if (closestResult != null) {
                 _uiState.value =
@@ -672,54 +621,38 @@ class HeroViewModel(
 
                 // Check if it's the right note
                 if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
-                  if (state.isDynamic) {
-                    // Accumulate correct duration progress for current note card
-                    // Key: noteIdx * 2
-                    val key = currentIndex * 2
-                    val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
-                    val currentCorrectMs =
-                      (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
-                    val nextCorrectMs = currentCorrectMs + dt
-                    val nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
+                  // Original flow: progress the note based on pitch match duration
+                  val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
+                  val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
+                  val newProgressMs = currentProgressMs + dt
 
-                    _uiState.value =
-                      state.copy(
-                        noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress),
-                      )
-                  } else {
-                    // Original flow: progress the note based on pitch match duration
-                    val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
-                    val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
-                    val newProgressMs = currentProgressMs + dt
-
-                    if (newProgressMs >= noteDurationMs) {
-                      if (currentNote.pauseDuration > 0) {
+                  if (newProgressMs >= noteDurationMs) {
+                    if (currentNote.pauseDuration > 0) {
+                      _uiState.value =
+                        _uiState.value.copy(
+                          isPlayAlongInPause = true,
+                          playAlongProgress = 0f,
+                        )
+                    } else {
+                      val nextIndex = currentIndex + 1
+                      if (nextIndex < notes.size) {
                         _uiState.value =
                           _uiState.value.copy(
-                            isPlayAlongInPause = true,
+                            playAlongNoteIndex = nextIndex,
                             playAlongProgress = 0f,
                           )
                       } else {
-                        val nextIndex = currentIndex + 1
-                        if (nextIndex < notes.size) {
-                          _uiState.value =
-                            _uiState.value.copy(
-                              playAlongNoteIndex = nextIndex,
-                              playAlongProgress = 0f,
-                            )
-                        } else {
-                          _uiState.value =
-                            state.copy(isListening = false, statusMessage = "Play along finished")
-                          audioCapture.stopCapture()
-                          audioProcessingJob?.cancel()
-                        }
+                        _uiState.value =
+                          state.copy(isListening = false, statusMessage = "Play along finished")
+                        audioCapture.stopCapture()
+                        audioProcessingJob?.cancel()
                       }
-                    } else {
-                      _uiState.value =
-                        _uiState.value.copy(
-                          playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
-                        )
                     }
+                  } else {
+                    _uiState.value =
+                      _uiState.value.copy(
+                        playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
+                      )
                   }
                 }
               }

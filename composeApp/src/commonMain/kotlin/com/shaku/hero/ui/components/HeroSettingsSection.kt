@@ -18,7 +18,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
-import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 
@@ -27,16 +26,18 @@ import com.shaku.hero.data.notation.NotationSettings
  */
 @Composable
 fun HeroSettingsSection(
-  selectedLength: ShakuhachiLength,
-  bpm: Int,
-  notation: NotationSettings,
+  uiState: HeroSettingsUiState,
   showNotationSelector: Boolean,
   isCompact: Boolean,
-  selectedSong: ShakuhachiSong? = null,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
   onNotationChanged: (NotationSettings?) -> Unit,
 ) {
+  val selectedLength = uiState.selectedLength
+  val bpm = uiState.bpm
+  val notation = uiState.notation
+  val selectedSong = uiState.selectedSong
+
   Surface(
     elevation = if (isCompact) 1.dp else 2.dp,
     shape = MaterialTheme.shapes.medium,
@@ -164,7 +165,6 @@ private fun NotationStyleDropdown(
       NotationPreset.Kinko,
       NotationPreset.Chikuho,
       NotationPreset.Western,
-      NotationPreset.Dynamic,
     )
 
   val selectedPreset = presets.find { it.isSame(notation) }
@@ -181,7 +181,6 @@ private fun NotationStyleDropdown(
         NotationPreset.Kinko -> "Kinko"
         NotationPreset.Chikuho -> "Chikuho"
         NotationPreset.Western -> "Western"
-        NotationPreset.Dynamic -> "Dynamic"
         null -> "Custom"
         else -> "Unknown"
       }

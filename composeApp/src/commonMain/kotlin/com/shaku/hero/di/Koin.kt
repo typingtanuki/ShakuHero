@@ -6,6 +6,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
 import com.shaku.hero.viewmodel.SettingsViewModel
 import com.shaku.hero.viewmodel.TunerViewModel
@@ -28,6 +29,7 @@ val commonModule =
     singleOf(::ShakuhachiSongDatabase)
     single<PitchDetector> { SimplePitchDetector() }
     factory { HeroViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
+    factory { ChallengeViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
   }

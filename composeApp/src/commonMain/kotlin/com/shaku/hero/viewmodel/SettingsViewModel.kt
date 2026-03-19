@@ -52,13 +52,11 @@ class SettingsViewModel(
     updateSettings(customNotation.value.copy(timingNotation = value))
   }
 
-  fun updateNoteLayout(value: NoteLayout) {
-    updateSettings(customNotation.value.copy(layout = value))
-  }
-
   private fun updateSettings(settings: NotationSettings) {
     settingsScope.launch {
-      preferences.setCustomNotation(settings)
+      // Force CARD layout for custom notation as other layouts (Dynamic, Western)
+      // are handled by specific presets or modes and don't use these custom settings.
+      preferences.setCustomNotation(settings.copy(layout = NoteLayout.CARD))
     }
   }
 

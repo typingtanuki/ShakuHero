@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.viewmodel.HeroUiState
 
 /**
  * Single column of notes with vertical scaling proportional to duration.
@@ -36,7 +35,7 @@ import com.shaku.hero.viewmodel.HeroUiState
  */
 @Composable
 fun DynamicNoteColumn(
-  uiState: HeroUiState,
+  uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
   val songNotes = uiState.songNotes

@@ -28,7 +28,6 @@ import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.viewmodel.HeroUiState
 
 /**
  * Horizontal list of notes that displays current and next notes larger.
@@ -37,7 +36,7 @@ import com.shaku.hero.viewmodel.HeroUiState
  */
 @Composable
 fun NoteColumnsRightToLeft(
-  uiState: HeroUiState,
+  uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
   val songNotes = uiState.songNotes

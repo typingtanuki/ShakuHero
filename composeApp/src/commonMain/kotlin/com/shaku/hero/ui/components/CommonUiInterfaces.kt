@@ -1,0 +1,58 @@
+package com.shaku.hero.ui.components
+
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.DifficultyFilters
+import com.shaku.hero.viewmodel.SongSelectionTab
+
+/**
+ * Interface for components that need song selection state
+ */
+interface SongSelectionUiState {
+  val selectedTab: SongSelectionTab
+  val availableSongs: List<ShakuhachiSong>
+  val selectedSong: ShakuhachiSong?
+  val filters: DifficultyFilters
+  val searchQuery: String
+  val songStringInput: String
+  val importedMidiTracks: List<ShakuhachiSong>
+  val errorTitle: String?
+  val errorMessage: String?
+}
+
+/**
+ * Interface for components that need song playback state
+ */
+interface SongPlaybackUiState {
+  val selectedSong: ShakuhachiSong?
+  val songNotes: List<ShakuhachiNoteWithRegister>
+  val currentNoteIndex: Int
+  val playbackNoteIndex: Int
+  val playbackProgress: Float
+  val isPlaybackInPause: Boolean
+  val playAlongNoteIndex: Int
+  val playAlongProgress: Float
+  val isPlayAlongInPause: Boolean
+  val isPlaying: Boolean
+  val isListening: Boolean
+  val isMicrophoneEnabled: Boolean
+  val isDynamic: Boolean
+  val notation: NotationSettings
+  val lastDetectedPitch: Pair<String, Float>?
+  val pitchProximity: Float
+  val noteCorrectDurationProgress: Map<Int, Float>
+  val selectedLength: ShakuhachiLength
+  val totalNotes: Int
+}
+
+/**
+ * Interface for components that need song settings state
+ */
+interface HeroSettingsUiState {
+  val selectedLength: ShakuhachiLength
+  val bpm: Int
+  val notation: NotationSettings
+  val selectedSong: ShakuhachiSong?
+}
