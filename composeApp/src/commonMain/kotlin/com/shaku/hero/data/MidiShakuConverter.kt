@@ -157,6 +157,43 @@ class MidiShakuConverter(
         return emptyList()
       }
 
+      val allUsedFeatures = mutableSetOf<String>()
+      parsedTrack.forEach { trackInfo ->
+        val epsilon = 0.01f
+        val notes = trackInfo.notes
+
+        fun Float.fmt() = (round(this * 100f) / 100f).toString()
+        fun List<Float>.rangeStr(): String {
+          val min = minOf { it }
+          val max = maxOf { it }
+          return if (abs(min - max) < epsilon) min.fmt() else "${min.fmt()}..${max.fmt()}"
+        }
+
+        val vibratos = notes.map { it.vibrato }.filter { it > epsilon }
+        if (vibratos.isNotEmpty()) allUsedFeatures.add("vibrato (${vibratos.rangeStr()})")
+
+        val tremolos = notes.map { it.tremolo }.filter { it > epsilon }
+        if (tremolos.isNotEmpty()) allUsedFeatures.add("tremolo (${tremolos.rangeStr()})")
+
+        val decays = notes.map { it.decay }.filter { it > epsilon }
+        if (decays.isNotEmpty()) allUsedFeatures.add("decay (${decays.rangeStr()})")
+
+        val pitchBends = notes.map { it.pitchBend }
+        if (pitchBends.any { abs(it) > epsilon }) allUsedFeatures.add("pitchBend (${pitchBends.rangeStr()})")
+
+        val brightnesses = notes.map { it.brightness }
+        if (brightnesses.any { abs(it - 0.5f) > epsilon }) allUsedFeatures.add("brightness (${brightnesses.rangeStr()})")
+
+        val aftertouches = notes.map { it.aftertouch }.filter { it > epsilon }
+        if (aftertouches.isNotEmpty()) allUsedFeatures.add("aftertouch (${aftertouches.rangeStr()})")
+
+        if (notes.any { it.portamento }) allUsedFeatures.add("portamento")
+      }
+
+      if (allUsedFeatures.isNotEmpty()) {
+        println("File '$fileName' uses: ${allUsedFeatures.sorted().joinToString(", ")}")
+      }
+
       val trackNames =
         parsedTrack.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
       val trackNameCounts = trackNames.groupingBy { it }.eachCount()
@@ -217,16 +254,32 @@ class MidiShakuConverter(
   ): MidiToShakuConversionResult {
     if (midiNotes.isEmpty()) return MidiToShakuConversionResult("No notes in midi", emptyList())
 
-    if (midiNotes.size < 10) {
+    // Normalize volume (velocity) of the loudest note to 1.0 (attackStrength)
+    val maxVelocity = midiNotes.maxOfOrNull { it.velocity } ?: 0f
+    val velocityScale = if (maxVelocity > 0f) 1.0f / maxVelocity else 1.0f
+
+    // Normalize expression of the loudest note to 1.0
+    val maxExpression = midiNotes.maxOfOrNull { it.expression } ?: 0f
+    val expressionScale = if (maxExpression > 0f) 1.0f / maxExpression else 1.0f
+
+    val normalizedNotes =
+      midiNotes.map {
+        it.copy(
+          velocity = (it.velocity * velocityScale).coerceAtMost(1.0f),
+          expression = (it.expression * expressionScale).coerceAtMost(1.0f),
+        )
+      }
+
+    if (normalizedNotes.size < 10) {
       return MidiToShakuConversionResult(
-        "Track has too few notes (${midiNotes.size})",
+        "Track has too few notes (${normalizedNotes.size})",
         emptyList(),
       )
     }
 
     var first: Int? = null
     var allSame = true
-    for (note in midiNotes) {
+    for (note in normalizedNotes) {
       if (first == null) {
         first = note.midiNumber
         continue
@@ -238,13 +291,13 @@ class MidiShakuConverter(
     }
     if (allSame) {
       return MidiToShakuConversionResult(
-        "Track has only one note $first repeated ${midiNotes.size} times",
+        "Track has only one note $first repeated ${normalizedNotes.size} times",
         emptyList(),
       )
     }
 
     val msPer16th = (60000.0 / tempoBPM / 4.0)
-    val sortedInput = midiNotes.sortedBy { it.startTimeMs }
+    val sortedInput = normalizedNotes.sortedBy { it.startTimeMs }
 
     val preProcessedNotes = mutableListOf<MidiNote>()
     var current = sortedInput[0]

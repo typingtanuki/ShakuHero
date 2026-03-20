@@ -1,6 +1,5 @@
 package com.shaku.hero.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -190,6 +189,7 @@ fun DynamicNoteColumn(
                 onClick = { if (ni >= 0) onNoteClick(ni) },
                 showPillBackground = true,
                 matchProgress = uiState.noteCorrectDurationProgress[card.cardKey] ?: 0f,
+                length = uiState.selectedLength,
                 modifier =
                   Modifier
                     .width(60.dp)
@@ -217,18 +217,5 @@ fun DynamicNoteColumn(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun DynamicHorizontalMeasureLine(modifier: Modifier = Modifier) {
-  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
-  Canvas(modifier = modifier.height(2.dp)) {
-    drawLine(
-      color = lineColor,
-      start = Offset(0f, size.height / 2),
-      end = Offset(size.width, size.height / 2),
-      strokeWidth = 1.5.dp.toPx(),
-    )
   }
 }

@@ -2,10 +2,17 @@ package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -19,8 +26,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
@@ -58,12 +68,16 @@ fun NoteColumnCard(
   onClick: () -> Unit = {},
   showPillBackground: Boolean = false,
   matchProgress: Float = 0f,
+  length: ShakuhachiLength? = null,
 ) {
   val colors = MaterialTheme.colors
   val primaryColor = colors.primary
   val secondaryColor = colors.secondary
   val onSurfaceColor = colors.onSurface
   val textMeasurer = rememberTextMeasurer()
+
+  val interactionSource = remember { MutableInteractionSource() }
+  val isHovered by interactionSource.collectIsHoveredAsState()
 
   val cardWidth =
     when (notation.cardSize()) {
@@ -72,69 +86,82 @@ fun NoteColumnCard(
       CardSize.PROPORTIONAL -> (20 + duration * 5).dp.coerceAtMost(60.dp)
     }
 
-  Canvas(
+  Box(
     modifier =
       modifier
         .width(if (showPillBackground) 60.dp else cardWidth)
-        .clickable { onClick() }
-        .fillMaxSize(),
+        .hoverable(interactionSource)
+        .clickable { onClick() },
   ) {
-    if (showPillBackground) {
-      drawPillBackground(onSurfaceColor, matchProgress, primaryColor)
-    } else {
-      drawProgressBackgrounds(playbackProgress, playAlongProgress)
-    }
-
-    val indicatorColor =
-      when {
-        isCurrent && type == CardType.DURATION -> primaryColor
-        isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-        else -> onSurfaceColor.copy(alpha = 0.75f)
+    Canvas(
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      if (showPillBackground) {
+        drawPillBackground(onSurfaceColor, matchProgress, primaryColor)
+      } else {
+        drawProgressBackgrounds(playbackProgress, playAlongProgress)
       }
 
-    drawTicks(markup, indicatorColor)
-    drawDurationLines(markup, note, indicatorColor, type)
+      val indicatorColor =
+        when {
+          isCurrent && type == CardType.DURATION -> primaryColor
+          isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+          else -> onSurfaceColor.copy(alpha = 0.75f)
+        }
 
-    if (markup.dots.isNotEmpty()) {
-      drawSideDots(markup, secondaryColor, type, textMeasurer)
-    }
+      drawTicks(markup, indicatorColor)
+      drawDurationLines(markup, note, indicatorColor, type)
 
-    if (note != null && abs(note.pitchBend) > 0.0f) {
-      drawPitchBend(note, secondaryColor)
-    }
-
-    if (showRegister && note != null) {
-      drawRegisterLabel(note, notation, secondaryColor, textMeasurer)
-    }
-
-    val textColor =
-      when {
-        isCurrent -> primaryColor
-        isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
-        else -> onSurfaceColor.copy(alpha = 0.85f)
+      if (markup.dots.isNotEmpty()) {
+        drawSideDots(markup, secondaryColor, type, textMeasurer)
       }
 
-    if (isRepeat) {
-      drawRepeat(textColor, textMeasurer)
-    } else if (markup.showPauseCircle && type == CardType.PAUSE) {
-      drawPause(
-        textColor,
-      )
-    } else if (note != null) {
-      drawMainNote(
+      if (note != null && abs(note.pitchBend) > 0.0f) {
+        drawPitchBend(note, secondaryColor)
+      }
+
+      if (showRegister && note != null) {
+        drawRegisterLabel(note, notation, secondaryColor, textMeasurer)
+      }
+
+      val textColor =
+        when {
+          isCurrent -> primaryColor
+          isPlayed -> onSurfaceColor.copy(alpha = 0.3f)
+          else -> onSurfaceColor.copy(alpha = 0.85f)
+        }
+
+      if (isRepeat) {
+        drawRepeat(textColor, textMeasurer)
+      } else if (markup.showPauseCircle && type == CardType.PAUSE) {
+        drawPause(
+          textColor,
+        )
+      } else if (note != null) {
+        drawMainNote(
+          note,
+          textColor,
+          notation,
+          textMeasurer,
+        )
+      }
+
+      drawMeri(
         note,
-        textColor,
+        onSurfaceColor,
         notation,
         textMeasurer,
       )
     }
 
-    drawMeri(
-      note,
-      onSurfaceColor,
-      notation,
-      textMeasurer,
-    )
+    if (isHovered && note != null && length != null) {
+      Popup(
+        alignment = Alignment.TopEnd,
+        offset = IntOffset(x = (-40).dp.value.toInt(), y = 0),
+      ) {
+        NoteInfoTooltip(note, length)
+      }
+    }
   }
 }
 

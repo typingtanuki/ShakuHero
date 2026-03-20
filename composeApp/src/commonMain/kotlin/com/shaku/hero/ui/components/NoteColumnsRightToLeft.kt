@@ -46,6 +46,8 @@ fun NoteColumnsRightToLeft(
   showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
+  songNotes.forEach { it -> println(it) }
+
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
   val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
@@ -97,12 +99,34 @@ fun NoteColumnsRightToLeft(
           if (!notation.useDurationCard()) {
             val infoIdx = renderIdx
             renderIdx++
-            flatCards.add(CardInfo(CardType.NOTE, n, n.noteDuration, baseH, i, 0, n.noteDuration, infoIdx))
+            flatCards.add(
+              CardInfo(
+                CardType.NOTE,
+                n,
+                n.noteDuration,
+                baseH,
+                i,
+                0,
+                n.noteDuration,
+                infoIdx
+              )
+            )
             if (n.pauseDuration > 0) {
               val pauseInfoIdx = renderIdx
               renderIdx++
               val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
-              flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1, n.pauseDuration, pauseInfoIdx))
+              flatCards.add(
+                CardInfo(
+                  CardType.PAUSE,
+                  null,
+                  n.pauseDuration,
+                  h,
+                  i,
+                  -1,
+                  n.pauseDuration,
+                  pauseInfoIdx
+                )
+              )
             }
           } else {
             val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
@@ -128,7 +152,18 @@ fun NoteColumnsRightToLeft(
               val pauseInfoIdx = renderIdx
               renderIdx++
               val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
-              flatCards.add(CardInfo(CardType.PAUSE, null, n.pauseDuration, h, i, -1, n.pauseDuration, pauseInfoIdx))
+              flatCards.add(
+                CardInfo(
+                  CardType.PAUSE,
+                  null,
+                  n.pauseDuration,
+                  h,
+                  i,
+                  -1,
+                  n.pauseDuration,
+                  pauseInfoIdx
+                )
+              )
             }
           }
         }
@@ -180,20 +215,21 @@ fun NoteColumnsRightToLeft(
                 Column {
                   cc.forEach { card ->
                     val ni = card.noteIdx
-                    val prev16 = songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration }
+                    val prev16 = if (ni >= 0) songNotes.take(ni)
+                      .sumOf { it.noteDuration + it.pauseDuration } else 0
                     val subIdx = card.subIdx
 
                     val markup =
                       if (card.type == CardType.PAUSE) {
                         notation.getPauseDurationMarkup(
                           card.duration,
-                          prev16 + songNotes[ni].noteDuration,
+                          if (ni >= 0) prev16 + songNotes[ni].noteDuration else 0,
                         )
                       } else {
                         notation.getNoteDurationMarkup(
                           card.duration,
                           prev16,
-                          songNotes[ni].tremolo > 0f,
+                          if (ni >= 0) songNotes[ni].tremolo > 0f else false,
                         )
                       }
 
@@ -250,15 +286,16 @@ fun NoteColumnsRightToLeft(
                       type = card.type,
                       note = card.note,
                       duration = card.duration,
-                      showRegister = showReg[ni],
+                      showRegister = ni >= 0 && showReg[ni],
                       isCurrent = (ni == currentNoteIndex),
                       isPlayed = (ni < currentNoteIndex),
                       playbackProgress = pbProg,
                       playAlongProgress = paProg,
-                      isRepeat = notation.useRepeatGlyph() && isRep[ni],
+                      isRepeat = notation.useRepeatGlyph() && ni >= 0 && isRep[ni],
                       markup = markup,
                       notation = notation,
-                      onClick = { onNoteClick(ni) },
+                      onClick = { if (ni >= 0) onNoteClick(ni) },
+                      length = uiState.selectedLength,
                       modifier =
                         Modifier
                           .width(40.dp)
@@ -317,6 +354,7 @@ private fun getPauseHeight(
           }
       }
     }
+
     CardSize.PROPORTIONAL -> {
       if (pauseDuration >= 8) {
         baseH

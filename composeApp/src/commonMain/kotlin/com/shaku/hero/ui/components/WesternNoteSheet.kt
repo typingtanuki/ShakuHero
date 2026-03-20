@@ -23,7 +23,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -36,9 +35,12 @@ import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
 import com.shaku.hero.data.NoteFrequencyConverter
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.MeasureCalculator
@@ -193,7 +195,8 @@ fun WesternNoteSheet(
 
                 if (info.isPause) {
                   PauseOnStaff(
-                    pauseDuration = info.note.pauseDuration,
+                    note = info.note,
+                    length = selectedLength,
                     playbackProgress = pbProg,
                     playAlongProgress = paProg,
                     isPlayed = isPlayed,
@@ -219,10 +222,10 @@ fun WesternNoteSheet(
 
                   Row(modifier = Modifier.width(info.width).fillMaxHeight()) {
                     NoteSymbol(
+                      note = info.note,
+                      length = selectedLength,
                       midiNote = midiNote,
                       noteDuration = noteDuration,
-                      tremolo = info.note.tremolo,
-                      pitchBend = info.note.pitchBend,
                       isCurrent = isCurrent,
                       isPlayed = isPlayed,
                       hasTie = hasTie,
@@ -294,7 +297,8 @@ private fun BarLine(modifier: Modifier) {
 
 @Composable
 private fun PauseOnStaff(
-  pauseDuration: Int,
+  note: ShakuhachiNoteWithRegister,
+  length: ShakuhachiLength,
   playbackProgress: Float,
   playAlongProgress: Float,
   isPlayed: Boolean,
@@ -308,48 +312,61 @@ private fun PauseOnStaff(
   val interactionSource = remember { MutableInteractionSource() }
   val isHovered by interactionSource.collectIsHoveredAsState()
 
-  Canvas(
+  Box(
     modifier =
       modifier
         .hoverable(interactionSource = interactionSource)
         .clickable { onClick() },
   ) {
-    val spacing = 8.dp.toPx()
-    val centerY = size.height / 2
-    val startX = 0f
-    val pauseWidth = spacing * 1.5f
+    Canvas(
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      val spacing = 8.dp.toPx()
+      val centerY = size.height / 2
+      val startX = 0f
+      val pauseWidth = spacing * 1.5f
 
-    // Hover highlight centered on pause
+      // Hover highlight centered on pause
+      if (isHovered) {
+        val hoverPadding = spacing * 0.3f
+        val highlightWidth = pauseWidth + hoverPadding * 2
+        val highlightX = startX - highlightWidth / 2
+        drawRoundRect(
+          color = hoverColor,
+          topLeft = Offset(highlightX, 0f),
+          size = Size(highlightWidth, size.height),
+          cornerRadius = CornerRadius(8.dp.toPx()),
+        )
+      }
+
+      // Progress backgrounds
+      if (playbackProgress > 0f) {
+        drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+      }
+      if (playAlongProgress > 0f) {
+        drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+      }
+
+      drawPauseSymbol(centerY, note.pauseDuration, spacing, color, startX)
+    }
+
     if (isHovered) {
-      val hoverPadding = spacing * 0.3f
-      val highlightWidth = pauseWidth + hoverPadding * 2
-      val highlightX = startX - highlightWidth / 2
-      drawRoundRect(
-        color = hoverColor,
-        topLeft = Offset(highlightX, 0f),
-        size = Size(highlightWidth, size.height),
-        cornerRadius = CornerRadius(8.dp.toPx()),
-      )
+      Popup(
+        alignment = Alignment.TopCenter,
+        offset = IntOffset(0, (-40).dp.value.toInt()),
+      ) {
+        NoteInfoTooltip(note, length)
+      }
     }
-
-    // Progress backgrounds
-    if (playbackProgress > 0f) {
-      drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
-    }
-    if (playAlongProgress > 0f) {
-      drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
-    }
-
-    drawPauseSymbol(centerY, pauseDuration, spacing, color, startX)
   }
 }
 
 @Composable
 private fun NoteSymbol(
+  note: ShakuhachiNoteWithRegister,
+  length: ShakuhachiLength,
   midiNote: Int,
   noteDuration: Int,
-  tremolo: Float,
-  pitchBend: Float,
   isCurrent: Boolean,
   isPlayed: Boolean,
   hasTie: Boolean = false,
@@ -366,33 +383,46 @@ private fun NoteSymbol(
   val interactionSource = remember { MutableInteractionSource() }
   val isHovered by interactionSource.collectIsHoveredAsState()
 
-  Canvas(
+  Box(
     modifier =
       modifier
         .hoverable(interactionSource = interactionSource)
         .clickable { onClick() },
   ) {
-    val spacing = 8.dp.toPx()
-    val centerY = size.height / 2
-    val startX = size.width / 2
-    val ovalWidth = spacing * 1.2f
-    val staffPos = getStaffPosition(midiNote)
+    Canvas(
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      val spacing = 8.dp.toPx()
+      val centerY = size.height / 2
+      val startX = size.width / 2
+      val ovalWidth = spacing * 1.2f
+      val staffPos = getStaffPosition(midiNote)
 
-    if (isHovered) {
-      val hoverPadding = spacing * 0.5f
-      val highlightWidth = ovalWidth + hoverPadding * 2
-      val highlightX = startX - highlightWidth / 2
-      drawRoundRect(
-        color = hoverColor,
-        topLeft = Offset(highlightX, 0f),
-        size = Size(highlightWidth, size.height),
-        cornerRadius = CornerRadius(8.dp.toPx()),
-      )
+      if (isHovered) {
+        val hoverPadding = spacing * 0.5f
+        val highlightWidth = ovalWidth + hoverPadding * 2
+        val highlightX = startX - highlightWidth / 2
+        drawRoundRect(
+          color = hoverColor,
+          topLeft = Offset(highlightX, 0f),
+          size = Size(highlightWidth, size.height),
+          cornerRadius = CornerRadius(8.dp.toPx()),
+        )
+      }
+
+      val y = centerY - staffPos * (spacing / 2)
+      drawLedgerLines(staffPos, centerY, spacing, color, startX)
+      drawNoteSymbol(y, staffPos, midiNote, noteDuration, note.tremolo, note.pitchBend, spacing, color, startX, hasTie)
     }
 
-    val y = centerY - staffPos * (spacing / 2)
-    drawLedgerLines(staffPos, centerY, spacing, color, startX)
-    drawNoteSymbol(y, staffPos, midiNote, noteDuration, tremolo, pitchBend, spacing, color, startX, hasTie)
+    if (isHovered) {
+      Popup(
+        alignment = Alignment.TopCenter,
+        offset = IntOffset(0, (-40).dp.value.toInt()),
+      ) {
+        NoteInfoTooltip(note, length)
+      }
+    }
   }
 }
 
