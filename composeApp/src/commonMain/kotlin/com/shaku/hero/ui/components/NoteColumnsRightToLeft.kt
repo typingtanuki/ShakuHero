@@ -46,7 +46,6 @@ fun NoteColumnsRightToLeft(
   showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
-  songNotes.forEach { it -> println(it) }
 
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
