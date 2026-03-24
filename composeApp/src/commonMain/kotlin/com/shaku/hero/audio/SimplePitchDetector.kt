@@ -16,12 +16,13 @@ class SimplePitchDetector : PitchDetector {
   private val yinThreshold = 0.15f
 
   private val timeSource = TimeSource.Monotonic
+  private val startMark = timeSource.markNow()
 
   override fun detectPitch(
     samples: FloatArray,
     sampleRate: Int,
   ): PitchDetector.PitchResult {
-    val timestamp = timeSource.markNow().elapsedNow().inWholeMilliseconds
+    val timestamp = startMark.elapsedNow().inWholeMilliseconds
     if (samples.size < 128) return PitchDetector.PitchResult(null, 0.0f, timestamp)
 
     // Filter out silence

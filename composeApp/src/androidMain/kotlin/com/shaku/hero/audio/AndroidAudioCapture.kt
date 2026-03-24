@@ -51,8 +51,8 @@ class AndroidAudioCapture(
         return@withContext false
       }
 
-      this@AndroidAudioCapture.sampleRate = sampleRate
-      this@AndroidAudioCapture.bufferSize = bufferSize
+      val requestedSampleRate = sampleRate
+      val requestedBufferSize = bufferSize
 
       _captureState.value = AudioCapture.CaptureState.STARTING
 
@@ -60,7 +60,7 @@ class AndroidAudioCapture(
         // Calculate minimum buffer size
         val minBufferSize =
           AudioRecord.getMinBufferSize(
-            sampleRate,
+            requestedSampleRate,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_FLOAT,
           )
@@ -70,22 +70,26 @@ class AndroidAudioCapture(
           return@withContext false
         }
 
-        // Use the larger of requested buffer size or minimum required
-        val actualBufferSize = maxOf(bufferSize, minBufferSize)
+        val minBufferSizeFrames = ((minBufferSize + Float.BYTES - 1) / Float.BYTES).coerceAtLeast(1)
+        val actualBufferSizeFrames = maxOf(requestedBufferSize, minBufferSizeFrames)
+        val actualBufferSizeBytes = maxOf(minBufferSize, actualBufferSizeFrames * Float.BYTES)
 
         audioRecord =
           AudioRecord(
             MediaRecorder.AudioSource.MIC,
-            sampleRate,
+            requestedSampleRate,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_FLOAT,
-            actualBufferSize,
+            actualBufferSizeBytes,
           )
 
         if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
           _captureState.value = AudioCapture.CaptureState.ERROR
           return@withContext false
         }
+
+        this@AndroidAudioCapture.sampleRate = audioRecord?.sampleRate ?: requestedSampleRate
+        this@AndroidAudioCapture.bufferSize = actualBufferSizeFrames
 
         audioRecord?.startRecording()
 
@@ -100,7 +104,7 @@ class AndroidAudioCapture(
         captureScope = CoroutineScope(Dispatchers.IO)
         captureJob =
           captureScope?.launch {
-            captureAudio(actualBufferSize)
+            captureAudio(actualBufferSizeFrames)
           }
 
         true
@@ -164,13 +168,23 @@ class AndroidAudioCapture(
     val audioBuffer = FloatArray(bufferSize)
 
     while (_captureState.value == AudioCapture.CaptureState.CAPTURING) {
-      val bytesRead = audioRecord?.read(audioBuffer, 0, bufferSize, AudioRecord.READ_BLOCKING) ?: 0
+      val framesRead =
+        audioRecord?.read(audioBuffer, 0, bufferSize, AudioRecord.READ_BLOCKING)
+          ?: AudioRecord.ERROR_INVALID_OPERATION
 
-      if (bytesRead > 0) {
+      if (framesRead == AudioRecord.ERROR_INVALID_OPERATION ||
+        framesRead == AudioRecord.ERROR_BAD_VALUE ||
+        framesRead == AudioRecord.ERROR_DEAD_OBJECT
+      ) {
+        _captureState.value = AudioCapture.CaptureState.ERROR
+        break
+      }
+
+      if (framesRead > 0) {
         val timestamp = System.currentTimeMillis()
         val sample =
           AudioCapture.AudioSample(
-            samples = audioBuffer.copyOf(bytesRead),
+            samples = audioBuffer.copyOf(framesRead),
             sampleRate = sampleRate,
             timestamp = timestamp,
           )

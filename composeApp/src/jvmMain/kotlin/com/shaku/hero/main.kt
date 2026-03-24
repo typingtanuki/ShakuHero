@@ -83,7 +83,8 @@ class DesktopAudioCapture : AudioCapture {
         }
 
         audioLine = AudioSystem.getLine(dataLineInfo) as TargetDataLine
-        audioLine?.open(format, bufferSize)
+        val bufferSizeBytes = bufferSize * format.frameSize
+        audioLine?.open(format, bufferSizeBytes)
         audioLine?.start()
 
         _captureState.value = AudioCapture.CaptureState.CAPTURING
@@ -144,34 +145,32 @@ class DesktopAudioCapture : AudioCapture {
   }
 
   private suspend fun captureAudio() {
-    val audioBuffer = ByteArray(bufferSize)
-    val floatBuffer = FloatArray(bufferSize / 2) // 16-bit samples -> 2 bytes per sample
-
-    var frameCount = 0
+    val bytesPerSample = 2
+    val audioBuffer = ByteArray(bufferSize * bytesPerSample)
+    val floatBuffer = FloatArray(bufferSize) // 16-bit samples -> 2 bytes per sample
 
     while (_captureState.value == AudioCapture.CaptureState.CAPTURING) {
-      val bytesRead = audioLine?.read(audioBuffer, 0, bufferSize) ?: 0
+      val bytesRead = audioLine?.read(audioBuffer, 0, audioBuffer.size) ?: 0
 
       if (bytesRead > 0) {
-        // Debug: Check actual format of the line
-        val actualFormat = audioLine?.format
+        val safeBytes = bytesRead - (bytesRead % bytesPerSample)
 
         // Convert 16-bit PCM to float
-        for (i in 0 until bytesRead step 2) {
+        for (i in 0 until safeBytes step 2) {
           val sample = (audioBuffer[i].toInt() and 0xFF) or ((audioBuffer[i + 1].toInt() and 0xFF) shl 8)
           floatBuffer[i / 2] = sample.toShort().toFloat() / Short.MAX_VALUE.toFloat()
         }
 
+        val sampleCount = safeBytes / bytesPerSample
         val timestamp = System.currentTimeMillis()
         val sample =
           AudioCapture.AudioSample(
-            samples = floatBuffer.copyOf(bytesRead / 2),
+            samples = floatBuffer.copyOf(sampleCount),
             sampleRate = sampleRate,
             timestamp = timestamp,
           )
 
         _audioSamples.emit(sample)
-        frameCount++
       }
     }
   }
