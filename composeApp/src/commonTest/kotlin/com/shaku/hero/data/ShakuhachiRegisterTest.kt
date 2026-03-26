@@ -16,11 +16,11 @@ class ShakuhachiRegisterTest {
 
     assertEquals(
       "大甲",
-      ShakuhachiRegisterNotationConverter.getLabel(ShakuhachiRegister.DAI_KAN, RegisterGlyphSet.KANJI)
+      ShakuhachiRegisterNotationConverter.getLabel(ShakuhachiRegister.DAI_KAN, RegisterGlyphSet.KANJI),
     )
     assertEquals(
       "DK",
-      ShakuhachiRegisterNotationConverter.getLabel(ShakuhachiRegister.DAI_KAN, RegisterGlyphSet.ROMAJI)
+      ShakuhachiRegisterNotationConverter.getLabel(ShakuhachiRegister.DAI_KAN, RegisterGlyphSet.ROMAJI),
     )
   }
 }

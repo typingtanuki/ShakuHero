@@ -38,6 +38,5 @@ object ShakuhachiRegisterNotationConverter {
     return null
   }
 
-  private fun converterFor(glyphSet: RegisterGlyphSet): RegisterGlyphConverter =
-    RegisterGlyphConverters.forGlyphSet(glyphSet)
+  private fun converterFor(glyphSet: RegisterGlyphSet): RegisterGlyphConverter = RegisterGlyphConverters.forGlyphSet(glyphSet)
 }

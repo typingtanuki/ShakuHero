@@ -47,8 +47,7 @@ object ShakuhachiNoteNotationConverter {
     return null
   }
 
-  fun getPatterns(glyphSet: NoteGlyphSet): List<NotationPattern> =
-    NoteGlyphConverters.forGlyphSet(glyphSet).patterns
+  fun getPatterns(glyphSet: NoteGlyphSet): List<NotationPattern> = NoteGlyphConverters.forGlyphSet(glyphSet).patterns
 
   private val kinkoKanaPatterns: List<NotationPattern> =
     listOf(
@@ -128,8 +127,7 @@ object ShakuhachiNoteNotationConverter {
     ShakuhachiNote.allNotes
       .map { note ->
         NotationPattern(labelFor(note, NoteGlyphSet.NUMBERS), note)
-      }
-      .sortedByDescending { it.pattern.length }
+      }.sortedByDescending { it.pattern.length }
 
   private fun labelFor(
     note: ShakuhachiNote,

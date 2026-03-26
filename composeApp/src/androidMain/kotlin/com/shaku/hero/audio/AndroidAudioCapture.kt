@@ -70,9 +70,10 @@ class AndroidAudioCapture(
           return@withContext false
         }
 
-        val minBufferSizeFrames = ((minBufferSize + Float.BYTES - 1) / Float.BYTES).coerceAtLeast(1)
+        val bytesPerSample = 4
+        val minBufferSizeFrames = ((minBufferSize + bytesPerSample - 1) / bytesPerSample).coerceAtLeast(1)
         val actualBufferSizeFrames = maxOf(requestedBufferSize, minBufferSizeFrames)
-        val actualBufferSizeBytes = maxOf(minBufferSize, actualBufferSizeFrames * Float.BYTES)
+        val actualBufferSizeBytes = maxOf(minBufferSize, actualBufferSizeFrames * bytesPerSample)
 
         audioRecord =
           AudioRecord(

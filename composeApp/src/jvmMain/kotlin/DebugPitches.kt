@@ -3,6 +3,8 @@ package com.shaku.hero
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 
 fun main() {
   println("=== Debugging Shakuhachi Pitches ===")
@@ -20,7 +22,9 @@ fun main() {
     println("\n--- ${length.value} ---")
     val pitches = ShakuhachiPitchDatabase.getPitches(length, ShakuhachiRegister.OTSU)
     for (pitch in pitches) {
-      println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
+      println(
+        "${ShakuhachiNoteNotationConverter.getLabel(pitch.note, NoteGlyphSet.KINKO_ROMAJI)}: ${pitch.frequency} Hz (${pitch.westernNote})",
+      )
     }
   }
 
@@ -29,7 +33,12 @@ fun main() {
   val length18 = ShakuhachiLength.L_1_8
   val result = ShakuhachiPitchDatabase.findClosestPitch(311.0f, length18, ShakuhachiRegister.OTSU)
   if (result != null) {
-    println("Found: ${result.pitch.note.label} at ${result.pitch.frequency} Hz (proximity: ${result.proximity})")
+    println(
+      "Found: ${ShakuhachiNoteNotationConverter.getLabel(
+        result.pitch.note,
+        NoteGlyphSet.KINKO_ROMAJI,
+      )} at ${result.pitch.frequency} Hz (proximity: ${result.proximity})",
+    )
   } else {
     println("No pitch found")
   }
@@ -38,6 +47,8 @@ fun main() {
   println("\n=== All pitches for 1.8 Shaku Otsu ===")
   val allPitches = ShakuhachiPitchDatabase.getPitches(length18, ShakuhachiRegister.OTSU)
   allPitches.forEach { pitch ->
-    println("${pitch.note.label}: ${pitch.frequency} Hz (${pitch.westernNote})")
+    println(
+      "${ShakuhachiNoteNotationConverter.getLabel(pitch.note, NoteGlyphSet.KINKO_ROMAJI)}: ${pitch.frequency} Hz (${pitch.westernNote})",
+    )
   }
 }

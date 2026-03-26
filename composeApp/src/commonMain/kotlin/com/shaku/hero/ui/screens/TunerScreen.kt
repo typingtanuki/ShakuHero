@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
@@ -113,7 +115,7 @@ fun tunerScreen(
             options = ShakuhachiPitchDatabase.getAllRegisters(),
             selected = uiState.selectedRegister,
             onSelected = viewModel::setRegister,
-            optionToText = { it.label },
+            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
           )
         }
       }

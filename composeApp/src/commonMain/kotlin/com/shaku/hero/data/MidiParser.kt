@@ -22,10 +22,29 @@ class MidiParser(
       throw Exception("Invalid MIDI file: wrong signature")
     }
 
-    reader.readInt() // header length
-    reader.readShort() // version
+    val headerLength = reader.readInt()
+    if (headerLength < 6) {
+      throw Exception("Invalid MIDI file: header length $headerLength is too short")
+    }
+    reader.readShort() // format
     val trackCount = reader.readShort()
-    val division = reader.readShort()
+    val rawDivision = reader.readShort()
+
+    // Skip any extra header bytes beyond the standard 6
+    if (headerLength > 6) {
+      reader.skip(headerLength - 6)
+    }
+
+    val division =
+      if (rawDivision and 0x8000 != 0) {
+        val fpsByte = (rawDivision shr 8) and 0xFF
+        val fpsSigned = if (fpsByte and 0x80 != 0) fpsByte - 0x100 else fpsByte
+        val ticksPerFrame = rawDivision and 0xFF
+        println("SMPTE time division detected ($fpsSigned fps, $ticksPerFrame ticks/frame). Using default PPQ for safety.")
+        480
+      } else {
+        rawDivision
+      }
 
     val tracks = mutableListOf<MidiTrack>()
     val trackParser = MidiTrackParser(reader, division)

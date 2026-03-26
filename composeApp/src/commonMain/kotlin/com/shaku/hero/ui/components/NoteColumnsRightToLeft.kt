@@ -107,8 +107,8 @@ fun NoteColumnsRightToLeft(
                 i,
                 0,
                 n.noteDuration,
-                infoIdx
-              )
+                infoIdx,
+              ),
             )
             if (n.pauseDuration > 0) {
               val pauseInfoIdx = renderIdx
@@ -123,8 +123,8 @@ fun NoteColumnsRightToLeft(
                   i,
                   -1,
                   n.pauseDuration,
-                  pauseInfoIdx
-                )
+                  pauseInfoIdx,
+                ),
               )
             }
           } else {
@@ -160,8 +160,8 @@ fun NoteColumnsRightToLeft(
                   i,
                   -1,
                   n.pauseDuration,
-                  pauseInfoIdx
-                )
+                  pauseInfoIdx,
+                ),
               )
             }
           }
@@ -214,8 +214,14 @@ fun NoteColumnsRightToLeft(
                 Column {
                   cc.forEach { card ->
                     val ni = card.noteIdx
-                    val prev16 = if (ni >= 0) songNotes.take(ni)
-                      .sumOf { it.noteDuration + it.pauseDuration } else 0
+                    val prev16 =
+                      if (ni >= 0) {
+                        songNotes
+                          .take(ni)
+                          .sumOf { it.noteDuration + it.pauseDuration }
+                      } else {
+                        0
+                      }
                     val subIdx = card.subIdx
 
                     val markup =

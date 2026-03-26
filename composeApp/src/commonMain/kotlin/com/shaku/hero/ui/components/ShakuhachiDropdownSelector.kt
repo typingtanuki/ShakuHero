@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 
 /**
  * Reusable dropdown selector component for Shakuhachi length and register selections.
@@ -31,7 +33,7 @@ fun shakuhachiDropdownSelector(
       options = ShakuhachiPitchDatabase.getAllRegisters(),
       selected = selectedRegister,
       onSelected = onRegisterChanged,
-      optionToText = { it.label },
+      optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
     )
   }
 }
