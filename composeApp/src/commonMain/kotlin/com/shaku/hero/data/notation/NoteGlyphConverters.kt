@@ -1,0 +1,226 @@
+package com.shaku.hero.data.notation
+
+import com.shaku.hero.data.NotationPattern
+import com.shaku.hero.data.ShakuhachiNote
+
+interface NoteGlyphConverter {
+  val glyphSet: NoteGlyphSet
+  val patterns: List<NotationPattern>
+
+  fun getLabel(note: ShakuhachiNote): String
+
+  fun getGlyph(note: ShakuhachiNote): String
+
+  fun getMeriSymbol(note: ShakuhachiNote): String
+}
+
+object NoteGlyphConverters {
+  fun forGlyphSet(glyphSet: NoteGlyphSet): NoteGlyphConverter =
+    when (glyphSet) {
+      NoteGlyphSet.KINKO_KANA -> KinkoKanaNoteConverter
+      NoteGlyphSet.FUHOU_KANA -> FuhouKanaNoteConverter
+      NoteGlyphSet.KINKO_ROMAJI -> KinkoRomajiNoteConverter
+      NoteGlyphSet.FUHOU_ROMAJI -> FuhouRomajiNoteConverter
+      NoteGlyphSet.NUMBERS -> NumberNoteConverter
+      NoteGlyphSet.WESTERN -> WesternNoteConverter
+    }
+}
+
+private object KinkoKanaNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA
+  private val labels: Map<ShakuhachiNote, String> =
+    mapOf(
+      ShakuhachiNote.RO to "ロ",
+      ShakuhachiNote.RO_M to "ロメ",
+      ShakuhachiNote.TSU to "ツ",
+      ShakuhachiNote.TSU_M to "ツメ",
+      ShakuhachiNote.TSU_DM to "ツ大メ",
+      ShakuhachiNote.RE to "レ",
+      ShakuhachiNote.RE_M to "レメ",
+      ShakuhachiNote.CHI to "チ",
+      ShakuhachiNote.CHI_M to "チメ",
+      ShakuhachiNote.RI to "リ",
+      ShakuhachiNote.RI_M to "リメ",
+      ShakuhachiNote.RI_DM to "リ大メ",
+      ShakuhachiNote.HI to "ヒ",
+      ShakuhachiNote.HI_M to "ヒメ",
+    )
+
+  override val patterns: List<NotationPattern> =
+    labels.entries
+      .map { NotationPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = labels.getValue(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = getLabel(note).firstOrNull()?.toString() ?: ""
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "大"
+      note.isMeri() -> "メ"
+      else -> ""
+    }
+}
+
+private object FuhouKanaNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.FUHOU_KANA
+  private val labels: Map<ShakuhachiNote, String> =
+    mapOf(
+      ShakuhachiNote.RO to "フ",
+      ShakuhachiNote.RO_M to "フメ",
+      ShakuhachiNote.TSU to "ホ",
+      ShakuhachiNote.TSU_M to "ホメ",
+      ShakuhachiNote.TSU_DM to "ホ大メ",
+      ShakuhachiNote.RE to "ウ",
+      ShakuhachiNote.RE_M to "ウメ",
+      ShakuhachiNote.CHI to "エ",
+      ShakuhachiNote.CHI_M to "エメ",
+      ShakuhachiNote.RI to "ヤ",
+      ShakuhachiNote.RI_M to "ヤメ",
+      ShakuhachiNote.RI_DM to "ヤ大メ",
+      ShakuhachiNote.HI to "イ",
+      ShakuhachiNote.HI_M to "イメ",
+    )
+
+  override val patterns: List<NotationPattern> =
+    labels.entries
+      .map { NotationPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = labels.getValue(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = getLabel(note).firstOrNull()?.toString() ?: ""
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "大"
+      note.isMeri() -> "メ"
+      else -> ""
+    }
+}
+
+private object KinkoRomajiNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_ROMAJI
+  private val labels: Map<ShakuhachiNote, String> =
+    mapOf(
+      ShakuhachiNote.RO to "Ro",
+      ShakuhachiNote.RO_M to "RoM",
+      ShakuhachiNote.TSU to "Ts",
+      ShakuhachiNote.TSU_M to "TsM",
+      ShakuhachiNote.TSU_DM to "TsD",
+      ShakuhachiNote.RE to "Re",
+      ShakuhachiNote.RE_M to "ReM",
+      ShakuhachiNote.CHI to "Ch",
+      ShakuhachiNote.CHI_M to "ChM",
+      ShakuhachiNote.RI to "Ri",
+      ShakuhachiNote.RI_M to "RiM",
+      ShakuhachiNote.RI_DM to "RiD",
+      ShakuhachiNote.HI to "Hi",
+      ShakuhachiNote.HI_M to "HiM",
+    )
+
+  override val patterns: List<NotationPattern> =
+    labels.entries
+      .map { NotationPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = labels.getValue(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = getLabel(note).take(2)
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "D"
+      note.isMeri() -> "M"
+      else -> ""
+    }
+}
+
+private object FuhouRomajiNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.FUHOU_ROMAJI
+  private val labels: Map<ShakuhachiNote, String> =
+    mapOf(
+      ShakuhachiNote.RO to "Fu",
+      ShakuhachiNote.RO_M to "FuM",
+      ShakuhachiNote.TSU to "Ho",
+      ShakuhachiNote.TSU_M to "HoM",
+      ShakuhachiNote.TSU_DM to "HoD",
+      ShakuhachiNote.RE to "U",
+      ShakuhachiNote.RE_M to "UM",
+      ShakuhachiNote.CHI to "E",
+      ShakuhachiNote.CHI_M to "EM",
+      ShakuhachiNote.RI to "Ya",
+      ShakuhachiNote.RI_M to "YaM",
+      ShakuhachiNote.RI_DM to "YaD",
+      ShakuhachiNote.HI to "I",
+      ShakuhachiNote.HI_M to "IM",
+    )
+
+  override val patterns: List<NotationPattern> =
+    labels.entries
+      .map { NotationPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = labels.getValue(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = getLabel(note).take(2)
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "D"
+      note.isMeri() -> "M"
+      else -> ""
+    }
+}
+
+private object NumberNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.NUMBERS
+
+  override val patterns: List<NotationPattern> =
+    ShakuhachiNote.allNotes
+      .map { note -> NotationPattern(getLabel(note), note) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = numberLabel(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = note.holeCount.toString()
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "d"
+      note.isMeri() -> "m"
+      else -> ""
+    }
+}
+
+private object WesternNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.WESTERN
+
+  override val patterns: List<NotationPattern> =
+    ShakuhachiNote.allNotes
+      .map { note -> NotationPattern(getLabel(note), note) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = numberLabel(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String = note.holeCount.toString()
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note.isDaiMeri() -> "d"
+      note.isMeri() -> "m"
+      else -> ""
+    }
+}
+
+private fun numberLabel(note: ShakuhachiNote): String {
+  val base = note.holeCount.toString()
+  val suffix =
+    when {
+      note.isDaiMeri() -> "d"
+      note.isMeri() -> "m"
+      else -> ""
+    }
+  return base + suffix
+}

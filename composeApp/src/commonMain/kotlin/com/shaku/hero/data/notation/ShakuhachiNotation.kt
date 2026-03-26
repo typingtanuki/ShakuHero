@@ -44,7 +44,8 @@ class ShakuhachiNotation(
 
   fun useDurationCard(): Boolean = settings.timingNotation === TimingNotation.KINKO_DOTS
 
-  fun useRepeatGlyph(): Boolean = settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI
+  fun useRepeatGlyph(): Boolean =
+    settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI
 
   fun getNoteGlyph(note: ShakuhachiNote): String = ShakuhachiNotationDetails.getNoteGlyph(settings.noteGlyphSet, note)
 
@@ -84,80 +85,22 @@ private object ShakuhachiNotationDetails {
   fun getNoteGlyph(
     glyph: NoteGlyphSet,
     note: ShakuhachiNote,
-  ): String =
-    when (glyph) {
-      NoteGlyphSet.KINKO_KANA -> note.label.firstOrNull()?.toString() ?: ""
-      NoteGlyphSet.KINKO_ROMAJI -> note.englishLabel.take(2)
-      NoteGlyphSet.FUHOU_KANA -> note.fuhouLabel.firstOrNull()?.toString() ?: ""
-      NoteGlyphSet.FUHOU_ROMAJI -> note.fuhouEnglishLabel.take(2)
-      NoteGlyphSet.NUMBERS -> note.holeCount.toString()
-      NoteGlyphSet.WESTERN -> note.holeCount.toString()
-    }
+  ): String = ShakuhachiNoteNotationConverter.getNoteGlyph(note, glyph)
 
   fun getMeriSymbol(
     glyph: NoteGlyphSet,
     note: ShakuhachiNote,
-  ): String =
-    when (glyph) {
-      NoteGlyphSet.KINKO_KANA, NoteGlyphSet.FUHOU_KANA -> {
-        val label =
-          if (glyph == NoteGlyphSet.KINKO_KANA) note.label else note.fuhouLabel
-        when {
-          label.contains("大メ") -> "大"
-          label.contains("メ") -> "メ"
-          else -> ""
-        }
-      }
-
-      NoteGlyphSet.KINKO_ROMAJI, NoteGlyphSet.FUHOU_ROMAJI -> {
-        val label =
-          if (glyph == NoteGlyphSet.KINKO_ROMAJI) note.englishLabel else note.fuhouEnglishLabel
-        when {
-          label.endsWith("D") -> "D"
-          label.endsWith("M") -> "M"
-          else -> ""
-        }
-      }
-
-      NoteGlyphSet.NUMBERS, NoteGlyphSet.WESTERN -> {
-        when {
-          note.isDaiMeri() -> "d"
-          note.isMeri() -> "m"
-          else -> ""
-        }
-      }
-    }
+  ): String = ShakuhachiNoteNotationConverter.getMeriSymbol(note, glyph)
 
   fun getNoteLabel(
     glyph: NoteGlyphSet,
     note: ShakuhachiNote,
-  ): String =
-    when (glyph) {
-      NoteGlyphSet.KINKO_KANA -> note.label
-      NoteGlyphSet.FUHOU_KANA -> note.fuhouLabel
-      NoteGlyphSet.KINKO_ROMAJI -> note.englishLabel
-      NoteGlyphSet.FUHOU_ROMAJI -> note.fuhouEnglishLabel
-      NoteGlyphSet.NUMBERS, NoteGlyphSet.WESTERN -> {
-        val base = note.holeCount.toString()
-        val suffix =
-          when {
-            note.isDaiMeri() -> "d"
-            note.isMeri() -> "m"
-            else -> ""
-          }
-        base + suffix
-      }
-    }
+  ): String = ShakuhachiNoteNotationConverter.getLabel(note, glyph)
 
   fun getRegisterLabel(
     glyph: RegisterGlyphSet,
     register: ShakuhachiRegister,
-  ): String =
-    when (glyph) {
-      RegisterGlyphSet.KANJI -> register.label
-      RegisterGlyphSet.ROMAJI -> register.englishLabel
-      RegisterGlyphSet.NUMBERS -> register.numericLabel
-    }
+  ): String = ShakuhachiRegisterNotationConverter.getLabel(register, glyph)
 
   fun getFingering(note: ShakuhachiNote): List<HoleState> = note.holeStates
 

@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -17,10 +19,10 @@ class ShakuhachiNoteTest {
 
   @Test
   fun testEnglishLabels() {
-    assertEquals("Ro", ShakuhachiNote.RO.englishLabel)
-    assertEquals("RoM", ShakuhachiNote.RO_M.englishLabel)
-    assertEquals("Ts", ShakuhachiNote.TSU.englishLabel)
-    assertEquals("TsM", ShakuhachiNote.TSU_M.englishLabel)
-    assertEquals("TsD", ShakuhachiNote.TSU_DM.englishLabel)
+    assertEquals("Ro", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RO, NoteGlyphSet.KINKO_ROMAJI))
+    assertEquals("RoM", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RO_M, NoteGlyphSet.KINKO_ROMAJI))
+    assertEquals("Ts", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.TSU, NoteGlyphSet.KINKO_ROMAJI))
+    assertEquals("TsM", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.TSU_M, NoteGlyphSet.KINKO_ROMAJI))
+    assertEquals("TsD", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.TSU_DM, NoteGlyphSet.KINKO_ROMAJI))
   }
 }

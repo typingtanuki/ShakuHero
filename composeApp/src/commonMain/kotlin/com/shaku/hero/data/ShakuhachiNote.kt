@@ -10,140 +10,101 @@ fun holeStatesFromString(pattern: String): List<HoleState> =
     }
   }
 
+enum class MeriLevel {
+  NONE,
+  MERI,
+  DAI_MERI,
+}
+
 enum class ShakuhachiNote(
-  val label: String,
-  val englishLabel: String,
-  val fuhouLabel: String,
-  val fuhouEnglishLabel: String,
   val intervalFromRo: Int,
   val holeStates: List<HoleState>,
   val holeCount: Int,
+  val meriLevel: MeriLevel,
 ) {
   RO(
-    "ロ",
-    "Ro",
-    "フ",
-    "Fu",
     0,
     holeStatesFromString("*****"),
     0,
+    MeriLevel.NONE,
   ),
   RO_M(
-    "ロメ",
-    "RoM",
-    "フメ",
-    "FuM",
     -1,
     holeStatesFromString("****/"),
     0,
+    MeriLevel.MERI,
   ),
   TSU(
-    "ツ",
-    "Ts",
-    "ホ",
-    "Ho",
     3,
     holeStatesFromString("****O"),
     1,
+    MeriLevel.NONE,
   ),
   TSU_M(
-    "ツメ",
-    "TsM",
-    "ホメ",
-    "HoM",
     2,
     holeStatesFromString("***/O"),
     1,
+    MeriLevel.MERI,
   ),
   TSU_DM(
-    "ツ大メ",
-    "TsD",
-    "ホ大メ",
-    "HoD",
     1,
     holeStatesFromString("**//O"),
     1,
+    MeriLevel.DAI_MERI,
   ),
   RE(
-    "レ",
-    "Re",
-    "ウ",
-    "U",
     5,
     holeStatesFromString("***OO"),
     2,
+    MeriLevel.NONE,
   ),
   RE_M(
-    "レメ",
-    "ReM",
-    "ウメ",
-    "UM",
     4,
     holeStatesFromString("***/O"),
     2,
+    MeriLevel.MERI,
   ),
   CHI(
-    "チ",
-    "Ch",
-    "エ",
-    "E",
     7,
     holeStatesFromString("**OOO"),
     3,
+    MeriLevel.NONE,
   ),
   CHI_M(
-    "チメ",
-    "ChM",
-    "エメ",
-    "EM",
     6,
     holeStatesFromString("**/OO"),
     3,
+    MeriLevel.MERI,
   ),
   RI(
-    "リ",
-    "Ri",
-    "ヤ",
-    "Ya",
     10,
     holeStatesFromString("*OOOO"),
     4,
+    MeriLevel.NONE,
   ),
   RI_M(
-    "リメ",
-    "RiM",
-    "ヤメ",
-    "YaM",
     9,
     holeStatesFromString("*/OOO"),
     4,
+    MeriLevel.MERI,
   ),
   RI_DM(
-    "リ大メ",
-    "RiD",
-    "ヤ大メ",
-    "YaD",
     8,
     holeStatesFromString("//OOO"),
     4,
+    MeriLevel.DAI_MERI,
   ),
   HI(
-    "ヒ",
-    "Hi",
-    "イ",
-    "I",
     12,
     holeStatesFromString("OOO**"),
     5,
+    MeriLevel.NONE,
   ),
   HI_M(
-    "ヒメ",
-    "HiM",
-    "イメ",
-    "IM",
     11,
     holeStatesFromString("OOO*/"),
     5,
+    MeriLevel.MERI,
   ),
   ;
 
@@ -151,9 +112,9 @@ enum class ShakuhachiNote(
     val allNotes: List<ShakuhachiNote> = entries
   }
 
-  fun isDaiMeri(): Boolean = label.contains("大メ")
+  fun isDaiMeri(): Boolean = meriLevel == MeriLevel.DAI_MERI
 
-  fun isMeri(): Boolean = label.contains("メ")
+  fun isMeri(): Boolean = meriLevel == MeriLevel.MERI || meriLevel == MeriLevel.DAI_MERI
 
   /**
    * Returns the note that would be used for an 'atari' (grace note/strike) for this note.

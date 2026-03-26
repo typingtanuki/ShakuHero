@@ -23,6 +23,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
+import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.round
 
@@ -50,8 +54,16 @@ fun NoteInfoTooltip(
       shape = RoundedCornerShape(4.dp),
     ) {
       Column(modifier = Modifier.padding(8.dp)) {
-        TooltipItem("Note", "${note.note.label} (${note.note.englishLabel})")
-        TooltipItem("Register", "${note.register.label} (${note.register.englishLabel})")
+        TooltipItem(
+          "Note",
+          "${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA)} " +
+            "(${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_ROMAJI)})",
+        )
+        TooltipItem(
+          "Register",
+          "${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI)} " +
+            "(${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.ROMAJI)})",
+        )
         frequency?.let {
           TooltipItem("Frequency", "${formatFloat(it)} Hz")
         }

@@ -1,5 +1,9 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
+import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.round
 
@@ -9,22 +13,7 @@ import kotlin.math.round
 object SongNotationParser {
   // Map of note patterns to ShakuhachiNote
   private val notePatterns: List<NotationPattern> =
-    listOf(
-      NotationPattern("リ大メ", ShakuhachiNote.RI_DM),
-      NotationPattern("ツ大メ", ShakuhachiNote.TSU_DM),
-      NotationPattern("リメ", ShakuhachiNote.RI_M),
-      NotationPattern("ロメ", ShakuhachiNote.RO_M),
-      NotationPattern("ツメ", ShakuhachiNote.TSU_M),
-      NotationPattern("レメ", ShakuhachiNote.RE_M),
-      NotationPattern("チメ", ShakuhachiNote.CHI_M),
-      NotationPattern("ヒメ", ShakuhachiNote.HI_M),
-      NotationPattern("ロ", ShakuhachiNote.RO),
-      NotationPattern("ツ", ShakuhachiNote.TSU),
-      NotationPattern("レ", ShakuhachiNote.RE),
-      NotationPattern("チ", ShakuhachiNote.CHI),
-      NotationPattern("リ", ShakuhachiNote.RI),
-      NotationPattern("ヒ", ShakuhachiNote.HI),
-    )
+    ShakuhachiNoteNotationConverter.getPatterns(NoteGlyphSet.KINKO_KANA)
 
   /**
    * Parse song notation into individual notes
@@ -46,11 +35,9 @@ object SongNotationParser {
       }
 
       // Standalone register markers or brackets are errors at the start of a note block
-      if (char == '乙' || char == '甲' || char == '(' || char == ')' || char == ',') {
+      val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notation, i, RegisterGlyphSet.KANJI)
+      if (registerMatch != null || char == '(' || char == ')' || char == ',') {
         throw IllegalArgumentException("Unexpected character '$char' at index $i. Expected a note symbol.")
-      }
-      if (notation.startsWith("大甲", i)) {
-        throw IllegalArgumentException("Unexpected '大甲' at index $i. Expected a note symbol.")
       }
 
       val np =
@@ -172,12 +159,8 @@ object SongNotationParser {
   fun toNotationString(notes: List<ShakuhachiNoteWithRegister>): String {
     val sb = StringBuilder()
     for (note in notes) {
-      sb.append(note.note.label)
-      when (note.register) {
-        ShakuhachiRegister.OTSU -> sb.append("乙")
-        ShakuhachiRegister.KAN -> sb.append("甲")
-        ShakuhachiRegister.DAI_KAN -> sb.append("大甲")
-      }
+      sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
+      sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
       if (note.noteDuration != 4 ||
         note.pauseDuration != 0 ||
         note.vibrato != 0f ||
@@ -205,17 +188,11 @@ object SongNotationParser {
     noteLen: Int,
   ): RegisterChange {
     val idx = start + noteLen
-    return when {
-      idx < notation.length && notation[idx] == '乙' ->
-        RegisterChange(ShakuhachiRegister.OTSU, 1)
-
-      idx < notation.length && notation[idx] == '甲' ->
-        RegisterChange(ShakuhachiRegister.KAN, 1)
-
-      idx + 1 < notation.length && notation[idx] == '大' && notation[idx + 1] == '甲' ->
-        RegisterChange(ShakuhachiRegister.DAI_KAN, 2)
-
-      else -> RegisterChange(ShakuhachiRegister.OTSU, 0)
+    val match = ShakuhachiRegisterNotationConverter.matchAt(notation, idx, RegisterGlyphSet.KANJI)
+    return if (match != null) {
+      RegisterChange(match.register, match.length)
+    } else {
+      RegisterChange(ShakuhachiRegister.OTSU, 0)
     }
   }
 }

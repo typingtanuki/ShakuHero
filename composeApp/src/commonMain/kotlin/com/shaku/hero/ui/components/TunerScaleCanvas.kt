@@ -8,6 +8,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.viewmodel.TunerUiState
 
 /**
@@ -83,7 +85,10 @@ fun tunerScaleCanvas(
       )
 
       // Draw label for all notes
-      val textLayoutResult = textMeasurer.measure(note.label)
+      val textLayoutResult =
+        textMeasurer.measure(
+          ShakuhachiNoteNotationConverter.getLabel(note, NoteGlyphSet.KINKO_KANA),
+        )
       drawText(
         color = tickColor,
         textLayoutResult = textLayoutResult,
