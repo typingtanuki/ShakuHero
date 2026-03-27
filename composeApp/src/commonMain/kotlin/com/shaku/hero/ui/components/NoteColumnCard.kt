@@ -301,15 +301,19 @@ private fun DrawScope.drawSideDots(
   type: CardType,
   textMeasurer: TextMeasurer,
 ) {
+  if(type == CardType.DURATION) {
+    return
+  }
+
   val dotsLeft = markup.dots.filter { it.side == DotSide.LEFT }
   val dotsRight = markup.dots.filter { it.side == DotSide.RIGHT }
   val topPadding = 24.dp.toPx()
   val horizontalPadding = 2.dp.toPx()
 
-  // Draw left dots
-  if (dotsLeft.isNotEmpty()) {
+  // Draw right dots
+  if (dotsRight.isNotEmpty()) {
     var yOffset = topPadding
-    dotsLeft.forEach { dot ->
+    dotsRight.forEach { dot ->
       val textLayoutResult =
         textMeasurer.measure(
           dot.symbol,
@@ -332,9 +336,9 @@ private fun DrawScope.drawSideDots(
     }
   }
 
-  // Draw right dots
+  // Draw left dots
   var yOffset = topPadding
-  dotsRight.forEach { dot ->
+  dotsLeft.forEach { dot ->
     val textLayoutResult =
       textMeasurer.measure(
         dot.symbol,

@@ -106,6 +106,12 @@ enum class ShakuhachiNote(
     5,
     MeriLevel.MERI,
   ),
+  REST(
+    -1000,
+    holeStatesFromString("OOOOO"),
+    0,
+    MeriLevel.NONE,
+  ),
   ;
 
   companion object {
@@ -135,5 +141,6 @@ enum class ShakuhachiNote(
       RI_DM -> CHI_M // Fallback to meri
       HI -> RI
       HI_M -> RI_M
+      REST -> REST
     }
 }

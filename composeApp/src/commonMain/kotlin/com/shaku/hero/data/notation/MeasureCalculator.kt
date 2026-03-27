@@ -41,7 +41,7 @@ object MeasureCalculator {
     val sixteenthsPerMeasure = timeSignature.sixteenthNotesPerMeasure
 
     notes.forEachIndexed { index, note ->
-      val noteTotal = note.noteDuration + note.pauseDuration
+      val noteTotal = note.noteDuration
 
       if (cumulativeDuration > 0 && cumulativeDuration % sixteenthsPerMeasure == 0) {
         boundaries.add(
@@ -89,7 +89,7 @@ object MeasureCalculator {
     val sixteenthsPerMeasure = timeSignature.sixteenthNotesPerMeasure
 
     notes.forEachIndexed { index, note ->
-      val noteTotal = note.noteDuration + note.pauseDuration
+      val noteTotal = note.noteDuration
       cumulativeDuration += noteTotal
 
       if (cumulativeDuration > 0 && cumulativeDuration % sixteenthsPerMeasure == 0) {
@@ -130,7 +130,6 @@ object MeasureCalculator {
 
     notes.forEachIndexed { noteIndex, note ->
       val noteDuration = note.noteDuration
-      val pauseDuration = note.pauseDuration
 
       cumulativeDuration += noteDuration
       val barAfterNote = cumulativeDuration > 0 && cumulativeDuration % sixteenthsPerMeasure == 0
@@ -139,37 +138,11 @@ object MeasureCalculator {
         RenderInfo(
           elementIndex = elementIndex,
           noteIndex = noteIndex,
-          isPause = false,
+          isPause = note.note == com.shaku.hero.data.ShakuhachiNote.REST,
           barAfterThis = barAfterNote,
         ),
       )
       elementIndex++
-
-      if (pauseDuration > 0) {
-        cumulativeDuration += pauseDuration
-        val barAfterPause = cumulativeDuration > 0 && cumulativeDuration % sixteenthsPerMeasure == 0
-
-        if (barAfterPause) {
-          result.add(
-            RenderInfo(
-              elementIndex = elementIndex,
-              noteIndex = noteIndex,
-              isPause = true,
-              barAfterThis = true,
-            ),
-          )
-        } else {
-          result.add(
-            RenderInfo(
-              elementIndex = elementIndex,
-              noteIndex = noteIndex,
-              isPause = true,
-              barAfterThis = false,
-            ),
-          )
-        }
-        elementIndex++
-      }
     }
 
     return result
@@ -214,7 +187,7 @@ object MeasureCalculator {
     val sixteenthsPerMeasure = timeSignature.sixteenthNotesPerMeasure
 
     notes.forEachIndexed { index, note ->
-      val noteTotal = note.noteDuration + note.pauseDuration
+      val noteTotal = note.noteDuration
       val noteStartInMeasure = cumulativeDuration % sixteenthsPerMeasure
       val noteEndInMeasure = noteStartInMeasure + noteTotal
 

@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
@@ -54,32 +55,36 @@ fun NoteInfoTooltip(
       shape = RoundedCornerShape(4.dp),
     ) {
       Column(modifier = Modifier.padding(8.dp)) {
-        TooltipItem(
-          "Note",
-          "${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA)} " +
-            "(${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_ROMAJI)})",
-        )
-        TooltipItem(
-          "Register",
-          "${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI)} " +
-            "(${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.ROMAJI)})",
-        )
-        frequency?.let {
-          TooltipItem("Frequency", "${formatFloat(it)} Hz")
+        if (note.note == ShakuhachiNote.REST) {
+          TooltipItem("Type", "Pause")
+          TooltipItem("Duration", note.noteDuration.toString())
+        } else {
+          TooltipItem(
+            "Note",
+            "${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA)} " +
+              "(${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_ROMAJI)})",
+          )
+          TooltipItem(
+            "Register",
+            "${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI)} " +
+              "(${ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.ROMAJI)})",
+          )
+          frequency?.let {
+            TooltipItem("Frequency", "${formatFloat(it)} Hz")
+          }
+          TooltipItem("Duration", note.noteDuration.toString())
+          TooltipItem("Tremolo", formatFloat(note.tremolo))
+          TooltipItem("Volume", formatFloat(note.attackStrength))
+          TooltipItem("Vibrato", formatFloat(note.vibrato))
+          TooltipItem("Attack", formatFloat(note.attackStrength))
+          TooltipItem("Release", formatFloat(note.releaseStrength))
+          TooltipItem("Decay", formatFloat(note.decay))
+          TooltipItem("Pitch Bend", formatFloat(note.pitchBend))
+          TooltipItem("Expression", formatFloat(note.expression))
+          TooltipItem("Brightness", formatFloat(note.brightness))
+          TooltipItem("Aftertouch", formatFloat(note.aftertouch))
+          TooltipItem("Portamento", note.portamento.toString())
         }
-        TooltipItem("Duration", note.noteDuration.toString())
-        TooltipItem("Pause", note.pauseDuration.toString())
-        TooltipItem("Tremolo", formatFloat(note.tremolo))
-        TooltipItem("Volume", formatFloat(note.attackStrength))
-        TooltipItem("Vibrato", formatFloat(note.vibrato))
-        TooltipItem("Attack", formatFloat(note.attackStrength))
-        TooltipItem("Release", formatFloat(note.releaseStrength))
-        TooltipItem("Decay", formatFloat(note.decay))
-        TooltipItem("Pitch Bend", formatFloat(note.pitchBend))
-        TooltipItem("Expression", formatFloat(note.expression))
-        TooltipItem("Brightness", formatFloat(note.brightness))
-        TooltipItem("Aftertouch", formatFloat(note.aftertouch))
-        TooltipItem("Portamento", note.portamento.toString())
       }
     }
   }

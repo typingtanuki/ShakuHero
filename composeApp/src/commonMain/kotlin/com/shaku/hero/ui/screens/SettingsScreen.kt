@@ -3,6 +3,7 @@ package com.shaku.hero.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -137,12 +138,14 @@ fun SettingsScreen(
 
 private val PREVIEW_NOTES =
   listOf(
-    ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, 0),
-    ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 2, 2),
-    ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 1, 0),
-    ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.KAN, 1, 4),
-    ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.KAN, 8, 0),
-    ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.KAN, 2, 0),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 2),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 2),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 1),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.KAN, 1),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.KAN, 4),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.KAN, 8),
+    ShakuhachiNoteWithRegister(ShakuhachiNote.HI, ShakuhachiRegister.KAN, 2),
   )
 
 @Composable

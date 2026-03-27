@@ -25,6 +25,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
@@ -58,9 +59,9 @@ fun DynamicNoteColumn(
     remember(songNotes) {
       songNotes.mapIndexed { i, n ->
         i > 0 &&
+          n.note != ShakuhachiNote.REST &&
           n.note == songNotes[i - 1].note &&
-          n.register == songNotes[i - 1].register &&
-          songNotes[i - 1].pauseDuration == 0
+          n.register == songNotes[i - 1].register
       }
     }
 
@@ -83,29 +84,15 @@ fun DynamicNoteColumn(
   val cards =
     remember(songNotes) {
       val list = mutableListOf<CardInfo>()
-      // Lead-in pause card (key: -1 * 2 + 1 = -1) - no bar line for lead-in
+      // Lead-in pause card (key: -1) - no bar line for lead-in
       list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1, -1))
 
       var renderIdx = 0
       songNotes.forEachIndexed { i, n ->
-        // Note card (key: i * 2)
-        list.add(CardInfo(CardType.NOTE, n, n.noteDuration, unitH * n.noteDuration, i, i * 2, renderIdx))
+        val isRest = n.note == ShakuhachiNote.REST
+        val type = if (isRest) CardType.PAUSE else CardType.NOTE
+        list.add(CardInfo(type, n, n.noteDuration, unitH * n.noteDuration, i, i, renderIdx))
         renderIdx++
-        if (n.pauseDuration > 0) {
-          // Pause card (key: i * 2 + 1)
-          list.add(
-            CardInfo(
-              CardType.PAUSE,
-              null,
-              n.pauseDuration,
-              unitH * n.pauseDuration,
-              i,
-              i * 2 + 1,
-              renderIdx,
-            ),
-          )
-          renderIdx++
-        }
       }
       list
     }
@@ -113,23 +100,17 @@ fun DynamicNoteColumn(
   // Smooth scrolling logic
   val targetNoteIndex = uiState.playbackNoteIndex
   val targetProgress = uiState.playbackProgress
-  val targetInPause = uiState.isPlaybackInPause
 
   val scrollOffset =
-    remember(targetNoteIndex, targetProgress, targetInPause, cards) {
+    remember(targetNoteIndex, targetProgress, cards) {
       var offset = 0.dp
       // If we're at the very start (lead-in), scroll offset is 0 so lead-in top is at playLineY
       if (targetNoteIndex == -1 && targetProgress == 0f) return@remember 0.dp
 
       for (card in cards) {
         if (card.noteIdx == targetNoteIndex) {
-          if (card.type == CardType.NOTE && !targetInPause) {
-            offset += card.height * targetProgress
-            break
-          } else if (card.type == CardType.PAUSE && (targetInPause || targetNoteIndex == -1)) {
-            offset += card.height * targetProgress
-            break
-          }
+          offset += card.height * targetProgress
+          break
         }
         offset += card.height
       }
@@ -159,18 +140,19 @@ fun DynamicNoteColumn(
             cards.forEach { card ->
               val ni = card.noteIdx
               val prev16 =
-                if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration + it.pauseDuration } else 0
+                if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration } else 0
 
               val markup =
-                if (card.type == CardType.PAUSE) {
-                  val prevPlusNote = if (ni >= 0) prev16 + songNotes[ni].noteDuration else 0
-                  notation.getPauseDurationMarkup(card.duration, prevPlusNote)
-                } else {
+                if (ni >= 0) {
                   notation.getNoteDurationMarkup(
+                    songNotes[ni].note,
                     card.duration,
                     prev16,
                     (ni >= 0 && songNotes[ni].tremolo > 0f),
                   )
+                } else {
+                  // Lead-in pause
+                  com.shaku.hero.data.notation.DurationMarkup(showPauseCircle = true)
                 }
 
               NoteColumnCard(

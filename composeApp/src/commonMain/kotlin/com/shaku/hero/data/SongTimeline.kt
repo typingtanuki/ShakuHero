@@ -42,33 +42,19 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
   var currentTime = 0L
 
   notes.forEachIndexed { index, note ->
-    // Add note event
-    if (note.noteDuration > 0) {
-      events.add(
-        TimelineEvent(
-          time = currentTime,
-          duration = note.noteDuration.toLong(),
-          noteIndex = index,
-          frequency = null,
-        ),
-      )
-    }
+    val isRest = note.note == ShakuhachiNote.REST
+    
+    events.add(
+      TimelineEvent(
+        time = currentTime,
+        duration = note.noteDuration.toLong(),
+        noteIndex = if (isRest) null else index,
+        frequency = null,
+      ),
+    )
 
-    // Update current time to end of this note
+    // Update current time to end of this note/rest
     currentTime += note.noteDuration
-
-    // Add pause event if there's a pause after this note
-    if (note.pauseDuration > 0) {
-      events.add(
-        TimelineEvent(
-          time = currentTime,
-          duration = note.pauseDuration.toLong(),
-          noteIndex = null,
-          frequency = null,
-        ),
-      )
-      currentTime += note.pauseDuration
-    }
   }
 
   return SongTimeline(notes = notes, events = events)

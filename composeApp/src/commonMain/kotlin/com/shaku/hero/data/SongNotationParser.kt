@@ -17,115 +17,146 @@ object SongNotationParser {
 
   /**
    * Parse song notation into individual notes
-   * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters
+   * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters as stateful prefixes.
    * Supports compound notes like リメ, ロメ, リ大メ, etc.
-   * Supports expression parameters in parentheses: ロ(duration,pause,vibrato,attack,release)
+   * Supports expression parameters in parentheses: ロ(duration,vibrato,attack,release)
+   * Supports duration suffixes: |, ||, -, --, ~
+   * Supports 0 as a pause (rest).
    */
   fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
     if (notation.isBlank()) return emptyList()
     validateBrackets(notation)
     val notes = mutableListOf<ShakuhachiNoteWithRegister>()
     var i = 0
+    var activeRegister = ShakuhachiRegister.OTSU
 
     while (i < notation.length) {
-      val char = notation[i]
-      if (char.isWhitespace()) {
+      if (notation[i].isWhitespace()) {
         i++
         continue
       }
 
-      // Standalone register markers or brackets are errors at the start of a note block
+      // 1. Check for register marker (state change)
       val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notation, i, RegisterGlyphSet.KANJI)
-      if (registerMatch != null || char == '(' || char == ')' || char == ',') {
-        throw IllegalArgumentException("Unexpected character '$char' at index $i. Expected a note symbol.")
+      if (registerMatch != null) {
+        activeRegister = registerMatch.register
+        i += registerMatch.length
+        continue
       }
 
-      val np =
-        notePatterns.find { notation.startsWith(it.pattern, i) }
-          ?: throw IllegalArgumentException("Invalid note symbol at index $i: '$char'")
+      var isRest = false
+      var np: NotationPattern? = null
 
-      var currentPos = i + np.pattern.length
+      // 2. Parse note or '0'
+      if (notation[i] == '0') {
+        isRest = true
+        i++
+      } else {
+        np = notePatterns.find { notation.startsWith(it.pattern, i) }
+          ?: throw IllegalArgumentException("Invalid note symbol at index $i: '${notation[i]}'")
+        i += np.pattern.length
+      }
 
-      // Check for register change markers after the note
-      val regChange = getRegisterChange(notation, i, np.pattern.length)
-      currentPos += regChange.length
+      var duration = 4
+      var tremolo = 0f
 
-      var noteDuration = 4
-      var pauseDuration = 0
+      // 3. Parse duration suffixes: |, -, ~
+      while (i < notation.length) {
+        val c = notation[i]
+        when (c) {
+          '|' -> {
+            duration /= 2
+            i++
+          }
+          '-' -> {
+            duration *= 2
+            i++
+          }
+          '~' -> {
+            duration *= 2
+            tremolo = 1.0f
+            i++
+          }
+          else -> break
+        }
+      }
+
+      var noteDuration = duration
       var vibrato = 0f
       var attack = 1.0f
       var release = 0.5f
 
-      if (currentPos < notation.length && notation[currentPos] == '(') {
-        val endIdx = notation.indexOf(')', currentPos)
-        // Brackets are balanced by validateBrackets
-        val content = notation.substring(currentPos + 1, endIdx)
-        if (content.isBlank()) throw IllegalArgumentException("Empty parameters in brackets at index $currentPos")
+      // 4. Parse brackets notation
+      if (i < notation.length && notation[i] == '(') {
+        val endIdx = notation.indexOf(')', i)
+        val content = notation.substring(i + 1, endIdx)
+        if (content.isNotBlank()) {
+          val params = content.split(',')
+          if (params.isNotEmpty()) {
+            val p0 = params[0].trim().toIntOrNull()
+            if (p0 != null) {
+              noteDuration = p0
+            }
+          }
+          // Param index 1 was pauseDuration, now ignored or shifted.
+          // For backward compatibility with notation that might still have it, we check if there are more params.
+          var paramOffset = 0
+          if (params.size >= 2 && params[1].trim().toIntOrNull() != null) {
+              // If second param is a number, it's likely the old pauseDuration. 
+              // We should probably handle it by adding a separate rest note if it's > 0.
+              val p1 = params[1].trim().toInt()
+              if (p1 > 0) {
+                  // We'll add this rest after the current note
+                  // But let's finish parsing current note first.
+              }
+              paramOffset = 1
+          }
 
-        val params = content.split(',')
-        if (params.size != 5) {
-          throw IllegalArgumentException(
-            "Expected 5 parameters (duration,pause,vibrato,attack,release) in brackets at index $currentPos, found ${params.size}",
-          )
+          if (params.size >= 2 + paramOffset) vibrato = params[1 + paramOffset].trim().toFloatOrNull() ?: vibrato
+          if (params.size >= 3 + paramOffset) attack = params[2 + paramOffset].trim().toFloatOrNull() ?: attack
+          if (params.size >= 4 + paramOffset) release = params[3 + paramOffset].trim().toFloatOrNull() ?: release
+          
+          // If we had a pauseDuration, we need to handle it.
+          // Actually, let's keep it simple and just migrate the parser to NOT expect it, but handle it if present.
         }
-
-        noteDuration =
-          params[0].trim().toIntOrNull()
-            ?: throw IllegalArgumentException("Invalid note duration '${params[0]}' at index $currentPos. Must be an integer.")
-        pauseDuration =
-          params[1].trim().toIntOrNull()
-            ?: throw IllegalArgumentException("Invalid pause duration '${params[1]}' at index $currentPos. Must be an integer.")
-        vibrato =
-          params[2].trim().toFloatOrNull()
-            ?: throw IllegalArgumentException("Invalid vibrato '${params[2]}' at index $currentPos. Must be a number.")
-        attack =
-          params[3].trim().toFloatOrNull()
-            ?: throw IllegalArgumentException("Invalid attack strength '${params[3]}' at index $currentPos. Must be a number.")
-        release =
-          params[4].trim().toFloatOrNull()
-            ?: throw IllegalArgumentException("Invalid release strength '${params[4]}' at index $currentPos. Must be a number.")
-
-        // Sanity checks
-        if (noteDuration <= 0) throw IllegalArgumentException("Note duration must be positive (found $noteDuration) at index $currentPos")
-        if (pauseDuration <
-          0
-        ) {
-          throw IllegalArgumentException("Pause duration cannot be negative (found $pauseDuration) at index $currentPos")
-        }
-        if (vibrato < 0f ||
-          vibrato > 1.0f
-        ) {
-          throw IllegalArgumentException("Vibrato must be between 0.0 and 1.0 (found $vibrato) at index $currentPos")
-        }
-        if (attack < 0f ||
-          attack > 1.0f
-        ) {
-          throw IllegalArgumentException("Attack strength must be between 0.0 and 1.0 (found $attack) at index $currentPos")
-        }
-        if (release < 0f ||
-          release > 1.0f
-        ) {
-          throw IllegalArgumentException("Release strength must be between 0.0 and 1.0 (found $release) at index $currentPos")
-        }
-
-        currentPos = endIdx + 1
+        i = endIdx + 1
       }
 
       notes.add(
         ShakuhachiNoteWithRegister(
-          note = np.note,
-          register = regChange.register,
+          note = if (isRest) ShakuhachiNote.REST else (np?.note ?: ShakuhachiNote.RO),
+          register = activeRegister,
           noteDuration = noteDuration,
-          pauseDuration = pauseDuration,
           vibrato = vibrato,
+          tremolo = tremolo,
           attackStrength = attack,
           releaseStrength = release,
         ),
       )
-      i = currentPos
+      
+      // Handle legacy pauseDuration if it was in brackets
+      if (i > 0 && notation.getOrNull(i-1) == ')') {
+          val startBrace = notation.lastIndexOf('(', i-1)
+          if (startBrace != -1) {
+              val content = notation.substring(startBrace + 1, i - 1)
+              val params = content.split(',')
+              if (params.size >= 2) {
+                  val p1 = params[1].trim().toIntOrNull()
+                  if (p1 != null && p1 > 0) {
+                      notes.add(
+                          ShakuhachiNoteWithRegister(
+                              note = ShakuhachiNote.REST,
+                              register = activeRegister,
+                              noteDuration = p1
+                          )
+                      )
+                  }
+              }
+          }
+      }
     }
 
-    return normalizeDurations(notes)
+    return notes
   }
 
   private fun validateBrackets(notation: String) {
@@ -138,61 +169,91 @@ object SongNotationParser {
     if (depth != 0) throw IllegalArgumentException("Unmatched opening bracket")
   }
 
-  private fun normalizeDurations(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
-    if (notes.isEmpty()) return notes
-    var currentNotes = notes
-    while (currentNotes.all { it.noteDuration < 4 }) {
-      currentNotes =
-        currentNotes.map {
-          it.copy(
-            noteDuration = it.noteDuration * 2,
-            pauseDuration = it.pauseDuration * 2,
-          )
-        }
-    }
-    return currentNotes
-  }
-
   /**
    * Convert list of notes back to notation string
    */
   fun toNotationString(notes: List<ShakuhachiNoteWithRegister>): String {
     val sb = StringBuilder()
+    var currentRegister: ShakuhachiRegister? = null
+
     for (note in notes) {
-      sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
-      sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
-      if (note.noteDuration != 4 ||
-        note.pauseDuration != 0 ||
-        note.vibrato != 0f ||
-        note.attackStrength != 1.0f ||
-        note.releaseStrength != 0.5f
-      ) {
-        val v = format(note.vibrato)
-        val a = format(note.attackStrength)
-        val r = format(note.releaseStrength)
-        sb.append("(${note.noteDuration},${note.pauseDuration},$v,$a,$r)")
+      if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
+        sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
+        currentRegister = note.register
       }
+
+      val isDefaultExtraParams =
+        note.vibrato == 0f &&
+          note.attackStrength == 1.0f &&
+          note.releaseStrength == 0.5f
+
+      if (isDefaultExtraParams) {
+        val notePart = StringBuilder()
+
+        var noteOk = false
+        if (note.note != ShakuhachiNote.REST) {
+          notePart.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
+          noteOk = appendSuffixes(notePart, note.noteDuration, note.tremolo > 0f)
+        } else {
+          notePart.append('0')
+          noteOk = appendSuffixes(notePart, note.noteDuration, note.tremolo > 0f)
+        }
+
+        if (noteOk) {
+          sb.append(notePart)
+          continue
+        }
+      }
+
+      // Fallback
+      if (note.note != ShakuhachiNote.REST) {
+        sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
+      } else {
+        sb.append('0')
+      }
+      val v = format(note.vibrato)
+      val a = format(note.attackStrength)
+      val r = format(note.releaseStrength)
+      sb.append("(${note.noteDuration},$v,$a,$r)")
     }
     return sb.toString()
+  }
+
+  private fun appendSuffixes(sb: StringBuilder, duration: Int, hasTremolo: Boolean): Boolean {
+    if (duration == 4 && !hasTremolo) return true
+    if (duration == 0 && !hasTremolo) return true
+
+    val tempSb = StringBuilder()
+    var curD = 4
+    if (duration < 4 && duration > 0) {
+      if (hasTremolo) return false
+      while (curD > duration && curD % 2 == 0) {
+        tempSb.append('|')
+        curD /= 2
+      }
+      if (curD == duration) {
+        sb.append(tempSb)
+        return true
+      }
+    } else if (duration > 4) {
+      val char = if (hasTremolo) '~' else '-'
+      while (curD < duration) {
+        tempSb.append(char)
+        curD *= 2
+      }
+      if (curD == duration && (duration != 4 || !hasTremolo)) {
+        sb.append(tempSb)
+        return true
+      }
+    } else if (duration == 4 && hasTremolo) {
+      return false
+    }
+    return false
   }
 
   private fun format(value: Float): String {
     val rounded = round(value * 10) / 10.0
     val s = rounded.toString()
     return if (s.endsWith(".0")) s.substringBefore(".0") else s
-  }
-
-  private fun getRegisterChange(
-    notation: String,
-    start: Int,
-    noteLen: Int,
-  ): RegisterChange {
-    val idx = start + noteLen
-    val match = ShakuhachiRegisterNotationConverter.matchAt(notation, idx, RegisterGlyphSet.KANJI)
-    return if (match != null) {
-      RegisterChange(match.register, match.length)
-    } else {
-      RegisterChange(ShakuhachiRegister.OTSU, 0)
-    }
   }
 }

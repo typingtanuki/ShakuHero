@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.MeasureCalculator
@@ -81,12 +82,9 @@ fun WesternNoteSheet(
     remember(songNotes) {
       val list = mutableListOf<WesternElementInfo>()
       songNotes.forEachIndexed { i, n ->
+        val isRest = n.note == ShakuhachiNote.REST
         val noteW = (n.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
-        list.add(WesternElementInfo(i, n, false, noteW))
-        if (n.pauseDuration > 0) {
-          val pauseW = (n.pauseDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
-          list.add(WesternElementInfo(i, n, true, pauseW))
-        }
+        list.add(WesternElementInfo(i, n, isRest, noteW))
       }
       list
     }
@@ -124,7 +122,7 @@ fun WesternNoteSheet(
       }
 
     LaunchedEffect(currentNoteIndex) {
-      val elementIdx = elements.indexOfFirst { it.ni == currentNoteIndex && !it.isPause }
+      val elementIdx = elements.indexOfFirst { it.ni == currentNoteIndex }
       if (elementIdx >= 0) {
         var count = 0
         val rowIndex =
@@ -163,17 +161,13 @@ fun WesternNoteSheet(
             ) {
               rowElements.forEachIndexed { elementIdx, info ->
                 val ni = info.ni
-                val isCurrent = ni == currentNoteIndex && !info.isPause
+                val isCurrent = ni == currentNoteIndex
                 val isPlayed = ni < currentNoteIndex
                 val tiedSegments = tiedNoteSegments[ni]
 
                 val pbProg =
                   if (uiState.playbackNoteIndex == ni) {
-                    if (info.isPause) {
-                      if (uiState.isPlaybackInPause) uiState.playbackProgress else 0f
-                    } else {
-                      if (!uiState.isPlaybackInPause) uiState.playbackProgress else 1f
-                    }
+                    uiState.playbackProgress
                   } else if (uiState.playbackNoteIndex > ni) {
                     1f
                   } else {
@@ -182,11 +176,7 @@ fun WesternNoteSheet(
 
                 val paProg =
                   if (uiState.playAlongNoteIndex == ni) {
-                    if (info.isPause) {
-                      if (uiState.isPlayAlongInPause) uiState.playAlongProgress else 0f
-                    } else {
-                      if (!uiState.isPlayAlongInPause) uiState.playAlongProgress else 1f
-                    }
+                    uiState.playAlongProgress
                   } else if (uiState.playAlongNoteIndex > ni) {
                     1f
                   } else {
@@ -347,7 +337,7 @@ private fun PauseOnStaff(
         drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
       }
 
-      drawPauseSymbol(centerY, note.pauseDuration, spacing, color, startX)
+      drawPauseSymbol(centerY, note.noteDuration, spacing, color, startX)
     }
 
     if (isHovered) {

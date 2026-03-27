@@ -11,12 +11,10 @@ import kotlin.test.assertTrue
 class MeasureCalculatorTest {
   private fun createNote(
     duration: Int,
-    pause: Int = 0,
   ) = ShakuhachiNoteWithRegister(
     note = ShakuhachiNote.RO,
     register = ShakuhachiRegister.OTSU,
     noteDuration = duration,
-    pauseDuration = pause,
   )
 
   @Test
@@ -106,23 +104,26 @@ class MeasureCalculatorTest {
   fun testGetRenderInfoSixEight_withPauses() {
     val notes =
       listOf(
-        createNote(2, 1), // 8th note + 8th pause
-        createNote(4, 2), // 4th note + quarter pause
-        createNote(2), // 8th note
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 2),
       )
     val ts = TimeSignature.SIX_EIGHT
     val renderInfo = MeasureCalculator.getRenderInfo(notes, ts)
 
-    // Note 0: note(2) + pause(1) = 3 sixteenths, cumulative = 3, no bar
-    // Note 1: note(4) + pause(2) = 6 sixteenths, cumulative = 9, no bar
-    // Note 2: note(2), cumulative = 11, no bar (end of test)
-    assertEquals(5, renderInfo.size) // 3 notes + 2 pauses
+    // Note 0: note(2)
+    // Note 1: rest(1)
+    // Note 2: note(4)
+    // Note 3: rest(2)
+    // Note 4: note(2), cumulative = 11, no bar (end of test)
+    assertEquals(5, renderInfo.size) // 5 elements total
 
     // Verify bar locations: no bars should appear mid-note
-    renderInfo.forEach { info ->
+    renderInfo.forEachIndexed { index, info ->
       if (info.isPause) {
-        // Pause elements should have correct elementIndex
-        assertTrue(info.elementIndex > info.noteIndex)
+        assertTrue(notes[index].note == ShakuhachiNote.REST)
       }
     }
   }
@@ -135,7 +136,8 @@ class MeasureCalculatorTest {
         createNote(4), // 4th
         createNote(2), // 8th
         createNote(4), // 4th
-        createNote(2, 2), // 8th note + quarter pause (completes measure)
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 2),
       )
     val ts = TimeSignature.SIX_EIGHT
     val renderInfo = MeasureCalculator.getRenderInfo(notes, ts)
@@ -144,12 +146,12 @@ class MeasureCalculatorTest {
     // Second measure: note(2) + pause(2) = 4 sixteenths (incomplete)
 
     // Note 3 should have bar (end of first measure)
-    val note3Info = renderInfo.find { it.noteIndex == 3 && !it.isPause }
+    val note3Info = renderInfo.find { it.noteIndex == 3 }
     assertEquals(true, note3Info?.barAfterThis)
 
-    // Pause of note 4 should NOT have bar (measure incomplete)
-    val pause4Info = renderInfo.find { it.noteIndex == 4 && it.isPause }
-    assertEquals(false, pause4Info?.barAfterThis)
+    // Pause of note 5 should NOT have bar (measure incomplete)
+    val pause5Info = renderInfo.find { it.noteIndex == 5 }
+    assertEquals(false, pause5Info?.barAfterThis)
   }
 
   @Test

@@ -28,8 +28,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.DurationMarkup
 import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -63,9 +65,9 @@ fun NoteColumnsRightToLeft(
     remember(songNotes) {
       songNotes.mapIndexed { i, n ->
         i > 0 &&
+          n.note != ShakuhachiNote.REST &&
           n.note == songNotes[i - 1].note &&
-          n.register == songNotes[i - 1].register &&
-          songNotes[i - 1].pauseDuration == 0
+          n.register == songNotes[i - 1].register
       }
     }
 
@@ -95,38 +97,25 @@ fun NoteColumnsRightToLeft(
         val flatCards = mutableListOf<CardInfo>()
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
-          if (!notation.useDurationCard()) {
+          val isRest = n.note == ShakuhachiNote.REST
+          
+          if (!notation.useDurationCard() || isRest) {
             val infoIdx = renderIdx
             renderIdx++
+            val type = if (isRest) CardType.PAUSE else CardType.NOTE
+            val h = if (isRest) getPauseHeight(n.noteDuration, notation.cardSize(), baseH) else baseH
             flatCards.add(
               CardInfo(
-                CardType.NOTE,
+                type,
                 n,
                 n.noteDuration,
-                baseH,
+                h,
                 i,
                 0,
                 n.noteDuration,
                 infoIdx,
               ),
             )
-            if (n.pauseDuration > 0) {
-              val pauseInfoIdx = renderIdx
-              renderIdx++
-              val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
-              flatCards.add(
-                CardInfo(
-                  CardType.PAUSE,
-                  null,
-                  n.pauseDuration,
-                  h,
-                  i,
-                  -1,
-                  n.pauseDuration,
-                  pauseInfoIdx,
-                ),
-              )
-            }
           } else {
             val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
             for (cardIdx in 0 until noteCards) {
@@ -144,23 +133,6 @@ fun NoteColumnsRightToLeft(
                   cardIdx,
                   if (n.noteDuration < 4) n.noteDuration else 4,
                   infoIdx,
-                ),
-              )
-            }
-            if (n.pauseDuration > 0) {
-              val pauseInfoIdx = renderIdx
-              renderIdx++
-              val h = getPauseHeight(n.pauseDuration, notation.cardSize(), baseH)
-              flatCards.add(
-                CardInfo(
-                  CardType.PAUSE,
-                  null,
-                  n.pauseDuration,
-                  h,
-                  i,
-                  -1,
-                  n.pauseDuration,
-                  pauseInfoIdx,
                 ),
               )
             }
@@ -218,24 +190,22 @@ fun NoteColumnsRightToLeft(
                       if (ni >= 0) {
                         songNotes
                           .take(ni)
-                          .sumOf { it.noteDuration + it.pauseDuration }
+                          .sumOf { it.noteDuration }
                       } else {
                         0
                       }
                     val subIdx = card.subIdx
 
                     val markup =
-                      if (card.type == CardType.PAUSE) {
-                        notation.getPauseDurationMarkup(
-                          card.duration,
-                          if (ni >= 0) prev16 + songNotes[ni].noteDuration else 0,
-                        )
-                      } else {
+                      if (ni >= 0) {
                         notation.getNoteDurationMarkup(
+                          songNotes[ni].note,
                           card.duration,
                           prev16,
-                          if (ni >= 0) songNotes[ni].tremolo > 0f else false,
+                          songNotes[ni].tremolo > 0f,
                         )
+                      } else {
+                        DurationMarkup()
                       }
 
                     fun getCardProg(
@@ -251,17 +221,7 @@ fun NoteColumnsRightToLeft(
 
                     val pbProg =
                       if (uiState.playbackNoteIndex == ni) {
-                        if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
-                          if (!uiState.isPlaybackInPause) {
-                            getCardProg(uiState.playbackProgress, subIdx)
-                          } else {
-                            1f
-                          }
-                        } else if (card.type == CardType.PAUSE) {
-                          if (uiState.isPlaybackInPause) uiState.playbackProgress else 0f
-                        } else {
-                          0f
-                        }
+                        getCardProg(uiState.playbackProgress, subIdx)
                       } else if (uiState.playbackNoteIndex > ni) {
                         1f
                       } else {
@@ -270,17 +230,7 @@ fun NoteColumnsRightToLeft(
 
                     val paProg =
                       if (uiState.playAlongNoteIndex == ni) {
-                        if (card.type == CardType.NOTE || card.type == CardType.DURATION) {
-                          if (!uiState.isPlayAlongInPause) {
-                            getCardProg(uiState.playAlongProgress, subIdx)
-                          } else {
-                            1f
-                          }
-                        } else if (card.type == CardType.PAUSE) {
-                          if (uiState.isPlayAlongInPause) uiState.playAlongProgress else 0f
-                        } else {
-                          0f
-                        }
+                        getCardProg(uiState.playAlongProgress, subIdx)
                       } else if (uiState.playAlongNoteIndex > ni) {
                         1f
                       } else {
@@ -291,12 +241,12 @@ fun NoteColumnsRightToLeft(
                       type = card.type,
                       note = card.note,
                       duration = card.duration,
-                      showRegister = ni >= 0 && showReg[ni],
+                      showRegister = ni >= 0 && showReg[ni] && card.type == CardType.NOTE,
                       isCurrent = (ni == currentNoteIndex),
                       isPlayed = (ni < currentNoteIndex),
                       playbackProgress = pbProg,
                       playAlongProgress = paProg,
-                      isRepeat = notation.useRepeatGlyph() && ni >= 0 && isRep[ni],
+                      isRepeat = notation.useRepeatGlyph() && ni >= 0 && isRep[ni] && card.type == CardType.NOTE,
                       markup = markup,
                       notation = notation,
                       onClick = { if (ni >= 0) onNoteClick(ni) },

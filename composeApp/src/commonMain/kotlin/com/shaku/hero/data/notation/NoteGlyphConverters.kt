@@ -44,6 +44,7 @@ private object KinkoKanaNoteConverter : NoteGlyphConverter {
       ShakuhachiNote.RI_DM to "リ大メ",
       ShakuhachiNote.HI to "ヒ",
       ShakuhachiNote.HI_M to "ヒメ",
+      ShakuhachiNote.REST to "0",
     )
 
   override val patterns: List<NotationPattern> =
@@ -57,6 +58,7 @@ private object KinkoKanaNoteConverter : NoteGlyphConverter {
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "大"
       note.isMeri() -> "メ"
       else -> ""
@@ -81,6 +83,7 @@ private object FuhouKanaNoteConverter : NoteGlyphConverter {
       ShakuhachiNote.RI_DM to "ヤ大メ",
       ShakuhachiNote.HI to "イ",
       ShakuhachiNote.HI_M to "イメ",
+      ShakuhachiNote.REST to "0",
     )
 
   override val patterns: List<NotationPattern> =
@@ -94,6 +97,7 @@ private object FuhouKanaNoteConverter : NoteGlyphConverter {
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "大"
       note.isMeri() -> "メ"
       else -> ""
@@ -118,6 +122,7 @@ private object KinkoRomajiNoteConverter : NoteGlyphConverter {
       ShakuhachiNote.RI_DM to "RiD",
       ShakuhachiNote.HI to "Hi",
       ShakuhachiNote.HI_M to "HiM",
+      ShakuhachiNote.REST to "0",
     )
 
   override val patterns: List<NotationPattern> =
@@ -131,6 +136,7 @@ private object KinkoRomajiNoteConverter : NoteGlyphConverter {
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "D"
       note.isMeri() -> "M"
       else -> ""
@@ -155,6 +161,7 @@ private object FuhouRomajiNoteConverter : NoteGlyphConverter {
       ShakuhachiNote.RI_DM to "YaD",
       ShakuhachiNote.HI to "I",
       ShakuhachiNote.HI_M to "IM",
+      ShakuhachiNote.REST to "0",
     )
 
   override val patterns: List<NotationPattern> =
@@ -168,6 +175,7 @@ private object FuhouRomajiNoteConverter : NoteGlyphConverter {
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "D"
       note.isMeri() -> "M"
       else -> ""
@@ -184,10 +192,11 @@ private object NumberNoteConverter : NoteGlyphConverter {
 
   override fun getLabel(note: ShakuhachiNote): String = numberLabel(note)
 
-  override fun getGlyph(note: ShakuhachiNote): String = note.holeCount.toString()
+  override fun getGlyph(note: ShakuhachiNote): String = if (note == ShakuhachiNote.REST) "0" else note.holeCount.toString()
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "d"
       note.isMeri() -> "m"
       else -> ""
@@ -204,10 +213,11 @@ private object WesternNoteConverter : NoteGlyphConverter {
 
   override fun getLabel(note: ShakuhachiNote): String = numberLabel(note)
 
-  override fun getGlyph(note: ShakuhachiNote): String = note.holeCount.toString()
+  override fun getGlyph(note: ShakuhachiNote): String = if (note == ShakuhachiNote.REST) "0" else note.holeCount.toString()
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =
     when {
+      note == ShakuhachiNote.REST -> ""
       note.isDaiMeri() -> "d"
       note.isMeri() -> "m"
       else -> ""
@@ -215,6 +225,7 @@ private object WesternNoteConverter : NoteGlyphConverter {
 }
 
 private fun numberLabel(note: ShakuhachiNote): String {
+  if (note == ShakuhachiNote.REST) return "0"
   val base = note.holeCount.toString()
   val suffix =
     when {

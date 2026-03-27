@@ -38,18 +38,20 @@ object ShakuhachiPitchDatabase {
 
       for (reg in ShakuhachiRegister.allRegisters) {
         val pitchesForRegister =
-          ShakuhachiNote.entries.map { note ->
-            val interval = note.intervalFromRo + reg.registerShift
-            val midi = roMidi + interval
-            val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+          ShakuhachiNote.entries
+            .filter { it != ShakuhachiNote.REST }
+            .map { note ->
+              val interval = note.intervalFromRo + reg.registerShift
+              val midi = roMidi + interval
+              val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
 
-            val atariNote = note.atariNote()
-            val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
-            val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
+              val atariNote = note.atariNote()
+              val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
+              val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
-            val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
-            ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
-          }
+              val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+              ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
+            }
 
         for (pitch in pitchesForRegister) {
           // If frequency already exists, prefer RO over HI
@@ -67,18 +69,20 @@ object ShakuhachiPitchDatabase {
       return frequencyMap.values.toList()
     } else {
       // Original behavior when register is specified
-      return ShakuhachiNote.entries.map { note ->
-        val interval = note.intervalFromRo + register.registerShift
-        val midi = roMidi + interval
-        val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+      return ShakuhachiNote.entries
+        .filter { it != ShakuhachiNote.REST }
+        .map { note ->
+          val interval = note.intervalFromRo + register.registerShift
+          val midi = roMidi + interval
+          val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
 
-        val atariNote = note.atariNote()
-        val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
-        val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
+          val atariNote = note.atariNote()
+          val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
+          val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
-        val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
-        ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
-      }
+          val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+          ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
+        }
     }
   }
 

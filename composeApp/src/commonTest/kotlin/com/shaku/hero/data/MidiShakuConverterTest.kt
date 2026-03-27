@@ -26,22 +26,22 @@ class MidiShakuConverterTest {
   fun testComputeSongComplexity() {
     val otsuNotes =
       listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, 0),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4),
       )
     // Complexity should be 0 (all Otsu, no meri)
     assertEquals(0, MidiShakuConverter.computeSongComplexity(otsuNotes))
 
     val kanNotes =
       listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 4, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.KAN, 4),
       )
     // Complexity: 5 (Kan) / 1 note = 5
     assertEquals(5, MidiShakuConverter.computeSongComplexity(kanNotes))
 
     val meriNotes =
       listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 4, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 4),
       )
     // Complexity: 3 (Meri) / 1 note = 3
     assertEquals(3, MidiShakuConverter.computeSongComplexity(meriNotes))
@@ -72,6 +72,8 @@ class MidiShakuConverterTest {
     val result = converter.convertMidiToShakuhachiNotes(midiNotes, tempoBPM)
 
     assertNull(result.error)
+    // MIDI Gaps are now separate REST notes if they are significant.
+    // In this test there are no gaps.
     assertEquals(10, result.notes.size)
     assertEquals(ShakuhachiNote.RO, result.notes[0].note)
     assertEquals(ShakuhachiNote.TSU, result.notes[1].note)

@@ -12,24 +12,22 @@ class MidiShakuConverter(
   private val midiParser: MidiParser,
 ) {
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
-  private val validPauseDurations = listOf(0, 1, 2, 3, 4, 6, 8, 12, 16, 24)
 
-  private val shakuhachiIntervals: Map<ShakuhachiNoteWithRegister, Int> =
+  private val shakuhachiIntervals: Map<Pair<ShakuhachiNote, ShakuhachiRegister>, Int> =
     ShakuhachiNote.allNotes
+      .filter { it != ShakuhachiNote.REST }
       .flatMap { note ->
         ShakuhachiRegister.allRegisters.map { register ->
           val interval = note.intervalFromRo + register.registerShift
-          ShakuhachiNoteWithRegister(note, register, 0, 0) to interval
+          (note to register) to interval
         }
       }.toMap()
 
-  private val intervalsToNotes: Map<Int, List<ShakuhachiNoteWithRegister>> =
+  private val intervalsToNotes: Map<Int, List<Pair<ShakuhachiNote, ShakuhachiRegister>>> =
     shakuhachiIntervals.entries
       .groupBy({ it.value }, { it.key })
 
   private fun quantizeNoteDuration(duration16th: Double): Int = validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
-
-  private fun quantizePauseDuration(duration16th: Double): Int = validPauseDurations.minByOrNull { abs(it - duration16th) } ?: 0
 
   private fun applyRegisterOptimization(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
     if (notes.isEmpty()) return notes
@@ -39,7 +37,7 @@ class MidiShakuConverter(
 
     val allNotesAreOtsuOrKanRo =
       notes.all {
-        it.register == ShakuhachiRegister.OTSU || (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO)
+        it.note == ShakuhachiNote.REST || it.register == ShakuhachiRegister.OTSU || (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO)
       }
 
     if (allNotesAreOtsuOrKanRo) {
@@ -62,7 +60,6 @@ class MidiShakuConverter(
         currentNotes.map {
           it.copy(
             noteDuration = it.noteDuration * 2,
-            pauseDuration = it.pauseDuration * 2,
           )
         }
     }
@@ -145,35 +142,39 @@ class MidiShakuConverter(
     return result
   }
 
-  private fun fingeringCost(note: ShakuhachiNoteWithRegister): Int {
+  private fun fingeringCost(note: ShakuhachiNote, register: ShakuhachiRegister): Int {
+    if (note == ShakuhachiNote.REST) return 0
     val registerCost =
-      when (note.register) {
+      when (register) {
         ShakuhachiRegister.OTSU -> 0
         ShakuhachiRegister.KAN -> 6
         ShakuhachiRegister.DAI_KAN -> 40
       }
     val meriCost =
       when {
-        note.note.isDaiMeri() -> 12
-        note.note.isMeri() -> 4
+        note.isDaiMeri() -> 12
+        note.isMeri() -> 4
         else -> 0
       }
     return registerCost + meriCost
   }
 
   private fun transitionCost(
-    prev: ShakuhachiNoteWithRegister,
-    next: ShakuhachiNoteWithRegister,
+    prevNote: ShakuhachiNote,
+    prevRegister: ShakuhachiRegister,
+    nextNote: ShakuhachiNote,
+    nextRegister: ShakuhachiRegister,
   ): Int {
+    if (prevNote == ShakuhachiNote.REST || nextNote == ShakuhachiNote.REST) return 0
     val holeChanges =
-      prev.note.holeStates
-        .zip(next.note.holeStates)
+      prevNote.holeStates
+        .zip(nextNote.holeStates)
         .count { it.first != it.second }
     val partialUsePenalty =
-      prev.note.holeStates
-        .zip(next.note.holeStates)
+      prevNote.holeStates
+        .zip(nextNote.holeStates)
         .count { it.first == HoleState.PARTIALLY_CLOSED || it.second == HoleState.PARTIALLY_CLOSED }
-    val registerShift = if (prev.register != next.register) 6 else 0
+    val registerShift = if (prevRegister != nextRegister) 6 else 0
     return (holeChanges * 2) + partialUsePenalty + registerShift
   }
 
@@ -437,28 +438,28 @@ class MidiShakuConverter(
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
     var lastError: String? = null
 
-    for (startNote in shakuhachiIntervals.keys) {
-      val prevCosts = mutableMapOf<ShakuhachiNoteWithRegister, Int>()
-      val backPointers = mutableListOf<MutableMap<ShakuhachiNoteWithRegister, ShakuhachiNoteWithRegister>>()
-      prevCosts[startNote] = fingeringCost(startNote)
+    for (startChoice in shakuhachiIntervals.keys) {
+      val prevCosts = mutableMapOf<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>()
+      val backPointers = mutableListOf<MutableMap<Pair<ShakuhachiNote, ShakuhachiRegister>, Pair<ShakuhachiNote, ShakuhachiRegister>>>()
+      prevCosts[startChoice] = fingeringCost(startChoice.first, startChoice.second)
       var valid = true
 
       for (i in 1 until preProcessedNotes.size) {
         val midiInterval = preProcessedNotes[i].midiNumber - preProcessedNotes[i - 1].midiNumber
-        val nextCosts = mutableMapOf<ShakuhachiNoteWithRegister, Int>()
-        val nextPrev = mutableMapOf<ShakuhachiNoteWithRegister, ShakuhachiNoteWithRegister>()
+        val nextCosts = mutableMapOf<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>()
+        val nextPrev = mutableMapOf<Pair<ShakuhachiNote, ShakuhachiRegister>, Pair<ShakuhachiNote, ShakuhachiRegister>>()
 
-        prevCosts.forEach { (prevNote, prevCost) ->
-          val prevInterval = shakuhachiIntervals[prevNote] ?: return@forEach
+        prevCosts.forEach { (prevPair, prevCost) ->
+          val prevInterval = shakuhachiIntervals[prevPair] ?: return@forEach
           val nextInterval = prevInterval + midiInterval
           val possibleNotes = intervalsToNotes[nextInterval] ?: emptyList()
 
           for (candidate in possibleNotes) {
-            val cost = prevCost + transitionCost(prevNote, candidate) + fingeringCost(candidate)
+            val cost = prevCost + transitionCost(prevPair.first, prevPair.second, candidate.first, candidate.second) + fingeringCost(candidate.first, candidate.second)
             val existing = nextCosts[candidate]
             if (existing == null || cost < existing) {
               nextCosts[candidate] = cost
-              nextPrev[candidate] = prevNote
+              nextPrev[candidate] = prevPair
             }
           }
         }
@@ -476,14 +477,14 @@ class MidiShakuConverter(
 
       if (!valid) continue
 
-      val endChoice = prevCosts.minByOrNull { it.value } ?: continue
-      val chosenNotes = mutableListOf<ShakuhachiNoteWithRegister>()
-      var currentNote = endChoice.key
-      chosenNotes.add(currentNote)
+      val endChoiceEntry = prevCosts.minByOrNull { it.value } ?: continue
+      val chosenNotes = mutableListOf<Pair<ShakuhachiNote, ShakuhachiRegister>>()
+      var currentPair = endChoiceEntry.key
+      chosenNotes.add(currentPair)
       for (i in backPointers.indices.reversed()) {
-        val prev = backPointers[i][currentNote] ?: break
+        val prev = backPointers[i][currentPair] ?: break
         chosenNotes.add(prev)
-        currentNote = prev
+        currentPair = prev
       }
       chosenNotes.reverse()
 
@@ -495,26 +496,15 @@ class MidiShakuConverter(
       val candidate = mutableListOf<ShakuhachiNoteWithRegister>()
       for (i in preProcessedNotes.indices) {
         val currentMidi = preProcessedNotes[i]
-        val nextNote = chosenNotes[i]
+        val (nextNote, nextRegister) = chosenNotes[i]
 
         val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
-        val pauseMs =
-          if (i < preProcessedNotes.size - 1) {
-            max(
-              0.0,
-              (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble(),
-            ).toLong()
-          } else {
-            0L
-          }
-        val pauseDuration16th = quantizePauseDuration(pauseMs / msPer16th)
-
+        
         candidate.add(
           ShakuhachiNoteWithRegister(
-            note = nextNote.note,
-            register = nextNote.register,
+            note = nextNote,
+            register = nextRegister,
             noteDuration = noteDuration16th,
-            pauseDuration = pauseDuration16th,
             vibrato = currentMidi.vibrato,
             tremolo = currentMidi.tremolo,
             attackStrength = currentMidi.velocity,
@@ -527,11 +517,26 @@ class MidiShakuConverter(
             portamento = currentMidi.portamento,
           ),
         )
+
+        // Handle gap as a REST note
+        if (i < preProcessedNotes.size - 1) {
+          val gapMs = max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble())
+          val gapDuration16th = (gapMs / msPer16th).roundToInt()
+          if (gapDuration16th > 0) {
+             candidate.add(
+               ShakuhachiNoteWithRegister(
+                 note = ShakuhachiNote.REST,
+                 register = nextRegister, // Keep same register for rest
+                 noteDuration = gapDuration16th
+               )
+             )
+          }
+        }
       }
 
       val optimized = applyRegisterOptimization(candidate)
       val complexity = computeSongComplexity(optimized)
-      val cost = endChoice.value + complexity
+      val cost = endChoiceEntry.value + complexity
       if (cost < bestScore) {
         bestScore = cost
         bestCandidate = optimized
@@ -545,13 +550,15 @@ class MidiShakuConverter(
     }
   }
 
+  private fun Double.roundToInt(): Int = round(this).toInt()
+
   companion object {
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
       if (notes.isEmpty()) return 0
       var complexity = 0
       var lastRegister: ShakuhachiRegister? = null
       for (note in notes) {
-        if (note === null) continue
+        if (note === null || note.note == ShakuhachiNote.REST) continue
         if (lastRegister != note.register) {
           complexity +=
             when (note.register) {

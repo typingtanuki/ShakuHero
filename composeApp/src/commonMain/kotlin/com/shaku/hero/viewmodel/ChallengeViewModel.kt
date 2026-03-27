@@ -7,6 +7,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -174,7 +175,7 @@ class ChallengeViewModel(
         _uiState.value.copy(
           playbackNoteIndex = if (currentNoteIndex == 0) -1 else currentNoteIndex,
           playbackProgress = 0f,
-          isPlaybackInPause = currentNoteIndex == 0,
+          isPlaybackInPause = currentNoteIndex == 0 && _uiState.value.songNotes.getOrNull(0)?.note == ShakuhachiNote.REST,
         )
     } else {
       currentNoteIndex = 0
@@ -210,37 +211,32 @@ class ChallengeViewModel(
 
         for (i in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[i]
+          val isRest = noteWithRegister.note == ShakuhachiNote.REST
 
           val startNoteProgress =
-            if (i == _uiState.value.playbackNoteIndex && !_uiState.value.isPlaybackInPause) {
-              _uiState.value.playbackProgress
-            } else {
-              0f
-            }
-          val startPauseProgress =
-            if (i == _uiState.value.playbackNoteIndex && _uiState.value.isPlaybackInPause) {
+            if (i == _uiState.value.playbackNoteIndex) {
               _uiState.value.playbackProgress
             } else {
               0f
             }
 
-          if (startPauseProgress == 0f) {
-            currentNoteIndex = i
-            _uiState.value =
-              _uiState.value.copy(
-                currentNoteIndex = i,
-                playbackNoteIndex = i,
-                isPlaybackInPause = false,
-                playbackProgress = startNoteProgress,
-              )
+          currentNoteIndex = i
+          _uiState.value =
+            _uiState.value.copy(
+              currentNoteIndex = i,
+              playbackNoteIndex = i,
+              isPlaybackInPause = isRest,
+              playbackProgress = startNoteProgress,
+            )
 
+          val noteDurationMs =
+            (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
+
+          if (!isRest) {
             val pitch =
               ShakuhachiPitchDatabase
                 .getPitches(_uiState.value.selectedLength, noteWithRegister.register)
                 .find { it.note == noteWithRegister.note }
-
-            val noteDurationMs =
-              (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
 
             if (pitch != null && tonePlayer != null) {
               tonePlayer.playTone(
@@ -260,43 +256,24 @@ class ChallengeViewModel(
                 portamento = noteWithRegister.portamento,
               )
             }
-
-            val noteStartTime = System.currentTimeMillis()
-            val remainingNoteMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-            while (System.currentTimeMillis() - noteStartTime < remainingNoteMs && _uiState.value.isPlaying) {
-              val elapsed = System.currentTimeMillis() - noteStartTime
-              _uiState.value =
-                _uiState.value.copy(
-                  playbackProgress =
-                    (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(
-                      1f,
-                    ),
-                )
-              delay(16)
-            }
-            _uiState.value = _uiState.value.copy(playbackProgress = 1f)
-            tonePlayer?.stopTone()
           }
 
-          if (noteWithRegister.pauseDuration > 0 && _uiState.value.isPlaying) {
+          val startTime = System.currentTimeMillis()
+          val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
+          while (System.currentTimeMillis() - startTime < remainingMs && _uiState.value.isPlaying) {
+            val elapsed = System.currentTimeMillis() - startTime
             _uiState.value =
-              _uiState.value.copy(isPlaybackInPause = true, playbackProgress = startPauseProgress)
-            val pauseDurationMs = (msPer16th * noteWithRegister.pauseDuration).toLong()
-            val pauseStartTime = System.currentTimeMillis()
-            val remainingPauseMs = (pauseDurationMs * (1f - startPauseProgress)).toLong()
-
-            while (System.currentTimeMillis() - pauseStartTime < remainingPauseMs && _uiState.value.isPlaying) {
-              val elapsed = System.currentTimeMillis() - pauseStartTime
-              _uiState.value =
-                _uiState.value.copy(
-                  playbackProgress =
-                    (startPauseProgress + elapsed.toFloat() / pauseDurationMs).coerceAtMost(
-                      1f,
-                    ),
-                )
-              delay(16)
-            }
-            _uiState.value = _uiState.value.copy(playbackProgress = 1f)
+              _uiState.value.copy(
+                playbackProgress =
+                  (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(
+                    1f,
+                  ),
+              )
+            delay(16)
+          }
+          _uiState.value = _uiState.value.copy(playbackProgress = 1f)
+          if (!isRest) {
+            tonePlayer?.stopTone()
           }
         }
 
@@ -359,6 +336,7 @@ class ChallengeViewModel(
 
       val song = _uiState.value.selectedSong ?: return@launch
       val note = song.notes.getOrNull(index) ?: return@launch
+      val isRest = note.note == ShakuhachiNote.REST
 
       currentNoteIndex = index
       _uiState.value =
@@ -366,34 +344,36 @@ class ChallengeViewModel(
           currentNoteIndex = index,
           playbackNoteIndex = index,
           playbackProgress = 0f,
-          isPlaybackInPause = false,
+          isPlaybackInPause = isRest,
         )
 
-      val length = _uiState.value.selectedLength
-      val pitch =
-        ShakuhachiPitchDatabase
-          .getPitches(length, note.register)
-          .find { it.note == note.note }
+      if (!isRest) {
+        val length = _uiState.value.selectedLength
+        val pitch =
+          ShakuhachiPitchDatabase
+            .getPitches(length, note.register)
+            .find { it.note == note.note }
 
-      if (pitch != null && tonePlayer != null) {
-        val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
-        val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
-        tonePlayer.playTone(
-          frequency = pitch.frequency,
-          durationMs = durationMs,
-          volume = 1.0f,
-          atariFrequency = pitch.atariFrequency,
-          attackStrength = note.attackStrength,
-          releaseStrength = note.releaseStrength,
-          vibrato = note.vibrato,
-          tremolo = note.tremolo,
-          pitchBend = note.pitchBend,
-          decay = note.decay,
-          expression = note.expression,
-          brightness = note.brightness,
-          aftertouch = note.aftertouch,
-          portamento = note.portamento,
-        )
+        if (pitch != null && tonePlayer != null) {
+          val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
+          val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
+          tonePlayer.playTone(
+            frequency = pitch.frequency,
+            durationMs = durationMs,
+            volume = 1.0f,
+            atariFrequency = pitch.atariFrequency,
+            attackStrength = note.attackStrength,
+            releaseStrength = note.releaseStrength,
+            vibrato = note.vibrato,
+            tremolo = note.tremolo,
+            pitchBend = note.pitchBend,
+            decay = note.decay,
+            expression = note.expression,
+            brightness = note.brightness,
+            aftertouch = note.aftertouch,
+            portamento = note.portamento,
+          )
+        }
       }
     }
   }
@@ -537,16 +517,17 @@ class ChallengeViewModel(
           if (currentIndex < -1 || currentIndex >= notes.size) return@collect
 
           val currentNote = if (currentIndex >= 0) notes[currentIndex] else null
+          val isRest = currentNote?.note == ShakuhachiNote.REST
           val msPer16th = 60000.0 / state.bpm / 4.0
 
-          if (state.isPlaybackInPause || currentIndex == -1) {
+          if (currentIndex == -1 || isRest) {
             if (pitch == null || result.confidence < 0.3f) {
               val pauseDurationUnits =
-                if (currentIndex == -1) 16 else currentNote?.pauseDuration ?: 0
+                if (currentIndex == -1) 16 else currentNote?.noteDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
 
               if (pauseDurationMs > 0) {
-                val key = currentIndex * 2 + 1
+                val key = currentIndex
                 val currentCorrectMs =
                   (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
                 val nextCorrectMs = currentCorrectMs + dt
@@ -569,7 +550,7 @@ class ChallengeViewModel(
                   )
 
                 if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
-                  val key = currentIndex * 2
+                  val key = currentIndex
                   val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
                   val currentCorrectMs =
                     (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs

@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 class SongTimelineTest {
   @Test
   fun testCreateSongTimeline() {
-    // Create a simple sequence of notes with different durations
+    // Create a simple sequence of notes with separate rests
     val notes =
       listOf(
         ShakuhachiNoteWithRegister(
@@ -15,24 +15,30 @@ class SongTimelineTest {
           register = ShakuhachiRegister.OTSU,
           // 1 second
           noteDuration = 1000,
+        ),
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.REST,
+          register = ShakuhachiRegister.OTSU,
           // 0.5 second pause
-          pauseDuration = 500,
+          noteDuration = 500,
         ),
         ShakuhachiNoteWithRegister(
           note = ShakuhachiNote.TSU,
           register = ShakuhachiRegister.OTSU,
           // 1.5 seconds
           noteDuration = 1500,
+        ),
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.REST,
+          register = ShakuhachiRegister.OTSU,
           // 0.25 second pause
-          pauseDuration = 250,
+          noteDuration = 250,
         ),
         ShakuhachiNoteWithRegister(
           note = ShakuhachiNote.RE,
           register = ShakuhachiRegister.OTSU,
           // 0.8 seconds
           noteDuration = 800,
-          // No pause after last note
-          pauseDuration = 0,
         ),
       )
 
@@ -59,7 +65,7 @@ class SongTimelineTest {
     val thirdEvent = timeline.events[2]
     assertEquals(1500L, thirdEvent.time) // Starts after first note + first pause
     assertEquals(1500L, thirdEvent.duration)
-    assertEquals(1, thirdEvent.noteIndex)
+    assertEquals(2, thirdEvent.noteIndex)
     assertEquals(null, thirdEvent.frequency)
 
     // Verify total duration
@@ -75,13 +81,11 @@ class SongTimelineTest {
           note = ShakuhachiNote.RO,
           register = ShakuhachiRegister.OTSU,
           noteDuration = 1000,
-          pauseDuration = 0,
         ),
         ShakuhachiNoteWithRegister(
           note = ShakuhachiNote.TSU,
           register = ShakuhachiRegister.OTSU,
           noteDuration = 500,
-          pauseDuration = 0,
         ),
       )
 
