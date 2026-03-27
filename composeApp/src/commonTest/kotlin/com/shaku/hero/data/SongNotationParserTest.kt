@@ -114,7 +114,7 @@ class SongNotationParserTest {
 
   @Test
   fun testParseParameters() {
-    val notation = "ロ乙(8,4,0.5,1.0,0.3)"
+    val notation = "乙ロ(8,4,0.5,1.0,0.3)"
     val notes = SongNotationParser.parseNotation(notation)
 
     assertEquals(2, notes.size)
@@ -124,7 +124,7 @@ class SongNotationParserTest {
     assertEquals(0.5f, note.vibrato)
     assertEquals(1.0f, note.attackStrength)
     assertEquals(0.3f, note.releaseStrength)
-    
+
     val rest = notes[1]
     assertEquals(ShakuhachiNote.REST, rest.note)
     assertEquals(4, rest.noteDuration)
@@ -143,8 +143,9 @@ class SongNotationParserTest {
 
   @Test
   fun testComplexSong() {
-    val notation = "リ||チ~~0|レ||リ||レ~~0|ロ||レ||ロ~~0-" +
-      "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-0-"
+    val notation =
+      "リ||チ~~0|レ||リ||レ~~0|ロ||レ||ロ~~0-" +
+        "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-0-"
     val notes = SongNotationParser.parseNotation(notation)
 
     assertEquals(26, notes.size)
@@ -178,13 +179,13 @@ class SongNotationParserTest {
     val generated = SongNotationParser.toNotationString(notes)
     // Note: toNotationString might not produce EXACT same string if it simplifies things
     // but notes should be same.
-    
+
     val notes2 = SongNotationParser.parseNotation(generated)
     assertEquals(notes.size, notes2.size)
-    for(i in notes.indices) {
-        assertEquals(notes[i].note, notes2[i].note)
-        assertEquals(notes[i].noteDuration, notes2[i].noteDuration)
-        assertEquals(notes[i].register, notes2[i].register)
+    for (i in notes.indices) {
+      assertEquals(notes[i].note, notes2[i].note)
+      assertEquals(notes[i].noteDuration, notes2[i].noteDuration)
+      assertEquals(notes[i].register, notes2[i].register)
     }
   }
 }
@@ -193,7 +194,7 @@ fun checkNote(
   found: ShakuhachiNoteWithRegister,
   note: ShakuhachiNote,
   register: ShakuhachiRegister,
-  noteDuration: Int
+  noteDuration: Int,
 ) {
   assertEquals(note, found.note)
   assertEquals(register, found.register)

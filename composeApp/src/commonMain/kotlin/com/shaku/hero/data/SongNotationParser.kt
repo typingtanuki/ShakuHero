@@ -102,20 +102,20 @@ object SongNotationParser {
           // For backward compatibility with notation that might still have it, we check if there are more params.
           var paramOffset = 0
           if (params.size >= 2 && params[1].trim().toIntOrNull() != null) {
-              // If second param is a number, it's likely the old pauseDuration. 
-              // We should probably handle it by adding a separate rest note if it's > 0.
-              val p1 = params[1].trim().toInt()
-              if (p1 > 0) {
-                  // We'll add this rest after the current note
-                  // But let's finish parsing current note first.
-              }
-              paramOffset = 1
+            // If second param is a number, it's likely the old pauseDuration.
+            // We should probably handle it by adding a separate rest note if it's > 0.
+            val p1 = params[1].trim().toInt()
+            if (p1 > 0) {
+              // We'll add this rest after the current note
+              // But let's finish parsing current note first.
+            }
+            paramOffset = 1
           }
 
           if (params.size >= 2 + paramOffset) vibrato = params[1 + paramOffset].trim().toFloatOrNull() ?: vibrato
           if (params.size >= 3 + paramOffset) attack = params[2 + paramOffset].trim().toFloatOrNull() ?: attack
           if (params.size >= 4 + paramOffset) release = params[3 + paramOffset].trim().toFloatOrNull() ?: release
-          
+
           // If we had a pauseDuration, we need to handle it.
           // Actually, let's keep it simple and just migrate the parser to NOT expect it, but handle it if present.
         }
@@ -133,26 +133,26 @@ object SongNotationParser {
           releaseStrength = release,
         ),
       )
-      
+
       // Handle legacy pauseDuration if it was in brackets
-      if (i > 0 && notation.getOrNull(i-1) == ')') {
-          val startBrace = notation.lastIndexOf('(', i-1)
-          if (startBrace != -1) {
-              val content = notation.substring(startBrace + 1, i - 1)
-              val params = content.split(',')
-              if (params.size >= 2) {
-                  val p1 = params[1].trim().toIntOrNull()
-                  if (p1 != null && p1 > 0) {
-                      notes.add(
-                          ShakuhachiNoteWithRegister(
-                              note = ShakuhachiNote.REST,
-                              register = activeRegister,
-                              noteDuration = p1
-                          )
-                      )
-                  }
-              }
+      if (i > 0 && notation.getOrNull(i - 1) == ')') {
+        val startBrace = notation.lastIndexOf('(', i - 1)
+        if (startBrace != -1) {
+          val content = notation.substring(startBrace + 1, i - 1)
+          val params = content.split(',')
+          if (params.size >= 2) {
+            val p1 = params[1].trim().toIntOrNull()
+            if (p1 != null && p1 > 0) {
+              notes.add(
+                ShakuhachiNoteWithRegister(
+                  note = ShakuhachiNote.REST,
+                  register = activeRegister,
+                  noteDuration = p1,
+                ),
+              )
+            }
           }
+        }
       }
     }
 
@@ -219,7 +219,11 @@ object SongNotationParser {
     return sb.toString()
   }
 
-  private fun appendSuffixes(sb: StringBuilder, duration: Int, hasTremolo: Boolean): Boolean {
+  private fun appendSuffixes(
+    sb: StringBuilder,
+    duration: Int,
+    hasTremolo: Boolean,
+  ): Boolean {
     if (duration == 4 && !hasTremolo) return true
     if (duration == 0 && !hasTremolo) return true
 

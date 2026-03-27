@@ -37,7 +37,9 @@ class MidiShakuConverter(
 
     val allNotesAreOtsuOrKanRo =
       notes.all {
-        it.note == ShakuhachiNote.REST || it.register == ShakuhachiRegister.OTSU || (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO)
+        it.note == ShakuhachiNote.REST ||
+          it.register == ShakuhachiRegister.OTSU ||
+          (it.register == ShakuhachiRegister.KAN && it.note == ShakuhachiNote.RO)
       }
 
     if (allNotesAreOtsuOrKanRo) {
@@ -142,7 +144,10 @@ class MidiShakuConverter(
     return result
   }
 
-  private fun fingeringCost(note: ShakuhachiNote, register: ShakuhachiRegister): Int {
+  private fun fingeringCost(
+    note: ShakuhachiNote,
+    register: ShakuhachiRegister,
+  ): Int {
     if (note == ShakuhachiNote.REST) return 0
     val registerCost =
       when (register) {
@@ -455,7 +460,9 @@ class MidiShakuConverter(
           val possibleNotes = intervalsToNotes[nextInterval] ?: emptyList()
 
           for (candidate in possibleNotes) {
-            val cost = prevCost + transitionCost(prevPair.first, prevPair.second, candidate.first, candidate.second) + fingeringCost(candidate.first, candidate.second)
+            val cost =
+              prevCost + transitionCost(prevPair.first, prevPair.second, candidate.first, candidate.second) +
+                fingeringCost(candidate.first, candidate.second)
             val existing = nextCosts[candidate]
             if (existing == null || cost < existing) {
               nextCosts[candidate] = cost
@@ -499,7 +506,7 @@ class MidiShakuConverter(
         val (nextNote, nextRegister) = chosenNotes[i]
 
         val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
-        
+
         candidate.add(
           ShakuhachiNoteWithRegister(
             note = nextNote,
@@ -523,13 +530,13 @@ class MidiShakuConverter(
           val gapMs = max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble())
           val gapDuration16th = (gapMs / msPer16th).roundToInt()
           if (gapDuration16th > 0) {
-             candidate.add(
-               ShakuhachiNoteWithRegister(
-                 note = ShakuhachiNote.REST,
-                 register = nextRegister, // Keep same register for rest
-                 noteDuration = gapDuration16th
-               )
-             )
+            candidate.add(
+              ShakuhachiNoteWithRegister(
+                note = ShakuhachiNote.REST,
+                register = nextRegister, // Keep same register for rest
+                noteDuration = gapDuration16th,
+              ),
+            )
           }
         }
       }

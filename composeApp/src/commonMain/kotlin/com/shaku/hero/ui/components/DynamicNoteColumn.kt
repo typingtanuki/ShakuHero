@@ -152,7 +152,8 @@ fun DynamicNoteColumn(
                   )
                 } else {
                   // Lead-in pause
-                  com.shaku.hero.data.notation.DurationMarkup(showPauseCircle = true)
+                  com.shaku.hero.data.notation
+                    .DurationMarkup(showPauseCircle = true)
                 }
 
               NoteColumnCard(

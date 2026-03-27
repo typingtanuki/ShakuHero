@@ -43,7 +43,7 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
 
   notes.forEachIndexed { index, note ->
     val isRest = note.note == ShakuhachiNote.REST
-    
+
     events.add(
       TimelineEvent(
         time = currentTime,

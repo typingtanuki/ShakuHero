@@ -175,7 +175,11 @@ class ChallengeViewModel(
         _uiState.value.copy(
           playbackNoteIndex = if (currentNoteIndex == 0) -1 else currentNoteIndex,
           playbackProgress = 0f,
-          isPlaybackInPause = currentNoteIndex == 0 && _uiState.value.songNotes.getOrNull(0)?.note == ShakuhachiNote.REST,
+          isPlaybackInPause =
+            currentNoteIndex == 0 &&
+              _uiState.value.songNotes
+                .getOrNull(0)
+                ?.note == ShakuhachiNote.REST,
         )
     } else {
       currentNoteIndex = 0

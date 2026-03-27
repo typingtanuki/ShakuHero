@@ -215,12 +215,17 @@ object ShakuhachiNoteNotationConverter {
         }
 
       NoteGlyphSet.NUMBERS, NoteGlyphSet.WESTERN -> {
-        if (note == ShakuhachiNote.REST) "0"
-        else {
+        if (note == ShakuhachiNote.REST) {
+          "0"
+        } else {
           val base = note.holeCount.toString()
           val suffix =
             when (note) {
-              ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M, ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M, ShakuhachiNote.HI_M -> "m"
+              ShakuhachiNote.RO_M, ShakuhachiNote.TSU_M,
+              ShakuhachiNote.RE_M, ShakuhachiNote.CHI_M,
+              ShakuhachiNote.RI_M, ShakuhachiNote.HI_M,
+              -> "m"
+
               ShakuhachiNote.TSU_DM, ShakuhachiNote.RI_DM -> "d"
               else -> ""
             }

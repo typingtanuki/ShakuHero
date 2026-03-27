@@ -301,7 +301,7 @@ private fun DrawScope.drawSideDots(
   type: CardType,
   textMeasurer: TextMeasurer,
 ) {
-  if(type == CardType.DURATION) {
+  if (type == CardType.DURATION) {
     return
   }
 

@@ -482,7 +482,10 @@ class HeroViewModel(
             isListening = true,
             playAlongNoteIndex = currentNoteIndex,
             playAlongProgress = 0f,
-            isPlayAlongInPause = _uiState.value.songNotes.getOrNull(currentNoteIndex)?.note == ShakuhachiNote.REST,
+            isPlayAlongInPause =
+              _uiState.value.songNotes
+                .getOrNull(currentNoteIndex)
+                ?.note == ShakuhachiNote.REST,
           )
         startAudioProcessing()
       }

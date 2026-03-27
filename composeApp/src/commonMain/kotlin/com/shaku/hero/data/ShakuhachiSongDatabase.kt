@@ -15,94 +15,103 @@ class ShakuhachiSongDatabase(
       ShakuhachiSong(
         id = "timing-test1",
         title = "Timing Test 1",
-        notes = SongNotationParser.parseNotation(
-          "ロ|リ|ロ|リ|ロ|リ|"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロ|リ|ロ|リ|ロ|リ|",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test2",
         title = "Timing Test 2",
-        notes = SongNotationParser.parseNotation(
-            "ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test3",
         title = "Timing Test 3",
-        notes = SongNotationParser.parseNotation(
-            "ロリ|ロ|リ|ロ|"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロリ|ロ|リ|ロ|",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test4",
         title = "Timing Test 4",
-        notes = SongNotationParser.parseNotation(
-            "ロ-リ|ロ|"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロ-リ|ロ|",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test5",
         title = "Timing Test 5",
-        notes = SongNotationParser.parseNotation(
-            "ロリ|ロ|リ|ロ|"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロリ|ロ|リ|ロ|",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test6",
         title = "Timing Test 6",
-        notes = SongNotationParser.parseNotation(
-            "ロ0リ|0|リ|ロ|"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロ0リ|0|リ|ロ|",
+          ),
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "sun-warm-embrace",
         title = "The Sun's Warm Embrace - GOT",
-        notes = SongNotationParser.parseNotation(
-          "リ||チ~~0|レ||リ||レ~~0|ロ||レ||ロ~~" +
-            "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-" +
-            "甲ロ-ツメ|レ-チ||レ||ツメ-ロ|乙リ-" +
-            "乙チ-レ-チ--" +
-            "甲チ-レ||チ||ツメ-ロ-ロ||乙リ||甲ツメ-" +
-            "乙リ甲ロ乙リ||甲ロ|ツメ|レ乙リ甲ロ||乙リ||チ|レ|チ-"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "リ||チ~~0|レ||リ||レ~~0|ロ||レ||ロ~~" +
+              "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-" +
+              "甲ロ-ツメ|レ-チ||レ||ツメ-ロ|乙リ-" +
+              "乙チ-レ-チ--" +
+              "甲チ-レ||チ||ツメ-ロ-ロ||乙リ||甲ツメ-" +
+              "乙リ甲ロ乙リ||甲ロ|ツメ|レ乙リ甲ロ||乙リ||チ|レ|チ-",
+          ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "shadows-in-the-fog",
         title = "Shadows In The Fog - GOT",
-        notes = SongNotationParser.parseNotation(
-          "ロ-レ||チチ-" +
-            "リヒ|0||ロ||ツ-ツメ" +
-            "ロ--" +
-            "ロ-ロツ|ロ|ツ||ロ||ツ|" +
-            "ツ--" +
-            "ロ-レ||チ-チレ||チ||" +
-            "レ--レチ|" +
-            "甲レ|ロ|ツメ-ツメ" +
-            "ロ|ツメ|ツレチ-"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "ロ-レ||チチ-" +
+              "リヒ|0||ロ||ツ-ツメ" +
+              "ロ--" +
+              "ロ-ロツ|ロ|ツ||ロ||ツ|" +
+              "ツ--" +
+              "ロ-レ||チ-チレ||チ||" +
+              "レ--レチ|" +
+              "甲レ|ロ|ツメ-ツメ" +
+              "ロ|ツメ|ツレチ-",
+          ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
-      )   ,
+      ),
       ShakuhachiSong(
         id = "lament-of-the-storm",
         title = "Lament Of The Storm - GOT",
-        notes = SongNotationParser.parseNotation(
-          "甲ロレレ-ツレ||" +
-            "乙ロ--" +
-            "乙ロレレ-ツレ||" +
-            "乙ロ--"
-        ),
+        notes =
+          SongNotationParser.parseNotation(
+            "甲ロレレ-ツレ||" +
+              "乙ロ--" +
+              "乙ロレレ-ツレ||" +
+              "乙ロ--",
+          ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
-      )
+      ),
     )
 
   // MIDI songs will be loaded lazily

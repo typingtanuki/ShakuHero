@@ -9,13 +9,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class MeasureCalculatorTest {
-  private fun createNote(
-    duration: Int,
-  ) = ShakuhachiNoteWithRegister(
-    note = ShakuhachiNote.RO,
-    register = ShakuhachiRegister.OTSU,
-    noteDuration = duration,
-  )
+  private fun createNote(duration: Int) =
+    ShakuhachiNoteWithRegister(
+      note = ShakuhachiNote.RO,
+      register = ShakuhachiRegister.OTSU,
+      noteDuration = duration,
+    )
 
   @Test
   fun testSixEightTimeSignatureCalculation() {

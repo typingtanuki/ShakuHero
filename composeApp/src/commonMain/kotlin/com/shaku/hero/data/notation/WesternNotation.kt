@@ -16,7 +16,7 @@ class WesternNotation {
     return DurationMarkup(
       dots = dots,
       isTremolo = hasTremolo,
-      showPauseCircle = note == ShakuhachiNote.REST
+      showPauseCircle = note == ShakuhachiNote.REST,
     )
   }
 }

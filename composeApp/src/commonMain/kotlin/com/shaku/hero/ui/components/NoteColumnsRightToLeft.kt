@@ -98,7 +98,7 @@ fun NoteColumnsRightToLeft(
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST
-          
+
           if (!notation.useDurationCard() || isRest) {
             val infoIdx = renderIdx
             renderIdx++

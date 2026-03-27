@@ -44,23 +44,18 @@ class ShakuhachiNotation(
 
   fun useDurationCard(): Boolean = settings.timingNotation === TimingNotation.KINKO_DOTS
 
-  fun useRepeatGlyph(): Boolean =
-    settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI
+  fun useRepeatGlyph(): Boolean = settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI
 
-  fun getNoteGlyph(note: ShakuhachiNote): String =
-    ShakuhachiNotationDetails.getNoteGlyph(settings.noteGlyphSet, note)
+  fun getNoteGlyph(note: ShakuhachiNote): String = ShakuhachiNotationDetails.getNoteGlyph(settings.noteGlyphSet, note)
 
-  fun getMeriSymbol(note: ShakuhachiNote): String =
-    ShakuhachiNotationDetails.getMeriSymbol(settings.noteGlyphSet, note)
+  fun getMeriSymbol(note: ShakuhachiNote): String = ShakuhachiNotationDetails.getMeriSymbol(settings.noteGlyphSet, note)
 
-  fun getNoteLabel(note: ShakuhachiNote): String =
-    ShakuhachiNotationDetails.getNoteLabel(settings.noteGlyphSet, note)
+  fun getNoteLabel(note: ShakuhachiNote): String = ShakuhachiNotationDetails.getNoteLabel(settings.noteGlyphSet, note)
 
   fun getRegisterLabel(register: ShakuhachiRegister): String =
     ShakuhachiNotationDetails.getRegisterLabel(settings.registerGlyphSet, register)
 
-  fun getFingering(note: ShakuhachiNote): List<HoleState> =
-    ShakuhachiNotationDetails.getFingering(note)
+  fun getFingering(note: ShakuhachiNote): List<HoleState> = ShakuhachiNotationDetails.getFingering(note)
 
   fun getNoteDurationMarkup(
     note: ShakuhachiNote,
@@ -150,9 +145,12 @@ private object ShakuhachiNotationDetails {
     )
   }
 
-  private fun countModulo(start: Int, end: Int, divisor: Int, remainder: Int): Int {
-    return (end - 1 - remainder).floorDiv(divisor) - (start - 1 - remainder).floorDiv(divisor)
-  }
+  private fun countModulo(
+    start: Int,
+    end: Int,
+    divisor: Int,
+    remainder: Int,
+  ): Int = (end - 1 - remainder).floorDiv(divisor) - (start - 1 - remainder).floorDiv(divisor)
 
   private fun getKinkoNoteDurationMarkup(
     noteDuration: Int,
@@ -172,16 +170,18 @@ private object ShakuhachiNotationDetails {
     val rightDots = countModulo(prevTotalDuration, prevTotalDuration + noteDuration, 4, 0)
 
     // Only show right if we have right ones
-    val dotCount = if (rightDots == 0) {
-      leftDots
-    } else {
-      rightDots
-    }
-    val dotSide = if (rightDots == 0) {
-      DotSide.LEFT
-    } else {
-      DotSide.RIGHT
-    }
+    val dotCount =
+      if (rightDots == 0) {
+        leftDots
+      } else {
+        rightDots
+      }
+    val dotSide =
+      if (rightDots == 0) {
+        DotSide.LEFT
+      } else {
+        DotSide.RIGHT
+      }
 
     val dots = List(dotCount) { DotMark(dotSide, "•") }
 
@@ -198,16 +198,18 @@ private object ShakuhachiNotationDetails {
   ): DurationMarkup {
     val leftDots = countModulo(prevTotalDuration, prevTotalDuration + pauseDuration, 4, 2)
     val rightDots = countModulo(prevTotalDuration, prevTotalDuration + pauseDuration, 4, 0)
-    val dotCount = if (rightDots == 0) {
-      leftDots
-    } else {
-      rightDots
-    }
-    val dotSide = if (rightDots == 0) {
-      DotSide.LEFT
-    } else {
-      DotSide.RIGHT
-    }
+    val dotCount =
+      if (rightDots == 0) {
+        leftDots
+      } else {
+        rightDots
+      }
+    val dotSide =
+      if (rightDots == 0) {
+        DotSide.LEFT
+      } else {
+        DotSide.RIGHT
+      }
 
     val dots = List(dotCount) { DotMark(dotSide, "▲") }
 

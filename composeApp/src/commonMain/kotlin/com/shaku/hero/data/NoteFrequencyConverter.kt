@@ -57,7 +57,7 @@ object NoteFrequencyConverter {
    * @return Frequency in Hz
    */
   fun midiNoteToFrequency(midiNote: Int): Float {
-    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got ${midiNote}" }
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
     return Math.round(A4_FREQUENCY.toDouble() * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
   }
 
@@ -68,7 +68,7 @@ object NoteFrequencyConverter {
    * @return Note name in format "NOTE OCTAVE" (e.g., "A4", "C#3")
    */
   fun midiNoteToNote(midiNote: Int): String {
-    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got${midiNote}" }
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got$midiNote" }
     val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     val noteName = noteNames[midiNote % 12]
     val octave = (midiNote / 12) - 1
@@ -151,7 +151,7 @@ object NoteFrequencyConverter {
   }
 
   private fun frequencyFromMidiNote(midiNote: Int): Float {
-    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got${midiNote}" }
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got$midiNote" }
     return Math.round((A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0))).toFloat()
   }
 
