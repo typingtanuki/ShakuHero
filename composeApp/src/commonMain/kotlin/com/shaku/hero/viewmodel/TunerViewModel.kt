@@ -9,6 +9,7 @@ import com.shaku.hero.data.ShakuhachiPitch
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,12 @@ class TunerViewModel(
       preferences.shakuhachiRegister.collectLatest { register ->
         _uiState.value = _uiState.value.copy(selectedRegister = register)
         updateAvailablePitches()
+      }
+    }
+
+    processingScope.launch {
+      preferences.notation.collectLatest { notation ->
+        _uiState.value = _uiState.value.copy(notationSettings = notation)
       }
     }
   }
@@ -224,24 +231,26 @@ class TunerViewModel(
             _uiState.value.selectedRegister,
           )
 
+        val glyphSet = _uiState.value.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
+
         val upperNote =
           surroundingPitches?.upper?.let {
             Pitch(
-              ShakuhachiNoteNotationConverter.getLabel(it.note, NoteGlyphSet.KINKO_KANA),
+              ShakuhachiNoteNotationConverter.getLabel(it.note, glyphSet),
               it.frequency,
             )
           }
         val currentNote =
           surroundingPitches?.current?.let {
             Pitch(
-              ShakuhachiNoteNotationConverter.getLabel(it.note, NoteGlyphSet.KINKO_KANA),
+              ShakuhachiNoteNotationConverter.getLabel(it.note, glyphSet),
               it.frequency,
             )
           }
         val lowerNote =
           surroundingPitches?.lower?.let {
             Pitch(
-              ShakuhachiNoteNotationConverter.getLabel(it.note, NoteGlyphSet.KINKO_KANA),
+              ShakuhachiNoteNotationConverter.getLabel(it.note, glyphSet),
               it.frequency,
             )
           }
@@ -250,18 +259,18 @@ class TunerViewModel(
           _uiState.value.copy(
             detectedPitch =
               Pitch(
-                ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, NoteGlyphSet.KINKO_KANA),
+                ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, glyphSet),
                 closestResult.pitch.frequency,
               ),
             targetPitch =
               Pitch(
-                ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, NoteGlyphSet.KINKO_KANA),
+                ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, glyphSet),
                 closestResult.pitch.frequency,
               ),
             pitchProximity = closestResult.proximity,
             statusMessage =
               "Detected: " +
-                "${ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, NoteGlyphSet.KINKO_KANA)} " +
+                "${ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, glyphSet)} " +
                 "(${closestResult.pitch.frequency.toInt()} Hz)",
             upperNote = upperNote,
             currentNote = currentNote,
@@ -333,4 +342,5 @@ data class TunerUiState(
   val upperNote: Pitch? = null,
   val currentNote: Pitch? = null,
   val lowerNote: Pitch? = null,
+  val notationSettings: NotationSettings? = null,
 )

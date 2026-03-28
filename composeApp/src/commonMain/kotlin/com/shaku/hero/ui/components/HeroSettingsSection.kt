@@ -104,17 +104,24 @@ fun HeroSettingsSection(
               modifier = Modifier.weight(1.2f),
             )
           }
+        }
 
-          if (selectedSong != null && showTimeSignatureMarker) {
-            Spacer(modifier = Modifier.weight(0.3f))
-            TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
-            Spacer(modifier = Modifier.width(8.dp))
+        if (selectedSong != null) {
+          Spacer(modifier = Modifier.height(4.dp))
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+          ) {
+            if (showTimeSignatureMarker) {
+              TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
+              Spacer(modifier = Modifier.width(8.dp))
+            }
             Text(
               selectedSong.title,
               style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Medium),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.padding(start = 4.dp),
+              color = MaterialTheme.colors.primary,
             )
           }
         }

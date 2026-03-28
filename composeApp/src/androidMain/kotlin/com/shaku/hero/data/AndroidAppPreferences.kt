@@ -74,7 +74,7 @@ class AndroidAppPreferences(
   }
 
   override suspend fun setNotation(newNotation: NotationSettings) {
-    context.dataStore.edit { it[notationKey] = Json.encodeToString(notation) }
+    context.dataStore.edit { it[notationKey] = Json.encodeToString(newNotation) }
   }
 
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {

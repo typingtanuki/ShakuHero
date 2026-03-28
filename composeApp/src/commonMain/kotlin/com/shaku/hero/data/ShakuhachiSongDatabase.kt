@@ -105,9 +105,24 @@ class ShakuhachiSongDatabase(
         notes =
           SongNotationParser.parseNotation(
             "甲ロレレ-ツレ||" +
-              "乙ロ--" +
+              "乙ロ---" +
               "乙ロレレ-ツレ||" +
-              "乙ロ--",
+              "乙ロ---" +
+              "甲レレメレメチレ||チ||" +
+              "甲レ---" +
+              "乙ロリメ--チ|リ|" +
+              "リメ---"
+          ),
+        timeSignature = TimeSignature.COMMON_TIME,
+        difficulty = 1,
+      ),
+      ShakuhachiSong(
+        id = "chorus-of-raindrops",
+        title = "A Chorus of Raindrops - GOT",
+        notes =
+          SongNotationParser.parseNotation(
+            "乙ツチ-ヒ-チ||レ||" +
+            "乙チ---"
           ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
