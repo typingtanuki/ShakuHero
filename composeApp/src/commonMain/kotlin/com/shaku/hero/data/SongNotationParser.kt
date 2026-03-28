@@ -36,6 +36,12 @@ object SongNotationParser {
         continue
       }
 
+      if (notation[i] == '/') {
+        // Phrase separator
+        i++
+        continue
+      }
+
       // 1. Check for register marker (state change)
       val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notation, i, RegisterGlyphSet.KANJI)
       if (registerMatch != null) {
