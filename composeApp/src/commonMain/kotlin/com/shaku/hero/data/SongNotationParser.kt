@@ -69,11 +69,11 @@ object SongNotationParser {
             i++
           }
           '-' -> {
-            duration *= 2
+            duration += 4
             i++
           }
           '~' -> {
-            duration *= 2
+            duration += 4
             tremolo = 1.0f
             i++
           }
@@ -228,9 +228,9 @@ object SongNotationParser {
     if (duration == 0 && !hasTremolo) return true
 
     val tempSb = StringBuilder()
-    var curD = 4
     if (duration < 4 && duration > 0) {
       if (hasTremolo) return false
+      var curD = 4
       while (curD > duration && curD % 2 == 0) {
         tempSb.append('|')
         curD /= 2
@@ -240,17 +240,16 @@ object SongNotationParser {
         return true
       }
     } else if (duration > 4) {
+      var curD = 4
       val char = if (hasTremolo) '~' else '-'
       while (curD < duration) {
         tempSb.append(char)
-        curD *= 2
+        curD += 4
       }
-      if (curD == duration && (duration != 4 || !hasTremolo)) {
+      if (curD == duration) {
         sb.append(tempSb)
         return true
       }
-    } else if (duration == 4 && hasTremolo) {
-      return false
     }
     return false
   }

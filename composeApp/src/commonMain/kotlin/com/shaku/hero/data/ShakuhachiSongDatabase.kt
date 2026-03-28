@@ -71,10 +71,10 @@ class ShakuhachiSongDatabase(
         title = "The Sun's Warm Embrace - GOT",
         notes =
           SongNotationParser.parseNotation(
-            "リ||チ~~0|レ||リ||レ~~0|ロ||レ||ロ~~" +
+            "リ||チ~~~0|レ||リ||レ~~~0|ロ||レ||ロ~~~" +
               "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-" +
               "甲ロ-ツメ|レ-チ||レ||ツメ-ロ|乙リ-" +
-              "乙チ-レ-チ--" +
+              "乙チ-レ-チ---" +
               "甲チ-レ||チ||ツメ-ロ-ロ||乙リ||甲ツメ-" +
               "乙リ甲ロ乙リ||甲ロ|ツメ|レ乙リ甲ロ||乙リ||チ|レ|チ-",
           ),
@@ -88,11 +88,11 @@ class ShakuhachiSongDatabase(
           SongNotationParser.parseNotation(
             "ロ-レ||チチ-" +
               "リヒ|0||ロ||ツ-ツメ" +
-              "ロ--" +
+              "ロ---" +
               "ロ-ロツ|ロ|ツ||ロ||ツ|" +
-              "ツ--" +
+              "ツ---" +
               "ロ-レ||チ-チレ||チ||" +
-              "レ--レチ|" +
+              "レ---レチ|" +
               "甲レ|ロ|ツメ-ツメ" +
               "ロ|ツメ|ツレチ-",
           ),
@@ -110,8 +110,8 @@ class ShakuhachiSongDatabase(
               "乙ロ---" +
               "甲レレメレメチレ||チ||" +
               "甲レ---" +
-              "乙ロリメ--チ|リ|" +
-              "リメ---"
+              "乙ロリメ---チ|リ|" +
+              "リメ---",
           ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
@@ -122,7 +122,7 @@ class ShakuhachiSongDatabase(
         notes =
           SongNotationParser.parseNotation(
             "乙ツチ-ヒ-チ||レ||" +
-            "乙チ---"
+              "乙チ---",
           ),
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
