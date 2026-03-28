@@ -70,7 +70,7 @@ data class HeroUiState(
   override val bpm: Int = 80,
   override val isDynamic: Boolean = false,
   val isChallengeMode: Boolean = false,
-  val countdownSeconds: Int = 0,
+  override val countdownSeconds: Int = 0,
   override val isMicrophoneEnabled: Boolean = false,
   override val filters: DifficultyFilters = DifficultyFilters(),
   override val searchQuery: String = "",
@@ -82,6 +82,7 @@ data class HeroUiState(
   override val errorMessage: String? = null,
   override val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
+  override val leadInUnits: Int = 16,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState
@@ -178,6 +179,7 @@ class HeroViewModel(
   fun selectSong(song: ShakuhachiSong) {
     println("Selecting song: ${song.title}")
     processingScope.launch {
+      tonePlayer?.prepare()
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,

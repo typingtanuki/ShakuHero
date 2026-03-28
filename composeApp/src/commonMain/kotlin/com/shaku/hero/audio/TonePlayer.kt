@@ -47,6 +47,12 @@ interface TonePlayer {
   fun stopTone()
 
   /**
+   * Prepare the tone player for playback. This can be used to warm up audio resources
+   * to reduce lag when the first note is played.
+   */
+  fun prepare() {}
+
+  /**
    * Returns the current estimated audio output latency in milliseconds.
    */
   fun getLatencyMs(): Long = 0

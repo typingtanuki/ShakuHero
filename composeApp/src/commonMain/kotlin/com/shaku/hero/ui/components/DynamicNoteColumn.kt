@@ -69,7 +69,7 @@ fun DynamicNoteColumn(
   val density = LocalDensity.current
   val unitH = 30.dp // doubled scale (was 15.dp)
   val playLineY = 80.dp
-  val startPauseUnits = 16 // Full note lead-in (4 beats)
+  val startPauseUnits = uiState.leadInUnits
 
   data class CardInfo(
     val type: CardType,
@@ -82,7 +82,7 @@ fun DynamicNoteColumn(
   )
 
   val cards =
-    remember(songNotes) {
+    remember(songNotes, startPauseUnits) {
       val list = mutableListOf<CardInfo>()
       // Lead-in pause card (key: -1) - no bar line for lead-in
       list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1, -1))
@@ -104,7 +104,7 @@ fun DynamicNoteColumn(
   val scrollOffset =
     remember(targetNoteIndex, targetProgress, cards) {
       var offset = 0.dp
-      // If we're at the very start (lead-in), scroll offset is 0 so lead-in top is at playLineY
+      // If we're at the very start (lead-in), and progress is 0, scroll offset is 0
       if (targetNoteIndex == -1 && targetProgress == 0f) return@remember 0.dp
 
       for (card in cards) {

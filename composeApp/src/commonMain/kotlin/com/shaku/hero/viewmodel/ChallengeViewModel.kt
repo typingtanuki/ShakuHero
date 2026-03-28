@@ -56,7 +56,7 @@ data class ChallengeUiState(
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,
   override val bpm: Int = 80,
-  val countdownSeconds: Int = 0,
+  override val countdownSeconds: Int = 0,
   override val isMicrophoneEnabled: Boolean = false,
   override val filters: DifficultyFilters = DifficultyFilters(),
   override val searchQuery: String = "",
@@ -72,6 +72,7 @@ data class ChallengeUiState(
       .copy(layout = NoteLayout.DYNAMIC),
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
   val showTimeSignatures: Boolean = false,
+  override val leadInUnits: Int = 16,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState {
@@ -149,6 +150,7 @@ class ChallengeViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     processingScope.launch {
+      tonePlayer?.prepare()
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -203,11 +205,22 @@ class ChallengeViewModel(
 
         // Countdown for Challenge Mode
         if (_uiState.value.playbackNoteIndex == -1) {
-          for (i in 5 downTo 1) {
-            _uiState.value = _uiState.value.copy(countdownSeconds = i)
-            delay(1000)
+          val countdownMs = 5000L
+          val leadInUnits = (countdownMs / msPer16th).toInt().coerceAtLeast(1)
+          _uiState.value = _uiState.value.copy(leadInUnits = leadInUnits)
+
+          val startTime = System.currentTimeMillis()
+          while (System.currentTimeMillis() - startTime < countdownMs) {
+            val elapsed = System.currentTimeMillis() - startTime
+            val remainingSeconds = 5 - (elapsed / 1000).toInt()
+            _uiState.value =
+              _uiState.value.copy(
+                countdownSeconds = remainingSeconds.coerceAtLeast(1),
+                playbackProgress = (elapsed.toFloat() / countdownMs).coerceAtMost(1f),
+              )
+            delay(16)
           }
-          _uiState.value = _uiState.value.copy(countdownSeconds = 0)
+          _uiState.value = _uiState.value.copy(countdownSeconds = 0, playbackProgress = 1f)
         }
 
         _uiState.value = _uiState.value.copy(isPlaying = true)
@@ -527,7 +540,7 @@ class ChallengeViewModel(
           if (currentIndex == -1 || isRest) {
             if (pitch == null || result.confidence < 0.3f) {
               val pauseDurationUnits =
-                if (currentIndex == -1) 16 else currentNote?.noteDuration ?: 0
+                if (currentIndex == -1) state.leadInUnits else currentNote?.noteDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
 
               if (pauseDurationMs > 0) {

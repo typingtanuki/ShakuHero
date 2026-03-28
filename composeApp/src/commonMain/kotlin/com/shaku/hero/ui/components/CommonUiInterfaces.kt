@@ -45,6 +45,8 @@ interface SongPlaybackUiState {
   val noteCorrectDurationProgress: Map<Int, Float>
   val selectedLength: ShakuhachiLength
   val totalNotes: Int
+  val countdownSeconds: Int
+  val leadInUnits: Int
 }
 
 /**
