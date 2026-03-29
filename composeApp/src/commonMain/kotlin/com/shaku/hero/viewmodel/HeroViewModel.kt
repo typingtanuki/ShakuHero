@@ -233,6 +233,11 @@ class HeroViewModel(
 
         for (i in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[i]
+          if (noteWithRegister.note == ShakuhachiNote.PHRASE_END) {
+            _uiState.value = _uiState.value.copy(playbackNoteIndex = i, playbackProgress = 1f)
+            continue
+          }
+
           val isRest = noteWithRegister.note == ShakuhachiNote.REST
 
           // If we were in the middle of a note/pause, handle progress
@@ -363,6 +368,8 @@ class HeroViewModel(
       val song = _uiState.value.selectedSong ?: return@launch
       val notes = song.notes
       val note = notes.getOrNull(index) ?: return@launch
+      if (note.note == ShakuhachiNote.PHRASE_END) return@launch
+
       val isRest = note.note == ShakuhachiNote.REST
 
       currentNoteIndex = index
@@ -552,9 +559,20 @@ class HeroViewModel(
           val notes = state.songNotes
 
           // In Hero mode, we use playAlongNoteIndex for monitoring
-          val currentIndex = state.playAlongNoteIndex
+          var currentIndex = state.playAlongNoteIndex
 
           if (currentIndex < 0 || currentIndex >= notes.size) return@collect
+
+          // Skip phrase ends
+          while (currentIndex < notes.size && notes[currentIndex].note == ShakuhachiNote.PHRASE_END) {
+            currentIndex++
+            if (currentIndex >= notes.size) {
+              _uiState.value = state.copy(isListening = false, statusMessage = "Play along finished")
+              audioCapture.stopCapture()
+              audioProcessingJob?.cancel()
+              return@collect
+            }
+          }
 
           val currentNote = notes[currentIndex]
           val isRest = currentNote.note == ShakuhachiNote.REST

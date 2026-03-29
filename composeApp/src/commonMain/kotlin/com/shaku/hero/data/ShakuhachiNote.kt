@@ -112,6 +112,12 @@ enum class ShakuhachiNote(
     0,
     MeriLevel.NONE,
   ),
+  PHRASE_END(
+    -2000,
+    holeStatesFromString("OOOOO"),
+    0,
+    MeriLevel.NONE,
+  ),
   ;
 
   companion object {
@@ -142,5 +148,6 @@ enum class ShakuhachiNote(
       HI -> RI
       HI_M -> RI_M
       REST -> REST
+      PHRASE_END -> PHRASE_END
     }
 }

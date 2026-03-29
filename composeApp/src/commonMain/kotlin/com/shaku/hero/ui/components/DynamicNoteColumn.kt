@@ -60,6 +60,7 @@ fun DynamicNoteColumn(
       songNotes.mapIndexed { i, n ->
         i > 0 &&
           n.note != ShakuhachiNote.REST &&
+          n.note != ShakuhachiNote.PHRASE_END &&
           n.note == songNotes[i - 1].note &&
           n.register == songNotes[i - 1].register
       }
@@ -90,9 +91,15 @@ fun DynamicNoteColumn(
       var renderIdx = 0
       songNotes.forEachIndexed { i, n ->
         val isRest = n.note == ShakuhachiNote.REST
-        val type = if (isRest) CardType.PAUSE else CardType.NOTE
-        list.add(CardInfo(type, n, n.noteDuration, unitH * n.noteDuration, i, i, renderIdx))
-        renderIdx++
+        val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
+
+        if (isPhraseEnd) {
+          list.add(CardInfo(CardType.PHRASE_END, n, 0, 8.dp, i, i, renderIdx++))
+        } else {
+          val type = if (isRest) CardType.PAUSE else CardType.NOTE
+          list.add(CardInfo(type, n, n.noteDuration, unitH * n.noteDuration, i, i, renderIdx))
+          renderIdx++
+        }
       }
       list
     }

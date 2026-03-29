@@ -66,6 +66,7 @@ fun NoteColumnsRightToLeft(
       songNotes.mapIndexed { i, n ->
         i > 0 &&
           n.note != ShakuhachiNote.REST &&
+          n.note != ShakuhachiNote.PHRASE_END &&
           n.note == songNotes[i - 1].note &&
           n.register == songNotes[i - 1].register
       }
@@ -98,8 +99,22 @@ fun NoteColumnsRightToLeft(
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST
+          val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
 
-          if (!notation.useDurationCard() || isRest) {
+          if (isPhraseEnd) {
+            flatCards.add(
+              CardInfo(
+                CardType.PHRASE_END,
+                n,
+                0,
+                8.dp, // Thin horizontal line height
+                i,
+                0,
+                0,
+                renderIdx++,
+              ),
+            )
+          } else if (!notation.useDurationCard() || isRest) {
             val infoIdx = renderIdx
             renderIdx++
             val type = if (isRest) CardType.PAUSE else CardType.NOTE
@@ -139,19 +154,71 @@ fun NoteColumnsRightToLeft(
           }
         }
 
+        // Group into phrases
+        val phrases = mutableListOf<List<CardInfo>>()
+        var currentPhrase = mutableListOf<CardInfo>()
+        flatCards.forEach { card ->
+          currentPhrase.add(card)
+          if (card.type == CardType.PHRASE_END) {
+            phrases.add(currentPhrase)
+            currentPhrase = mutableListOf()
+          }
+        }
+        if (currentPhrase.isNotEmpty()) phrases.add(currentPhrase)
+
         val cols = mutableListOf<List<CardInfo>>()
         var curCol = mutableListOf<CardInfo>()
         var curH = 0.dp
-        var forceNewColumn = false
-        flatCards.forEach { card ->
-          if ((curH + card.height > availableH || forceNewColumn) && curCol.isNotEmpty()) {
-            cols.add(curCol)
-            curCol = mutableListOf()
-            curH = 0.dp
+
+        phrases.forEach { phrase ->
+          val phraseHeight = phrase.fold(0.dp) { acc, card -> acc + card.height }
+
+          if (curH + phraseHeight <= availableH) {
+            // Phrase fits entirely
+            curCol.addAll(phrase)
+            curH += phraseHeight
+          } else {
+            // Phrase doesn't fit in remaining space
+            if (curCol.isNotEmpty()) {
+              cols.add(curCol)
+              curCol = mutableListOf()
+              curH = 0.dp
+            }
+
+            // If phrase still doesn't fit in a fresh column, split it (word wrap)
+            var remainingPhrase = phrase
+            while (remainingPhrase.isNotEmpty()) {
+              val phraseHeightRemaining = remainingPhrase.fold(0.dp) { acc, card -> acc + card.height }
+              if (phraseHeightRemaining <= availableH) {
+                curCol.addAll(remainingPhrase)
+                curH += phraseHeightRemaining
+                remainingPhrase = emptyList()
+              } else {
+                // Split phrase: take as many as fit
+                var splitIdx = 0
+                var splitH = 0.dp
+                while (splitIdx < remainingPhrase.size && splitH + remainingPhrase[splitIdx].height <= availableH) {
+                  splitH += remainingPhrase[splitIdx].height
+                  splitIdx++
+                }
+
+                if (splitIdx == 0) {
+                  // Single card is too big for the whole column (shouldn't happen with standard baseH, but for safety)
+                  curCol.add(remainingPhrase[0])
+                  cols.add(curCol)
+                  curCol = mutableListOf()
+                  curH = 0.dp
+                  remainingPhrase = remainingPhrase.drop(1)
+                } else {
+                  curCol.addAll(remainingPhrase.take(splitIdx))
+                  cols.add(curCol)
+                  curCol = mutableListOf()
+                  curH = 0.dp
+                  remainingPhrase = remainingPhrase.drop(splitIdx)
+                }
+              }
+            }
           }
-          curCol.add(card)
-          curH += card.height
-          forceNewColumn = card.type == CardType.PAUSE && card.duration >= 8
         }
         if (curCol.isNotEmpty()) cols.add(curCol)
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
@@ -46,6 +47,7 @@ enum class CardType {
   NOTE,
   DURATION,
   PAUSE,
+  PHRASE_END,
 }
 
 /**
@@ -96,6 +98,17 @@ fun NoteColumnCard(
     Canvas(
       modifier = Modifier.fillMaxSize(),
     ) {
+      if (type == CardType.PHRASE_END) {
+        val lineThickness = 1.dp.toPx()
+        drawLine(
+          color = onSurfaceColor.copy(alpha = 0.5f),
+          start = Offset(4.dp.toPx(), size.height / 2),
+          end = Offset(size.width - 4.dp.toPx(), size.height / 2),
+          strokeWidth = lineThickness,
+        )
+        return@Canvas
+      }
+
       if (showPillBackground) {
         drawPillBackground(onSurfaceColor, matchProgress, primaryColor)
       } else {
@@ -137,7 +150,7 @@ fun NoteColumnCard(
         drawPause(
           textColor,
         )
-      } else if (note != null) {
+      } else if (note != null && note.note != ShakuhachiNote.PHRASE_END) {
         drawMainNote(
           note,
           textColor,
@@ -154,7 +167,7 @@ fun NoteColumnCard(
       )
     }
 
-    if (isHovered && note != null && length != null) {
+    if (isHovered && note != null && length != null && note.note != ShakuhachiNote.PHRASE_END) {
       Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(x = (-40).dp.value.toInt(), y = 0),

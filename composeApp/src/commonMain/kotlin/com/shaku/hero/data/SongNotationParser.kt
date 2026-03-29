@@ -22,6 +22,7 @@ object SongNotationParser {
    * Supports expression parameters in parentheses: ロ(duration,vibrato,attack,release)
    * Supports duration suffixes: |, ||, -, --, ~
    * Supports 0 as a pause (rest).
+   * Supports / as a phrase separator.
    */
   fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
     if (notation.isBlank()) return emptyList()
@@ -38,6 +39,13 @@ object SongNotationParser {
 
       if (notation[i] == '/') {
         // Phrase separator
+        notes.add(
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.PHRASE_END,
+            register = activeRegister,
+            noteDuration = 0,
+          ),
+        )
         i++
         continue
       }
@@ -183,6 +191,11 @@ object SongNotationParser {
     var currentRegister: ShakuhachiRegister? = null
 
     for (note in notes) {
+      if (note.note == ShakuhachiNote.PHRASE_END) {
+        sb.append('/')
+        continue
+      }
+
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
         sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
         currentRegister = note.register

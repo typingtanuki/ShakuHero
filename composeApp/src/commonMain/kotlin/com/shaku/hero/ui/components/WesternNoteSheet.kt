@@ -83,7 +83,13 @@ fun WesternNoteSheet(
       val list = mutableListOf<WesternElementInfo>()
       songNotes.forEachIndexed { i, n ->
         val isRest = n.note == ShakuhachiNote.REST
-        val noteW = (n.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
+        val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
+        val noteW =
+          if (isPhraseEnd) {
+            12.dp
+          } else {
+            (n.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
+          }
         list.add(WesternElementInfo(i, n, isRest, noteW))
       }
       list
@@ -183,7 +189,9 @@ fun WesternNoteSheet(
                     0f
                   }
 
-                if (info.isPause) {
+                if (info.note.note == ShakuhachiNote.PHRASE_END) {
+                  PhraseEndLine(modifier = Modifier.width(info.width).fillMaxHeight())
+                } else if (info.isPause) {
                   PauseOnStaff(
                     note = info.note,
                     length = selectedLength,
@@ -281,6 +289,31 @@ private fun BarLine(modifier: Modifier) {
       start = Offset(0f, 0f),
       end = Offset(0f, size.height),
       strokeWidth = 1.5.dp.toPx(),
+    )
+  }
+}
+
+@Composable
+private fun PhraseEndLine(modifier: Modifier) {
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
+  Canvas(modifier = modifier) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    val topY = centerY - 2 * spacing
+    val bottomY = centerY + 2 * spacing
+    val x1 = size.width / 2 - 2.dp.toPx()
+    val x2 = size.width / 2 + 2.dp.toPx()
+    drawLine(
+      color = lineColor,
+      start = Offset(x1, topY),
+      end = Offset(x1, bottomY),
+      strokeWidth = 1.dp.toPx(),
+    )
+    drawLine(
+      color = lineColor,
+      start = Offset(x2, topY),
+      end = Offset(x2, bottomY),
+      strokeWidth = 1.dp.toPx(),
     )
   }
 }

@@ -39,7 +39,7 @@ object ShakuhachiPitchDatabase {
       for (reg in ShakuhachiRegister.allRegisters) {
         val pitchesForRegister =
           ShakuhachiNote.entries
-            .filter { it != ShakuhachiNote.REST }
+            .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
             .map { note ->
               val interval = note.intervalFromRo + reg.registerShift
               val midi = roMidi + interval
@@ -70,7 +70,7 @@ object ShakuhachiPitchDatabase {
     } else {
       // Original behavior when register is specified
       return ShakuhachiNote.entries
-        .filter { it != ShakuhachiNote.REST }
+        .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
         .map { note ->
           val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval

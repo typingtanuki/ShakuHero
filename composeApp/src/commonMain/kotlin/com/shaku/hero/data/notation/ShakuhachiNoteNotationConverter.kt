@@ -66,6 +66,7 @@ object ShakuhachiNoteNotationConverter {
       NotationPattern("リ", ShakuhachiNote.RI),
       NotationPattern("ヒ", ShakuhachiNote.HI),
       NotationPattern("0", ShakuhachiNote.REST),
+      NotationPattern("/", ShakuhachiNote.PHRASE_END),
     ).sortedByDescending { it.pattern.length }
 
   private val fuhouKanaPatterns: List<NotationPattern> =
@@ -85,6 +86,7 @@ object ShakuhachiNoteNotationConverter {
       NotationPattern("ヤ", ShakuhachiNote.RI),
       NotationPattern("イ", ShakuhachiNote.HI),
       NotationPattern("0", ShakuhachiNote.REST),
+      NotationPattern("/", ShakuhachiNote.PHRASE_END),
     ).sortedByDescending { it.pattern.length }
 
   private val kinkoRomajiPatterns: List<NotationPattern> =
@@ -104,6 +106,7 @@ object ShakuhachiNoteNotationConverter {
       NotationPattern("Ri", ShakuhachiNote.RI),
       NotationPattern("Hi", ShakuhachiNote.HI),
       NotationPattern("0", ShakuhachiNote.REST),
+      NotationPattern("/", ShakuhachiNote.PHRASE_END),
     ).sortedByDescending { it.pattern.length }
 
   private val fuhouRomajiPatterns: List<NotationPattern> =
@@ -123,6 +126,7 @@ object ShakuhachiNoteNotationConverter {
       NotationPattern("Ya", ShakuhachiNote.RI),
       NotationPattern("I", ShakuhachiNote.HI),
       NotationPattern("0", ShakuhachiNote.REST),
+      NotationPattern("/", ShakuhachiNote.PHRASE_END),
     ).sortedByDescending { it.pattern.length }
 
   private val numberPatterns: List<NotationPattern> = buildNumberPatterns()
@@ -155,6 +159,7 @@ object ShakuhachiNoteNotationConverter {
           ShakuhachiNote.HI -> "ヒ"
           ShakuhachiNote.HI_M -> "ヒメ"
           ShakuhachiNote.REST -> "0"
+          ShakuhachiNote.PHRASE_END -> "/"
         }
 
       NoteGlyphSet.FUHOU_KANA ->
@@ -174,6 +179,7 @@ object ShakuhachiNoteNotationConverter {
           ShakuhachiNote.HI -> "イ"
           ShakuhachiNote.HI_M -> "イメ"
           ShakuhachiNote.REST -> "0"
+          ShakuhachiNote.PHRASE_END -> "/"
         }
 
       NoteGlyphSet.KINKO_ROMAJI ->
@@ -193,6 +199,7 @@ object ShakuhachiNoteNotationConverter {
           ShakuhachiNote.HI -> "Hi"
           ShakuhachiNote.HI_M -> "HiM"
           ShakuhachiNote.REST -> "0"
+          ShakuhachiNote.PHRASE_END -> "/"
         }
 
       NoteGlyphSet.FUHOU_ROMAJI ->
@@ -212,11 +219,14 @@ object ShakuhachiNoteNotationConverter {
           ShakuhachiNote.HI -> "I"
           ShakuhachiNote.HI_M -> "IM"
           ShakuhachiNote.REST -> "0"
+          ShakuhachiNote.PHRASE_END -> "/"
         }
 
       NoteGlyphSet.NUMBERS, NoteGlyphSet.WESTERN -> {
         if (note == ShakuhachiNote.REST) {
           "0"
+        } else if (note == ShakuhachiNote.PHRASE_END) {
+          "/"
         } else {
           val base = note.holeCount.toString()
           val suffix =
