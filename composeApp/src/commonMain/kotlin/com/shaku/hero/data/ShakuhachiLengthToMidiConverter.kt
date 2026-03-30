@@ -49,6 +49,7 @@ object ShakuhachiLengthToMidiConverter {
       70.0f,
       75.0f,
       79.5f,
+      82.0f,
       84.0f,
     )
 
@@ -95,38 +96,9 @@ object ShakuhachiLengthToMidiConverter {
    * @return The closest standard length from STANDARD_LENGTHS
    */
   private fun findClosestStandardLength(length: Float): Float {
-    if (STANDARD_LENGTHS.isEmpty()) {
-      throw IllegalStateException("No standard lengths defined")
-    }
-
-    // Find the closest length using binary search approach
-    var low = 0
-    var high = STANDARD_LENGTHS.size - 1
-
-    while (low <= high) {
-      val mid = (low + high) / 2
-      val midLength = STANDARD_LENGTHS[mid]
-
-      if (midLength == length) {
-        return midLength
-      } else if (midLength < length) {
-        low = mid + 1
-      } else {
-        high = mid - 1
-      }
-    }
-
-    // If exact match not found, return the closest one
-    val lowerIndex = if (high >= 0) high else 0
-    val upperIndex = if (low < STANDARD_LENGTHS.size) low else STANDARD_LENGTHS.size - 1
-
-    val lowerLength = STANDARD_LENGTHS[lowerIndex]
-    val upperLength = STANDARD_LENGTHS[upperIndex]
-
-    return if ((length - lowerLength) <= (upperLength - length)) {
-      lowerLength
-    } else {
-      upperLength
-    }
+    val closest =
+      STANDARD_LENGTHS.minByOrNull { kotlin.math.abs(it - length) }
+        ?: throw IllegalStateException("No standard lengths defined")
+    return closest
   }
 }

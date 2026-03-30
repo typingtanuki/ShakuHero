@@ -18,7 +18,7 @@ println(c4) // 261.63
 ```
 
 ### 2) Frequency → note name
-Use `frequencyToNote` to map Hz back to the nearest note name.
+Use `frequencyToNote` to map Hz back to the nearest note name (rounded to the closest MIDI note using A4 = 440 Hz).
 
 ```kotlin
 val note = NoteFrequencyConverter.frequencyToNote(440.0f)
@@ -58,11 +58,15 @@ println(c) // 261.63 (C4)
 ## Reference (API)
 
 ### `noteToFrequency(noteName: String): Float`
-Convert a western note name to frequency in Hz.
+Convert a western note name to frequency in Hz (rounded to the nearest whole Hz).
 
 **Supported formats**
 - `C`, `D#`, `Eb` (no octave, defaults to octave 4)
 - `C4`, `D#3`, `A5` (with octave)
+
+**Parsing behavior**
+- Note letters are case-insensitive (`c#4` is treated as `C#4`).
+- Flats are normalized to their sharp equivalents (e.g., `Eb` → `D#`).
 
 **Throws**
 - `IllegalArgumentException` for invalid note names.
@@ -70,7 +74,7 @@ Convert a western note name to frequency in Hz.
 ---
 
 ### `frequencyToNote(frequency: Float): String`
-Convert a frequency to the nearest western note name (e.g., `A4`, `C#3`).
+Convert a frequency to the nearest western note name (e.g., `A4`, `C#3`). The frequency is rounded to the closest MIDI note using A4 = 440 Hz as the reference.
 
 ---
 
@@ -80,7 +84,7 @@ Convert frequency in Hz to a MIDI note number.
 ---
 
 ### `midiNoteToFrequency(midiNote: Int): Float`
-Convert a MIDI note number to frequency in Hz.
+Convert a MIDI note number to frequency in Hz (rounded to the nearest whole Hz).
 
 **Valid range**
 - `0..127`
@@ -94,6 +98,14 @@ Convert a western note name to a MIDI note number.
 
 ### `midiNoteToNote(midiNote: Int): String`
 Convert a MIDI note number to a western note name.
+
+**Valid range**
+- `0..127`
+
+---
+
+### `getWesternNoteNameFromMidi(midiNote: Int): String`
+Convert a MIDI note number to a western note name without range checking. Use this when you already have a valid MIDI note.
 
 ---
 

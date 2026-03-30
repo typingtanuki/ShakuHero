@@ -13,6 +13,7 @@ import kotlin.math.roundToInt
  */
 object NoteFrequencyConverter {
   private const val A4_FREQUENCY = 440.0f // Standard tuning frequency for A4
+  private val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 
   /**
    * Convert a western note name to frequency in Hz.
@@ -46,6 +47,7 @@ object NoteFrequencyConverter {
    * @return MIDI note number (69 = A4, 0-127 valid range)
    */
   fun frequencyToMidiNote(frequency: Float): Int {
+    require(frequency > 0) { "Frequency must be greater than 0, got $frequency" }
     // Formula: n = 12 * log2(f / 440) + 69
     return (12 * log2(frequency.toDouble() / A4_FREQUENCY.toDouble()) + 69).roundToInt()
   }
@@ -58,7 +60,7 @@ object NoteFrequencyConverter {
    */
   fun midiNoteToFrequency(midiNote: Int): Float {
     require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
-    return Math.round(A4_FREQUENCY.toDouble() * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
+    return Math.round(A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
   }
 
   /**
@@ -68,9 +70,8 @@ object NoteFrequencyConverter {
    * @return Note name in format "NOTE OCTAVE" (e.g., "A4", "C#3")
    */
   fun midiNoteToNote(midiNote: Int): String {
-    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got$midiNote" }
-    val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    val noteName = noteNames[midiNote % 12]
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
+    val noteName = NOTE_NAMES[midiNote % 12]
     val octave = (midiNote / 12) - 1
     return "$noteName$octave"
   }
@@ -89,14 +90,12 @@ object NoteFrequencyConverter {
   /**
    * Get all standard western notes with their frequencies for a given octave.
    */
-  fun getNotesInOctave(octave: Int): List<NoteFrequency> {
-    val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    return noteNames.map { note ->
+  fun getNotesInOctave(octave: Int): List<NoteFrequency> =
+    NOTE_NAMES.map { note ->
       val midiNote = midiNoteFromNoteAndOctave(note, octave)
       val frequency = midiNoteToFrequency(midiNote)
       NoteFrequency("$note$octave", frequency)
     }
-  }
 
   /**
    * Get all standard western notes with their frequencies across multiple octaves.
@@ -151,20 +150,19 @@ object NoteFrequencyConverter {
   }
 
   private fun frequencyFromMidiNote(midiNote: Int): Float {
-    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got$midiNote" }
-    return Math.round((A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0))).toFloat()
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
+    return Math.round(A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
   }
 
   private fun midiNoteFromNoteAndOctave(
     note: String,
     octave: Int,
   ): Int {
-    val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    val noteIndex = noteNames.indexOf(note)
+    val noteIndex = NOTE_NAMES.indexOf(note)
     if (noteIndex == -1) {
       throw IllegalArgumentException("Invalid note: $note")
     }
-    // MIDI notes: C-1=-1, C0=0, C1=12, C2=24, C3=36, C4=48, A4=69
+    // MIDI notes: C-1=0, C0=12, C1=24, C2=36, C3=48, C4=60, A4=69
     return noteIndex + (octave + 1) * 12
   }
 
@@ -182,8 +180,8 @@ object NoteFrequencyConverter {
    * Convert midi note to western note name (e.g., "A4", "C#3")
    */
   fun getWesternNoteNameFromMidi(midiNote: Int): String {
-    val noteNames = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
-    val noteName = noteNames[midiNote % 12]
+    require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
+    val noteName = NOTE_NAMES[midiNote % 12]
     val octave = (midiNote / 12) - 1
 
     return "$noteName$octave"

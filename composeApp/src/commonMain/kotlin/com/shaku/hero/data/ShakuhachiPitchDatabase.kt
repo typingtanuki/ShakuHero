@@ -34,7 +34,7 @@ object ShakuhachiPitchDatabase {
 
     if (register == null) {
       // When no register is specified, get all pitches from all registers
-      val frequencyMap = mutableMapOf<Float, ShakuhachiPitch>()
+      val pitchMap = mutableMapOf<Int, ShakuhachiPitch>()
 
       for (reg in ShakuhachiRegister.allRegisters) {
         val pitchesForRegister =
@@ -50,23 +50,23 @@ object ShakuhachiPitchDatabase {
               val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
               val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
-              ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
+              midi to ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
             }
 
-        for (pitch in pitchesForRegister) {
-          // If frequency already exists, prefer RO over HI
-          if (frequencyMap.containsKey(pitch.frequency)) {
-            val existing = frequencyMap[pitch.frequency]!!
+        for ((midi, pitch) in pitchesForRegister) {
+          // If MIDI already exists, prefer RO over HI
+          if (pitchMap.containsKey(midi)) {
+            val existing = pitchMap[midi]!!
             if (pitch.note == ShakuhachiNote.RO && existing.note != ShakuhachiNote.RO) {
-              frequencyMap[pitch.frequency] = pitch
+              pitchMap[midi] = pitch
             }
           } else {
-            frequencyMap[pitch.frequency] = pitch
+            pitchMap[midi] = pitch
           }
         }
       }
 
-      return frequencyMap.values.toList()
+      return pitchMap.values.toList()
     } else {
       // Original behavior when register is specified
       return ShakuhachiNote.entries
@@ -137,7 +137,7 @@ object ShakuhachiPitchDatabase {
 
   /**
    * Get surrounding notes for a detected frequency
-   * Returns upper note (highest ≤ detected), current note, and lower note (lowest ≥ detected)
+   * Returns upper note (lowest ≥ detected), current note, and lower note (highest ≤ detected)
    */
   fun findSurroundingPitches(
     frequency: Float,
