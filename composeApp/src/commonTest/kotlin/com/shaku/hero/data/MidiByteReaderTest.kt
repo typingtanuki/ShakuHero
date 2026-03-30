@@ -54,6 +54,60 @@ class MidiByteReaderTest {
   }
 
   @Test
+  fun testReadShortAtEndReturnsZeroAndMovesToEnd() {
+    val reader = MidiByteReader(byteArrayOf(0x12))
+    assertEquals(0, reader.readShort())
+    assertEquals(reader.size, reader.pos)
+  }
+
+  @Test
+  fun testReadIntAtEndReturnsZeroAndMovesToEnd() {
+    val reader = MidiByteReader(byteArrayOf(0x12, 0x34, 0x56))
+    assertEquals(0, reader.readInt())
+    assertEquals(reader.size, reader.pos)
+  }
+
+  @Test
+  fun testReadStringClampsToRemaining() {
+    val reader = MidiByteReader("ABC".encodeToByteArray())
+    assertEquals("ABC", reader.readString(10))
+    assertEquals(reader.size, reader.pos)
+    assertEquals("", reader.readString(1))
+  }
+
+  @Test
+  fun testSetPositionClamps() {
+    val reader = MidiByteReader(byteArrayOf(0, 1, 2))
+    reader.setPosition(-5)
+    assertEquals(0, reader.pos)
+    reader.setPosition(10)
+    assertEquals(3, reader.pos)
+  }
+
+  @Test
+  fun testCopyOfRangeClamps() {
+    val reader = MidiByteReader(byteArrayOf(0, 1, 2, 3))
+    assertEquals(byteArrayOf(0, 1).toList(), reader.copyOfRange(-2, 2).toList())
+    assertEquals(byteArrayOf(2, 3).toList(), reader.copyOfRange(2, 10).toList())
+  }
+
+  @Test
+  fun testGetRemainingInChunkClampsAtZero() {
+    val reader = MidiByteReader(byteArrayOf(0, 1, 2, 3, 4))
+    reader.setPosition(0)
+    assertEquals(5, reader.getRemainingInChunk(0, 5))
+
+    reader.setPosition(3)
+    assertEquals(2, reader.getRemainingInChunk(0, 5))
+
+    reader.setPosition(5)
+    assertEquals(0, reader.getRemainingInChunk(0, 5))
+
+    reader.setPosition(7)
+    assertEquals(0, reader.getRemainingInChunk(0, 5))
+  }
+
+  @Test
   fun testHasMore() {
     val reader = MidiByteReader(byteArrayOf(0))
     assertTrue(reader.hasMore())

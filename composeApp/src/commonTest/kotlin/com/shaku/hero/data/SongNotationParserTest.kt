@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class SongNotationParserTest {
   @Test
@@ -186,6 +187,36 @@ class SongNotationParserTest {
       assertEquals(notes[i].noteDuration, notes2[i].noteDuration)
       assertEquals(notes[i].register, notes2[i].register)
     }
+  }
+
+  @Test
+  fun testUnmatchedOpeningBracketThrows() {
+    assertFailsWith<IllegalArgumentException> {
+      SongNotationParser.parseNotation("ロ(")
+    }
+  }
+
+  @Test
+  fun testUnmatchedClosingBracketThrows() {
+    assertFailsWith<IllegalArgumentException> {
+      SongNotationParser.parseNotation("ロ)")
+    }
+  }
+
+  @Test
+  fun testFallbackNotationForIrregularDuration() {
+    val notes =
+      listOf(
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.RO,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = 3,
+          vibrato = 0.2f,
+        ),
+      )
+
+    val result = SongNotationParser.toNotationString(notes)
+    assertEquals("乙ロ(3,0.2,1,0.5)", result)
   }
 }
 

@@ -116,4 +116,51 @@ class NoteFrequencyConverterTest {
     val upper = NoteFrequencyConverter.noteToFrequency("A4")
     assertEquals(lower, upper)
   }
+
+  @Test
+  fun testFrequencyToMidiNoteRejectsNonPositive() {
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.frequencyToMidiNote(0.0f)
+    }
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.frequencyToMidiNote(-1.0f)
+    }
+  }
+
+  @Test
+  fun testMidiNoteToFrequencyBounds() {
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.midiNoteToFrequency(-1)
+    }
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.midiNoteToFrequency(128)
+    }
+  }
+
+  @Test
+  fun testMidiNoteToNoteBounds() {
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.midiNoteToNote(-1)
+    }
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.midiNoteToNote(128)
+    }
+  }
+
+  @Test
+  fun testGetWesternNoteNameFromMidiBounds() {
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.getWesternNoteNameFromMidi(-1)
+    }
+    assertFailsWith<IllegalArgumentException> {
+      NoteFrequencyConverter.getWesternNoteNameFromMidi(128)
+    }
+  }
+
+  @Test
+  fun testFlatNoteToMidiNormalizesToSharp() {
+    // Eb4 should map to D#4 (MIDI 63)
+    assertEquals(63, NoteFrequencyConverter.noteToMidiNote("Eb4"))
+    assertEquals(63, NoteFrequencyConverter.noteToMidiNote("D#4"))
+  }
 }
