@@ -38,6 +38,7 @@ class TunerViewModel(
   // Audio processing
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
+  private var lastDebugLogTime: Long = 0L
 
   init {
     // Set up audio capture state monitoring
@@ -100,7 +101,7 @@ class TunerViewModel(
       }
 
       // Start audio capture
-      val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 1024)
+      val success = audioCapture.startCapture(sampleRate = 44100, bufferSize = 4096)
       if (success) {
         _uiState.value =
           _uiState.value.copy(
@@ -212,6 +213,14 @@ class TunerViewModel(
     // Detect pitch from audio sample
     val pitchResult = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
     val rawPitch = pitchResult.pitch
+    val rms = calculateRms(sample.samples)
+    val now = System.currentTimeMillis()
+    if (now - lastDebugLogTime >= 500L) {
+      lastDebugLogTime = now
+      println(
+        "TunerYIN: samples=${sample.samples.size} rate=${sample.sampleRate} rms=$rms pitch=${rawPitch ?: "null"} confidence=${pitchResult.confidence}",
+      )
+    }
 
     if (rawPitch != null) {
       // Find closest Shakuhachi pitch
@@ -312,6 +321,13 @@ class TunerViewModel(
       _uiState.value.copy(
         availablePitches = pitches,
       )
+  }
+
+  private fun calculateRms(samples: FloatArray): Float {
+    if (samples.isEmpty()) return 0f
+    var sum = 0f
+    for (s in samples) sum += s * s
+    return kotlin.math.sqrt(sum / samples.size)
   }
 
   override fun onCleared() {

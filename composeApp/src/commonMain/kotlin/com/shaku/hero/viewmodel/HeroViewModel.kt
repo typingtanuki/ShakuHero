@@ -2,7 +2,7 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.PitchDetector
+import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.MidiShakuConverter
@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * Song selection tabs
@@ -99,7 +100,8 @@ data class DifficultyFilters(
 
 class HeroViewModel(
   private val audioCapture: AudioCapture,
-  private val pitchDetector: PitchDetector,
+  // Expected-note detector for playalong/challenge modes.
+  private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
   private val tonePlayer: TonePlayer? = null,
@@ -109,6 +111,8 @@ class HeroViewModel(
 
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
+  private var pitchMatchPrecision: Float = 0.8f
+  private var lastExpectedFrequency: Float? = null
 
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
@@ -144,6 +148,12 @@ class HeroViewModel(
     processingScope.launch {
       preferences.shakuhachiLength.collectLatest { length ->
         _uiState.value = _uiState.value.copy(selectedLength = length)
+      }
+    }
+
+    processingScope.launch {
+      preferences.pitchMatchPrecision.collectLatest { precision ->
+        pitchMatchPrecision = precision.coerceIn(0f, 1f)
       }
     }
   }
@@ -322,6 +332,8 @@ class HeroViewModel(
       audioProcessingJob = null
       isPaused = false
       audioCapture.stopCapture()
+      expectedNoteDetector.reset()
+      lastExpectedFrequency = null
 
       _uiState.value =
         _uiState.value.copy(
@@ -505,6 +517,8 @@ class HeroViewModel(
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
+      expectedNoteDetector.reset()
+      lastExpectedFrequency = null
       _uiState.value = _uiState.value.copy(isMicrophoneEnabled = false, isListening = false)
     }
   }
@@ -552,9 +566,6 @@ class HeroViewModel(
           val dt = now - lastProcessTime
           lastProcessTime = now
 
-          val result = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
-          val pitch = result.pitch
-
           val state = _uiState.value
           val notes = state.songNotes
 
@@ -579,6 +590,7 @@ class HeroViewModel(
           val msPer16th = 60000.0 / state.bpm / 4.0
 
           if (isRest) {
+            lastExpectedFrequency = null
             // Original flow: progress the note based on pitch match duration
             val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
             val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
@@ -586,6 +598,7 @@ class HeroViewModel(
 
             if (newProgressMs >= noteDurationMs) {
               val nextIndex = currentIndex + 1
+              expectedNoteDetector.reset()
               if (nextIndex < notes.size) {
                 val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
                 _uiState.value =
@@ -607,49 +620,75 @@ class HeroViewModel(
                 )
             }
           } else {
-            // Checking for pitch
-            if (pitch != null && result.confidence > 0.5f) {
-              val length = state.selectedLength
-              val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, null)
+            val length = state.selectedLength
+            val expectedPitch =
+              ShakuhachiPitchDatabase
+                .getPitches(length, currentNote.register)
+                .find { it.note == currentNote.note }
 
-              if (closestResult != null) {
+            if (expectedPitch != null) {
+              val expectedFrequency = expectedPitch.frequency
+              val previousFrequency = lastExpectedFrequency
+              if (previousFrequency == null || abs(previousFrequency - expectedFrequency) > 0.01f) {
+                expectedNoteDetector.reset()
+                lastExpectedFrequency = expectedFrequency
+              }
+
+              val detection =
+                expectedNoteDetector.detectExpectedNote(
+                  sample.samples,
+                  sample.sampleRate,
+                  expectedFrequency,
+                  pitchMatchPrecision,
+                )
+
+              val detectedFrequency = detection.detectedFrequency
+              if (detectedFrequency != null) {
+                val closestDetected =
+                  ShakuhachiPitchDatabase.findClosestPitch(
+                    detectedFrequency,
+                    state.selectedLength,
+                    null,
+                  )
+                val detectedLabel =
+                  closestDetected?.let {
+                    ShakuhachiNotation(state.notation).getNoteLabel(it.pitch.note)
+                  } ?: ShakuhachiNotation(state.notation).getNoteLabel(currentNote.note)
+
                 _uiState.value =
                   _uiState.value.copy(
-                    lastDetectedPitch =
-                      ShakuhachiNotation(state.notation)
-                        .getNoteLabel(closestResult.pitch.note) to pitch,
-                    pitchProximity = closestResult.proximity,
+                    lastDetectedPitch = detectedLabel to detectedFrequency,
+                    pitchProximity = detection.proximity,
                   )
+              }
 
-                // Check if it's the right note
-                if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
-                  // Original flow: progress the note based on pitch match duration
-                  val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
-                  val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
-                  val newProgressMs = currentProgressMs + dt
+              if (detection.isExpected && detection.confidence > 0.2f) {
+                val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
+                val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
+                val newProgressMs = currentProgressMs + dt
 
-                  if (newProgressMs >= noteDurationMs) {
-                    val nextIndex = currentIndex + 1
-                    if (nextIndex < notes.size) {
-                      val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
-                      _uiState.value =
-                        _uiState.value.copy(
-                          playAlongNoteIndex = nextIndex,
-                          playAlongProgress = 0f,
-                          isPlayAlongInPause = nextRest,
-                        )
-                    } else {
-                      _uiState.value =
-                        state.copy(isListening = false, statusMessage = "Play along finished")
-                      audioCapture.stopCapture()
-                      audioProcessingJob?.cancel()
-                    }
-                  } else {
+                if (newProgressMs >= noteDurationMs) {
+                  val nextIndex = currentIndex + 1
+                  expectedNoteDetector.reset()
+                  if (nextIndex < notes.size) {
+                    val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
                     _uiState.value =
                       _uiState.value.copy(
-                        playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
+                        playAlongNoteIndex = nextIndex,
+                        playAlongProgress = 0f,
+                        isPlayAlongInPause = nextRest,
                       )
+                  } else {
+                    _uiState.value =
+                      state.copy(isListening = false, statusMessage = "Play along finished")
+                    audioCapture.stopCapture()
+                    audioProcessingJob?.cancel()
                   }
+                } else {
+                  _uiState.value =
+                    _uiState.value.copy(
+                      playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
+                    )
                 }
               }
             }

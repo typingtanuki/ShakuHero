@@ -12,11 +12,13 @@ class InMemoryAppPreferences(
   initialCustomNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
   initialLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   initialRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+  initialPitchMatchPrecision: Float = 0.8f,
 ) : AppPreferences {
   override val notation = MutableStateFlow(initialNotation)
   override val customNotation = MutableStateFlow(initialCustomNotation)
   override val shakuhachiLength = MutableStateFlow(initialLength)
   override val shakuhachiRegister = MutableStateFlow(initialRegister)
+  override val pitchMatchPrecision = MutableStateFlow(initialPitchMatchPrecision)
 
   override suspend fun setNotation(newNotation: NotationSettings) {
     println(newNotation.timingNotation)
@@ -29,6 +31,10 @@ class InMemoryAppPreferences(
 
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {
     shakuhachiLength.value = length
+  }
+
+  override suspend fun setPitchMatchPrecision(precision: Float) {
+    pitchMatchPrecision.value = precision.coerceIn(0f, 1f)
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

@@ -22,6 +22,7 @@ class AndroidAppPreferences(
   private val registerKey = stringPreferencesKey("shakuhachi_register")
   private val notationKey = stringPreferencesKey("notation")
   private val customNotationKey = stringPreferencesKey("custom_notation")
+  private val pitchMatchPrecisionKey = stringPreferencesKey("pitch_match_precision")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
     context.dataStore.data.map { prefs ->
@@ -69,6 +70,11 @@ class AndroidAppPreferences(
       }
     }
 
+  override val pitchMatchPrecision: Flow<Float> =
+    context.dataStore.data.map { prefs ->
+      (prefs[pitchMatchPrecisionKey]?.toFloatOrNull() ?: 0.8f).coerceIn(0f, 1f)
+    }
+
   override suspend fun setCustomNotation(notation: NotationSettings) {
     context.dataStore.edit { it[customNotationKey] = Json.encodeToString(notation) }
   }
@@ -79,6 +85,10 @@ class AndroidAppPreferences(
 
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {
     context.dataStore.edit { it[lengthKey] = length.name }
+  }
+
+  override suspend fun setPitchMatchPrecision(precision: Float) {
+    context.dataStore.edit { it[pitchMatchPrecisionKey] = precision.coerceIn(0f, 1f).toString() }
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

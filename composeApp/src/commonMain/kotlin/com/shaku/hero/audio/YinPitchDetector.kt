@@ -4,10 +4,10 @@ import kotlin.math.abs
 import kotlin.time.TimeSource
 
 /**
- * Robust pitch detector using a simplified YIN algorithm.
+ * YIN-based pitch detector optimized for tuner accuracy and stability.
  * Provides high accuracy and reliable confidence levels for both clean and noisy signals.
  */
-class SimplePitchDetector : PitchDetector {
+class YinPitchDetector : PitchDetector {
   private var lastPitch: Float? = null
   private var lastConfidence: Float = 0.0f
   private var pitchVariance: Float = 100.0f

@@ -1,8 +1,10 @@
 package com.shaku.hero.di
 
+import com.shaku.hero.audio.ExpectedNoteDetector
+import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchDetector
-import com.shaku.hero.audio.SimplePitchDetector
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.YinPitchDetector
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiSongDatabase
@@ -27,7 +29,8 @@ val commonModule =
     singleOf(::MidiParser)
     singleOf(::MidiShakuConverter)
     singleOf(::ShakuhachiSongDatabase)
-    single<PitchDetector> { SimplePitchDetector() }
+    single<ExpectedNoteDetector> { GoertzelNoteDetector() }
+    single<PitchDetector> { YinPitchDetector() }
     factory { HeroViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { ChallengeViewModel(get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }

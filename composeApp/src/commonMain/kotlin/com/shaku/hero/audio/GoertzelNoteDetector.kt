@@ -1,0 +1,245 @@
+package com.shaku.hero.audio
+
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.pow
+import kotlin.math.sqrt
+import kotlin.time.TimeSource
+
+/**
+ * Expected-note detector using a small bank of Goertzel filters.
+ *
+ * Designed for fast, targeted detection (playalong/challenge):
+ * - Center filter at expected frequency
+ * - Two adjacent semitone offsets (±1/2 tone)
+ * - Two adjacent whole-tone offsets (±1 tone)
+ *
+ * Uses a sliding window (overlapping blocks) to provide stable detection
+ * while keeping latency under ~150ms for C3~C7.
+ */
+class GoertzelNoteDetector(
+  private val windowMs: Int = 110,
+  private val hopMs: Int = 20,
+) : ExpectedNoteDetector {
+  private val timeSource = TimeSource.Monotonic
+  private val startMark = timeSource.markNow()
+
+  private val maxWindowSamples = 8192
+  private val minWindowSamples = 256
+
+  private var lastDecision: ExpectedNoteDetector.DetectionResult? = null
+
+  // Sliding window buffer
+  private var buffer = FloatArray(0)
+  private var bufferSize = 0
+  private var bufferWriteIndex = 0
+  private var bufferFill = 0
+  private var pendingSamples = 0
+
+  private var lastSampleRate = 0
+  private var lastWindowSamples = 0
+  private var lastHopSamples = 0
+
+  private fun ensureBuffer(sampleRate: Int) {
+    if (sampleRate == lastSampleRate && bufferSize > 0) return
+
+    lastSampleRate = sampleRate
+    val targetWindowSamples =
+      (sampleRate * (windowMs / 1000.0)).toInt().coerceIn(minWindowSamples, maxWindowSamples)
+    val targetHopSamples =
+      (sampleRate * (hopMs / 1000.0)).toInt().coerceAtLeast(32).coerceAtMost(targetWindowSamples / 4)
+
+    lastWindowSamples = targetWindowSamples
+    lastHopSamples = targetHopSamples
+
+    bufferSize = lastWindowSamples * 2
+    buffer = FloatArray(bufferSize)
+    bufferWriteIndex = 0
+    bufferFill = 0
+  }
+
+  override fun detectExpectedNote(
+    samples: FloatArray,
+    sampleRate: Int,
+    expectedFrequency: Float,
+    precision: Float,
+  ): ExpectedNoteDetector.DetectionResult {
+    val timestamp = startMark.elapsedNow().inWholeMilliseconds
+    if (samples.isEmpty() || expectedFrequency <= 0f || sampleRate <= 0) {
+      return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
+    }
+
+    ensureBuffer(sampleRate)
+    writeSamples(samples)
+
+    // If we don't have enough samples for a full window, return low confidence
+    if (bufferFill < lastWindowSamples) {
+      return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
+    }
+
+    if (pendingSamples < lastHopSamples && lastDecision != null) {
+      return lastDecision!!.copy(timestamp = timestamp)
+    }
+
+    // Analyze the most recent window, stepping by hop size
+    val window = readLatestWindow(lastWindowSamples)
+    val result = analyzeWindow(window, sampleRate, expectedFrequency, precision, timestamp)
+    pendingSamples = 0
+    lastDecision = result
+    return result
+  }
+
+  override fun reset() {
+    bufferFill = 0
+    bufferWriteIndex = 0
+    pendingSamples = 0
+    lastDecision = null
+  }
+
+  private fun writeSamples(samples: FloatArray) {
+    for (s in samples) {
+      buffer[bufferWriteIndex] = s
+      bufferWriteIndex = (bufferWriteIndex + 1) % bufferSize
+      if (bufferFill < bufferSize) bufferFill++
+    }
+    pendingSamples += samples.size
+  }
+
+  private fun readLatestWindow(windowSize: Int): FloatArray {
+    val window = FloatArray(windowSize)
+    val startIndex = (bufferWriteIndex - windowSize + bufferSize) % bufferSize
+    for (i in 0 until windowSize) {
+      window[i] = buffer[(startIndex + i) % bufferSize]
+    }
+    return window
+  }
+
+  private fun analyzeWindow(
+    window: FloatArray,
+    sampleRate: Int,
+    expectedFrequency: Float,
+    precision: Float,
+    timestamp: Long,
+  ): ExpectedNoteDetector.DetectionResult {
+    val rms = calculateRms(window)
+    if (rms < 0.003f) {
+      return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
+    }
+
+    val filterFrequencies = buildFilterFrequencies(expectedFrequency)
+    val magnitudes = FloatArray(filterFrequencies.size)
+    for (i in filterFrequencies.indices) {
+      magnitudes[i] = goertzelMagnitude(window, sampleRate, filterFrequencies[i])
+    }
+
+    val centerIndex = 2
+    val centerMag = magnitudes[centerIndex]
+    val maxMag = magnitudes.maxOrNull() ?: 0f
+    val totalMag = magnitudes.sum().coerceAtLeast(1e-6f)
+
+    // Dominant frequency estimate from the strongest bin
+    val maxIndex = magnitudes.indices.maxByOrNull { magnitudes[it] } ?: centerIndex
+    val detectedFrequency = filterFrequencies[maxIndex]
+
+    val dominantRatio = (maxMag / totalMag).coerceIn(0f, 1f)
+
+    // Confidence: dominant energy relative to total energy (boosted for lower expected frequencies)
+    val confidence = applyConfidenceBoost(dominantRatio, expectedFrequency)
+    val proximity = (centerMag / max(maxMag, 1e-6f)).coerceIn(0f, 1f)
+
+    val normalizedPrecision = precision.coerceIn(0f, 1f)
+    val allowedBins = allowedBinsForPrecision(normalizedPrecision)
+    val minDominantRatio = (0.25f + 0.35f * normalizedPrecision).coerceIn(0.25f, 0.6f)
+
+    val isExpected = allowedBins.contains(maxIndex) && confidence >= minDominantRatio
+
+    return ExpectedNoteDetector.DetectionResult(
+      isExpected = isExpected,
+      confidence = confidence,
+      detectedFrequency = detectedFrequency,
+      proximity = proximity,
+      timestamp = timestamp,
+    )
+  }
+
+  /**
+   * Builds the 5 Goertzel filter frequencies:
+   * [-1 tone, -1/2 tone, center, +1/2 tone, +1 tone]
+   */
+  private fun buildFilterFrequencies(centerFrequency: Float): FloatArray {
+    val semitone = 2.0.pow(1.0 / 12.0)
+    val halfTone = semitone.pow(0.5)
+    val wholeTone = semitone.pow(2.0)
+
+    val downHalf = (centerFrequency / halfTone).toFloat()
+    val upHalf = (centerFrequency * halfTone).toFloat()
+    val downWhole = (centerFrequency / wholeTone).toFloat()
+    val upWhole = (centerFrequency * wholeTone).toFloat()
+
+    return floatArrayOf(downWhole, downHalf, centerFrequency, upHalf, upWhole)
+  }
+
+  /**
+   * Map precision to allowed bins:
+   * - 1.0 => only center
+   * - 0.5 => center ± 1/2 tone
+   * - 0.0 => center ± 1/2 tone ± 1 tone
+   */
+  private fun allowedBinsForPrecision(precision: Float): Set<Int> =
+    when {
+      precision >= 0.8f -> setOf(2) // center only
+      precision >= 0.5f -> setOf(1, 2, 3) // ± half tone
+      else -> setOf(0, 1, 2, 3, 4) // ± half and whole tone
+    }
+
+  private fun applyConfidenceBoost(
+    baseConfidence: Float,
+    expectedFrequency: Float,
+  ): Float {
+    if (expectedFrequency <= 0f) return baseConfidence.coerceIn(0f, 1f)
+
+    // Boost confidence for lower frequencies (below C6), capped to avoid over-amplification.
+    val reference = 1046.5f // C6
+    val octaveDistance = kotlin.math.log2(reference / expectedFrequency).coerceAtLeast(0.0f)
+    val boost = (0.35f * octaveDistance).coerceAtMost(0.65f)
+
+    return (baseConfidence + boost).coerceIn(0f, 1f)
+  }
+
+  private fun calculateRms(samples: FloatArray): Float {
+    var sum = 0f
+    for (s in samples) sum += s * s
+    return sqrt(sum / samples.size)
+  }
+
+  /**
+   * Classic Goertzel magnitude for a target frequency.
+   */
+  private fun goertzelMagnitude(
+    samples: FloatArray,
+    sampleRate: Int,
+    targetFreq: Float,
+  ): Float {
+    // Clamp to valid range
+    val freq: Double = targetFreq.coerceIn(20f, (sampleRate / 2f) - 1f).toDouble()
+    val normalizedFreq: Double = freq / sampleRate
+    val omega: Double = 2.0 * PI * normalizedFreq
+    val coeff: Double = 2.0 * cos(omega)
+
+    var sPrev: Double = 0.0
+    var sPrev2: Double = 0.0
+    for (x in samples) {
+      val s = x + coeff * sPrev - sPrev2
+      sPrev2 = sPrev
+      sPrev = s
+    }
+
+    val real: Double = sPrev - sPrev2 * cos(omega)
+    val imag: Double = sPrev2 * kotlin.math.sin(omega)
+    val magnitude: Double = sqrt(real * real + imag * imag)
+
+    // Normalize by window size to stabilize magnitudes across sample counts
+    return (magnitude / samples.size).toFloat()
+  }
+}

@@ -20,7 +20,7 @@ class PitchDetectionTest {
    */
   @Test
   fun testPitchDetectionWithKnownFrequencies() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
 
     // Test with a simple sine wave at 440Hz (A4)
     val sampleRate = 44100
@@ -253,7 +253,7 @@ class PitchDetectionTest {
    */
   @Test
   fun testPitchDetectionEdgeCases() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
 
     // Test with empty samples
     val emptyResult = pitchDetector.detectPitch(floatArrayOf(), 44100)

@@ -15,7 +15,7 @@ class PitchDetectionImprovementTest {
    */
   @Test
   fun testPitchDetectionWithNoise() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
     val sampleRate = 44100
     val frequency = 440.0f // A4
     val duration = 0.1f // 100ms
@@ -48,7 +48,7 @@ class PitchDetectionImprovementTest {
    */
   @Test
   fun testPitchChangeHandling() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
     val sampleRate = 44100
 
     // Start with 262Hz (C4)
@@ -78,7 +78,7 @@ class PitchDetectionImprovementTest {
    */
   @Test
   fun testStabilityWithSustainedNote() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
     val sampleRate = 44100
     val frequency = 294.0f // D4 (common Shakuhachi note)
 
@@ -112,7 +112,7 @@ class PitchDetectionImprovementTest {
    */
   @Test
   fun testEdgeCaseHandling() {
-    val pitchDetector = SimplePitchDetector()
+    val pitchDetector = YinPitchDetector()
     val sampleRate = 44100
 
     // Test with very low amplitude signal (near silence)

@@ -1,7 +1,7 @@
 package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.SimplePitchDetector
+import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.data.InMemoryAppPreferences
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
@@ -52,7 +52,7 @@ class HeroViewModelTest {
     viewModel =
       HeroViewModel(
         FakeAudioCapture(),
-        SimplePitchDetector(),
+        GoertzelNoteDetector(),
         InMemoryAppPreferences(),
         songDatabase,
       )

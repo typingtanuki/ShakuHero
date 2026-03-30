@@ -12,6 +12,7 @@ class JvmAppPreferences : AppPreferences {
   private val registerKey = "shakuhachi_register"
   private val notationKey = "notation"
   private val customNotationKey = "custom_notation"
+  private val pitchMatchPrecisionKey = "pitch_match_precision"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
@@ -64,6 +65,15 @@ class JvmAppPreferences : AppPreferences {
       },
     )
 
+  override val pitchMatchPrecision =
+    MutableStateFlow(
+      try {
+        prefs.get(pitchMatchPrecisionKey, "0.8").toFloat().coerceIn(0f, 1f)
+      } catch (_: Exception) {
+        0.8f
+      },
+    )
+
   override suspend fun setCustomNotation(notation: NotationSettings) {
     prefs.put(customNotationKey, Json.encodeToString(notation))
     customNotation.value = notation
@@ -77,6 +87,12 @@ class JvmAppPreferences : AppPreferences {
   override suspend fun setShakuhachiLength(length: ShakuhachiLength) {
     prefs.put(lengthKey, length.name)
     shakuhachiLength.value = length
+  }
+
+  override suspend fun setPitchMatchPrecision(precision: Float) {
+    val clamped = precision.coerceIn(0f, 1f)
+    prefs.put(pitchMatchPrecisionKey, clamped.toString())
+    pitchMatchPrecision.value = clamped
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

@@ -2,7 +2,7 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.PitchDetector
+import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.MidiShakuConverter
@@ -32,6 +32,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * UI State for Challenge Mode
@@ -84,7 +86,7 @@ data class ChallengeUiState(
 
 class ChallengeViewModel(
   private val audioCapture: AudioCapture,
-  private val pitchDetector: PitchDetector,
+  private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
   private val tonePlayer: TonePlayer? = null,
@@ -94,6 +96,8 @@ class ChallengeViewModel(
 
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
+  private var pitchMatchPrecision: Float = 0.8f
+  private var lastExpectedFrequency: Float? = null
 
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
@@ -124,6 +128,12 @@ class ChallengeViewModel(
     processingScope.launch {
       preferences.shakuhachiLength.collectLatest { length ->
         _uiState.value = _uiState.value.copy(selectedLength = length)
+      }
+    }
+
+    processingScope.launch {
+      preferences.pitchMatchPrecision.collectLatest { precision ->
+        pitchMatchPrecision = precision.coerceIn(0f, 1f)
       }
     }
   }
@@ -307,6 +317,8 @@ class ChallengeViewModel(
       audioProcessingJob = null
       isPaused = false
       audioCapture.stopCapture()
+      expectedNoteDetector.reset()
+      lastExpectedFrequency = null
 
       _uiState.value =
         _uiState.value.copy(
@@ -479,6 +491,8 @@ class ChallengeViewModel(
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
+      expectedNoteDetector.reset()
+      lastExpectedFrequency = null
       _uiState.value = _uiState.value.copy(isMicrophoneEnabled = false, isListening = false)
     }
   }
@@ -524,8 +538,7 @@ class ChallengeViewModel(
           val dt = now - lastProcessTime
           lastProcessTime = now
 
-          val result = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
-          val pitch = result.pitch
+          val rms = calculateRms(sample.samples)
 
           val state = _uiState.value
           val notes = state.songNotes
@@ -538,7 +551,8 @@ class ChallengeViewModel(
           val msPer16th = 60000.0 / state.bpm / 4.0
 
           if (currentIndex == -1 || isRest) {
-            if (pitch == null || result.confidence < 0.3f) {
+            lastExpectedFrequency = null
+            if (rms < 0.003f) {
               val pauseDurationUnits =
                 if (currentIndex == -1) state.leadInUnits else currentNote?.noteDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
@@ -555,28 +569,58 @@ class ChallengeViewModel(
               }
             }
           } else if (currentNote != null) {
-            if (pitch != null && result.confidence > 0.5f) {
-              val length = state.selectedLength
-              val closestResult = ShakuhachiPitchDatabase.findClosestPitch(pitch, length, null)
+            val length = state.selectedLength
+            val expectedPitch =
+              ShakuhachiPitchDatabase
+                .getPitches(length, currentNote.register)
+                .find { it.note == currentNote.note }
 
-              if (closestResult != null) {
+            if (expectedPitch != null) {
+              val expectedFrequency = expectedPitch.frequency
+              val previousFrequency = lastExpectedFrequency
+              if (previousFrequency == null || abs(previousFrequency - expectedFrequency) > 0.01f) {
+                expectedNoteDetector.reset()
+                lastExpectedFrequency = expectedFrequency
+              }
+
+              val detection =
+                expectedNoteDetector.detectExpectedNote(
+                  sample.samples,
+                  sample.sampleRate,
+                  expectedFrequency,
+                  pitchMatchPrecision,
+                )
+
+              val detectedFrequency = detection.detectedFrequency
+              if (detectedFrequency != null) {
+                val closestDetected =
+                  ShakuhachiPitchDatabase.findClosestPitch(
+                    detectedFrequency,
+                    state.selectedLength,
+                    null,
+                  )
+                val detectedLabel =
+                  closestDetected?.let {
+                    ShakuhachiNotation(state.notation).getNoteLabel(it.pitch.note)
+                  } ?: ShakuhachiNotation(state.notation).getNoteLabel(currentNote.note)
+
                 _uiState.value =
                   _uiState.value.copy(
-                    lastDetectedPitch = ShakuhachiNotation(state.notation).getNoteLabel(closestResult.pitch.note) to pitch,
-                    pitchProximity = closestResult.proximity,
+                    lastDetectedPitch = detectedLabel to detectedFrequency,
+                    pitchProximity = detection.proximity,
                   )
+              }
 
-                if (closestResult.pitch.note == currentNote.note && closestResult.proximity > 0.8f) {
-                  val key = currentIndex
-                  val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
-                  val currentCorrectMs =
-                    (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
-                  val nextCorrectMs = currentCorrectMs + dt
-                  val nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
+              if (detection.isExpected && detection.confidence > 0.2f) {
+                val key = currentIndex
+                val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
+                val currentCorrectMs =
+                  (state.noteCorrectDurationProgress[key] ?: 0f) * noteDurationMs
+                val nextCorrectMs = currentCorrectMs + dt
+                val nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
 
-                  _uiState.value =
-                    state.copy(noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress))
-                }
+                _uiState.value =
+                  state.copy(noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress))
               }
             }
           }
@@ -644,6 +688,13 @@ class ChallengeViewModel(
   fun getSongNotationString(): String {
     val song = _uiState.value.selectedSong ?: return ""
     return SongNotationParser.toNotationString(song.notes)
+  }
+
+  private fun calculateRms(samples: FloatArray): Float {
+    if (samples.isEmpty()) return 0f
+    var sum = 0f
+    for (s in samples) sum += s * s
+    return sqrt(sum / samples.size)
   }
 
   override fun onCleared() {

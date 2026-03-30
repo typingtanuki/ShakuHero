@@ -8,12 +8,15 @@ interface AppPreferences {
   val shakuhachiRegister: Flow<ShakuhachiRegister>
   val notation: Flow<NotationSettings>
   val customNotation: Flow<NotationSettings>
+  val pitchMatchPrecision: Flow<Float>
 
   suspend fun setCustomNotation(notation: NotationSettings)
 
   suspend fun setNotation(newNotation: NotationSettings)
 
   suspend fun setShakuhachiLength(length: ShakuhachiLength)
+
+  suspend fun setPitchMatchPrecision(precision: Float)
 
   suspend fun setShakuhachiRegister(register: ShakuhachiRegister)
 }
