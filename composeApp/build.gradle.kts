@@ -58,6 +58,9 @@ kotlin {
 
     val jvmMain by creating {
       dependsOn(commonMain)
+      dependencies {
+        implementation("javazoom:jlayer:1.0.1")
+      }
     }
 
     val commonTest by getting {

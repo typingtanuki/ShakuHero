@@ -13,6 +13,17 @@ data class ShakuhachiPitch(
   val atariFrequency: Float = frequency * 1.059463f, // Default to a semitone higher if not specified
 )
 
+data class ShakuhachiPitchWithRegister(
+  val note: ShakuhachiNote,
+  val register: ShakuhachiRegister,
+  val frequency: Float,
+)
+
+data class PitchDetectionResultWithRegister(
+  val pitch: ShakuhachiPitchWithRegister,
+  val proximity: Float,
+)
+
 /**
  * Shakuhachi pitch database based on the pitch guide
  */
@@ -24,6 +35,47 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
   ): List<ShakuhachiPitch> = computePitches(length.value.toDouble(), register)
+
+  fun getPitchesWithRegister(length: ShakuhachiLength): List<ShakuhachiPitchWithRegister> {
+    val roMidi =
+      ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
+
+    return ShakuhachiRegister.allRegisters.flatMap { register ->
+      ShakuhachiNote.entries
+        .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
+        .map { note ->
+          val interval = note.intervalFromRo + register.registerShift
+          val midi = roMidi + interval
+          val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+          ShakuhachiPitchWithRegister(note, register, freq)
+        }
+    }
+  }
+
+  fun findClosestPitchWithRegister(
+    frequency: Float,
+    length: ShakuhachiLength,
+  ): PitchDetectionResultWithRegister? {
+    val pitches = getPitchesWithRegister(length)
+    if (pitches.isEmpty()) return null
+
+    var minDifference = Float.MAX_VALUE
+    var closest: ShakuhachiPitchWithRegister? = null
+
+    for (pitch in pitches) {
+      val difference = abs(frequency - pitch.frequency)
+      if (difference < minDifference) {
+        minDifference = difference
+        closest = pitch
+      }
+    }
+
+    val chosen = closest ?: return null
+    val proximity =
+      1.0f - (minDifference / (frequency * 0.1f)).coerceAtMost(1.0f)
+
+    return PitchDetectionResultWithRegister(chosen, proximity.coerceIn(0.0f, 1.0f))
+  }
 
   fun computePitches(
     lengthShaku: Double,

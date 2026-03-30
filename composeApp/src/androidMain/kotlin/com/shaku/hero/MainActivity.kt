@@ -16,6 +16,8 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
+    AndroidContextHolder.initialize(this@MainActivity)
+
     // Initialize Koin if not already started (e.g. by Application class)
     try {
       initKoin {
