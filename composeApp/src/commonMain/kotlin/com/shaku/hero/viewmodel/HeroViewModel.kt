@@ -296,11 +296,14 @@ class HeroViewModel(
             }
           }
 
-          // Progress update for note or rest
-          val startTime = System.currentTimeMillis()
+          // Progress update for note or rest (latency-compensated)
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-          while (System.currentTimeMillis() - startTime < remainingMs && _uiState.value.isPlaying) {
-            val elapsed = System.currentTimeMillis() - startTime
+          val latencyMs = tonePlayer?.getLatencyMs() ?: 0L
+          val noteStartTime = System.currentTimeMillis() + latencyMs
+          val noteEndTime = noteStartTime + remainingMs
+          while (System.currentTimeMillis() < noteEndTime && _uiState.value.isPlaying) {
+            val now = System.currentTimeMillis()
+            val elapsed = (now - noteStartTime).coerceAtLeast(0L)
             _uiState.value =
               _uiState.value.copy(
                 playbackProgress =

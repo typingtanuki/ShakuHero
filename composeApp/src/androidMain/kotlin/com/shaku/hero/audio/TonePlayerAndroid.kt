@@ -2,93 +2,162 @@ package com.shaku.hero.audio
 
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
+import android.os.Process
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.abs
+import kotlin.math.max
 
 class TonePlayerAndroid : TonePlayer {
-  companion object {
-    private const val SAMPLE_RATE = 44100
-    private val generator = ToneGenerator(SAMPLE_RATE.toFloat())
+  private val outputSampleRate: Int =
+    AudioTrack
+      .getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
+      .takeIf { it > 0 } ?: 44100
+  private val chunkSize = 64
+  private val recreateBackoffMs = 20L
+  private val generator = ToneGenerator(outputSampleRate.toFloat())
 
-    @Volatile
-    private var lastFrequency: Float = -1f
+  @Volatile
+  private var lastFrequency: Float = -1f
 
-    @Volatile
-    private var lastStopTime: Long = 0
+  @Volatile
+  private var lastStopTime: Long = 0
 
-    @Volatile
-    private var isRunning = true
+  @Volatile
+  private var isRunning = true
 
-    private var audioTrack: AudioTrack? = null
+  private var audioTrack: AudioTrack? = null
+  private val audioTrackLock = Any()
 
-    // Track the current note instance to prevent older stop-timers from killing new notes
-    private val currentNoteId = AtomicLong(0)
+  // Track the current note instance to prevent older stop-timers from killing new notes
+  private val currentNoteId = AtomicLong(0)
 
-    private val audioThread =
-      Thread {
-        val minBufSize =
-          AudioTrack.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_OUT_MONO,
-            AudioFormat.ENCODING_PCM_16BIT,
-          )
+  private fun buildAudioTrack(): AudioTrack? {
+    val minBufSize =
+      AudioTrack.getMinBufferSize(
+        outputSampleRate,
+        AudioFormat.CHANNEL_OUT_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+      )
+    if (minBufSize <= 0 || minBufSize == AudioTrack.ERROR || minBufSize == AudioTrack.ERROR_BAD_VALUE) {
+      return null
+    }
 
-        val attributesBuilder =
-          AudioAttributes
-            .Builder()
-            .setUsage(AudioAttributes.USAGE_GAME)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+    val attributesBuilder =
+      AudioAttributes
+        .Builder()
+        .setUsage(AudioAttributes.USAGE_GAME)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
 
-        @Suppress("DEPRECATION")
-        attributesBuilder.setFlags(AudioAttributes.FLAG_LOW_LATENCY)
+    @Suppress("DEPRECATION")
+    attributesBuilder.setFlags(AudioAttributes.FLAG_LOW_LATENCY)
 
-        val format =
-          AudioFormat
-            .Builder()
-            .setSampleRate(SAMPLE_RATE)
-            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-            .build()
+    val format =
+      AudioFormat
+        .Builder()
+        .setSampleRate(outputSampleRate)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .build()
 
-        val trackBuilder =
-          AudioTrack
-            .Builder()
-            .setAudioAttributes(attributesBuilder.build())
-            .setAudioFormat(format)
-            .setBufferSizeInBytes(minBufSize)
-            .setTransferMode(AudioTrack.MODE_STREAM)
+    val bufferSizeInBytes = max(minBufSize, chunkSize * 2)
+    val trackBuilder =
+      AudioTrack
+        .Builder()
+        .setAudioAttributes(attributesBuilder.build())
+        .setAudioFormat(format)
+        .setBufferSizeInBytes(bufferSizeInBytes)
+        .setTransferMode(AudioTrack.MODE_STREAM)
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-          trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
-        }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_LOW_LATENCY)
+    }
 
-        audioTrack = trackBuilder.build()
+    val track = trackBuilder.build()
+    return if (track.state == AudioTrack.STATE_INITIALIZED) track else null
+  }
 
-        val track = audioTrack ?: return@Thread
-        track.play()
-
-        val chunkSize = 64
-        val buffer = ShortArray(chunkSize)
-
-        while (isRunning) {
-          for (i in 0 until chunkSize) {
-            buffer[i] = (generator.nextSample() * Short.MAX_VALUE).toInt().toShort()
-          }
-          track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
-        }
-
-        try {
-          track.stop()
-          track.release()
-        } catch (e: Exception) {
-        }
-      }.apply {
-        name = "TonePlayerAndroidThread"
-        priority = Thread.MAX_PRIORITY
-        start()
+  private fun ensureAudioTrack(): AudioTrack? {
+    synchronized(audioTrackLock) {
+      val current = audioTrack
+      if (current != null && current.state == AudioTrack.STATE_INITIALIZED) {
+        return current
       }
+
+      try {
+        current?.release()
+      } catch (e: Exception) {
+      }
+
+      val rebuilt = buildAudioTrack()
+      audioTrack = rebuilt
+      return rebuilt
+    }
+  }
+
+  private val audioThread =
+    Thread {
+      Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+      val buffer = ShortArray(chunkSize)
+
+      while (isRunning) {
+        val track = ensureAudioTrack()
+        if (track == null) {
+          try {
+            Thread.sleep(recreateBackoffMs)
+          } catch (e: Exception) {
+          }
+          continue
+        }
+
+        if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+          try {
+            track.play()
+          } catch (e: Exception) {
+            synchronized(audioTrackLock) {
+              audioTrack = null
+            }
+            continue
+          }
+        }
+
+        for (i in 0 until chunkSize) {
+          buffer[i] = (generator.nextSample() * Short.MAX_VALUE).toInt().toShort()
+        }
+
+        val written = track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
+        if (written < 0) {
+          synchronized(audioTrackLock) {
+            audioTrack = null
+          }
+        }
+      }
+
+      synchronized(audioTrackLock) {
+        try {
+          audioTrack?.stop()
+          audioTrack?.release()
+        } catch (e: Exception) {
+        } finally {
+          audioTrack = null
+        }
+      }
+    }.apply {
+      name = "TonePlayerAndroidThread"
+      priority = Thread.MAX_PRIORITY
+      start()
+    }
+
+  override fun prepare() {
+    val track = ensureAudioTrack()
+    if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+      try {
+        track.play()
+      } catch (e: Exception) {
+      }
+    }
   }
 
   override fun playTone(
@@ -107,6 +176,17 @@ class TonePlayerAndroid : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
   ) {
+    val track = ensureAudioTrack()
+    if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+      try {
+        track.play()
+      } catch (e: Exception) {
+        synchronized(audioTrackLock) {
+          audioTrack = null
+        }
+      }
+    }
+
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
     val isRecent = (now - lastStopTime) < 300
@@ -158,7 +238,7 @@ class TonePlayerAndroid : TonePlayer {
       (method.invoke(track) as Int).toLong()
     } catch (e: Exception) {
       // Fallback: estimate from buffer size
-      (track.bufferSizeInFrames * 1000L) / SAMPLE_RATE
+      (track.bufferSizeInFrames * 1000L) / outputSampleRate
     }
   }
 }
