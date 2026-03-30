@@ -1,0 +1,202 @@
+package com.shaku.hero.audio
+
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.WavFileParser
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class TranscriptionRoundTripTest {
+  @Test
+  fun testNotationToWavToTranscriptionRoundTrip() {
+    val notation =
+      "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +
+        " 甲ツメロ|乙リ|チ|レ|チ|0/ チ|リ|チ|レ|ツメレ/ チ-/"
+
+    val bpm = 120
+    val length = ShakuhachiLength.L_1_8
+    val sampleRate = 48000
+
+    val parsedNotes = SongNotationParser.parseNotation(notation)
+    val samples = renderNotesToSamples(parsedNotes, length, bpm, sampleRate)
+
+    // Create a WAV file in memory from samples, then parse it back to simulate real input
+    val wavBytes = encodeWav16BitMono(samples, sampleRate)
+    val wavData = WavFileParser.parse(wavBytes)
+
+    val engine = FluteTranscriptionEngine()
+    val transcribed =
+      engine.transcribe(
+        samples = wavData.samples,
+        sampleRate = wavData.sampleRate,
+        config = FluteTranscriptionEngine.TranscriptionConfig(length = length, bpm = bpm),
+      )
+
+    val expectedSeq = simplifySequence(parsedNotes)
+    val actualSeq = simplifySequence(transcribed)
+
+    assertTrue(
+      expectedSeq.size == actualSeq.size,
+      "Expected ${expectedSeq.size} notes, but got ${actualSeq.size}.\nExpected=$expectedSeq\nActual=$actualSeq",
+    )
+
+    val mismatches = expectedSeq.zip(actualSeq).count { (a, b) -> a != b }
+
+    val expectedDuration = totalDuration16th(parsedNotes)
+    val actualDuration = totalDuration16th(transcribed)
+
+    assertTrue(
+      mismatches == 0,
+      "Transcribed notes differ.\nExpected=$expectedSeq\nActual=$actualSeq\nMismatches=$mismatches",
+    )
+    assertTrue(
+      abs(expectedDuration - actualDuration) <= 2,
+      "Total duration drift too large. Expected=$expectedDuration, Actual=$actualDuration",
+    )
+  }
+
+  private fun renderNotesToSamples(
+    notes: List<ShakuhachiNoteWithRegister>,
+    length: ShakuhachiLength,
+    bpm: Int,
+    sampleRate: Int,
+  ): FloatArray {
+    val generator = ToneGenerator(sampleRate.toFloat())
+    val msPer16th = 60000.0 / bpm.toDouble() / 4.0
+
+    val out = ArrayList<Float>(notes.size * sampleRate)
+    for (note in notes) {
+      if (note.note == ShakuhachiNote.PHRASE_END) {
+        continue
+      }
+
+      val durationMs = note.noteDuration * msPer16th
+      val sampleCount = (durationMs * sampleRate / 1000.0).roundToInt().coerceAtLeast(1)
+
+      val pitch =
+        if (note.note == ShakuhachiNote.REST) {
+          null
+        } else {
+          ShakuhachiPitchDatabase
+            .getPitches(length, note.register)
+            .find { it.note == note.note }
+        }
+
+      if (pitch != null) {
+        generator.targetFrequency = pitch.frequency
+        generator.targetVolume = 1.0f
+        generator.attackStrength = note.attackStrength
+        generator.releaseStrength = note.releaseStrength
+        generator.vibratoDepth = note.vibrato
+        generator.tremoloDepth = note.tremolo
+        generator.pitchBendSemitones = note.pitchBend
+        generator.decayRate = note.decay
+        generator.expression = note.expression
+        generator.brightness = note.brightness
+        generator.aftertouch = note.aftertouch
+        generator.portamentoEnabled = note.portamento
+        generator.isNoteActive = true
+      } else {
+        generator.targetVolume = 0f
+        generator.isNoteActive = false
+      }
+
+      repeat(sampleCount) {
+        val sample = generator.nextSample().toFloat()
+        out.add(sample)
+      }
+    }
+
+    return out.toFloatArray()
+  }
+
+  private data class NoteSnapshot(
+    val note: ShakuhachiNote,
+    val register: com.shaku.hero.data.ShakuhachiRegister,
+    val duration: Int,
+  )
+
+  private fun simplifySequence(
+    notes: List<ShakuhachiNoteWithRegister>,
+  ): List<NoteSnapshot> =
+    notes
+      .filter { it.note != ShakuhachiNote.PHRASE_END }
+      .map { NoteSnapshot(it.note, it.register, it.noteDuration) }
+
+  private fun totalDuration16th(notes: List<ShakuhachiNoteWithRegister>): Int =
+    notes
+      .filter { it.note != ShakuhachiNote.PHRASE_END }
+      .sumOf { it.noteDuration }
+
+  private fun encodeWav16BitMono(
+    samples: FloatArray,
+    sampleRate: Int,
+  ): ByteArray {
+    val numChannels = 1
+    val bitsPerSample = 16
+    val bytesPerSample = bitsPerSample / 8
+    val dataSize = samples.size * bytesPerSample
+    val headerSize = 44
+    val totalSize = headerSize + dataSize
+    val byteRate = sampleRate * numChannels * bytesPerSample
+    val blockAlign = numChannels * bytesPerSample
+
+    val bytes = ByteArray(totalSize)
+
+    fun writeString(
+      offset: Int,
+      value: String,
+    ) {
+      value.encodeToByteArray().copyInto(bytes, offset, 0, value.length)
+    }
+
+    fun writeIntLE(
+      offset: Int,
+      value: Int,
+    ) {
+      bytes[offset] = (value and 0xFF).toByte()
+      bytes[offset + 1] = ((value shr 8) and 0xFF).toByte()
+      bytes[offset + 2] = ((value shr 16) and 0xFF).toByte()
+      bytes[offset + 3] = ((value shr 24) and 0xFF).toByte()
+    }
+
+    fun writeShortLE(
+      offset: Int,
+      value: Int,
+    ) {
+      bytes[offset] = (value and 0xFF).toByte()
+      bytes[offset + 1] = ((value shr 8) and 0xFF).toByte()
+    }
+
+    writeString(0, "RIFF")
+    writeIntLE(4, totalSize - 8)
+    writeString(8, "WAVE")
+
+    writeString(12, "fmt ")
+    writeIntLE(16, 16)
+    writeShortLE(20, 1) // PCM
+    writeShortLE(22, numChannels)
+    writeIntLE(24, sampleRate)
+    writeIntLE(28, byteRate)
+    writeShortLE(32, blockAlign)
+    writeShortLE(34, bitsPerSample)
+
+    writeString(36, "data")
+    writeIntLE(40, dataSize)
+
+    var offset = headerSize
+    for (s in samples) {
+      val clamped = s.coerceIn(-1.0f, 1.0f)
+      val sample = (clamped * Short.MAX_VALUE).roundToInt()
+      writeShortLE(offset, sample)
+      offset += 2
+    }
+
+    return bytes
+  }
+}
