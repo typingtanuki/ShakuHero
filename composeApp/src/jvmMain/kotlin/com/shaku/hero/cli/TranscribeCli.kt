@@ -1,0 +1,134 @@
+@file:Suppress("ktlint:standard:filename")
+
+package com.shaku.hero.cli
+
+import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioStreamInfo
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.SongNotationParser
+
+object TranscribeCli {
+  @JvmStatic
+  fun main(args: Array<String>) {
+    if (args.isEmpty()) {
+      printUsageAndExit("Missing audio file path.")
+    }
+
+    val parsed = parseArgs(args)
+    val path = parsed.path ?: printUsageAndExit("Missing audio file path.")
+
+    val engine = FluteTranscriptionEngine()
+    var streamInfo: AudioStreamInfo? = null
+    var session: FluteTranscriptionEngine.TranscriptionSession? = null
+
+    try {
+      AudioFileReader.streamAudioFile(
+        path = path,
+        onInfo = { info ->
+          streamInfo = info
+          session =
+            engine.createSession(
+              config =
+                FluteTranscriptionEngine.TranscriptionConfig(
+                  length = parsed.length,
+                  bpm = parsed.bpm,
+                ),
+              sampleRate = info.sampleRate,
+              totalDurationMs = info.durationMs,
+            )
+        },
+        onSamples = { chunk ->
+          session?.addSamples(chunk)
+        },
+      )
+    } catch (e: Exception) {
+      System.err.println("Failed to decode audio: ${e.message}")
+      return
+    }
+
+    val finalSession = session
+    if (finalSession == null || streamInfo == null) {
+      System.err.println("Failed to initialize audio decoder.")
+      return
+    }
+
+    val notes = finalSession.finish()
+    if (notes.isEmpty()) {
+      System.err.println("No notes detected in the recording.")
+      return
+    }
+
+    val notation = SongNotationParser.toNotationString(notes)
+    println(notation)
+  }
+
+  private fun parseArgs(args: Array<String>): ParsedArgs {
+    var bpm = 80
+    var length = ShakuhachiLength.L_1_8
+    var path: String? = null
+
+    var i = 0
+    while (i < args.size) {
+      val arg = args[i]
+      when (arg) {
+        "--bpm" -> {
+          val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --bpm")
+          bpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")
+          i += 2
+        }
+
+        "--length" -> {
+          val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --length")
+          length =
+            ShakuhachiLength.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
+              ?: printUsageAndExit("Invalid length: $value")
+          i += 2
+        }
+
+        "--help", "-h" -> {
+          printUsageAndExit(null)
+        }
+
+        else -> {
+          if (path == null) {
+            path = arg
+          } else {
+            printUsageAndExit("Unexpected argument: $arg")
+          }
+          i += 1
+        }
+      }
+    }
+
+    return ParsedArgs(path = path, bpm = bpm, length = length)
+  }
+
+  private fun printUsageAndExit(error: String?): Nothing {
+    if (error != null) {
+      System.err.println(error)
+      System.err.println()
+    }
+    System.err.println(
+      """
+      Usage:
+        transcribe <audio-file> [--bpm <int>] [--length <ShakuhachiLength>]
+
+      Examples:
+        transcribe some/file.mp3
+        transcribe some/file.wav --bpm 90 --length L_1_8
+
+      Notes:
+        - Supported formats on JVM: WAV, MP3
+        - ShakuhachiLength values: ${ShakuhachiLength.entries.joinToString(", ") { it.name }}
+      """.trimIndent(),
+    )
+    kotlin.system.exitProcess(1)
+  }
+
+  private data class ParsedArgs(
+    val path: String?,
+    val bpm: Int,
+    val length: ShakuhachiLength,
+  )
+}
