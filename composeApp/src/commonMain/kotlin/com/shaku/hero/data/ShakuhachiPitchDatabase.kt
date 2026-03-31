@@ -61,11 +61,25 @@ object ShakuhachiPitchDatabase {
 
     var minDifference = Float.MAX_VALUE
     var closest: ShakuhachiPitchWithRegister? = null
+    val epsilon = 1e-6f
+
+    fun shouldPreferPitch(
+      current: ShakuhachiPitchWithRegister,
+      candidate: ShakuhachiPitchWithRegister,
+    ): Boolean =
+      candidate.note == ShakuhachiNote.RO &&
+        current.note == ShakuhachiNote.HI &&
+        candidate.register.registerShift > current.register.registerShift
 
     for (pitch in pitches) {
       val difference = abs(frequency - pitch.frequency)
       if (difference < minDifference) {
         minDifference = difference
+        closest = pitch
+      } else if (abs(difference - minDifference) <= epsilon &&
+        closest != null &&
+        shouldPreferPitch(closest!!, pitch)
+      ) {
         closest = pitch
       }
     }

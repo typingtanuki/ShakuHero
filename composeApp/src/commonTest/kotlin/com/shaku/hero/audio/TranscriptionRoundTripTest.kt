@@ -45,14 +45,14 @@ class TranscriptionRoundTripTest {
       "Expected ${expectedSeq.size} notes, but got ${actualSeq.size}.\nExpected=$expectedSeq\nActual=$actualSeq",
     )
 
-    val mismatches = expectedSeq.zip(actualSeq).count { (a, b) -> a != b }
+    val mismatchReport = buildMismatchReport(expectedSeq, actualSeq)
 
     val expectedDuration = totalDuration16th(parsedNotes)
     val actualDuration = totalDuration16th(transcribed)
 
     assertTrue(
-      mismatches == 0,
-      "Transcribed notes differ.\nExpected=$expectedSeq\nActual=$actualSeq\nMismatches=$mismatches",
+      mismatchReport.isEmpty(),
+      "Transcribed notes differ:\n$mismatchReport",
     )
     assertTrue(
       abs(expectedDuration - actualDuration) <= 2,
@@ -121,12 +121,37 @@ class TranscriptionRoundTripTest {
     val duration: Int,
   )
 
-  private fun simplifySequence(
-    notes: List<ShakuhachiNoteWithRegister>,
-  ): List<NoteSnapshot> =
+  private fun simplifySequence(notes: List<ShakuhachiNoteWithRegister>): List<NoteSnapshot> =
     notes
       .filter { it.note != ShakuhachiNote.PHRASE_END }
       .map { NoteSnapshot(it.note, it.register, it.noteDuration) }
+
+  private fun buildMismatchReport(
+    expected: List<NoteSnapshot>,
+    actual: List<NoteSnapshot>,
+  ): String {
+    val maxSize = maxOf(expected.size, actual.size)
+    val lines = ArrayList<String>(maxSize + 3)
+
+    if (expected.size != actual.size) {
+      lines.add("Length mismatch: expected=${expected.size}, actual=${actual.size}")
+    }
+
+    for (index in 0 until maxSize) {
+      val expectedNote = expected.getOrNull(index)
+      val actualNote = actual.getOrNull(index)
+      val status = if (expectedNote == actualNote) "OK" else "MISMATCH"
+
+      val expectedText = expectedNote?.let { "${it.note} ${it.register} d=${it.duration}" } ?: "<missing>"
+      val actualText = actualNote?.let { "${it.note} ${it.register} d=${it.duration}" } ?: "<missing>"
+
+      lines.add(
+        "${index + 1}. $status | expected=$expectedText | actual=$actualText",
+      )
+    }
+
+    return lines.filter { it.contains("MISMATCH") || it.contains("Length mismatch") }.joinToString("\n")
+  }
 
   private fun totalDuration16th(notes: List<ShakuhachiNoteWithRegister>): Int =
     notes
