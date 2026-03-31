@@ -16,11 +16,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -186,25 +189,38 @@ private fun DrawScope.drawPillBackground(
   val horizontalPadding = 4.dp.toPx()
   val verticalPadding = 2.dp.toPx()
   val cornerRadius = 30.dp.toPx()
+  val pillRect =
+    Rect(
+      horizontalPadding,
+      verticalPadding,
+      size.width - horizontalPadding,
+      size.height - verticalPadding,
+    )
+  val pillPath =
+    Path().apply {
+      addRoundRect(RoundRect(pillRect, cornerRadius, cornerRadius))
+    }
 
   drawRoundRect(
     color = onSurfaceColor.copy(alpha = 0.05f),
-    topLeft = Offset(horizontalPadding, verticalPadding),
-    size = Size(size.width - 2 * horizontalPadding, size.height - 2 * verticalPadding),
+    topLeft = pillRect.topLeft,
+    size = pillRect.size,
     cornerRadius = CornerRadius(cornerRadius),
   )
 
   if (matchProgress > 0f) {
     val displayProgress = if (matchProgress >= 0.9f) 1f else matchProgress
-    drawRect(
-      color = primaryColor.copy(alpha = 0.2f),
-      topLeft = Offset(horizontalPadding, verticalPadding),
-      size =
-        Size(
-          size.width - 2 * horizontalPadding,
-          (size.height - 2 * verticalPadding) * displayProgress,
-        ),
-    )
+    clipPath(pillPath) {
+      drawRect(
+        color = primaryColor.copy(alpha = 0.2f),
+        topLeft = pillRect.topLeft,
+        size =
+          Size(
+            pillRect.width,
+            pillRect.height * displayProgress,
+          ),
+      )
+    }
   }
 }
 
