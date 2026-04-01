@@ -11,7 +11,7 @@ data class ShakuhachiNoteWithRegister(
   val register: ShakuhachiRegister,
   val noteDuration: Int,
   val vibrato: Float = 0f,
-  val tremolo: Float = 0f,
+  val tremoloAmplitude: Float = 0f,
   val attackStrength: Float = 1.0f,
   val releaseStrength: Float = 0.5f,
   val decay: Float = 0f,

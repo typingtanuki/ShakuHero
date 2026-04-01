@@ -16,7 +16,7 @@ interface TonePlayer {
    * @param attackStrength Attack strength (0.1 to 2.0)
    * @param releaseStrength Release strength (0.01 to 2.0)
    * @param vibrato Vibrato depth (0 to 1)
-   * @param tremolo Tremolo depth (0 to 1)
+   * @param tremoloAmplitude Tremolo amplitude (0 to 1)
    * @param pitchBend Pitch bend in semitones
    * @param decay Decay rate (0 to 1)
    * @param expression Expression level (0 to 1)
@@ -32,7 +32,7 @@ interface TonePlayer {
     attackStrength: Float = 1.0f,
     releaseStrength: Float = 0.5f,
     vibrato: Float = 0f,
-    tremolo: Float = 0f,
+    tremoloAmplitude: Float = 0f,
     pitchBend: Float = 0f,
     decay: Float = 0f,
     expression: Float = 1.0f,

@@ -435,7 +435,7 @@ private fun NoteSymbol(
 
       val y = centerY - staffPos * (spacing / 2)
       drawLedgerLines(staffPos, centerY, spacing, color, startX)
-      drawNoteSymbol(y, staffPos, midiNote, noteDuration, note.tremolo, note.pitchBend, spacing, color, startX, hasTie)
+      drawNoteSymbol(y, staffPos, midiNote, noteDuration, note.tremoloAmplitude, note.pitchBend, spacing, color, startX, hasTie)
     }
 
     if (isHovered) {

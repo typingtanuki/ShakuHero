@@ -93,7 +93,7 @@ class TranscriptionRoundTripTest {
         generator.attackStrength = note.attackStrength
         generator.releaseStrength = note.releaseStrength
         generator.vibratoDepth = note.vibrato
-        generator.tremoloDepth = note.tremolo
+        generator.tremoloAmplitude = note.tremoloAmplitude
         generator.pitchBendSemitones = note.pitchBend
         generator.decayRate = note.decay
         generator.expression = note.expression

@@ -5,7 +5,6 @@ import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import kotlin.math.round
 
 /**
  * Utility for parsing song notation
@@ -19,14 +18,12 @@ object SongNotationParser {
    * Parse song notation into individual notes
    * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters as stateful prefixes.
    * Supports compound notes like リメ, ロメ, リ大メ, etc.
-   * Supports expression parameters in parentheses: ロ(duration,vibrato,attack,release)
    * Supports duration suffixes: |, ||, -, --, ~
    * Supports 0 as a pause (rest).
    * Supports / as a phrase separator.
    */
   fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
     if (notation.isBlank()) return emptyList()
-    validateBrackets(notation)
     val notes = mutableListOf<ShakuhachiNoteWithRegister>()
     var i = 0
     var activeRegister = ShakuhachiRegister.OTSU
@@ -72,7 +69,7 @@ object SongNotationParser {
       }
 
       var duration = 4
-      var tremolo = 0f
+      var tremoloSuffixPresent = false
 
       // 3. Parse duration suffixes: |, -, ~
       while (i < notation.length) {
@@ -82,58 +79,29 @@ object SongNotationParser {
             duration /= 2
             i++
           }
+
           '-' -> {
             duration += 4
             i++
           }
+
           '~' -> {
             duration += 4
-            tremolo = 1.0f
+            tremoloSuffixPresent = true
             i++
           }
+
           else -> break
         }
       }
 
-      var noteDuration = duration
-      var vibrato = 0f
-      var attack = 1.0f
-      var release = 0.5f
+      val noteDuration = duration
+      var tremoloAmplitudeValue = 0f
 
-      // 4. Parse brackets notation
-      if (i < notation.length && notation[i] == '(') {
-        val endIdx = notation.indexOf(')', i)
-        val content = notation.substring(i + 1, endIdx)
-        if (content.isNotBlank()) {
-          val params = content.split(',')
-          if (params.isNotEmpty()) {
-            val p0 = params[0].trim().toIntOrNull()
-            if (p0 != null) {
-              noteDuration = p0
-            }
-          }
-          // Param index 1 was pauseDuration, now ignored or shifted.
-          // For backward compatibility with notation that might still have it, we check if there are more params.
-          var paramOffset = 0
-          if (params.size >= 2 && params[1].trim().toIntOrNull() != null) {
-            // If second param is a number, it's likely the old pauseDuration.
-            // We should probably handle it by adding a separate rest note if it's > 0.
-            val p1 = params[1].trim().toInt()
-            if (p1 > 0) {
-              // We'll add this rest after the current note
-              // But let's finish parsing current note first.
-            }
-            paramOffset = 1
-          }
-
-          if (params.size >= 2 + paramOffset) vibrato = params[1 + paramOffset].trim().toFloatOrNull() ?: vibrato
-          if (params.size >= 3 + paramOffset) attack = params[2 + paramOffset].trim().toFloatOrNull() ?: attack
-          if (params.size >= 4 + paramOffset) release = params[3 + paramOffset].trim().toFloatOrNull() ?: release
-
-          // If we had a pauseDuration, we need to handle it.
-          // Actually, let's keep it simple and just migrate the parser to NOT expect it, but handle it if present.
-        }
-        i = endIdx + 1
+      // Calculate tremolo if '~' suffix was present and it's a note (not a rest)
+      if (tremoloSuffixPresent && !isRest) {
+        val currentNote = np?.note ?: ShakuhachiNote.RO // Default to RO, though np should be non-null for non-rests
+        tremoloAmplitudeValue = calculateTremoloAmplitude(currentNote, activeRegister)
       }
 
       notes.add(
@@ -141,46 +109,15 @@ object SongNotationParser {
           note = if (isRest) ShakuhachiNote.REST else (np?.note ?: ShakuhachiNote.RO),
           register = activeRegister,
           noteDuration = noteDuration,
-          vibrato = vibrato,
-          tremolo = tremolo,
-          attackStrength = attack,
-          releaseStrength = release,
+          vibrato = 0f,
+          tremoloAmplitude = tremoloAmplitudeValue,
+          attackStrength = 1.0f,
+          releaseStrength = 0.5f,
         ),
       )
-
-      // Handle legacy pauseDuration if it was in brackets
-      if (i > 0 && notation.getOrNull(i - 1) == ')') {
-        val startBrace = notation.lastIndexOf('(', i - 1)
-        if (startBrace != -1) {
-          val content = notation.substring(startBrace + 1, i - 1)
-          val params = content.split(',')
-          if (params.size >= 2) {
-            val p1 = params[1].trim().toIntOrNull()
-            if (p1 != null && p1 > 0) {
-              notes.add(
-                ShakuhachiNoteWithRegister(
-                  note = ShakuhachiNote.REST,
-                  register = activeRegister,
-                  noteDuration = p1,
-                ),
-              )
-            }
-          }
-        }
-      }
     }
 
     return notes
-  }
-
-  private fun validateBrackets(notation: String) {
-    var depth = 0
-    for (char in notation) {
-      if (char == '(') depth++
-      if (char == ')') depth--
-      if (depth < 0) throw IllegalArgumentException("Unmatched closing bracket")
-    }
-    if (depth != 0) throw IllegalArgumentException("Unmatched opening bracket")
   }
 
   /**
@@ -201,39 +138,12 @@ object SongNotationParser {
         currentRegister = note.register
       }
 
-      val isDefaultExtraParams =
-        note.vibrato == 0f &&
-          note.attackStrength == 1.0f &&
-          note.releaseStrength == 0.5f
-
-      if (isDefaultExtraParams) {
-        val notePart = StringBuilder()
-
-        var noteOk = false
-        if (note.note != ShakuhachiNote.REST) {
-          notePart.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
-          noteOk = appendSuffixes(notePart, note.noteDuration, note.tremolo > 0f)
-        } else {
-          notePart.append('0')
-          noteOk = appendSuffixes(notePart, note.noteDuration, note.tremolo > 0f)
-        }
-
-        if (noteOk) {
-          sb.append(notePart)
-          continue
-        }
-      }
-
-      // Fallback
       if (note.note != ShakuhachiNote.REST) {
         sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
       } else {
         sb.append('0')
       }
-      val v = format(note.vibrato)
-      val a = format(note.attackStrength)
-      val r = format(note.releaseStrength)
-      sb.append("(${note.noteDuration},$v,$a,$r)")
+      appendSuffixes(sb, note.noteDuration, note.tremoloAmplitude > 0f)
     }
     return sb.toString()
   }
@@ -273,9 +183,61 @@ object SongNotationParser {
     return false
   }
 
-  private fun format(value: Float): String {
-    val rounded = round(value * 10) / 10.0
-    val s = rounded.toString()
-    return if (s.endsWith(".0")) s.substringBefore(".0") else s
+  private fun getAbsoluteSemitone(
+    note: ShakuhachiNote,
+    register: ShakuhachiRegister,
+  ): Int = note.intervalFromRo + register.registerShift
+
+  /**
+   * Scales tremolo amplitude based on note frequency (absolute semitone) and register.
+   * - Dai-kan: 1.0
+   * - Kan: between 1.0 and 0.75 (lower frequency -> higher tremolo)
+   * - Otsu: between 0.8 and 0.5 (lower frequency -> higher tremolo)
+   */
+  private fun calculateTremoloAmplitude(
+    note: ShakuhachiNote,
+    register: ShakuhachiRegister,
+  ): Float {
+    if (note == ShakuhachiNote.REST || note == ShakuhachiNote.PHRASE_END) return 0f
+
+    val absoluteSemitone = getAbsoluteSemitone(note, register).toFloat()
+
+    return when (register) {
+      ShakuhachiRegister.DAI_KAN -> {
+        1.0f
+      }
+
+      ShakuhachiRegister.KAN -> {
+        // Range for KAN: RO_M (-1 + 12 = 11) to HI (12 + 12 = 24)
+        val minSemiKan = 11f
+        val maxSemiKan = 24f
+        val rangeKan = maxSemiKan - minSemiKan
+
+        // Normalize absoluteSemitone to a 0-1 scale within the KAN range
+        val normalizedSemi = (absoluteSemitone - minSemiKan) / rangeKan
+
+        // Map normalizedSemi [0, 1] to tremolo range [1.0, 0.75]
+        // Lower semitone (0 on normalized) should be 1.0, higher semitone (1 on normalized) should be 0.75
+        val maxTremoloKan = 1.0f
+        val minTremoloKan = 0.75f
+        maxTremoloKan - (normalizedSemi.coerceIn(0f, 1f) * (maxTremoloKan - minTremoloKan))
+      }
+
+      ShakuhachiRegister.OTSU -> {
+        // Range for OTSU: RO_M (-1 + 0 = -1) to HI (12 + 0 = 12)
+        val minSemiOtsu = -1f
+        val maxSemiOtsu = 12f
+        val rangeOtsu = maxSemiOtsu - minSemiOtsu
+
+        // Normalize absoluteSemitone to a 0-1 scale within the OTSU range
+        val normalizedSemi = (absoluteSemitone - minSemiOtsu) / rangeOtsu
+
+        // Map normalizedSemi [0, 1] to tremolo range [0.8, 0.5]
+        // Lower semitone (0 on normalized) should be 0.8, higher semitone (1 on normalized) should be 0.5
+        val maxTremoloOtsu = 0.8f
+        val minTremoloOtsu = 0.5f
+        maxTremoloOtsu - (normalizedSemi.coerceIn(0f, 1f) * (maxTremoloOtsu - minTremoloOtsu))
+      }
+    }
   }
 }

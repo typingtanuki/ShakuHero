@@ -42,7 +42,7 @@ class ToneGenerator(
   var vibratoDepth: Float = 0f
 
   @Volatile
-  var tremoloDepth: Float = 0f
+  var tremoloAmplitude: Float = 0f
 
   @Volatile
   var pitchBendSemitones: Float = 0f
@@ -163,7 +163,13 @@ class ToneGenerator(
     tremoloPhase += 2.0 * PI * 4.0 / sampleRate
     if (tremoloPhase > 2.0 * PI) tremoloPhase -= 2.0 * PI
 
-    val tremoloFactor = 1.0f - (tremoloDepth * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
+    // Map tremoloAmplitude > 0 to range [0.5, 1.0]
+    val effectiveTremolo = if (tremoloAmplitude > 0f) {
+      0.5f + (tremoloAmplitude.coerceIn(0f, 1f) * 0.5f)
+    } else {
+      0f
+    }
+    val tremoloFactor = 1.0f - (effectiveTremolo * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
 
     val rawSignal = sin(phase)
 

@@ -73,7 +73,7 @@ fun NoteInfoTooltip(
             TooltipItem("Frequency", "${formatFloat(it)} Hz")
           }
           TooltipItem("Duration", note.noteDuration.toString())
-          TooltipItem("Tremolo", formatFloat(note.tremolo))
+          TooltipItem("Tremolo", formatFloat(note.tremoloAmplitude))
           TooltipItem("Volume", formatFloat(note.attackStrength))
           TooltipItem("Vibrato", formatFloat(note.vibrato))
           TooltipItem("Attack", formatFloat(note.attackStrength))

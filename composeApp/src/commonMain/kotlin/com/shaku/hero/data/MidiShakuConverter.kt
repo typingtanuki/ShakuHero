@@ -287,8 +287,8 @@ class MidiShakuConverter(
         val vibratos = notes.map { it.vibrato }.filter { it > epsilon }
         if (vibratos.isNotEmpty()) allUsedFeatures.add("vibrato (${vibratos.rangeStr()})")
 
-        val tremolos = notes.map { it.tremolo }.filter { it > epsilon }
-        if (tremolos.isNotEmpty()) allUsedFeatures.add("tremolo (${tremolos.rangeStr()})")
+        val tremolos = notes.map { it.tremoloAmplitude }.filter { it > epsilon }
+        if (tremolos.isNotEmpty()) allUsedFeatures.add("tremoloAmplitude (${tremolos.rangeStr()})")
 
         val decays = notes.map { it.decay }.filter { it > epsilon }
         if (decays.isNotEmpty()) allUsedFeatures.add("decay (${decays.rangeStr()})")
@@ -513,7 +513,7 @@ class MidiShakuConverter(
             register = nextRegister,
             noteDuration = noteDuration16th,
             vibrato = currentMidi.vibrato,
-            tremolo = currentMidi.tremolo,
+            tremoloAmplitude = currentMidi.tremoloAmplitude,
             attackStrength = currentMidi.velocity,
             releaseStrength = currentMidi.releaseVelocity,
             decay = currentMidi.decay,

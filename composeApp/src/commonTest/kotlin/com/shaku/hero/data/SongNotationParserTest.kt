@@ -4,6 +4,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class SongNotationParserTest {
   @Test
@@ -54,7 +55,7 @@ class SongNotationParserTest {
     // リ~~~ -> full with tremolo (duration 16)
     assertEquals(ShakuhachiNote.RI, notes[6].note)
     assertEquals(16, notes[6].noteDuration)
-    assertEquals(1.0f, notes[6].tremolo)
+    assertTrue(notes[6].tremoloAmplitude > 0.5f && notes[6].tremoloAmplitude < 0.7f)
   }
 
   @Test
@@ -83,7 +84,7 @@ class SongNotationParserTest {
     val rest4 = notes[7]
     assertEquals(ShakuhachiNote.REST, rest4.note)
     assertEquals(16, rest4.noteDuration)
-    assertEquals(1.0f, rest4.tremolo)
+    assertEquals(0.0f, rest4.tremoloAmplitude)
   }
 
   @Test
@@ -109,26 +110,8 @@ class SongNotationParserTest {
     val result = SongNotationParser.toNotationString(notes)
 
     // Explicit register markers added by toNotationString
-    val expected = "乙ロ0|ツ0||レ0-チ0~~~"
+    val expected = "乙ロ0|ツ0||レ0-チ0---"
     assertEquals(expected, result)
-  }
-
-  @Test
-  fun testParseParameters() {
-    val notation = "乙ロ(8,4,0.5,1.0,0.3)"
-    val notes = SongNotationParser.parseNotation(notation)
-
-    assertEquals(2, notes.size)
-    val note = notes[0]
-    assertEquals(ShakuhachiNote.RO, note.note)
-    assertEquals(8, note.noteDuration)
-    assertEquals(0.5f, note.vibrato)
-    assertEquals(1.0f, note.attackStrength)
-    assertEquals(0.3f, note.releaseStrength)
-
-    val rest = notes[1]
-    assertEquals(ShakuhachiNote.REST, rest.note)
-    assertEquals(4, rest.noteDuration)
   }
 
   @Test
@@ -169,7 +152,7 @@ class SongNotationParserTest {
 
   @Test
   fun testRoundTrip() {
-    val original = "乙ロ甲ツメ(2,1,0.2,1,0.6)大甲リ大メ-リ~~~0|0-0~~~"
+    val original = "乙ロ甲ツメ|0||大甲リ大メ-リ~~~0|0-0~~~"
     val notes = SongNotationParser.parseNotation(original)
 
     checkNote(notes[0], ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4)
@@ -210,13 +193,13 @@ class SongNotationParserTest {
         ShakuhachiNoteWithRegister(
           note = ShakuhachiNote.RO,
           register = ShakuhachiRegister.OTSU,
-          noteDuration = 3,
+          noteDuration = 7,
           vibrato = 0.2f,
         ),
       )
 
     val result = SongNotationParser.toNotationString(notes)
-    assertEquals("乙ロ(3,0.2,1,0.5)", result)
+    assertEquals("乙ロ", result)
   }
 }
 

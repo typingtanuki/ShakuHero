@@ -5,3 +5,4 @@ local.properties
 composeApp/src/androidMain/assets/midi
 .nanocoder
 .opencode
+.idea/caches

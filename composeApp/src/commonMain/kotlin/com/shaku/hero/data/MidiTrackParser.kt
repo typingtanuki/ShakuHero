@@ -15,7 +15,7 @@ class MidiTrackParser(
     val velocity: Int,
     var pitchBend: Float = 0f,
     var vibrato: Float = 0f,
-    var tremolo: Float = 0f,
+    var tremoloAmplitude: Float = 0f,
     var decay: Float = 0f,
     var expression: Float = 1.0f,
     var brightness: Float = 0.5f,
@@ -41,7 +41,7 @@ class MidiTrackParser(
 
     val currentPitchBend = mutableMapOf<Int, Float>()
     val currentVibrato = mutableMapOf<Int, Float>()
-    val currentTremolo = mutableMapOf<Int, Float>()
+    val currentTremoloAmplitude = mutableMapOf<Int, Float>()
     val currentDecay = mutableMapOf<Int, Float>()
     val currentExpression = mutableMapOf<Int, Float>()
     val currentBrightness = mutableMapOf<Int, Float>()
@@ -82,7 +82,7 @@ class MidiTrackParser(
           releaseVelocity = releaseVelocity.toFloat() / 127.0f,
           pitchBend = active.pitchBend,
           vibrato = active.vibrato,
-          tremolo = active.tremolo,
+          tremoloAmplitude = active.tremoloAmplitude,
           decay = active.decay,
           expression = active.expression,
           brightness = active.brightness,
@@ -157,7 +157,7 @@ class MidiTrackParser(
                 velocity = velocity,
                 pitchBend = currentPitchBend[channel] ?: 0f,
                 vibrato = currentVibrato[channel] ?: 0f,
-                tremolo = currentTremolo[channel] ?: 0f,
+                tremoloAmplitude = currentTremoloAmplitude[channel] ?: 0f,
                 decay = currentDecay[channel] ?: 0f,
                 expression = currentExpression[channel] ?: 1.0f,
                 brightness = currentBrightness[channel] ?: 0.5f,
@@ -262,8 +262,8 @@ class MidiTrackParser(
               forEachActive(channel) { it.decay = floatVal }
             }
             0x5C -> { // Tremolo Level
-              currentTremolo[channel] = floatVal
-              forEachActive(channel) { it.tremolo = floatVal }
+              currentTremoloAmplitude[channel] = floatVal
+              forEachActive(channel) { it.tremoloAmplitude = floatVal }
             }
           }
         }

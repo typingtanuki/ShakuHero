@@ -269,7 +269,7 @@ fun NoteColumnsRightToLeft(
                           songNotes[ni].note,
                           card.duration,
                           prev16,
-                          songNotes[ni].tremolo > 0f,
+                          songNotes[ni].tremoloAmplitude > 0f,
                         )
                       } else {
                         DurationMarkup()

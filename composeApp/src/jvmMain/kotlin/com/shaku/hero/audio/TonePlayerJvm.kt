@@ -107,7 +107,7 @@ class TonePlayerJvm : TonePlayer {
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
-    tremolo: Float,
+    tremoloAmplitude: Float,
     pitchBend: Float,
     decay: Float,
     expression: Float,
@@ -128,7 +128,7 @@ class TonePlayerJvm : TonePlayer {
     generator.attackStrength = attackStrength
     generator.releaseStrength = releaseStrength
     generator.vibratoDepth = vibrato
-    generator.tremoloDepth = tremolo
+    generator.tremoloAmplitude = tremoloAmplitude
     generator.pitchBendSemitones = pitchBend
     generator.decayRate = decay
     generator.expression = expression

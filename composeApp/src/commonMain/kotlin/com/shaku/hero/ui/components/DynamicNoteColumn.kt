@@ -155,7 +155,7 @@ fun DynamicNoteColumn(
                     songNotes[ni].note,
                     card.duration,
                     prev16,
-                    (ni >= 0 && songNotes[ni].tremolo > 0f),
+                    (ni >= 0 && songNotes[ni].tremoloAmplitude > 0f),
                   )
                 } else {
                   // Lead-in pause

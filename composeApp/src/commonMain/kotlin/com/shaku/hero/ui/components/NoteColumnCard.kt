@@ -282,9 +282,9 @@ private fun DrawScope.drawDurationLines(
   type: CardType,
 ) {
   // Kinko duration lines
-  if (markup.lineCount > 0 || markup.isTremolo || ((note?.tremolo ?: 0f) > 0f)) {
+  if (markup.lineCount > 0 || markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f)) {
     val centerX = size.width / 2
-    if (markup.isTremolo || ((note?.tremolo ?: 0f) > 0f)) {
+    if (markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f)) {
       val path =
         Path().apply {
           moveTo(centerX, 0f)
