@@ -40,7 +40,7 @@ class SettingsViewModel(
     preferences.volumeThreshold.stateIn(
       scope = settingsScope,
       started = SharingStarted.WhileSubscribed(5000),
-      initialValue = 0.005f,
+      initialValue = 5.0f,
     )
 
   fun updateNoteGlyphSet(value: NoteGlyphSet) {
@@ -61,7 +61,7 @@ class SettingsViewModel(
 
   fun updateVolumeThreshold(value: Float) {
     settingsScope.launch {
-      preferences.setVolumeThreshold(value.coerceIn(0.001f, 0.1f))
+      preferences.setVolumeThreshold(value.coerceIn(0f, 100f))
     }
   }
 
