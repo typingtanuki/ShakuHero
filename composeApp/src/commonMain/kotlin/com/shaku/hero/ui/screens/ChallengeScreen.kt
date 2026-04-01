@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.ui.BackHandler
+import com.shaku.hero.ui.components.ChallengeProgressBar
 import com.shaku.hero.ui.components.HeroSettingsSection
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
@@ -166,6 +167,11 @@ fun ChallengeScreen(
       SongProgressBar(
         currentNoteIndex = uiState.currentNoteIndex,
         totalNotes = uiState.totalNotes,
+      )
+      ChallengeProgressBar(
+        noteAccuracy = uiState.noteAccuracy,
+        totalNotes = uiState.totalNotes,
+        currentNoteIndex = uiState.currentNoteIndex,
       )
     }
   }

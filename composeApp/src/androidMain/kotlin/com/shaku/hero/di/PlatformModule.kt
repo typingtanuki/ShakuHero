@@ -5,9 +5,11 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerAndroid
 import com.shaku.hero.data.AndroidAppPreferences
+import com.shaku.hero.data.AndroidAudioFileReader
 import com.shaku.hero.data.AndroidMidiResourceReader
 import com.shaku.hero.data.AndroidNotationSettingsRepository
 import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationSettingsRepository
 import org.koin.android.ext.koin.androidContext
@@ -21,4 +23,5 @@ actual fun platformModule(): Module =
     single<MidiResourceReader> { AndroidMidiResourceReader(androidContext()) }
     single<AudioCapture> { AndroidAudioCapture(androidContext()) }
     single<TonePlayer> { TonePlayerAndroid() }
+    single<AudioFileReader> { AndroidAudioFileReader(androidContext()) }
   }

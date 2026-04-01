@@ -2,6 +2,8 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
@@ -34,6 +36,16 @@ class FakeAudioCapture : AudioCapture {
   override fun release() {}
 }
 
+class FakeAudioFileReader : AudioFileReader {
+  override fun streamAudioFile(
+    path: String,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+  ) {
+    TODO("Not yet implemented")
+  }
+}
+
 class HeroViewModelTest {
   private lateinit var viewModel: HeroViewModel
 
@@ -55,6 +67,7 @@ class HeroViewModelTest {
         GoertzelNoteDetector(),
         InMemoryAppPreferences(),
         songDatabase,
+        audioFileReader = FakeAudioFileReader(),
       )
   }
 

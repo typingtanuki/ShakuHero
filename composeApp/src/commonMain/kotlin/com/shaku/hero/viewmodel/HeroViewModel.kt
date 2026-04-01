@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
-import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
  * Song selection tabs
@@ -107,6 +108,7 @@ class HeroViewModel(
   private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
+  private val audioFileReader: AudioFileReader,
   private val tonePlayer: TonePlayer? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
@@ -115,6 +117,7 @@ class HeroViewModel(
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
+  private var volumeThreshold: Float = 5.0f
   private var lastExpectedFrequency: Float? = null
 
   private var currentNoteIndex: Int = 0
@@ -157,6 +160,12 @@ class HeroViewModel(
     processingScope.launch {
       preferences.pitchMatchPrecision.collectLatest { precision ->
         pitchMatchPrecision = precision.coerceIn(0f, 1f)
+      }
+    }
+
+    processingScope.launch {
+      preferences.volumeThreshold.collectLatest { threshold ->
+        volumeThreshold = threshold.coerceIn(0.0f, 100.0f)
       }
     }
   }
@@ -586,9 +595,18 @@ class HeroViewModel(
     }
   }
 
+  private fun calculateRmsInternal(samples: FloatArray): Float {
+    if (samples.isEmpty()) return 0f
+    var sum = 0f
+    for (s in samples) sum += s * s
+    return sqrt(sum / samples.size)
+  }
+
   private fun startAudioProcessing() {
     audioProcessingJob?.cancel()
     var lastProcessTime = System.currentTimeMillis()
+    // Create Goertzel detector with current volume threshold
+    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold)
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->
@@ -596,6 +614,7 @@ class HeroViewModel(
           val dt = now - lastProcessTime
           lastProcessTime = now
 
+          val rms = calculateRmsInternal(sample.samples)
           val state = _uiState.value
           val notes = state.songNotes
 
@@ -621,33 +640,35 @@ class HeroViewModel(
 
           if (isRest) {
             lastExpectedFrequency = null
-            // Original flow: progress the note based on pitch match duration
-            val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
-            val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
-            val newProgressMs = currentProgressMs + dt
+            // Compare with internal threshold (volumeThreshold / 1000f)
+            if (rms < volumeThreshold / 1000f) {
+              val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
+              val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
+              val newProgressMs = currentProgressMs + dt
 
-            if (newProgressMs >= noteDurationMs) {
-              val nextIndex = currentIndex + 1
-              expectedNoteDetector.reset()
-              if (nextIndex < notes.size) {
-                val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
-                _uiState.value =
-                  state.copy(
-                    playAlongNoteIndex = nextIndex,
-                    playAlongProgress = 0f,
-                    isPlayAlongInPause = nextRest,
-                  )
+              if (newProgressMs >= noteDurationMs) {
+                val nextIndex = currentIndex + 1
+                detector.reset()
+                if (nextIndex < notes.size) {
+                  val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
+                  _uiState.value =
+                    state.copy(
+                      playAlongNoteIndex = nextIndex,
+                      playAlongProgress = 0f,
+                      isPlayAlongInPause = nextRest,
+                    )
+                } else {
+                  _uiState.value =
+                    state.copy(isListening = false, statusMessage = "Play along finished")
+                  audioCapture.stopCapture()
+                  audioProcessingJob?.cancel()
+                }
               } else {
                 _uiState.value =
-                  state.copy(isListening = false, statusMessage = "Play along finished")
-                audioCapture.stopCapture()
-                audioProcessingJob?.cancel()
+                  state.copy(
+                    playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
+                  )
               }
-            } else {
-              _uiState.value =
-                state.copy(
-                  playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
-                )
             }
           } else {
             val length = state.selectedLength
@@ -660,12 +681,12 @@ class HeroViewModel(
               val expectedFrequency = expectedPitch.frequency
               val previousFrequency = lastExpectedFrequency
               if (previousFrequency == null || abs(previousFrequency - expectedFrequency) > 0.01f) {
-                expectedNoteDetector.reset()
+                detector.reset()
                 lastExpectedFrequency = expectedFrequency
               }
 
               val detection =
-                expectedNoteDetector.detectExpectedNote(
+                detector.detectExpectedNote(
                   sample.samples,
                   sample.sampleRate,
                   expectedFrequency,
@@ -699,7 +720,7 @@ class HeroViewModel(
 
                 if (newProgressMs >= noteDurationMs) {
                   val nextIndex = currentIndex + 1
-                  expectedNoteDetector.reset()
+                  detector.reset()
                   if (nextIndex < notes.size) {
                     val nextRest = notes[nextIndex].note == ShakuhachiNote.REST
                     _uiState.value =
@@ -740,7 +761,8 @@ class HeroViewModel(
     if (input.isBlank()) return
 
     try {
-      val (songName, notes) = SongNotationParser.parseNotation(input)
+      val parseResult = SongNotationParser.parseNotation(input)
+      val notes = parseResult.second
       if (notes.isEmpty()) {
         showError("Parse Error", "No valid notes found in the input string.")
         return
@@ -748,7 +770,7 @@ class HeroViewModel(
       val song =
         ShakuhachiSong(
           id = "imported_${System.currentTimeMillis()}",
-          title = songName ?: "Imported Song",
+          title = parseResult.first ?: "Imported Song",
           notes = notes,
           difficulty = MidiShakuConverter.computeSongComplexity(notes),
           timeSignature = TimeSignature.COMMON_TIME,
@@ -772,14 +794,12 @@ class HeroViewModel(
         } else if (fileName.endsWith(".wav") || fileName.endsWith(".mp3")) {
           // Implement audio transcription logic
           val transcriptionEngine = FluteTranscriptionEngine()
-          var streamInfo: AudioStreamInfo? = null
           var session: FluteTranscriptionEngine.TranscriptionSession? = null
           var processedSamples = 0L
 
-          AudioFileReader.streamAudioFile(
+          audioFileReader.streamAudioFile(
             path = fileName,
             onInfo = { info ->
-              streamInfo = info
               session =
                 transcriptionEngine.createSession(
                   config =
@@ -843,7 +863,7 @@ class HeroViewModel(
 
   fun getSongNotationString(): String {
     val song = _uiState.value.selectedSong ?: return ""
-    return SongNotationParser.toNotationString(song.notes)
+    return SongNotationParser.toNotationString(song.notes, song.title)
   }
 
   override fun onCleared() {

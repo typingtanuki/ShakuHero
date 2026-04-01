@@ -14,7 +14,7 @@ data class AudioStreamInfo(
   val durationMs: Long? = null,
 )
 
-expect object AudioFileReader {
+interface AudioFileReader {
   fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,

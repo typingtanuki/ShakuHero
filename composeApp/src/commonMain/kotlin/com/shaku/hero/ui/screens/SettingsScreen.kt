@@ -40,6 +40,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.NoteColumnsRightToLeft
+import com.shaku.hero.ui.components.VolumeThresholdSlider
 import com.shaku.hero.ui.components.WesternNoteSheet
 import com.shaku.hero.viewmodel.HeroUiState
 import com.shaku.hero.viewmodel.SettingsViewModel
@@ -51,6 +52,7 @@ fun SettingsScreen(
   viewModel: SettingsViewModel = koinViewModel(),
 ) {
   val customNotation by viewModel.customNotation.collectAsState()
+  val volumeThreshold by viewModel.volumeThreshold.collectAsState()
 
   Scaffold(
     topBar = {
@@ -110,6 +112,18 @@ fun SettingsScreen(
           selected = customNotation.timingNotation,
           onSelected = viewModel::updateTimingNotation,
           optionToText = { it.name.replace("_", " ") },
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Text(
+          text = "Audio Settings",
+          style = MaterialTheme.typography.h6,
+        )
+
+        VolumeThresholdSlider(
+          value = volumeThreshold,
+          onValueChange = viewModel::updateVolumeThreshold,
         )
       }
 

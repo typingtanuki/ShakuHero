@@ -36,6 +36,13 @@ class SettingsViewModel(
         ),
     )
 
+  val volumeThreshold: StateFlow<Float> =
+    preferences.volumeThreshold.stateIn(
+      scope = settingsScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = 0.005f,
+    )
+
   fun updateNoteGlyphSet(value: NoteGlyphSet) {
     updateSettings(customNotation.value.copy(noteGlyphSet = value))
   }
@@ -50,6 +57,12 @@ class SettingsViewModel(
 
   fun updateTimingNotation(value: TimingNotation) {
     updateSettings(customNotation.value.copy(timingNotation = value))
+  }
+
+  fun updateVolumeThreshold(value: Float) {
+    settingsScope.launch {
+      preferences.setVolumeThreshold(value.coerceIn(0.001f, 0.1f))
+    }
   }
 
   private fun updateSettings(settings: NotationSettings) {

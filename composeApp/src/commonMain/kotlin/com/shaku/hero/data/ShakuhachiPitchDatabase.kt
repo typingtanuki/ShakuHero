@@ -78,7 +78,7 @@ object ShakuhachiPitchDatabase {
         closest = pitch
       } else if (abs(difference - minDifference) <= epsilon &&
         closest != null &&
-        shouldPreferPitch(closest!!, pitch)
+        shouldPreferPitch(closest, pitch)
       ) {
         closest = pitch
       }

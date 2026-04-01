@@ -7,8 +7,8 @@ import java.io.BufferedInputStream
 import java.io.FileInputStream
 import kotlin.math.min
 
-actual object AudioFileReader {
-  actual fun streamAudioFile(
+class JvmAudioFileReader : AudioFileReader {
+  override fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
@@ -92,28 +92,5 @@ private fun decodeMp3Stream(
       input.close()
     } catch (_: Exception) {
     }
-  }
-}
-
-private class FloatAccumulator {
-  private var buffer = FloatArray(4096)
-  private var size = 0
-
-  fun addAll(values: FloatArray) {
-    if (values.isEmpty()) return
-    ensureCapacity(size + values.size)
-    values.copyInto(buffer, size, 0, values.size)
-    size += values.size
-  }
-
-  fun toArray(): FloatArray = buffer.copyOf(size)
-
-  private fun ensureCapacity(required: Int) {
-    if (required <= buffer.size) return
-    var newSize = buffer.size
-    while (newSize < required) {
-      newSize *= 2
-    }
-    buffer = buffer.copyOf(newSize)
   }
 }

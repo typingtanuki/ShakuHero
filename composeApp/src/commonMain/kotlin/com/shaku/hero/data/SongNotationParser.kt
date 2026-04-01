@@ -63,7 +63,8 @@ object SongNotationParser {
       }
 
       // 1. Check for register marker (state change)
-      val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, RegisterGlyphSet.KANJI)
+      val registerMatch =
+        ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, RegisterGlyphSet.KANJI)
       if (registerMatch != null) {
         activeRegister = registerMatch.register
         i += registerMatch.length
@@ -88,6 +89,7 @@ object SongNotationParser {
               i++
             }
           }
+
           '"' -> {
             muraIkiValue = true // Breathier sound
             i++
@@ -96,6 +98,7 @@ object SongNotationParser {
               i++
             }
           }
+
           else -> break // Not a marker, break to parse the note
         }
       }
@@ -142,7 +145,8 @@ object SongNotationParser {
 
       // Calculate tremolo if '~' suffix was present and it's a note (not a rest)
       if (tremoloSuffixPresent && !isRest) {
-        val currentNote = np?.note ?: ShakuhachiNote.RO // Default to RO, though np should be non-null for non-rests
+        val currentNote =
+          np?.note ?: ShakuhachiNote.RO // Default to RO, though np should be non-null for non-rests
         tremoloAmplitudeValue = calculateTremoloAmplitude(currentNote, activeRegister)
       }
 
@@ -166,9 +170,16 @@ object SongNotationParser {
   /**
    * Convert list of notes back to notation string
    */
-  fun toNotationString(notes: List<ShakuhachiNoteWithRegister>): String {
+  fun toNotationString(
+    notes: List<ShakuhachiNoteWithRegister>,
+    songName: String?,
+  ): String {
     val sb = StringBuilder()
     var currentRegister: ShakuhachiRegister? = null
+
+    if (!songName.isNullOrEmpty()) {
+      sb.append('[').append(songName).append("] ")
+    }
 
     for (note in notes) {
       if (note.note == ShakuhachiNote.PHRASE_END) {
@@ -177,7 +188,12 @@ object SongNotationParser {
       }
 
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
-        sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
+        sb.append(
+          ShakuhachiRegisterNotationConverter.getLabel(
+            note.register,
+            RegisterGlyphSet.KANJI,
+          ),
+        )
         currentRegister = note.register
       }
 

@@ -21,6 +21,7 @@ import kotlin.time.TimeSource
 class GoertzelNoteDetector(
   private val windowMs: Int = 110,
   private val hopMs: Int = 20,
+  private val volumeThreshold: Float = 5.0f, // Value between 0 (accept all) and 100 (reject all)
 ) : ExpectedNoteDetector {
   private val timeSource = TimeSource.Monotonic
   private val startMark = timeSource.markNow()
@@ -29,6 +30,9 @@ class GoertzelNoteDetector(
   private val minWindowSamples = 256
 
   private var lastDecision: ExpectedNoteDetector.DetectionResult? = null
+
+  // Internal RMS threshold calculated from the 0-100 volumeThreshold
+  private val rmsThreshold = volumeThreshold / 1000f
 
   // Sliding window buffer
   private var buffer = FloatArray(0)
@@ -79,7 +83,16 @@ class GoertzelNoteDetector(
     }
 
     if (pendingSamples < lastHopSamples && lastDecision != null) {
-      return lastDecision!!.copy(timestamp = timestamp)
+      // Check if we have enough volume to justify keeping the last decision
+      val recentWindow = readLatestWindow(lastHopSamples)
+      val recentRms = calculateRms(recentWindow)
+      if (recentRms >= rmsThreshold) {
+        return lastDecision!!.copy(timestamp = timestamp)
+      } else {
+        // Low volume detected, reset last decision to avoid persisting old notes
+        lastDecision = null
+        return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
+      }
     }
 
     // Analyze the most recent window, stepping by hop size
@@ -123,7 +136,7 @@ class GoertzelNoteDetector(
     timestamp: Long,
   ): ExpectedNoteDetector.DetectionResult {
     val rms = calculateRms(window)
-    if (rms < 0.003f) {
+    if (rms < rmsThreshold) {
       return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
     }
 

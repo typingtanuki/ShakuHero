@@ -113,7 +113,7 @@ class SongNotationParserTest {
   fun testToNotationStringWithRestSuffixes() {
     val notation = "ロ0|ツ0||レ0-チ0~~~"
     val (songName, notes) = SongNotationParser.parseNotation(notation)
-    val result = SongNotationParser.toNotationString(notes)
+    val result = SongNotationParser.toNotationString(notes, null)
 
     assertEquals(null, songName)
     // Explicit register markers added by toNotationString
@@ -168,7 +168,7 @@ class SongNotationParserTest {
     checkNote(notes[1], ShakuhachiNote.TSU_M, ShakuhachiRegister.KAN, 2)
     checkNote(notes[2], ShakuhachiNote.REST, ShakuhachiRegister.KAN, 1)
 
-    val generated = SongNotationParser.toNotationString(notes)
+    val generated = SongNotationParser.toNotationString(notes, null)
     // Note: toNotationString might not produce EXACT same string if it simplifies things
     // but notes should be same.
 
@@ -208,8 +208,8 @@ class SongNotationParserTest {
         ),
       )
 
-    val result = SongNotationParser.toNotationString(notes)
-    assertEquals("乙ロ", result)
+    val result = SongNotationParser.toNotationString(notes, "Song Name")
+    assertEquals("[Song Name] 乙ロ", result)
   }
 
   @Test
@@ -217,7 +217,6 @@ class SongNotationParserTest {
     val notation = "[My Song] ロリ|ロ|リ|ロ|"
     val (songName, notes) = SongNotationParser.parseNotation(notation)
 
-    println("DEBUG: songName = '$songName', notes.size = ${notes.size}")
     assertEquals("My Song", songName)
     assertEquals(5, notes.size)
     assertEquals(ShakuhachiNote.RO, notes[0].note)
@@ -291,7 +290,7 @@ class SongNotationParserTest {
     assertEquals(3, notes.size)
 
     // Generate notation back
-    val generated = SongNotationParser.toNotationString(notes)
+    val generated = SongNotationParser.toNotationString(notes, null)
 
     // Parse again to verify round-trip
     val (songName2, notes2) = SongNotationParser.parseNotation(generated)
@@ -367,7 +366,7 @@ class SongNotationParserTest {
     assertEquals(3, notes.size)
 
     // Generate notation back
-    val generated = SongNotationParser.toNotationString(notes)
+    val generated = SongNotationParser.toNotationString(notes, null)
 
     // Parse again to verify round-trip
     val (songName2, notes2) = SongNotationParser.parseNotation(generated)

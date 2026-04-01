@@ -199,6 +199,77 @@ class NoteDetectorRangeTest {
     }
   }
 
+  @Test
+  fun testGoertzelRejectsLowVolumeSignals() {
+    val detector = GoertzelNoteDetector(windowMs = 100, hopMs = 20)
+
+    // Test with very low amplitude signals (below threshold)
+    notesC7toC4.forEach { note ->
+      detector.reset()
+      // Generate signal with amplitude 0.001 (below 0.005 threshold)
+      val samples = generateLowVolumeSignal(note.frequency, amplitude = 0.001f)
+      val result = detector.detectExpectedNote(samples, sampleRate, note.frequency, precision = 0.8f)
+
+      assertFalse(
+        result.isExpected,
+        "Goertzel should not detect ${note.name} with very low volume (0.001 amplitude)",
+      )
+      assertTrue(
+        result.confidence < 0.1f,
+        "Goertzel confidence should be very low for low volume signals, got ${result.confidence}",
+      )
+    }
+  }
+
+  @Test
+  fun testGoertzelAcceptsAdequateVolumeSignals() {
+    val detector = GoertzelNoteDetector(windowMs = 100, hopMs = 20)
+
+    // Test with adequate amplitude signals (above threshold)
+    notesC7toC4.forEach { note ->
+      detector.reset()
+      // Generate signal with amplitude 0.01 (above 0.005 threshold)
+      val samples = generateLowVolumeSignal(note.frequency, amplitude = 0.01f)
+      val result = detector.detectExpectedNote(samples, sampleRate, note.frequency, precision = 0.8f)
+
+      assertTrue(
+        result.isExpected,
+        "Goertzel should detect ${note.name} with adequate volume (0.01 amplitude)",
+      )
+      assertTrue(
+        result.confidence >= 0.3f,
+        "Goertzel confidence should be reasonable for adequate volume, got ${result.confidence}",
+      )
+    }
+  }
+
+  @Test
+  fun testGoertzelVolumeThresholdBoundary() {
+    val detector = GoertzelNoteDetector(windowMs = 100, hopMs = 20)
+
+    // Test signals around the threshold (0.005)
+    val testNote = notesC7toC4.first() // Use first note for boundary testing
+
+    // Just below threshold
+    detector.reset()
+    val lowSamples = generateLowVolumeSignal(testNote.frequency, amplitude = 0.004f)
+    val lowResult = detector.detectExpectedNote(lowSamples, sampleRate, testNote.frequency, precision = 0.8f)
+    assertFalse(lowResult.isExpected, "Should reject signal just below threshold (0.004)")
+
+    // At threshold
+    detector.reset()
+    val thresholdSamples = generateLowVolumeSignal(testNote.frequency, amplitude = 0.005f)
+    val thresholdResult = detector.detectExpectedNote(thresholdSamples, sampleRate, testNote.frequency, precision = 0.8f)
+    // At threshold, behavior may vary, but shouldn't be strongly confident
+    assertTrue(thresholdResult.confidence < 0.5f, "Should have low confidence at exact threshold")
+
+    // Just above threshold - need higher amplitude to be reliably detected
+    detector.reset()
+    val highSamples = generateLowVolumeSignal(testNote.frequency, amplitude = 0.01f)
+    val highResult = detector.detectExpectedNote(highSamples, sampleRate, testNote.frequency, precision = 0.8f)
+    assertTrue(highResult.isExpected, "Should accept signal above threshold (0.01)")
+  }
+
   private fun frequencyForSemitoneOffset(
     baseFrequency: Float,
     semitoneOffset: Int,
@@ -227,6 +298,22 @@ class NoteDetectorRangeTest {
         value += noise
       }
 
+      samples[i] = value
+    }
+
+    return samples
+  }
+
+  private fun generateLowVolumeSignal(
+    frequency: Float,
+    amplitude: Float,
+  ): FloatArray {
+    val numSamples = (sampleRate * durationSeconds).toInt()
+    val samples = FloatArray(numSamples)
+
+    for (i in 0 until numSamples) {
+      val time = i.toFloat() / sampleRate.toFloat()
+      val value = (sin(2.0 * PI * frequency * time) * amplitude).toFloat()
       samples[i] = value
     }
 

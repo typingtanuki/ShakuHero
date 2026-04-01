@@ -13,6 +13,7 @@ class JvmAppPreferences : AppPreferences {
   private val notationKey = "notation"
   private val customNotationKey = "custom_notation"
   private val pitchMatchPrecisionKey = "pitch_match_precision"
+  private val volumeThresholdKey = "volume_threshold"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
@@ -74,6 +75,15 @@ class JvmAppPreferences : AppPreferences {
       },
     )
 
+  override val volumeThreshold =
+    MutableStateFlow(
+      try {
+        prefs.get(volumeThresholdKey, "5.0").toFloat().coerceIn(0.0f, 100.0f)
+      } catch (_: Exception) {
+        5.0f
+      },
+    )
+
   override suspend fun setCustomNotation(notation: NotationSettings) {
     prefs.put(customNotationKey, Json.encodeToString(notation))
     customNotation.value = notation
@@ -93,6 +103,12 @@ class JvmAppPreferences : AppPreferences {
     val clamped = precision.coerceIn(0f, 1f)
     prefs.put(pitchMatchPrecisionKey, clamped.toString())
     pitchMatchPrecision.value = clamped
+  }
+
+  override suspend fun setVolumeThreshold(threshold: Float) {
+    val clamped = threshold.coerceIn(0.0f, 100.0f)
+    prefs.put(volumeThresholdKey, clamped.toString())
+    volumeThreshold.value = clamped
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

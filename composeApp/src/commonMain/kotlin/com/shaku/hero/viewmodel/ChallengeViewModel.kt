@@ -4,10 +4,10 @@ import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
-import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -66,6 +66,7 @@ data class ChallengeUiState(
   override val filters: DifficultyFilters = DifficultyFilters(),
   override val searchQuery: String = "",
   override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
+  val noteAccuracy: Map<Int, Float> = emptyMap(),
   override val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
   override val songStringInput: String = "",
   override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
@@ -92,6 +93,7 @@ class ChallengeViewModel(
   private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
+  private val audioFileReader: AudioFileReader,
   private val tonePlayer: TonePlayer? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ChallengeUiState())
@@ -100,6 +102,7 @@ class ChallengeViewModel(
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
+  private var volumeThreshold: Float = 5.0f
   private var lastExpectedFrequency: Float? = null
 
   private var currentNoteIndex: Int = 0
@@ -139,6 +142,12 @@ class ChallengeViewModel(
         pitchMatchPrecision = precision.coerceIn(0f, 1f)
       }
     }
+
+    processingScope.launch {
+      preferences.volumeThreshold.collectLatest { threshold ->
+        volumeThreshold = threshold.coerceIn(0.0f, 100.0f)
+      }
+    }
   }
 
   fun setBpm(newBpm: Int) {
@@ -171,6 +180,7 @@ class ChallengeViewModel(
           playbackNoteIndex = -1,
           totalNotes = song.notes.size,
           noteCorrectDurationProgress = emptyMap(),
+          noteAccuracy = emptyMap(),
           countdownSeconds = 0,
         )
       currentNoteIndex = 0
@@ -200,6 +210,7 @@ class ChallengeViewModel(
           playbackProgress = 0f,
           isPlaybackInPause = true,
           noteCorrectDurationProgress = emptyMap(),
+          noteAccuracy = emptyMap(),
         )
     }
 
@@ -552,6 +563,8 @@ class ChallengeViewModel(
     var lastProcessTime = System.currentTimeMillis()
     var lastNoteIndex = Int.MIN_VALUE
     var noteElapsedMs = 0f
+    // Create Goertzel detector with current volume threshold
+    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold)
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->
@@ -559,7 +572,7 @@ class ChallengeViewModel(
           val dt = now - lastProcessTime
           lastProcessTime = now
 
-          val rms = calculateRms(sample.samples)
+          val rms = calculateRmsInternal(sample.samples)
 
           val state = _uiState.value
           val notes = state.songNotes
@@ -578,7 +591,8 @@ class ChallengeViewModel(
 
           if (currentIndex == -1 || isRest) {
             lastExpectedFrequency = null
-            if (rms < 0.003f) {
+            // Compare with internal threshold (volumeThreshold / 1000f)
+            if (rms < volumeThreshold / 1000f) {
               val pauseDurationUnits =
                 if (currentIndex == -1) state.leadInUnits else currentNote?.noteDuration ?: 0
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
@@ -604,7 +618,7 @@ class ChallengeViewModel(
               val expectedFrequency = expectedPitch.frequency
               val previousFrequency = lastExpectedFrequency
               if (previousFrequency == null || abs(previousFrequency - expectedFrequency) > 0.01f) {
-                expectedNoteDetector.reset()
+                detector.reset()
                 lastExpectedFrequency = expectedFrequency
               }
 
@@ -612,7 +626,7 @@ class ChallengeViewModel(
               noteElapsedMs = (noteElapsedMs + dt).coerceAtMost(noteDurationMs)
 
               val detection =
-                expectedNoteDetector.detectExpectedNote(
+                detector.detectExpectedNote(
                   sample.samples,
                   sample.sampleRate,
                   expectedFrequency,
@@ -648,7 +662,7 @@ class ChallengeViewModel(
                 nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
               }
 
-              val remainingMs = (noteDurationMs - noteElapsedMs).coerceAtLeast(0f)
+              val remainingMs = (noteDurationMs - noteElapsedMs)
               if (nextProgress > 0f && remainingMs <= 100f) {
                 nextProgress = 1f
               }
@@ -678,7 +692,8 @@ class ChallengeViewModel(
     val input = _uiState.value.songStringInput
     if (input.isBlank()) return
     try {
-      val (songName, notes) = SongNotationParser.parseNotation(input)
+      val parseResult = SongNotationParser.parseNotation(input)
+      val notes = parseResult.second
       if (notes.isEmpty()) {
         showError("Parse Error", "No valid notes found in the input string.")
         return
@@ -686,7 +701,7 @@ class ChallengeViewModel(
       val song =
         ShakuhachiSong(
           id = "imported_${System.currentTimeMillis()}",
-          title = songName ?: "Imported Song",
+          title = parseResult.first ?: "Imported Song",
           notes = notes,
           difficulty = MidiShakuConverter.computeSongComplexity(notes),
           timeSignature = TimeSignature.COMMON_TIME,
@@ -710,14 +725,12 @@ class ChallengeViewModel(
         } else if (fileName.endsWith(".wav") || fileName.endsWith(".mp3")) {
           // Implement audio transcription logic
           val transcriptionEngine = FluteTranscriptionEngine()
-          var streamInfo: AudioStreamInfo? = null
           var session: FluteTranscriptionEngine.TranscriptionSession? = null
           var processedSamples = 0L
 
-          AudioFileReader.streamAudioFile(
+          audioFileReader.streamAudioFile(
             path = fileName,
             onInfo = { info ->
-              streamInfo = info
               session =
                 transcriptionEngine.createSession(
                   config =
@@ -773,10 +786,10 @@ class ChallengeViewModel(
 
   fun getSongNotationString(): String {
     val song = _uiState.value.selectedSong ?: return ""
-    return SongNotationParser.toNotationString(song.notes)
+    return SongNotationParser.toNotationString(song.notes, song.title)
   }
 
-  private fun calculateRms(samples: FloatArray): Float {
+  private fun calculateRmsInternal(samples: FloatArray): Float {
     if (samples.isEmpty()) return 0f
     var sum = 0f
     for (s in samples) sum += s * s

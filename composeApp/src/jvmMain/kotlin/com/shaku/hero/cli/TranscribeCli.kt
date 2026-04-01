@@ -3,8 +3,8 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.FluteTranscriptionEngine
-import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
+import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationParser
 
@@ -23,9 +23,9 @@ object TranscribeCli {
     var session: FluteTranscriptionEngine.TranscriptionSession? = null
 
     try {
-      AudioFileReader.streamAudioFile(
+      JvmAudioFileReader().streamAudioFile(
         path = path,
-        onInfo = { info ->
+        onInfo = { info: AudioStreamInfo ->
           streamInfo = info
           session =
             engine.createSession(
@@ -38,7 +38,7 @@ object TranscribeCli {
               totalDurationMs = info.durationMs,
             )
         },
-        onSamples = { chunk ->
+        onSamples = { chunk: FloatArray ->
           session?.addSamples(chunk)
         },
       )
@@ -59,7 +59,7 @@ object TranscribeCli {
       return
     }
 
-    val notation = SongNotationParser.toNotationString(notes)
+    val notation = SongNotationParser.toNotationString(notes, null)
     println(notation)
   }
 
