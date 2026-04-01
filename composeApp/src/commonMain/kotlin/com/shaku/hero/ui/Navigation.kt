@@ -38,7 +38,7 @@ fun commonNavigation() {
         onNavigateToTuner = { currentRoute = AppRoute.TUNER },
         onNavigateToHero = { currentRoute = AppRoute.HERO },
         onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
-        onNavigateToTranscription = { currentRoute = AppRoute.FLUTE_TRANSCRIPTION },
+        // onNavigateToTranscription removed - transcription now integrated into import
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
       )
 

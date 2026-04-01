@@ -3,8 +3,11 @@ package com.shaku.hero.viewmodel
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
+import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -694,17 +697,65 @@ class ChallengeViewModel(
     }
   }
 
-  fun importMidiFile(fileName: String) {
+  fun importFile(fileName: String) {
     processingScope.launch {
       try {
-        val tracks = songDatabase.getMidiShakuConverter().processFile(fileName)
-        if (tracks.isEmpty()) {
-          showError("Import Error", "No tracks could be imported from the MIDI file.")
+        if (fileName.endsWith(".mid") || fileName.endsWith(".midi")) {
+          val tracks = songDatabase.getMidiShakuConverter().processFile(fileName)
+          if (tracks.isEmpty()) {
+            showError("Import Error", "No tracks could be imported from the MIDI file.")
+          } else {
+            _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+          }
+        } else if (fileName.endsWith(".wav") || fileName.endsWith(".mp3")) {
+          // Implement audio transcription logic
+          val transcriptionEngine = FluteTranscriptionEngine()
+          var streamInfo: AudioStreamInfo? = null
+          var session: FluteTranscriptionEngine.TranscriptionSession? = null
+          var processedSamples = 0L
+
+          AudioFileReader.streamAudioFile(
+            path = fileName,
+            onInfo = { info ->
+              streamInfo = info
+              session =
+                transcriptionEngine.createSession(
+                  config =
+                    FluteTranscriptionEngine.TranscriptionConfig(
+                      length = _uiState.value.selectedLength,
+                      bpm = _uiState.value.bpm,
+                    ),
+                  sampleRate = info.sampleRate,
+                  totalDurationMs = info.durationMs,
+                )
+            },
+            onSamples = { chunk ->
+              val currentSession = session ?: return@streamAudioFile
+              currentSession.addSamples(chunk)
+              processedSamples += chunk.size.toLong()
+            },
+          )
+
+          val finalSession =
+            session ?: run {
+              showError("Transcription Error", "Failed to initialize audio decoder.")
+              return@launch
+            }
+          val notes = finalSession.finish()
+
+          // Convert transcribed notes to a song
+          val song =
+            ShakuhachiSong(
+              id = "transcribed_${System.currentTimeMillis()}",
+              title = "Transcribed Audio",
+              notes = notes,
+            )
+          selectSong(song)
         } else {
-          _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+          showError("Import Error", "Unsupported file format.")
         }
       } catch (e: Exception) {
-        showError("Import Error", e.message ?: "Failed to import MIDI file.")
+        showError("Import Error", e.message ?: "Failed to import file.")
       }
     }
   }

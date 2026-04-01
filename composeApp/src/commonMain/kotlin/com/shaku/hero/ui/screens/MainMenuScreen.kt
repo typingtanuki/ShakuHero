@@ -17,7 +17,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
@@ -43,7 +42,7 @@ fun mainMenuScreen(
   onNavigateToTuner: () -> Unit,
   onNavigateToHero: () -> Unit,
   onNavigateToChallenge: () -> Unit,
-  onNavigateToTranscription: () -> Unit,
+  // onNavigateToTranscription: () -> Unit, // Removed - transcription integrated into import
   onNavigateToSettings: () -> Unit,
 ) {
   Column(
@@ -150,25 +149,26 @@ fun mainMenuScreen(
       modifier = Modifier.fillMaxWidth().width(460.dp),
       horizontalArrangement = Arrangement.Center,
     ) {
-      Button(
-        onClick = onNavigateToTranscription,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = Color(0xFF3F51B5),
-            contentColor = Color.White,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(
-            imageVector = Icons.Default.Mic,
-            contentDescription = "Transcribe",
-            modifier = Modifier.size(24.dp),
-          )
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Transcribe Recording", fontSize = 16.sp)
-        }
-      }
+      // Transcription button removed - functionality integrated into import
+      // Button(
+      //   onClick = onNavigateToTranscription,
+      //   modifier = buttonModifier.weight(1f),
+      //   colors =
+      //     ButtonDefaults.buttonColors(
+      //       backgroundColor = Color(0xFF3F51B5),
+      //       contentColor = Color.White,
+      //     ),
+      // ) {
+      //   Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      //     Icon(
+      //       imageVector = Icons.Default.Mic,
+      //       contentDescription = "Transcribe",
+      //       modifier = Modifier.size(24.dp),
+      //     )
+      //     Spacer(modifier = Modifier.size(4.dp))
+      //     Text("Transcribe Recording", fontSize = 16.sp)
+      //   }
+      // }
     }
 
     Spacer(modifier = Modifier.height(8.dp))

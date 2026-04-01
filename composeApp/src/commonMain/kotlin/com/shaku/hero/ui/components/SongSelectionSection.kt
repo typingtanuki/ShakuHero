@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.viewmodel.DifficultyFilters
 import com.shaku.hero.viewmodel.SongSelectionTab
@@ -51,16 +52,18 @@ fun songSelectionSection(
   onTabSelected: (SongSelectionTab) -> Unit,
   onSongStringInputChanged: (String) -> Unit,
   onImportSongString: () -> Unit,
-  onImportMidiFile: (String) -> Unit,
+  onImportFile: (String) -> Unit,
+  selectedLength: ShakuhachiLength,
+  onLengthChanged: (ShakuhachiLength) -> Unit,
   onClearError: () -> Unit,
 ) {
   var showFilters by remember { mutableStateOf(false) }
 
   val launcher =
     rememberFilePickerLauncher(
-      type = PickerType.File(extensions = listOf("mid")),
+      type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
       onResult = { file ->
-        file?.path?.let { onImportMidiFile(it) }
+        file?.path?.let { onImportFile(it) }
       },
     )
 
@@ -77,7 +80,7 @@ fun songSelectionSection(
               when (tab) {
                 SongSelectionTab.LIST -> "Songs"
                 SongSelectionTab.IMPORT_STRING -> "String"
-                SongSelectionTab.IMPORT_MIDI -> "MIDI"
+                SongSelectionTab.IMPORT_FILE -> "File"
               },
             )
           },
@@ -110,11 +113,13 @@ fun songSelectionSection(
         )
       }
 
-      SongSelectionTab.IMPORT_MIDI -> {
-        importMidiTab(
+      SongSelectionTab.IMPORT_FILE -> {
+        importFileTab(
           importedTracks = uiState.importedMidiTracks,
           onImportClick = { launcher.launch() },
           onTrackSelected = onSongSelected,
+          selectedLength = selectedLength,
+          onLengthChanged = onLengthChanged,
         )
       }
     }
@@ -238,18 +243,32 @@ private fun importStringTab(
 }
 
 @Composable
-private fun importMidiTab(
+private fun importFileTab(
   importedTracks: List<ShakuhachiSong>,
   onImportClick: () -> Unit,
   onTrackSelected: (ShakuhachiSong) -> Unit,
+  selectedLength: ShakuhachiLength,
+  onLengthChanged: (ShakuhachiLength) -> Unit,
 ) {
   Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
     Button(
       onClick = onImportClick,
       modifier = Modifier.fillMaxWidth().height(48.dp),
     ) {
-      Text("Import MIDI File")
+      Text("Import File")
     }
+
+    Spacer(modifier = Modifier.height(16.dp))
+
+    // Shakuhachi length selector (used for audio transcription)
+    HeroDropdown(
+      label = "Shakuhachi Length",
+      options = ShakuhachiLength.allLengths,
+      selected = selectedLength,
+      onSelected = onLengthChanged,
+      modifier = Modifier.fillMaxWidth(),
+      optionToText = { "${it.value} shaku" },
+    )
 
     Spacer(modifier = Modifier.height(16.dp))
 

@@ -32,7 +32,6 @@ fun AndroidNavigation() {
         onNavigateToTuner = { currentRoute = AppRoute.TUNER },
         onNavigateToHero = { currentRoute = AppRoute.HERO },
         onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
-        onNavigateToTranscription = { currentRoute = AppRoute.FLUTE_TRANSCRIPTION },
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
       )
 
