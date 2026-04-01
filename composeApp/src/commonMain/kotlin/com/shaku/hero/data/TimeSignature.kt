@@ -40,9 +40,6 @@ data class TimeSignature(
     /** Waltz time: 3 quarter-note beats per measure. */
     val WALTZ_TIME = TimeSignature(3, 4)
 
-    /** Cut time: 2 half-note beats per measure (also called 2/2). */
-    val CUT_TIME = TimeSignature(2, 2)
-
     /** Compound duple time: 6 eighth-note beats per measure. */
     val SIX_EIGHT = TimeSignature(6, 8)
 
@@ -51,13 +48,11 @@ data class TimeSignature(
      *
      * @param nn The numerator (bytes[0]).
      * @param dd The denominator power (bytes[1], where 2^n = denominator).
-     * @param mm MIDI clocks per metronome click (unused for display).
      * @return A new TimeSignature instance.
      */
     fun fromMidiBytes(
       nn: Int,
       dd: Int,
-      mm: Int = 8,
     ): TimeSignature {
       val denominator = 1 shl dd
       val sixteenthNotesPerMeasure = nn * (16 / denominator)

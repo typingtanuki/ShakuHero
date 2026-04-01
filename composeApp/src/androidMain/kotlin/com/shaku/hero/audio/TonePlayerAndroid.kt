@@ -41,7 +41,7 @@ class TonePlayerAndroid : TonePlayer {
         AudioFormat.CHANNEL_OUT_MONO,
         AudioFormat.ENCODING_PCM_16BIT,
       )
-    if (minBufSize <= 0 || minBufSize == AudioTrack.ERROR || minBufSize == AudioTrack.ERROR_BAD_VALUE) {
+    if (minBufSize <= 0) {
       return null
     }
 

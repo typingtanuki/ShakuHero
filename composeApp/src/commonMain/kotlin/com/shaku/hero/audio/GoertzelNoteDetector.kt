@@ -10,7 +10,7 @@ import kotlin.time.TimeSource
 /**
  * Expected-note detector using a small bank of Goertzel filters.
  *
- * Designed for fast, targeted detection (playalong/challenge):
+ * Designed for fast, targeted detection (play-along/challenge):
  * - Center filter at expected frequency
  * - Two adjacent semitone offsets (±1/2 tone)
  * - Two adjacent whole-tone offsets (±1 tone)
@@ -227,8 +227,8 @@ class GoertzelNoteDetector(
     val omega: Double = 2.0 * PI * normalizedFreq
     val coeff: Double = 2.0 * cos(omega)
 
-    var sPrev: Double = 0.0
-    var sPrev2: Double = 0.0
+    var sPrev = 0.0
+    var sPrev2 = 0.0
     for (x in samples) {
       val s = x + coeff * sPrev - sPrev2
       sPrev2 = sPrev

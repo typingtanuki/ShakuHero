@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /**
  * Utility class for converting between musical notes and frequencies.
@@ -60,7 +61,7 @@ object NoteFrequencyConverter {
    */
   fun midiNoteToFrequency(midiNote: Int): Float {
     require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
-    return Math.round(A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
+    return (A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).roundToLong().toFloat()
   }
 
   /**
@@ -151,7 +152,7 @@ object NoteFrequencyConverter {
 
   private fun frequencyFromMidiNote(midiNote: Int): Float {
     require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
-    return Math.round(A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).toFloat()
+    return (A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).roundToLong().toFloat()
   }
 
   private fun midiNoteFromNoteAndOctave(

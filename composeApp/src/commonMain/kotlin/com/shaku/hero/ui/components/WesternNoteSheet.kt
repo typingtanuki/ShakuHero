@@ -59,7 +59,6 @@ private data class WesternElementInfo(
 fun WesternNoteSheet(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
-  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
@@ -165,7 +164,7 @@ fun WesternNoteSheet(
                   .fillMaxSize()
                   .padding(start = rowStartOffset),
             ) {
-              rowElements.forEachIndexed { elementIdx, info ->
+              rowElements.forEach { info ->
                 val ni = info.ni
                 val isCurrent = ni == currentNoteIndex
                 val isPlayed = ni < currentNoteIndex
@@ -215,8 +214,10 @@ fun WesternNoteSheet(
                       60
                     }
 
-                  val noteDuration = tiedSegments?.firstOrNull()?.noteDuration ?: info.note.noteDuration
-                  val hasTie = tiedSegments != null && (tiedSegments.size > 1 || !tiedSegments.first().isLast)
+                  val noteDuration =
+                    tiedSegments?.firstOrNull()?.noteDuration ?: info.note.noteDuration
+                  val hasTie =
+                    tiedSegments != null && (tiedSegments.size > 1 || !tiedSegments.first().isLast)
 
                   Row(modifier = Modifier.width(info.width).fillMaxHeight()) {
                     NoteSymbol(
@@ -281,19 +282,6 @@ private fun TrebleClef(modifier: Modifier) {
 }
 
 @Composable
-private fun BarLine(modifier: Modifier) {
-  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
-  Canvas(modifier = modifier) {
-    drawLine(
-      color = lineColor,
-      start = Offset(0f, 0f),
-      end = Offset(0f, size.height),
-      strokeWidth = 1.5.dp.toPx(),
-    )
-  }
-}
-
-@Composable
 private fun PhraseEndLine(modifier: Modifier) {
   val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
   Canvas(modifier = modifier) {
@@ -328,7 +316,8 @@ private fun PauseOnStaff(
   onClick: () -> Unit,
   modifier: Modifier,
 ) {
-  val color = if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
+  val color =
+    if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
   val playbackColor = MaterialTheme.colors.primary.copy(alpha = 0.15f)
   val playAlongColor = MaterialTheme.colors.secondary.copy(alpha = 0.15f)
   val hoverColor = MaterialTheme.colors.primary.copy(alpha = 0.1f)
@@ -364,10 +353,18 @@ private fun PauseOnStaff(
 
       // Progress backgrounds
       if (playbackProgress > 0f) {
-        drawRect(playbackColor, Offset(startX, 0f), Size(size.width * playbackProgress, size.height / 2))
+        drawRect(
+          playbackColor,
+          Offset(startX, 0f),
+          Size(size.width * playbackProgress, size.height / 2),
+        )
       }
       if (playAlongProgress > 0f) {
-        drawRect(playAlongColor, Offset(startX, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+        drawRect(
+          playAlongColor,
+          Offset(startX, size.height / 2),
+          Size(size.width * playAlongProgress, size.height / 2),
+        )
       }
 
       drawPauseSymbol(centerY, note.noteDuration, spacing, color, startX)
@@ -435,7 +432,18 @@ private fun NoteSymbol(
 
       val y = centerY - staffPos * (spacing / 2)
       drawLedgerLines(staffPos, centerY, spacing, color, startX)
-      drawNoteSymbol(y, staffPos, midiNote, noteDuration, note.tremoloAmplitude, note.pitchBend, spacing, color, startX, hasTie)
+      drawNoteSymbol(
+        y,
+        staffPos,
+        midiNote,
+        noteDuration,
+        note.tremoloAmplitude,
+        note.pitchBend,
+        spacing,
+        color,
+        startX,
+        hasTie,
+      )
     }
 
     if (isHovered) {
@@ -463,7 +471,11 @@ private fun NoteSpace(
       drawRect(playbackColor, Offset(0f, 0f), Size(size.width * playbackProgress, size.height / 2))
     }
     if (playAlongProgress > 0f) {
-      drawRect(playAlongColor, Offset(0f, size.height / 2), Size(size.width * playAlongProgress, size.height / 2))
+      drawRect(
+        playAlongColor,
+        Offset(0f, size.height / 2),
+        Size(size.width * playAlongProgress, size.height / 2),
+      )
     }
   }
 }
@@ -481,8 +493,13 @@ private fun DrawScope.drawPauseSymbol(
 
   when {
     baseDuration >= 64 -> { // Whole pause
-      drawRect(color, Offset(x - pauseWidth / 2, centerY - spacing), Size(pauseWidth, spacing * 0.8f))
+      drawRect(
+        color,
+        Offset(x - pauseWidth / 2, centerY - spacing),
+        Size(pauseWidth, spacing * 0.8f),
+      )
     }
+
     else -> { // Half pause
       drawRect(color, Offset(x - pauseWidth / 2, centerY), Size(pauseWidth, spacing * 0.8f))
     }
@@ -500,12 +517,22 @@ private fun DrawScope.drawLedgerLines(
   if (staffPos <= -6) {
     for (i in -6 downTo staffPos step 2) {
       val y = centerY - i * (spacing / 2)
-      drawLine(color.copy(alpha = 0.5f), Offset(x - lineHalfWidth, y), Offset(x + lineHalfWidth, y), 1.dp.toPx())
+      drawLine(
+        color.copy(alpha = 0.5f),
+        Offset(x - lineHalfWidth, y),
+        Offset(x + lineHalfWidth, y),
+        1.dp.toPx(),
+      )
     }
   } else if (staffPos >= 6) {
     for (i in 6..staffPos step 2) {
       val y = centerY - i * (spacing / 2)
-      drawLine(color.copy(alpha = 0.5f), Offset(x - lineHalfWidth, y), Offset(x + lineHalfWidth, y), 1.dp.toPx())
+      drawLine(
+        color.copy(alpha = 0.5f),
+        Offset(x - lineHalfWidth, y),
+        Offset(x + lineHalfWidth, y),
+        1.dp.toPx(),
+      )
     }
   }
 }
@@ -543,17 +570,52 @@ private fun DrawScope.drawNoteSymbol(
     val accY = y
     val accSize = spacing * 0.8f
     // Draw '#'
-    drawLine(color, Offset(accX - accSize * 0.2f, accY - accSize * 0.5f), Offset(accX - accSize * 0.2f, accY + accSize * 0.5f), 1.dp.toPx())
-    drawLine(color, Offset(accX + accSize * 0.2f, accY - accSize * 0.5f), Offset(accX + accSize * 0.2f, accY + accSize * 0.5f), 1.dp.toPx())
-    drawLine(color, Offset(accX - accSize * 0.4f, accY - accSize * 0.2f), Offset(accX + accSize * 0.4f, accY - accSize * 0.3f), 1.dp.toPx())
-    drawLine(color, Offset(accX - accSize * 0.4f, accY + accSize * 0.3f), Offset(accX + accSize * 0.4f, accY + accSize * 0.2f), 1.dp.toPx())
+    drawLine(
+      color,
+      Offset(accX - accSize * 0.2f, accY - accSize * 0.5f),
+      Offset(accX - accSize * 0.2f, accY + accSize * 0.5f),
+      1.dp.toPx(),
+    )
+    drawLine(
+      color,
+      Offset(accX + accSize * 0.2f, accY - accSize * 0.5f),
+      Offset(accX + accSize * 0.2f, accY + accSize * 0.5f),
+      1.dp.toPx(),
+    )
+    drawLine(
+      color,
+      Offset(accX - accSize * 0.4f, accY - accSize * 0.2f),
+      Offset(accX + accSize * 0.4f, accY - accSize * 0.3f),
+      1.dp.toPx(),
+    )
+    drawLine(
+      color,
+      Offset(accX - accSize * 0.4f, accY + accSize * 0.3f),
+      Offset(accX + accSize * 0.4f, accY + accSize * 0.2f),
+      1.dp.toPx(),
+    )
   }
 
   if (baseDuration >= 64) {
-    drawRect(color, Offset(x - ovalWidth / 2, y - spacing * 0.5f), Size(ovalWidth, spacing), style = Stroke(width = 2.dp.toPx()))
+    drawRect(
+      color,
+      Offset(x - ovalWidth / 2, y - spacing * 0.5f),
+      Size(ovalWidth, spacing),
+      style = Stroke(width = 2.dp.toPx()),
+    )
   } else if (baseDuration >= 32) {
-    drawRect(color, Offset(x - ovalWidth / 2, y - spacing * 0.4f), Size(ovalWidth, ovalHeight), style = Stroke(width = 2.dp.toPx()))
-    drawLine(color, Offset(x - ovalWidth / 2 - 2f, y - spacing * 0.4f), Offset(x - ovalWidth / 2 - 2f, y + spacing * 0.4f), 1.dp.toPx())
+    drawRect(
+      color,
+      Offset(x - ovalWidth / 2, y - spacing * 0.4f),
+      Size(ovalWidth, ovalHeight),
+      style = Stroke(width = 2.dp.toPx()),
+    )
+    drawLine(
+      color,
+      Offset(x - ovalWidth / 2 - 2f, y - spacing * 0.4f),
+      Offset(x - ovalWidth / 2 - 2f, y + spacing * 0.4f),
+      1.dp.toPx(),
+    )
     drawLine(
       color,
       Offset(x + ovalWidth / 2 + 2f, y - spacing * 0.4f),

@@ -145,11 +145,7 @@ class ChallengeViewModel(
   fun setNotation(notation: NotationSettings?) {
     processingScope.launch {
       val targetNotation =
-        if (notation == null) {
-          _uiState.value.customNotation
-        } else {
-          notation
-        }
+        notation ?: _uiState.value.customNotation
       preferences.setNotation(targetNotation)
     }
   }
@@ -236,18 +232,18 @@ class ChallengeViewModel(
         _uiState.value = _uiState.value.copy(isPlaying = true)
         startMicrophone()
 
-        for (i in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
-          val noteWithRegister = notes[i]
+        for (noteIndex in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
+          val noteWithRegister = notes[noteIndex]
           val isRest = noteWithRegister.note == ShakuhachiNote.REST
 
           val startNoteProgress =
-            if (i == _uiState.value.playbackNoteIndex) {
+            if (noteIndex == _uiState.value.playbackNoteIndex) {
               _uiState.value.playbackProgress
             } else {
               0f
             }
 
-          currentNoteIndex = i
+          currentNoteIndex = noteIndex
 
           val noteDurationMs =
             (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
@@ -284,12 +280,10 @@ class ChallengeViewModel(
           val latencyMs = rawLatencyMs.coerceAtLeast(0L)
           val playbackStartTime = System.currentTimeMillis()
           val playbackEndTime = playbackStartTime + remainingMs
-          val noteIndex = i
 
           processingScope.launch {
-            val uiDelayMs = latencyMs
-            if (uiDelayMs > 0) {
-              delay(uiDelayMs)
+            if (latencyMs > 0) {
+              delay(latencyMs)
             }
             if (!_uiState.value.isPlaying) {
               return@launch
@@ -458,7 +452,7 @@ class ChallengeViewModel(
     processingScope.launch { reloadSongsWithFilters() }
   }
 
-  private suspend fun reloadSongsWithFilters() {
+  private fun reloadSongsWithFilters() {
     val allSongs = songDatabase.getAllSongs()
     val currentFilters = _uiState.value.filters
     val query = _uiState.value.searchQuery.lowercase()
@@ -587,14 +581,13 @@ class ChallengeViewModel(
               val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
 
               if (pauseDurationMs > 0) {
-                val key = currentIndex
                 val currentCorrectMs =
-                  (state.noteCorrectDurationProgress[key] ?: 0f) * pauseDurationMs
+                  (state.noteCorrectDurationProgress[currentIndex] ?: 0f) * pauseDurationMs
                 val nextCorrectMs = currentCorrectMs + dt
                 val nextProgress = (nextCorrectMs / pauseDurationMs).coerceAtMost(1f)
 
                 _uiState.value =
-                  state.copy(noteCorrectDurationProgress = state.noteCorrectDurationProgress + (key to nextProgress))
+                  state.copy(noteCorrectDurationProgress = state.noteCorrectDurationProgress + (currentIndex to nextProgress))
               }
             }
           } else if (currentNote != null) {
@@ -643,8 +636,7 @@ class ChallengeViewModel(
                   )
               }
 
-              val key = currentIndex
-              val currentProgress = state.noteCorrectDurationProgress[key] ?: 0f
+              val currentProgress = state.noteCorrectDurationProgress[currentIndex] ?: 0f
               var nextProgress = currentProgress
 
               if (detection.isExpected && detection.confidence > 0.2f) {
@@ -662,7 +654,7 @@ class ChallengeViewModel(
                 _uiState.value =
                   state.copy(
                     noteCorrectDurationProgress =
-                      state.noteCorrectDurationProgress + (key to nextProgress),
+                      state.noteCorrectDurationProgress + (currentIndex to nextProgress),
                   )
               }
             }

@@ -40,10 +40,10 @@ In Kinko and Chikuho styles:
 
 ## Comparison with Western Notation
 
-| Western | Kinko/Chikuho |
-|---------|---------------|
-| Vertical bar lines | Horizontal measure lines |
+| Western                       | Kinko/Chikuho                  |
+|-------------------------------|--------------------------------|
+| Vertical bar lines            | Horizontal measure lines       |
 | Notes may split at boundaries | Notes stay whole at boundaries |
-| Ties connect split notes | Single note spanning boundary |
+| Ties connect split notes      | Single note spanning boundary  |
 
 Both systems communicate the same musical structure—just with different visual conventions.

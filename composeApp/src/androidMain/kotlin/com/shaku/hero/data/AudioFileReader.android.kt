@@ -13,25 +13,6 @@ import java.nio.ByteOrder
 import kotlin.math.min
 
 actual object AudioFileReader {
-  actual fun readAudioFile(path: String): AudioFileData {
-    val context = AndroidContextHolder.getContext()
-    val uri = if (path.startsWith("content://")) Uri.parse(path) else null
-    val lower = path.lowercase()
-
-    if (lower.endsWith(".wav") || lower.endsWith(".wave")) {
-      val bytes =
-        if (uri != null) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw IllegalArgumentException("Unable to read WAV content from URI.")
-        } else {
-          File(path).readBytes()
-        }
-      return WavFileParser.parse(bytes)
-    }
-
-    return decodeWithMediaCodec(context, uri, path)
-  }
-
   actual fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
@@ -299,10 +280,6 @@ private fun decodeWithMediaCodecStream(
             newFormat.getIntegerOrDefault(MediaFormat.KEY_PCM_ENCODING, pcmEncoding)
         }
       }
-    }
-
-    if (!infoSent) {
-      onInfo(AudioStreamInfo(sampleRate, channelCount, durationMs))
     }
   } finally {
     try {

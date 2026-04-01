@@ -22,13 +22,13 @@ When the software triggers a note that is the same as the previous one (or withi
 
 Atari targets are not arbitrary; they follow the physical fingering logic of the instrument where the player usually "strikes" with the finger immediately above the current note's highest closed hole.
 
-| Base Note | Atari Target | Fingering Logic |
-| :--- | :--- | :--- |
-| **RO** (ロ) | **TSU** (ツ) | Hole 5 strike |
-| **TSU** (ツ) | **RE** (レ) | Hole 4 strike |
-| **CHI** (チ) | **TSU** (ツ) | Hole 5 strike (Cross-fingering) |
-| **RI** (リ) | **CHI** (チ) | Hole 3 strike |
-| **HI** (ヒ) | **RI** (リ) | Hole 2 strike |
+| Base Note   | Atari Target | Fingering Logic                 |
+|:------------|:-------------|:--------------------------------|
+| **RO** (ロ)  | **TSU** (ツ)  | Hole 5 strike                   |
+| **TSU** (ツ) | **RE** (レ)   | Hole 4 strike                   |
+| **CHI** (チ) | **TSU** (ツ)  | Hole 5 strike (Cross-fingering) |
+| **RI** (リ)  | **CHI** (チ)  | Hole 3 strike                   |
+| **HI** (ヒ)  | **RI** (リ)   | Hole 2 strike                   |
 
 ### Special Rules for Meri & Dai-Meri
 

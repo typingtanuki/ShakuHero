@@ -18,6 +18,4 @@ object AndroidContextHolder {
       ?: throw IllegalStateException(
         "AndroidContextHolder not initialized. Call initialize() from your Application or Activity first.",
       )
-
-  fun isInitialized(): Boolean = context != null
 }

@@ -157,7 +157,7 @@ object SongNotationParser {
     if (duration == 0 && !hasTremolo) return true
 
     val tempSb = StringBuilder()
-    if (duration < 4 && duration > 0) {
+    if (duration in 1..<4) {
       if (hasTremolo) return false
       var curD = 4
       while (curD > duration && curD % 2 == 0) {

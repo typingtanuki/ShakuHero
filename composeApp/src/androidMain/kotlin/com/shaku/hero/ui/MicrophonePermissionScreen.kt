@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -29,7 +28,6 @@ fun MicrophonePermissionScreen(
   onPermissionGranted: () -> Unit,
   onPermissionDenied: (() -> Unit)? = null,
 ) {
-  val context = LocalContext.current
   var permissionRequested by remember { mutableStateOf(false) }
   var permissionGranted by remember { mutableStateOf(false) }
 

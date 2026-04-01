@@ -48,13 +48,13 @@ UI Components (WesternNoteSheet, NoteColumnsRightToLeft, DynamicNoteColumn)
 
 ## Key Components
 
-| Component | Responsibility |
-| :--- | :--- |
-| `MidiParser` | Processes MIDI files to extract notes, tempo, and time signature. |
-| `MidiShakuConverter` | Converts MIDI data into Shakuhachi-specific note sequences. |
-| `ShakuhachiPitchDatabase` | Stores and computes frequencies for different lengths and registers. |
-| `HeroViewModel` | Manages the practice session, including song progress and BPM. |
-| `NoteFrequencyConverter` | Handles conversions between MIDI notes, Hz, and Western note names. |
-| `SongNotationParser` | Parses Kinko-like notation strings into playable notes. |
-| `TimeSignature` | Data class representing musical time signatures (e.g., 4/4, 6/8). |
-| `MeasureCalculator` | Calculates measure boundaries and provides rendering information for bar lines. |
+| Component                 | Responsibility                                                                  |
+|:--------------------------|:--------------------------------------------------------------------------------|
+| `MidiParser`              | Processes MIDI files to extract notes, tempo, and time signature.               |
+| `MidiShakuConverter`      | Converts MIDI data into Shakuhachi-specific note sequences.                     |
+| `ShakuhachiPitchDatabase` | Stores and computes frequencies for different lengths and registers.            |
+| `HeroViewModel`           | Manages the practice session, including song progress and BPM.                  |
+| `NoteFrequencyConverter`  | Handles conversions between MIDI notes, Hz, and Western note names.             |
+| `SongNotationParser`      | Parses Kinko-like notation strings into playable notes.                         |
+| `TimeSignature`           | Data class representing musical time signatures (e.g., 4/4, 6/8).               |
+| `MeasureCalculator`       | Calculates measure boundaries and provides rendering information for bar lines. |

@@ -70,8 +70,7 @@ object TranscribeCli {
 
     var i = 0
     while (i < args.size) {
-      val arg = args[i]
-      when (arg) {
+      when (val arg = args[i]) {
         "--bpm" -> {
           val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --bpm")
           bpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")

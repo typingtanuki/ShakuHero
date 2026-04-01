@@ -8,24 +8,6 @@ import java.io.FileInputStream
 import kotlin.math.min
 
 actual object AudioFileReader {
-  actual fun readAudioFile(path: String): AudioFileData {
-    var info: AudioStreamInfo? = null
-    val accumulator = FloatAccumulator()
-
-    streamAudioFile(
-      path = path,
-      onInfo = { streamInfo -> info = streamInfo },
-      onSamples = { chunk -> accumulator.addAll(chunk) },
-    )
-
-    val finalInfo = info ?: throw IllegalArgumentException("Failed to decode audio file.")
-    return AudioFileData(
-      samples = accumulator.toArray(),
-      sampleRate = finalInfo.sampleRate,
-      channels = finalInfo.channels,
-    )
-  }
-
   actual fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,

@@ -1,6 +1,5 @@
 package com.shaku.hero.ui.components
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,24 +14,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DurationMarkup
-import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
@@ -45,17 +40,11 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
-  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
 
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
-  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
-  val renderInfo =
-    remember(songNotes, timeSignature) {
-      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
-    }
 
   val showReg =
     remember(songNotes) {
@@ -349,8 +338,8 @@ fun NoteColumnsRightToLeft(
 
 private fun getNoteHeight(
   noteDuration: Int,
-  baseH: androidx.compose.ui.unit.Dp,
-): androidx.compose.ui.unit.Dp =
+  baseH: Dp,
+): Dp =
   when (noteDuration) {
     1 -> 30.dp
     2 -> 30.dp
@@ -360,8 +349,8 @@ private fun getNoteHeight(
 private fun getPauseHeight(
   pauseDuration: Int,
   cardSize: CardSize,
-  baseH: androidx.compose.ui.unit.Dp,
-): androidx.compose.ui.unit.Dp =
+  baseH: Dp,
+): Dp =
   when (cardSize) {
     CardSize.FIXED -> baseH
     CardSize.SEMI_PROPORTIONAL -> {
@@ -385,16 +374,3 @@ private fun getPauseHeight(
       }
     }
   }
-
-@Composable
-private fun HorizontalMeasureLine(modifier: Modifier = Modifier) {
-  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
-  Canvas(modifier = modifier.height(2.dp)) {
-    drawLine(
-      color = lineColor,
-      start = Offset(0f, size.height / 2),
-      end = Offset(size.width, size.height / 2),
-      strokeWidth = 1.5.dp.toPx(),
-    )
-  }
-}

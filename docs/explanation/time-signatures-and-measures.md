@@ -17,13 +17,13 @@ For example, 4/4 means "4 quarter-note beats per measure."
 
 The denominator tells you which note value equals one beat:
 
-| Denominator | Note Value | Example |
-|-------------|------------|---------|
-| 1 | Whole note | 𝅝 |
-| 2 | Half note | 𝅗𝅥 |
-| 4 | Quarter note | ♩ |
-| 8 | Eighth note | ♪ |
-| 16 | Sixteenth note | ♬ |
+| Denominator | Note Value     | Example |
+|-------------|----------------|---------|
+| 1           | Whole note     | 𝅝      |
+| 2           | Half note      | 𝅗𝅥    |
+| 4           | Quarter note   | ♩       |
+| 8           | Eighth note    | ♪       |
+| 16          | Sixteenth note | ♬       |
 
 ### Measure Duration
 
@@ -46,14 +46,14 @@ A measure boundary (bar line) occurs when the cumulative duration reaches a mult
 
 With 6 eighth notes per measure (12 sixteenth notes):
 
-| Note | Duration | Cumulative | Measure End? |
-|------|----------|------------|--------------|
-| 1 | 2 (eighth) | 2 | No |
-| 2 | 4 (quarter) | 6 | No |
-| 3 | 2 (eighth) | 8 | No |
-| 4 | 4 (quarter) | 12 | **Yes** |
-| 5 | 2 (eighth) | 14 | No |
-| 6 | 4 (quarter) | 18 | **Yes** |
+| Note | Duration    | Cumulative | Measure End? |
+|------|-------------|------------|--------------|
+| 1    | 2 (eighth)  | 2          | No           |
+| 2    | 4 (quarter) | 6          | No           |
+| 3    | 2 (eighth)  | 8          | No           |
+| 4    | 4 (quarter) | 12         | **Yes**      |
+| 5    | 2 (eighth)  | 14         | No           |
+| 6    | 4 (quarter) | 18         | **Yes**      |
 
 ## Tied Notes
 

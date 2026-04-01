@@ -19,7 +19,7 @@ class JvmMidiResourceReader : MidiResourceReader {
           if (Files.exists(resourcePath)) {
             Files.list(resourcePath).forEach { path ->
               if (path.toString().endsWith(".mid")) {
-                val fileName = path.getFileName().toString()
+                val fileName = path.fileName.toString()
                 midiFiles.add(fileName.removeSuffix(".mid"))
               }
             }

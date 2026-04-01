@@ -178,7 +178,7 @@ class FluteTranscriptionEngine(
     val merged = mutableListOf<ShakuhachiNoteWithRegister>()
     var lastRegister: ShakuhachiRegister? = null
 
-    var current = normalizeBlock(blocks.first(), lastRegister)
+    var current = normalizeBlock(blocks.first(), null)
     if (current.note != ShakuhachiNote.REST) {
       lastRegister = current.register
     }

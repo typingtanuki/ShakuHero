@@ -138,7 +138,6 @@ fun ChallengeScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
-            showTimeSignatures = uiState.showTimeSignatures,
           )
 
           if (uiState.countdownSeconds > 0) {

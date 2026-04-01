@@ -348,7 +348,7 @@ class MidiShakuConverter(
 
   fun loadMidiSongs(): List<ShakuhachiSong> {
     val midiFiles: List<String> = midiParser.getMidiFilesFromResources()
-    val allSongs = midiFiles.flatMap { processFile(it + ".mid") }
+    val allSongs = midiFiles.flatMap { processFile("$it.mid") }
 
     val result = mutableListOf<ShakuhachiSong>()
     allSongs.groupBy { it.title }.forEach { (_, songsWithTitle) ->

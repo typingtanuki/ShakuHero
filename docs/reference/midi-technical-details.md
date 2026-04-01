@@ -45,12 +45,12 @@ The converter assumes the MIDI is written for a **1.8 Shaku** instrument. It att
 ### 3. Fitness and Scoring (Complexity)
 Multiple valid conversion candidates may exist. The "best" candidate is selected based on a **Complexity Score**. A lower score is considered a better fit:
 
-| Feature | Penalty (Score) |
-| :--- | :--- |
-| **Kan Register** | +5 per register change |
+| Feature              | Penalty (Score)          |
+|:---------------------|:-------------------------|
+| **Kan Register**     | +5 per register change   |
 | **Dai Kan Register** | +100 per register change |
-| **Meri Note** | +3 per note |
-| **Dai Meri Note** | +15 per note |
+| **Meri Note**        | +3 per note              |
+| **Dai Meri Note**    | +15 per note             |
 
 The final score is normalized by the total number of notes: `Score = TotalComplexity / NoteCount`. The candidate with the minimum score is chosen.
 

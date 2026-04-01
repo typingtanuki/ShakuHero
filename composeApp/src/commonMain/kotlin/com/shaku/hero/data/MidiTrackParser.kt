@@ -107,11 +107,12 @@ class MidiTrackParser(
           continue
         }
       } else {
-        if (eventType in 0x80..0xEF) {
-          lastStatusByte = eventType
-        } else {
-          lastStatusByte = 0
-        }
+        lastStatusByte =
+          if (eventType in 0x80..0xEF) {
+            eventType
+          } else {
+            0
+          }
       }
 
       val channel = eventType and 0x0F
@@ -166,6 +167,7 @@ class MidiTrackParser(
             heldList.add(newActive)
           }
         }
+
         0xF0 -> {
           if (eventType == 0xFF) {
             val metaType = reader.readByte()
@@ -176,25 +178,31 @@ class MidiTrackParser(
               0x01 -> {
                 // Text
               }
+
               0x02 -> {
                 // Copyright
                 println("Copyright: ${reader.readString(metaLength)}")
               }
+
               0x03 -> {
                 val name = reader.readString(metaLength)
                 if (trackName.isEmpty()) trackName = name
               }
+
               0x04 -> {
                 // instrument name
                 val name = reader.readString(metaLength)
                 if (trackName.isEmpty()) trackName = name
               }
+
               0x05 -> {
                 // Lyrics
               }
+
               0x06 -> {
                 // Marker
               }
+
               0x51 -> {
                 // Tempo
                 if (metaLength >= 3) {
@@ -210,18 +218,20 @@ class MidiTrackParser(
                   reader.skip(metaLength)
                 }
               }
+
               0x58 -> {
                 // Time Signature
                 if (metaLength >= 4) {
                   val nn = reader.readByte()
                   val dd = reader.readByte()
-                  val mm = reader.readByte()
+                  reader.readByte()
                   reader.skip(metaLength - 3)
-                  timeSignature = TimeSignature.fromMidiBytes(nn, dd, mm)
+                  timeSignature = TimeSignature.fromMidiBytes(nn, dd)
                 } else {
                   reader.skip(metaLength)
                 }
               }
+
               else -> reader.skip(metaLength)
             }
             reader.setPosition(metaStart + metaLength)
@@ -230,10 +240,12 @@ class MidiTrackParser(
             reader.skip(lengthValue)
           }
         }
+
         0xC0 -> {
           val programNumber = reader.readByte()
           instrumentNames[channel] = MidiInstruments.getOrNull(programNumber)
         }
+
         0xB0 -> {
           val controller = reader.readByte()
           val value = reader.readByte()
@@ -244,29 +256,35 @@ class MidiTrackParser(
               currentVibrato[channel] = floatVal
               forEachActive(channel) { it.vibrato = floatVal }
             }
+
             0x07, 0x0B -> { // Volume or Expression
               currentExpression[channel] = floatVal
               forEachActive(channel) { it.expression = floatVal }
             }
+
             0x41 -> { // Portamento On/Off
               val on = value >= 0x40
               currentPortamento[channel] = on
               forEachActive(channel) { it.portamento = on }
             }
+
             0x4A -> { // Brightness
               currentBrightness[channel] = floatVal
               forEachActive(channel) { it.brightness = floatVal }
             }
+
             0x4B -> { // Decay Time
               currentDecay[channel] = floatVal
               forEachActive(channel) { it.decay = floatVal }
             }
+
             0x5C -> { // Tremolo Level
               currentTremoloAmplitude[channel] = floatVal
               forEachActive(channel) { it.tremoloAmplitude = floatVal }
             }
           }
         }
+
         0xE0 -> {
           val lsb = reader.readByte()
           val msb = reader.readByte()
@@ -275,11 +293,13 @@ class MidiTrackParser(
           currentPitchBend[channel] = semitones
           forEachActive(channel) { it.pitchBend = semitones }
         }
+
         0xA0 -> {
           val noteNumber = reader.readByte()
           val pressure = reader.readByte()
           forEachActiveNoteNumber(channel, noteNumber) { it.aftertouch = pressure.toFloat() / 127f }
         }
+
         0xD0 -> {
           val pressure = reader.readByte()
           val floatPress = pressure.toFloat() / 127f

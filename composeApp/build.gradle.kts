@@ -6,8 +6,8 @@ plugins {
   alias(libs.plugins.kotlinMultiplatform)
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.jetbrainsCompose)
-  id("org.jetbrains.kotlin.plugin.compose") version "2.3.10"
-  id("org.jlleitschuh.gradle.ktlint") version "14.1.0"
+  id("org.jetbrains.kotlin.plugin.compose") version "2.3.20"
+  id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
   alias(libs.plugins.kotlin.serialization)
 }
 

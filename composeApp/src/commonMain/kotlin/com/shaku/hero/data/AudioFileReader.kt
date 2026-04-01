@@ -15,8 +15,6 @@ data class AudioStreamInfo(
 )
 
 expect object AudioFileReader {
-  fun readAudioFile(path: String): AudioFileData
-
   fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,

@@ -17,12 +17,13 @@ class MidiByteReader(
   }
 
   fun setPosition(newPos: Int) {
-    if (newPos < 0 || newPos > bytes.size) {
-      // Protect against negative positions or skipping way past EOF
-      pos = newPos.coerceIn(0, bytes.size)
-    } else {
-      pos = newPos
-    }
+    pos =
+      if (newPos < 0 || newPos > bytes.size) {
+        // Protect against negative positions or skipping way past EOF
+        newPos.coerceIn(0, bytes.size)
+      } else {
+        newPos
+      }
   }
 
   fun readByte(): Int {

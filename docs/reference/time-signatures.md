@@ -8,12 +8,12 @@ ShakuHero supports musical time signatures for both imported MIDI files and stri
 
 ## Supported Time Signatures
 
-| Signature | Name | Description |
-|-----------|------|-------------|
-| 4/4 | Common Time | 4 quarter-note beats per measure |
-| 3/4 | Waltz Time | 3 quarter-note beats per measure |
-| 6/8 | Compound Duple | 6 eighth-note beats per measure |
-| 2/2 | Cut Time | 2 half-note beats per measure |
+| Signature | Name           | Description                      |
+|-----------|----------------|----------------------------------|
+| 4/4       | Common Time    | 4 quarter-note beats per measure |
+| 3/4       | Waltz Time     | 3 quarter-note beats per measure |
+| 6/8       | Compound Duple | 6 eighth-note beats per measure  |
+| 2/2       | Cut Time       | 2 half-note beats per measure    |
 
 ## Data Model
 
@@ -81,11 +81,11 @@ The `MeasureCalculator` object handles:
 
 ## Default Behavior
 
-| Source | Default Time Signature |
-|--------|----------------------|
-| MIDI with time signature | Parsed from file |
-| MIDI without time signature | 4/4 (Common Time) |
-| String notation | 4/4 (Common Time) |
+| Source                      | Default Time Signature |
+|-----------------------------|------------------------|
+| MIDI with time signature    | Parsed from file       |
+| MIDI without time signature | 4/4 (Common Time)      |
+| String notation             | 4/4 (Common Time)      |
 
 ## Challenge Mode
 

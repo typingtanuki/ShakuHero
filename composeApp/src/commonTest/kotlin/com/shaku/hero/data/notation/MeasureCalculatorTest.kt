@@ -6,7 +6,6 @@ import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
 
 class MeasureCalculatorTest {
   private fun createNote(duration: Int) =
@@ -122,7 +121,7 @@ class MeasureCalculatorTest {
     // Verify bar locations: no bars should appear mid-note
     renderInfo.forEachIndexed { index, info ->
       if (info.isPause) {
-        assertTrue(notes[index].note == ShakuhachiNote.REST)
+        assertEquals(notes[index].note, ShakuhachiNote.REST)
       }
     }
   }

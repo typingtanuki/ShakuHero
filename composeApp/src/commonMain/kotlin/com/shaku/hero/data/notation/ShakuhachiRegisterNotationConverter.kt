@@ -8,21 +8,7 @@ object ShakuhachiRegisterNotationConverter {
     glyphSet: RegisterGlyphSet,
   ): String = converterFor(glyphSet).getLabel(register)
 
-  fun getGlyph(
-    register: ShakuhachiRegister,
-    glyphSet: RegisterGlyphSet,
-  ): String = converterFor(glyphSet).getGlyph(register)
-
   fun getPatterns(glyphSet: RegisterGlyphSet): List<RegisterPattern> = converterFor(glyphSet).patterns
-
-  fun parseLabel(
-    label: String,
-    glyphSet: RegisterGlyphSet,
-  ): ShakuhachiRegister? {
-    val trimmed = label.trim()
-    if (trimmed.isEmpty()) return null
-    return getPatterns(glyphSet).firstOrNull { it.pattern == trimmed }?.register
-  }
 
   fun matchAt(
     input: String,

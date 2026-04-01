@@ -54,14 +54,14 @@ class PitchDetectionImprovementTest {
     // Start with 262Hz (C4)
     val freq1 = 262.0f
     val samples1 = generateSineWave(freq1, sampleRate, 0.05f) // 50ms
-    var result1 = pitchDetector.detectPitch(samples1, sampleRate)
+    val result1 = pitchDetector.detectPitch(samples1, sampleRate)
 
     assertNotNull(result1.pitch, "Should detect initial frequency")
 
     // Quickly change to 392Hz (G4)
     val freq2 = 392.0f
     val samples2 = generateSineWave(freq2, sampleRate, 0.05f) // 50ms
-    var result2 = pitchDetector.detectPitch(samples2, sampleRate)
+    val result2 = pitchDetector.detectPitch(samples2, sampleRate)
 
     assertNotNull(result2.pitch, "Should detect changed frequency")
 

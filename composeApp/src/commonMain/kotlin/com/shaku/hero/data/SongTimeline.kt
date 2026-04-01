@@ -26,13 +26,7 @@ data class TimelineEvent(
   val duration: Long,
   val noteIndex: Int?,
   val frequency: Float?,
-) {
-  /**
-   * End time of this event
-   */
-  val endTime: Long
-    get() = time + duration
-}
+)
 
 /**
  * Utility function to create a timeline from a list of notes

@@ -20,7 +20,7 @@ When the user clicks "Play":
 ### 3. Pausing
 When the user clicks "Pause":
 *   `pausePlaying()` is called.
-*   The active playback job is cancelled.
+*   The active playback job is canceled.
 *   `isPaused` is set to `true`.
 *   `currentNoteIndex` remains at the position of the last attempted note.
 
@@ -32,6 +32,6 @@ When the user clicks "Play" while `isPaused` is true:
 ### 5. Stopping
 When the user clicks "Stop":
 *   `stopPlaying()` is called.
-*   The active job is cancelled.
+*   The active job is canceled.
 *   `isPaused` is set to `false`.
 *   `currentNoteIndex` is reset to 0.

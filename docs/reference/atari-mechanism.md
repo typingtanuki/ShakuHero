@@ -14,13 +14,13 @@ When a note is repeated or re-articulated quickly, the `ToneGenerator` triggers 
 
 Atari frequencies are calculated based on the following musical rules:
 
-| Base Note | Atari Target |
-| :--- | :--- |
-| **RO** (ロ) | **TSU** (ツ) |
-| **TSU** (ツ) | **RE** (レ) |
-| **CHI** (チ) | **TSU** (ツ) |
-| **RI** (リ) | **CHI** (チ) |
-| **HI** (ヒ) | **RI** (リ) |
+| Base Note   | Atari Target |
+|:------------|:-------------|
+| **RO** (ロ)  | **TSU** (ツ)  |
+| **TSU** (ツ) | **RE** (レ)   |
+| **CHI** (チ) | **TSU** (ツ)  |
+| **RI** (リ)  | **CHI** (チ)  |
+| **HI** (ヒ)  | **RI** (リ)   |
 
 ### Meri & Dai-Meri Rules
 

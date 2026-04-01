@@ -9,6 +9,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TranscriptionRoundTripTest {
@@ -40,8 +41,9 @@ class TranscriptionRoundTripTest {
     val expectedSeq = simplifySequence(parsedNotes)
     val actualSeq = simplifySequence(transcribed)
 
-    assertTrue(
-      expectedSeq.size == actualSeq.size,
+    assertEquals(
+      expectedSeq.size,
+      actualSeq.size,
       "Expected ${expectedSeq.size} notes, but got ${actualSeq.size}.\nExpected=$expectedSeq\nActual=$actualSeq",
     )
 

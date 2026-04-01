@@ -26,8 +26,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.TimeSignature
-import com.shaku.hero.data.notation.MeasureCalculator
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
@@ -40,16 +38,10 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
-  showTimeSignatures: Boolean = true,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)
-  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
-  val renderInfo =
-    remember(songNotes, timeSignature) {
-      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
-    }
 
   val showReg =
     remember(songNotes) {
@@ -155,7 +147,7 @@ fun DynamicNoteColumn(
                     songNotes[ni].note,
                     card.duration,
                     prev16,
-                    (ni >= 0 && songNotes[ni].tremoloAmplitude > 0f),
+                    songNotes[ni].tremoloAmplitude > 0f,
                   )
                 } else {
                   // Lead-in pause
@@ -169,7 +161,7 @@ fun DynamicNoteColumn(
                 duration = card.duration,
                 showRegister = card.type == CardType.NOTE && ni >= 0 && showReg[ni],
                 isCurrent = (ni == currentNoteIndex),
-                isPlayed = (ni >= 0 && ni < currentNoteIndex),
+                isPlayed = (ni in 0..<currentNoteIndex),
                 playbackProgress = 0f,
                 playAlongProgress = 0f,
                 isRepeat = card.type == CardType.NOTE && ni >= 0 && isRep[ni],
