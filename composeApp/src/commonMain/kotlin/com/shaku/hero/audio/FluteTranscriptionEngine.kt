@@ -77,7 +77,8 @@ class FluteTranscriptionEngine(
       processFrames()
       if (blockTallies.isEmpty()) return emptyList()
       val blocks = buildBlockSequence(blockTallies.toTypedArray())
-      return mergeBlocks(blocks)
+      val merged = mergeBlocks(blocks)
+      return trimRests(merged)
     }
 
     private fun processFrames() {
@@ -213,6 +214,13 @@ class FluteTranscriptionEngine(
     )
 
     return merged
+  }
+
+  private fun trimRests(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+    val firstNonRest = notes.indexOfFirst { it.note != ShakuhachiNote.REST }
+    if (firstNonRest == -1) return emptyList()
+    val lastNonRest = notes.indexOfLast { it.note != ShakuhachiNote.REST }
+    return notes.subList(firstNonRest, lastNonRest + 1)
   }
 
   private fun normalizeBlock(
