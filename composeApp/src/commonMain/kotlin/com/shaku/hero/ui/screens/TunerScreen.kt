@@ -14,6 +14,7 @@ import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -25,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -59,7 +61,7 @@ fun tunerScreen(
         .fillMaxSize()
         .padding(16.dp),
   ) {
-    // Left column: User settings
+    // Left column: User settings and Clarity Gauge
     Column(
       modifier =
         Modifier
@@ -120,7 +122,47 @@ fun tunerScreen(
         }
       }
 
-      Spacer(modifier = Modifier.height(24.dp))
+      // Clarity Gauge (only shown when listening)
+      if (uiState.isListening) {
+        Spacer(modifier = Modifier.height(16.dp))
+        Surface(
+          elevation = 2.dp,
+          shape = MaterialTheme.shapes.medium,
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+              "Sound Clarity",
+              style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            LinearProgressIndicator(
+              progress = uiState.clarity,
+              modifier = Modifier.fillMaxWidth().height(8.dp),
+              color =
+                when {
+                  uiState.clarity > 0.8f -> Color.Green
+                  uiState.clarity > 0.5f -> Color(0xFFFFD700) // Gold
+                  else -> Color.Red
+                },
+              backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+              text =
+                when {
+                  uiState.clarity > 0.8f -> "Clear"
+                  uiState.clarity > 0.5f -> "Some Interference"
+                  else -> "High Interference"
+                },
+              style = MaterialTheme.typography.caption,
+              modifier = Modifier.align(Alignment.End),
+            )
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.weight(1f))
 
       // Start/stop recording button
       Button(

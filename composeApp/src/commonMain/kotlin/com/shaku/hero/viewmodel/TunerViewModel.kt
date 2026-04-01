@@ -140,6 +140,7 @@ class TunerViewModel(
           upperNote = null,
           currentNote = null,
           lowerNote = null,
+          clarity = 0.0f,
         )
     }
   }
@@ -284,6 +285,7 @@ class TunerViewModel(
             upperNote = upperNote,
             currentNote = currentNote,
             lowerNote = lowerNote,
+            clarity = pitchResult.confidence,
           )
       } else {
         _uiState.value =
@@ -295,6 +297,7 @@ class TunerViewModel(
             upperNote = null,
             currentNote = null,
             lowerNote = null,
+            clarity = pitchResult.confidence,
           )
       }
     } else {
@@ -307,6 +310,7 @@ class TunerViewModel(
           upperNote = null,
           currentNote = null,
           lowerNote = null,
+          clarity = 0.0f,
         )
     }
   }
@@ -359,4 +363,5 @@ data class TunerUiState(
   val currentNote: Pitch? = null,
   val lowerNote: Pitch? = null,
   val notationSettings: NotationSettings? = null,
+  val clarity: Float = 0.0f,
 )
