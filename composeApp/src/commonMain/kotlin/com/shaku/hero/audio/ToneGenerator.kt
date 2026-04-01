@@ -124,7 +124,7 @@ class ToneGenerator(
 
     if (noteActive) {
       envelopeValue = (envelopeValue + attackStep).coerceAtMost(1f)
-      val decayPerSec = 0.25f / 6f + (decayRate * 0.75f)
+      val decayPerSec = (0.25f / 6f + (decayRate * 0.75f)) * 1.5f
       val decayPerSample = decayPerSec / sampleRate
       sustainDecayFactor = (sustainDecayFactor - decayPerSample).coerceAtLeast(0.1f)
     } else {
@@ -164,11 +164,12 @@ class ToneGenerator(
     if (tremoloPhase > 2.0 * PI) tremoloPhase -= 2.0 * PI
 
     // Map tremoloAmplitude > 0 to range [0.5, 1.0]
-    val effectiveTremolo = if (tremoloAmplitude > 0f) {
-      0.5f + (tremoloAmplitude.coerceIn(0f, 1f) * 0.5f)
-    } else {
-      0f
-    }
+    val effectiveTremolo =
+      if (tremoloAmplitude > 0f) {
+        0.5f + (tremoloAmplitude.coerceIn(0f, 1f) * 0.5f)
+      } else {
+        0f
+      }
     val tremoloFactor = 1.0f - (effectiveTremolo * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
 
     val rawSignal = sin(phase)

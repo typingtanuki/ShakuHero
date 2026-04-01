@@ -16,8 +16,8 @@ object TranscribeCli {
     }
 
     val parsed = parseArgs(args)
-    val path = parsed.path ?: printUsageAndExit("Missing audio file path.")
-
+    val rawPath = parsed.path ?: printUsageAndExit("Missing audio file path.")
+    val path = rawPath.replaceFirst("~", System.getProperty("user.home"))
     val engine = FluteTranscriptionEngine()
     var streamInfo: AudioStreamInfo? = null
     var session: FluteTranscriptionEngine.TranscriptionSession? = null
