@@ -298,14 +298,10 @@ class HeroViewModel(
           val noteIndex = i
 
           processingScope.launch {
-            val uiDelayMs = latencyMs
-            if (uiDelayMs > 0) {
-              delay(uiDelayMs)
-            }
-            if (!_uiState.value.isPlaying) {
-              return@launch
-            }
-            val uiStartTime = System.currentTimeMillis()
+            // UI should represent actual sound playback, accounting for latency
+            val expectedAudioStartTime = playbackStartTime + latencyMs
+
+            // Start UI updates immediately to show progress from the beginning
             _uiState.value =
               _uiState.value.copy(
                 currentNoteIndex = noteIndex,
@@ -313,15 +309,26 @@ class HeroViewModel(
                 isPlaybackInPause = isRest,
                 playbackProgress = startNoteProgress,
               )
+            
             while (_uiState.value.isPlaying) {
               if (_uiState.value.playbackNoteIndex != noteIndex) {
                 return@launch
               }
               val now = System.currentTimeMillis()
-              val elapsed = (now - uiStartTime).coerceAtLeast(0L)
+              
+              // If we're before the expected audio start, progress should be at startNoteProgress
+              if (now < expectedAudioStartTime) {
+                _uiState.value = _uiState.value.copy(playbackProgress = startNoteProgress)
+                delay(16)
+                continue
+              }
+              
+              // Calculate progress based on actual audio playback timing
+              val elapsedSinceAudioStart = (now - expectedAudioStartTime).coerceAtLeast(0L)
               val progress =
-                (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(1f)
+                (startNoteProgress + elapsedSinceAudioStart.toFloat() / noteDurationMs).coerceAtMost(1f)
               _uiState.value = _uiState.value.copy(playbackProgress = progress)
+              
               if (progress >= 1f) {
                 return@launch
               }
@@ -596,7 +603,7 @@ class HeroViewModel(
           if (currentIndex < 0 || currentIndex >= notes.size) return@collect
 
           // Skip phrase ends
-          while (currentIndex < notes.size && notes[currentIndex].note == ShakuhachiNote.PHRASE_END) {
+          while (notes[currentIndex].note == ShakuhachiNote.PHRASE_END) {
             currentIndex++
             if (currentIndex >= notes.size) {
               _uiState.value = state.copy(isListening = false, statusMessage = "Play along finished")
