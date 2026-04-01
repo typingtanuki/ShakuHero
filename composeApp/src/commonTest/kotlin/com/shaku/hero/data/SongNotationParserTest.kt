@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -10,8 +12,9 @@ class SongNotationParserTest {
   @Test
   fun testParseBasicNotes() {
     val notation = "乙ロ甲ツ大甲レ"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(3, notes.size)
     assertEquals(ShakuhachiNote.RO, notes[0].note)
     assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
@@ -24,8 +27,9 @@ class SongNotationParserTest {
   @Test
   fun testParseDurationSuffixes() {
     val notation = "リ||チ|レリ-ツ--ロ---リ~~~"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(7, notes.size)
 
     // リ|| -> 16th (duration 1)
@@ -61,8 +65,9 @@ class SongNotationParserTest {
   @Test
   fun testParseRestWithSuffixes() {
     val notation = "ロ 0| ツ 0|| レ 0- チ 0~~~"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(8, notes.size)
 
     // 0| -> 8th rest
@@ -90,8 +95,9 @@ class SongNotationParserTest {
   @Test
   fun testRegisterPrefixAndSuffix() {
     val notation = "甲ツ レ 乙ロ"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(3, notes.size)
     assertEquals(ShakuhachiRegister.KAN, notes[0].register)
     assertEquals(ShakuhachiNote.TSU, notes[0].note)
@@ -106,9 +112,10 @@ class SongNotationParserTest {
   @Test
   fun testToNotationStringWithRestSuffixes() {
     val notation = "ロ0|ツ0||レ0-チ0~~~"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
     val result = SongNotationParser.toNotationString(notes)
 
+    assertEquals(null, songName)
     // Explicit register markers added by toNotationString
     val expected = "乙ロ0|ツ0||レ0-チ0---"
     assertEquals(expected, result)
@@ -130,8 +137,9 @@ class SongNotationParserTest {
     val notation =
       "リ||チ~~~0|レ||リ||レ~~~0|ロ||レ||ロ~~~" +
         "甲ツメロ|乙リ|チ|レ|チ|0チ|リ|チ|レ|ツメレチ-"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(24, notes.size)
     checkNote(notes[0], ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 1)
     checkNote(notes[1], ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 16)
@@ -153,8 +161,9 @@ class SongNotationParserTest {
   @Test
   fun testRoundTrip() {
     val original = "乙ロ甲ツメ|0||大甲リ大メ-リ~~~0|0-0~~~"
-    val notes = SongNotationParser.parseNotation(original)
+    val (songName, notes) = SongNotationParser.parseNotation(original)
 
+    assertEquals(null, songName)
     checkNote(notes[0], ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4)
     checkNote(notes[1], ShakuhachiNote.TSU_M, ShakuhachiRegister.KAN, 2)
     checkNote(notes[2], ShakuhachiNote.REST, ShakuhachiRegister.KAN, 1)
@@ -163,7 +172,8 @@ class SongNotationParserTest {
     // Note: toNotationString might not produce EXACT same string if it simplifies things
     // but notes should be same.
 
-    val notes2 = SongNotationParser.parseNotation(generated)
+    val (songName2, notes2) = SongNotationParser.parseNotation(generated)
+    assertEquals(null, songName2)
     assertEquals(notes.size, notes2.size)
     for (i in notes.indices) {
       assertEquals(notes[i].note, notes2[i].note)
@@ -200,6 +210,231 @@ class SongNotationParserTest {
 
     val result = SongNotationParser.toNotationString(notes)
     assertEquals("乙ロ", result)
+  }
+
+  @Test
+  fun testParseSongName() {
+    val notation = "[My Song] ロリ|ロ|リ|ロ|"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    println("DEBUG: songName = '$songName', notes.size = ${notes.size}")
+    assertEquals("My Song", songName)
+    assertEquals(5, notes.size)
+    assertEquals(ShakuhachiNote.RO, notes[0].note)
+    assertEquals(ShakuhachiNote.RI, notes[1].note)
+    assertEquals(ShakuhachiNote.RO, notes[2].note)
+    assertEquals(ShakuhachiNote.RI, notes[3].note)
+    assertEquals(ShakuhachiNote.RO, notes[4].note)
+  }
+
+  @Test
+  fun testParseSongNameWithSpaces() {
+    val notation = "[Song With Spaces] ロリ|ロ|リ|ロ|"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals("Song With Spaces", songName)
+    assertEquals(5, notes.size)
+  }
+
+  @Test
+  fun testParseSongNameEmptyBrackets() {
+    val notation = "[] ロリ|ロ|リ|ロ|"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals("", songName)
+    assertEquals(5, notes.size)
+  }
+
+  @Test
+  fun testParseNoSongName() {
+    val notation = "ロリ|ロ|リ|ロ|"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(5, notes.size)
+  }
+
+  @Test
+  fun testParseMuraIki() {
+    val notation = "\"ロメ \"チ| \"レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // First note with mura-iki
+    assertEquals(ShakuhachiNote.RO_M, notes[0].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
+    assertEquals(true, notes[0].muraIki)
+    assertEquals(4, notes[0].noteDuration)
+
+    // Second note with mura-iki and duration suffix
+    assertEquals(ShakuhachiNote.CHI, notes[1].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[1].register)
+    assertEquals(true, notes[1].muraIki)
+    assertEquals(2, notes[1].noteDuration)
+
+    // Third note with mura-iki and tremolo
+    assertEquals(ShakuhachiNote.RE, notes[2].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[2].register)
+    assertEquals(true, notes[2].muraIki)
+    assertEquals(16, notes[2].noteDuration)
+    assertTrue(notes[2].tremoloAmplitude > 0.5f && notes[2].tremoloAmplitude < 0.7f)
+  }
+
+  @Test
+  fun testMuraIkiRoundTrip() {
+    val original = "\"ロメ \"チ| \"レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(original)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // Generate notation back
+    val generated = SongNotationParser.toNotationString(notes)
+
+    // Parse again to verify round-trip
+    val (songName2, notes2) = SongNotationParser.parseNotation(generated)
+    assertEquals(null, songName2)
+    assertEquals(notes.size, notes2.size)
+
+    for (i in notes.indices) {
+      assertEquals(notes[i].note, notes2[i].note)
+      assertEquals(notes[i].noteDuration, notes2[i].noteDuration)
+      assertEquals(notes[i].register, notes2[i].register)
+      assertEquals(notes[i].muraIki, notes2[i].muraIki)
+    }
+  }
+
+  @Test
+  fun testMuraIkiWithRegisterChanges() {
+    val notation = "乙\"ロメ 甲\"ツ| 大甲\"レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // First note with mura-iki in otsu register
+    assertEquals(ShakuhachiNote.RO_M, notes[0].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
+    assertEquals(true, notes[0].muraIki)
+
+    // Second note with mura-iki in kan register
+    assertEquals(ShakuhachiNote.TSU, notes[1].note)
+    assertEquals(ShakuhachiRegister.KAN, notes[1].register)
+    assertEquals(true, notes[1].muraIki)
+
+    // Third note with mura-iki in dai-kan register
+    assertEquals(ShakuhachiNote.RE, notes[2].note)
+    assertEquals(ShakuhachiRegister.DAI_KAN, notes[2].register)
+    assertEquals(true, notes[2].muraIki)
+  }
+
+  @Test
+  fun testParseStrongAttack() {
+    val notation = "△ロメ △チ| △レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // First note with strong attack
+    assertEquals(ShakuhachiNote.RO_M, notes[0].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
+    assertEquals(1.5f, notes[0].attackStrength)
+    assertEquals(4, notes[0].noteDuration)
+
+    // Second note with strong attack and duration suffix
+    assertEquals(ShakuhachiNote.CHI, notes[1].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[1].register)
+    assertEquals(1.5f, notes[1].attackStrength)
+    assertEquals(2, notes[1].noteDuration)
+
+    // Third note with strong attack and tremolo
+    assertEquals(ShakuhachiNote.RE, notes[2].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[2].register)
+    assertEquals(1.5f, notes[2].attackStrength)
+    assertEquals(16, notes[2].noteDuration)
+    assertTrue(notes[2].tremoloAmplitude > 0.5f && notes[2].tremoloAmplitude < 0.7f)
+  }
+
+  @Test
+  fun testStrongAttackRoundTrip() {
+    val original = "△ロメ △チ| △レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(original)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // Generate notation back
+    val generated = SongNotationParser.toNotationString(notes)
+
+    // Parse again to verify round-trip
+    val (songName2, notes2) = SongNotationParser.parseNotation(generated)
+    assertEquals(null, songName2)
+    assertEquals(notes.size, notes2.size)
+
+    for (i in notes.indices) {
+      assertEquals(notes[i].note, notes2[i].note)
+      assertEquals(notes[i].noteDuration, notes2[i].noteDuration)
+      assertEquals(notes[i].register, notes2[i].register)
+      assertEquals(notes[i].attackStrength, notes2[i].attackStrength, 0.01f)
+    }
+  }
+
+  @Test
+  fun testStrongAttackWithRegisterChanges() {
+    val notation = "乙△ロメ 甲△ツ| 大甲△レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // First note with strong attack in otsu register
+    assertEquals(ShakuhachiNote.RO_M, notes[0].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
+    assertEquals(1.5f, notes[0].attackStrength)
+
+    // Second note with strong attack in kan register
+    assertEquals(ShakuhachiNote.TSU, notes[1].note)
+    assertEquals(ShakuhachiRegister.KAN, notes[1].register)
+    assertEquals(1.5f, notes[1].attackStrength)
+
+    // Third note with strong attack in dai-kan register
+    assertEquals(ShakuhachiNote.RE, notes[2].note)
+    assertEquals(ShakuhachiRegister.DAI_KAN, notes[2].register)
+    assertEquals(1.5f, notes[2].attackStrength)
+  }
+
+  @Test
+  fun testCombinedMuraIkiAndStrongAttack() {
+    val notation = "△\"ロメ △\"チ| \"△レ~~~"
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
+
+    assertEquals(null, songName)
+    assertEquals(3, notes.size)
+
+    // First note with both strong attack and mura-iki
+    assertEquals(ShakuhachiNote.RO_M, notes[0].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[0].register)
+    assertEquals(1.5f, notes[0].attackStrength)
+    assertEquals(true, notes[0].muraIki)
+    assertEquals(4, notes[0].noteDuration)
+
+    // Second note with both strong attack and mura-iki
+    assertEquals(ShakuhachiNote.CHI, notes[1].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[1].register)
+    assertEquals(1.5f, notes[1].attackStrength)
+    assertEquals(true, notes[1].muraIki)
+    assertEquals(2, notes[1].noteDuration)
+
+    // Third note with both strong attack and mura-iki (order doesn't matter)
+    assertEquals(ShakuhachiNote.RE, notes[2].note)
+    assertEquals(ShakuhachiRegister.OTSU, notes[2].register)
+    assertEquals(1.5f, notes[2].attackStrength)
+    assertEquals(true, notes[2].muraIki)
+    assertEquals(16, notes[2].noteDuration)
+    assertTrue(notes[2].tremoloAmplitude > 0.5f && notes[2].tremoloAmplitude < 0.7f)
   }
 }
 

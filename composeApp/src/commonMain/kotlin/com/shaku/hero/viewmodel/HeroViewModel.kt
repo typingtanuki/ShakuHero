@@ -740,7 +740,7 @@ class HeroViewModel(
     if (input.isBlank()) return
 
     try {
-      val notes = SongNotationParser.parseNotation(input)
+      val (songName, notes) = SongNotationParser.parseNotation(input)
       if (notes.isEmpty()) {
         showError("Parse Error", "No valid notes found in the input string.")
         return
@@ -748,7 +748,7 @@ class HeroViewModel(
       val song =
         ShakuhachiSong(
           id = "imported_${System.currentTimeMillis()}",
-          title = "Imported Song",
+          title = songName ?: "Imported Song",
           notes = notes,
           difficulty = MidiShakuConverter.computeSongComplexity(notes),
           timeSignature = TimeSignature.COMMON_TIME,

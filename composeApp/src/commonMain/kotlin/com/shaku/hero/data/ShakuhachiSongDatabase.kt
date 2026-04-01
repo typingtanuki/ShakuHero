@@ -16,68 +16,75 @@ class ShakuhachiSongDatabase(
         id = "timing-test1",
         title = "Timing Test 1",
         notes =
-          SongNotationParser.parseNotation(
-            "ロ|リ|ロ|リ|ロ|リ|",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロ|リ|ロ|リ|ロ|リ|",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test2",
         title = "Timing Test 2",
         notes =
-          SongNotationParser.parseNotation(
-            "ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||ロ||リ||",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test3",
         title = "Timing Test 3",
         notes =
-          SongNotationParser.parseNotation(
-            "ロリ|ロ|リ|ロ|",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロリ|ロ|リ|ロ|",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test4",
         title = "Timing Test 4",
         notes =
-          SongNotationParser.parseNotation(
-            "ロ-リ|ロ|",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロ-リ|ロ|",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test5",
         title = "Timing Test 5",
         notes =
-          SongNotationParser.parseNotation(
-            "ロリ|ロ|リ|ロ|",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロリ|ロ|リ|ロ|",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "timing-test6",
         title = "Timing Test 6",
         notes =
-          SongNotationParser.parseNotation(
-            "ロ0リ|0|リ|ロ|",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロ0リ|0|リ|ロ|",
+            ).second,
         difficulty = 1,
       ),
       ShakuhachiSong(
         id = "sun-warm-embrace",
         title = "The Sun's Warm Embrace - GOT",
         notes =
-          SongNotationParser.parseNotation(
-            "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +
-              "甲ツメロ|乙リ|チ|レ|チ|0/ チ|リ|チ|レ|ツメレ/ チ-/" +
-              "甲ロ-ツメ|レ-チ||レ||/ ツメ-ロ|乙リ-/" +
-              "乙チ-レ-/ チ---/" +
-              "甲チ-レ||チ||ツメ-/ ロ-ロ||乙リ||甲ツメ-/" +
-              "乙リ甲ロ乙リ||甲ロ|ツメ|レ/ 乙リ甲ロ||乙リ||チ|レ|チ-/",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +
+                "甲ツメロ|乙リ|チ|レ|チ|0/ チ|リ|チ|レ|ツメレ/ チ-/" +
+                "甲ロ-ツメ|レ-チ||レ||/ ツメ-ロ|乙リ-/" +
+                "乙チ-レ-/ チ---/" +
+                "甲チ-レ||チ||ツメ-/ ロ-ロ||乙リ||甲ツメ-/" +
+                "乙リ甲ロ乙リ||甲ロ|ツメ|レ/ 乙リ甲ロ||乙リ||チ|レ|チ-/",
+            ).second,
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
       ),
@@ -85,16 +92,17 @@ class ShakuhachiSongDatabase(
         id = "shadows-in-the-fog",
         title = "Shadows In The Fog - GOT",
         notes =
-          SongNotationParser.parseNotation(
-            "ロ-レ||チチ-/" +
-              "リヒ|0||ロ||ツ-ツメ/" +
-              "ロ----/" +
-              "ロ--ツ|ロ|ツ||ロ||ツ-----/" +
-              "ロ-レ||チ--レ||チ||/" +
-              "レ----チ||/" +
-              "甲チレ|ロ|ツメ--/" +
-              "ロ|ツメ|ツレチ-/",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "ロ-レ||チチ-/" +
+                "リヒ|0||ロ||ツ-ツメ/" +
+                "ロ----/" +
+                "ロ--ツ|ロ|ツ||ロ||ツ-----/" +
+                "ロ-レ||チ--レ||チ||/" +
+                "レ----チ||/" +
+                "甲チレ|ロ|ツメ--/" +
+                "ロ|ツメ|ツレチ-/",
+            ).second,
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
       ),
@@ -102,12 +110,13 @@ class ShakuhachiSongDatabase(
         id = "lament-of-the-storm",
         title = "Lament Of The Storm - GOT",
         notes =
-          SongNotationParser.parseNotation(
-            "甲ロレレ-ツレ||/ 乙ロ----/" +
-              "乙ロレ--ツレ||/ 乙ロ----/" +
-              "甲レレメレメ-チメレ||チ||/ 甲レ----/" +
-              "乙ロリメ--チ|リ|/ リメ----",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "甲ロレレ-ツレ||/ 乙ロ----/" +
+                "乙ロレ--ツレ||/ 乙ロ----/" +
+                "甲レレメレメ-チメレ||チ||/ 甲レ----/" +
+                "乙ロリメ--チ|リ|/ リメ----",
+            ).second,
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
       ),
@@ -115,13 +124,14 @@ class ShakuhachiSongDatabase(
         id = "chorus-of-raindrops",
         title = "A Chorus of Raindrops - GOT",
         notes =
-          SongNotationParser.parseNotation(
-            "乙ツ/ チ-ヒ-チ||レ||/ 乙チ---/" +
-              "乙チ||レ-チ- ツ|/ ロ---/ ロ|レ|チチチ|リ-/" +
-              "乙ヒ-乙ロ|/ 乙ツ~~~/ 0|チ|リ-チ||リ||ロ-/" +
-              "乙ロロ||ツ||リ||ロ|チレ/ ツ---リ||/ チ-リロ-||/" +
-              "乙レツチ||レ-/ レ-ツ|ツメ-ツ|/ ロ~~~/",
-          ),
+          SongNotationParser
+            .parseNotation(
+              "乙ツ/ チ-ヒ-チ||レ||/ 乙チ---/" +
+                "乙チ||レ-チ- ツ|/ ロ---/ ロ|レ|チチチ|リ-/" +
+                "乙ヒ-乙ロ|/ 乙ツ~~~/ 0|チ|リ-チ||リ||ロ-/" +
+                "乙ロロ||ツ||リ||ロ|チレ/ ツ---リ||/ チ-リロ-||/" +
+                "乙レツチ||レ-/ レ-ツ|ツメ-ツ|/ ロ~~~/",
+            ).second,
         timeSignature = TimeSignature.COMMON_TIME,
         difficulty = 1,
       ),

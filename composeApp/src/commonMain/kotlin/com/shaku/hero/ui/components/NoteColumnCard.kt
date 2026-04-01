@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextMeasurer
@@ -160,6 +161,10 @@ fun NoteColumnCard(
           notation,
           textMeasurer,
         )
+        // Draw strong attack indicator for Kinko notation
+        if (note.attackStrength > 1.0f) {
+          drawStrongAttackIndicator(textColor)
+        }
       }
 
       drawMeri(
@@ -509,4 +514,16 @@ private fun DrawScope.drawMeri(
       )
     }
   }
+}
+
+private fun DrawScope.drawStrongAttackIndicator(color: Color) {
+  val triangleSize = 8.dp.toPx()
+  val trianglePath =
+    Path().apply {
+      moveTo(2.dp.toPx(), 2.dp.toPx())
+      lineTo(2.dp.toPx() + triangleSize, 2.dp.toPx())
+      lineTo(2.dp.toPx() + triangleSize / 2, 2.dp.toPx() + triangleSize)
+      close()
+    }
+  drawPath(trianglePath, color, style = Fill)
 }

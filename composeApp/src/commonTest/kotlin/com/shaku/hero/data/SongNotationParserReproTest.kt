@@ -7,8 +7,9 @@ class SongNotationParserReproTest {
   @Test
   fun testReproBug() {
     val notation = "乙ロ甲ツメ"
-    val notes = SongNotationParser.parseNotation(notation)
+    val (songName, notes) = SongNotationParser.parseNotation(notation)
 
+    assertEquals(null, songName)
     assertEquals(2, notes.size)
 
     // First note should be RO in OTSU register

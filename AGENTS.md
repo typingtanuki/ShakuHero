@@ -26,7 +26,7 @@
 
 ### Platform Target (KMP Native)
 * Prefer `commonMain` implementation.
-* Only use `expect/actual` when platform-specific APIs (e.g., AudioRecord, Midi) are strictly necessary.
+* Only use `koin` (and never `expect/actual`) when platform-specific APIs (e.g., AudioRecord, Midi) are strictly necessary.
 * Current targets: `androidTarget`, `jvm("desktop")`.
 
 ### Audio Processing Constraints

@@ -21,20 +21,35 @@ object SongNotationParser {
    * Supports duration suffixes: |, ||, -, --, ~
    * Supports 0 as a pause (rest).
    * Supports / as a phrase separator.
+   * Supports song name at the beginning within [square brackets].
+   * Supports " before a note to mark it as mura-iki (breathier sound).
    */
-  fun parseNotation(notation: String): List<ShakuhachiNoteWithRegister> {
-    if (notation.isBlank()) return emptyList()
+  fun parseNotation(notation: String): Pair<String?, List<ShakuhachiNoteWithRegister>> {
+    if (notation.isBlank()) return Pair(null, emptyList())
+
+    // Extract song name if present at the beginning within [square brackets]
+    var songName: String? = null
+    var notationToParse = notation
+
+    if (notation.startsWith('[')) {
+      val endBracketIndex = notation.indexOf(']')
+      if (endBracketIndex > 0) {
+        songName = notation.substring(1, endBracketIndex).trim()
+        notationToParse = notation.substring(endBracketIndex + 1).trim()
+      }
+    }
+
     val notes = mutableListOf<ShakuhachiNoteWithRegister>()
     var i = 0
     var activeRegister = ShakuhachiRegister.OTSU
 
-    while (i < notation.length) {
-      if (notation[i].isWhitespace()) {
+    while (i < notationToParse.length) {
+      if (notationToParse[i].isWhitespace()) {
         i++
         continue
       }
 
-      if (notation[i] == '/') {
+      if (notationToParse[i] == '/') {
         // Phrase separator
         notes.add(
           ShakuhachiNoteWithRegister(
@@ -48,7 +63,7 @@ object SongNotationParser {
       }
 
       // 1. Check for register marker (state change)
-      val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notation, i, RegisterGlyphSet.KANJI)
+      val registerMatch = ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, RegisterGlyphSet.KANJI)
       if (registerMatch != null) {
         activeRegister = registerMatch.register
         i += registerMatch.length
@@ -58,13 +73,40 @@ object SongNotationParser {
       var isRest = false
       var np: NotationPattern? = null
 
-      // 2. Parse note or '0'
-      if (notation[i] == '0') {
+      // 2. Check for expression markers (△ for strong attack, " for mura-iki)
+      // These can appear in any order, so we loop until we find a note or rest
+      var attackStrengthValue = 1.0f
+      var muraIkiValue = false
+
+      while (i < notationToParse.length) {
+        when (notationToParse[i]) {
+          '△' -> {
+            attackStrengthValue = 1.5f // Strong attack
+            i++
+            // Skip whitespace after △
+            while (i < notationToParse.length && notationToParse[i].isWhitespace()) {
+              i++
+            }
+          }
+          '"' -> {
+            muraIkiValue = true // Breathier sound
+            i++
+            // Skip whitespace after "
+            while (i < notationToParse.length && notationToParse[i].isWhitespace()) {
+              i++
+            }
+          }
+          else -> break // Not a marker, break to parse the note
+        }
+      }
+
+      // 3. Parse note or '0'
+      if (notationToParse[i] == '0') {
         isRest = true
         i++
       } else {
-        np = notePatterns.find { notation.startsWith(it.pattern, i) }
-          ?: throw IllegalArgumentException("Invalid note symbol at index $i: '${notation[i]}'")
+        np = notePatterns.find { notationToParse.startsWith(it.pattern, i) }
+          ?: throw IllegalArgumentException("Invalid note symbol at index $i: '${notationToParse[i]}'")
         i += np.pattern.length
       }
 
@@ -72,8 +114,8 @@ object SongNotationParser {
       var tremoloSuffixPresent = false
 
       // 3. Parse duration suffixes: |, -, ~
-      while (i < notation.length) {
-        val c = notation[i]
+      while (i < notationToParse.length) {
+        val c = notationToParse[i]
         when (c) {
           '|' -> {
             duration /= 2
@@ -111,13 +153,14 @@ object SongNotationParser {
           noteDuration = noteDuration,
           vibrato = 0f,
           tremoloAmplitude = tremoloAmplitudeValue,
-          attackStrength = 1.0f,
+          attackStrength = attackStrengthValue,
           releaseStrength = 0.5f,
+          muraIki = muraIkiValue,
         ),
       )
     }
 
-    return notes
+    return Pair(songName, notes)
   }
 
   /**
@@ -136,6 +179,16 @@ object SongNotationParser {
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
         sb.append(ShakuhachiRegisterNotationConverter.getLabel(note.register, RegisterGlyphSet.KANJI))
         currentRegister = note.register
+      }
+
+      // Add strong attack marker (△) if attackStrength > 1.0f
+      if (note.attackStrength > 1.0f && note.note != ShakuhachiNote.REST) {
+        sb.append('△')
+      }
+
+      // Add mura-iki marker ("") if muraIki is true
+      if (note.muraIki && note.note != ShakuhachiNote.REST) {
+        sb.append('"')
       }
 
       if (note.note != ShakuhachiNote.REST) {

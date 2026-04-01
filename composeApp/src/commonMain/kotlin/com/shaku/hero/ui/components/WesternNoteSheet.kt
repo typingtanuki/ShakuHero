@@ -34,6 +34,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -403,6 +407,8 @@ private fun NoteSymbol(
   val interactionSource = remember { MutableInteractionSource() }
   val isHovered by interactionSource.collectIsHoveredAsState()
 
+  val textMeasurer = rememberTextMeasurer()
+
   Box(
     modifier =
       modifier
@@ -443,6 +449,8 @@ private fun NoteSymbol(
         color,
         startX,
         hasTie,
+        textMeasurer,
+        note,
       )
     }
 
@@ -548,6 +556,8 @@ private fun DrawScope.drawNoteSymbol(
   color: Color,
   x: Float,
   hasTie: Boolean = false,
+  textMeasurer: TextMeasurer,
+  note: ShakuhachiNoteWithRegister,
 ) {
   val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
   val baseDuration = if (isDotted) (duration * 2) / 3 else duration
@@ -694,6 +704,11 @@ private fun DrawScope.drawNoteSymbol(
       }
     drawPath(tiePath, color, style = Stroke(width = 1.5.dp.toPx()))
   }
+
+  // Draw strong attack indicator for Western notation
+  if (note.attackStrength > 1.0f) {
+    drawStrongAttackIndicator(y, staffPos, x, spacing, color, textMeasurer)
+  }
 }
 
 private fun getStaffPosition(midiNote: Int): Int {
@@ -711,4 +726,39 @@ private fun getStaffPosition(midiNote: Int): Int {
       else -> 0
     }
   return basePos + (octave - 5) * 7
+}
+
+private fun DrawScope.drawStrongAttackIndicator(
+  y: Float,
+  staffPos: Int,
+  x: Float,
+  spacing: Float,
+  color: Color,
+  textMeasurer: TextMeasurer,
+) {
+  // For Western notation, '>' is placed above if staff is pointing down (stem up),
+  // or below if staff is pointing up (stem down)
+  val stemUp = staffPos < 0
+  val symbol = ">"
+  val symbolSize = spacing * 0.8f
+
+  val textLayoutResult =
+    textMeasurer.measure(
+      symbol,
+      style = TextStyle(fontSize = symbolSize.sp, color = color),
+    )
+
+  val yPosition =
+    if (stemUp) {
+      // Place above the note
+      y - spacing * 1.5f
+    } else {
+      // Place below the note
+      y + spacing * 1.5f
+    }
+
+  drawText(
+    textLayoutResult,
+    topLeft = Offset(x - textLayoutResult.size.width / 2, yPosition),
+  )
 }

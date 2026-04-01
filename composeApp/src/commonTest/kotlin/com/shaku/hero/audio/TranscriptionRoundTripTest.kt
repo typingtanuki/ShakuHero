@@ -23,7 +23,7 @@ class TranscriptionRoundTripTest {
     val length = ShakuhachiLength.L_1_8
     val sampleRate = 48000
 
-    val parsedNotes = SongNotationParser.parseNotation(notation)
+    val (_, parsedNotes) = SongNotationParser.parseNotation(notation)
     val samples = renderNotesToSamples(parsedNotes, length, bpm, sampleRate)
 
     // Create a WAV file in memory from samples, then parse it back to simulate real input

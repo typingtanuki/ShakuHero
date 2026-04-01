@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.shaku.hero.ui.screens.ChallengeScreen
-import com.shaku.hero.ui.screens.FluteTranscriptionScreen
 import com.shaku.hero.ui.screens.HeroScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
@@ -51,13 +50,6 @@ fun AndroidNavigation() {
 
     AppRoute.CHALLENGE ->
       ChallengeScreen(
-        onBack = {
-          currentRoute = AppRoute.MAIN_MENU
-        },
-      )
-
-    AppRoute.FLUTE_TRANSCRIPTION ->
-      FluteTranscriptionScreen(
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
