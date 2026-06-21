@@ -6,7 +6,7 @@ plugins {
   alias(libs.plugins.kotlinMultiplatform)
   alias(libs.plugins.androidApplication)
   alias(libs.plugins.jetbrainsCompose)
-  id("org.jetbrains.kotlin.plugin.compose") version "2.3.20"
+  id("org.jetbrains.kotlin.plugin.compose") version "2.4.0"
   id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
   alias(libs.plugins.kotlin.serialization)
 }
@@ -26,15 +26,16 @@ ktlint {
 kotlin {
   androidTarget {
     compilerOptions {
-      jvmTarget.set(JvmTarget.JVM_11)
+      jvmTarget.set(JvmTarget.JVM_25)
     }
   }
 
   jvm("desktop") {
     compilerOptions {
-      jvmTarget.set(JvmTarget.JVM_11)
+      jvmTarget.set(JvmTarget.JVM_25)
     }
   }
+}
 
   sourceSets {
     val commonMain by getting {
@@ -89,7 +90,7 @@ kotlin {
 }
 
 android {
-  compileSdk = 36
+  compileSdk = 37
   namespace = "com.shaku.hero"
 
   sourceSets["main"].assets.srcDir("src/androidMain/assets")
@@ -97,7 +98,7 @@ android {
   defaultConfig {
     applicationId = "com.shaku.hero"
     minSdk = 24
-    targetSdk = 36
+    targetSdk = 37
     versionCode = 1
     versionName = "1.0.0"
   }
@@ -113,8 +114,8 @@ android {
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
   }
 }
 

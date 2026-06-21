@@ -606,7 +606,7 @@ class HeroViewModel(
     audioProcessingJob?.cancel()
     var lastProcessTime = System.currentTimeMillis()
     // Create Goertzel detector with current volume threshold
-    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold)
+    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold, useYinGuard = true)
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->

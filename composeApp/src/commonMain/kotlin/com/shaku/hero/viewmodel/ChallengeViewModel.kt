@@ -564,7 +564,7 @@ class ChallengeViewModel(
     var lastNoteIndex = Int.MIN_VALUE
     var noteElapsedMs = 0f
     // Create Goertzel detector with current volume threshold
-    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold)
+    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold, useYinGuard = true)
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->

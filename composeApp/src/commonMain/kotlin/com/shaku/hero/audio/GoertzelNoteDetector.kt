@@ -1,7 +1,9 @@
 package com.shaku.hero.audio
 
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -22,6 +24,10 @@ class GoertzelNoteDetector(
   private val windowMs: Int = 110,
   private val hopMs: Int = 20,
   private val volumeThreshold: Float = 5.0f, // Value between 0 (accept all) and 100 (reject all)
+  private val minCenterToSideRatio: Float = 1.4f,
+  private val useYinGuard: Boolean = false,
+  private val yinMinConfidence: Float = 0.35f,
+  private val yinMaxCentsDeviation: Float = 40f,
 ) : ExpectedNoteDetector {
   private val timeSource = TimeSource.Monotonic
   private val startMark = timeSource.markNow()
@@ -33,6 +39,8 @@ class GoertzelNoteDetector(
 
   // Internal RMS threshold calculated from the 0-100 volumeThreshold
   private val rmsThreshold = volumeThreshold / 1000f
+
+  private val yinDetector = YinPitchDetector()
 
   // Sliding window buffer
   private var buffer = FloatArray(0)
@@ -108,6 +116,7 @@ class GoertzelNoteDetector(
     bufferWriteIndex = 0
     pendingSamples = 0
     lastDecision = null
+    yinDetector.reset()
   }
 
   private fun writeSamples(samples: FloatArray) {
@@ -140,10 +149,12 @@ class GoertzelNoteDetector(
       return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
     }
 
+    val windowed = applyHannWindow(window)
+
     val filterFrequencies = buildFilterFrequencies(expectedFrequency)
     val magnitudes = FloatArray(filterFrequencies.size)
     for (i in filterFrequencies.indices) {
-      magnitudes[i] = goertzelMagnitude(window, sampleRate, filterFrequencies[i])
+      magnitudes[i] = goertzelMagnitude(windowed, sampleRate, filterFrequencies[i])
     }
 
     val centerIndex = 2
@@ -165,7 +176,48 @@ class GoertzelNoteDetector(
     val allowedBins = allowedBinsForPrecision(normalizedPrecision)
     val minDominantRatio = (0.25f + 0.35f * normalizedPrecision).coerceIn(0.25f, 0.6f)
 
-    val isExpected = allowedBins.contains(maxIndex) && confidence >= minDominantRatio
+    var sideMax = 0f
+    var sideSum = 0f
+    for (i in magnitudes.indices) {
+      if (i == centerIndex) continue
+      val mag = magnitudes[i]
+      sideSum += mag
+      if (mag > sideMax) sideMax = mag
+    }
+    val sideMean = (sideSum / (magnitudes.size - 1)).coerceAtLeast(1e-6f)
+    val dominantMag = maxMag
+    val dominantToSideRatio = (dominantMag / sideMean).coerceIn(0f, 100f)
+    val dominantToSideMaxRatio = (dominantMag / max(sideMax, 1e-6f)).coerceIn(0f, 100f)
+    val minCenterToSide =
+      (minCenterToSideRatio + 0.4f * normalizedPrecision).coerceIn(minCenterToSideRatio, 3.0f)
+    val passesSpectralGate =
+      dominantToSideRatio >= minCenterToSide &&
+        dominantToSideMaxRatio >= minCenterToSide
+
+    val preliminaryPass =
+      allowedBins.contains(maxIndex) &&
+        confidence >= minDominantRatio &&
+        passesSpectralGate
+
+    val yinGuardPass =
+      if (!useYinGuard) {
+        true
+      } else if (!preliminaryPass) {
+        false
+      } else {
+        val yinResult = yinDetector.detectPitch(windowed, sampleRate)
+        val yinPitch = yinResult.pitch
+        if (yinPitch == null) {
+          false
+        } else {
+          val centsOff = centsDifference(yinPitch, expectedFrequency)
+          val maxCents =
+            (yinMaxCentsDeviation + 35f * (1f - normalizedPrecision)).coerceAtLeast(20f)
+          yinResult.confidence >= yinMinConfidence && centsOff <= maxCents
+        }
+      }
+
+    val isExpected = preliminaryPass && yinGuardPass
 
     return ExpectedNoteDetector.DetectionResult(
       isExpected = isExpected,
@@ -224,6 +276,28 @@ class GoertzelNoteDetector(
     var sum = 0f
     for (s in samples) sum += s * s
     return sqrt(sum / samples.size)
+  }
+
+  private fun applyHannWindow(samples: FloatArray): FloatArray {
+    val n = samples.size
+    if (n == 0) return samples
+    val windowed = FloatArray(n)
+    val denom = (n - 1).coerceAtLeast(1)
+    for (i in 0 until n) {
+      val w = 0.5f * (1f - cos((2.0 * PI * i) / denom))
+      windowed[i] = samples[i] * w.toFloat()
+    }
+    return windowed
+  }
+
+  private fun centsDifference(
+    frequency: Float,
+    reference: Float,
+  ): Float {
+    if (frequency <= 0f || reference <= 0f) return Float.MAX_VALUE
+    val ratio = (frequency / reference).toDouble()
+    val cents = 1200.0 * (ln(ratio) / ln(2.0))
+    return abs(cents).toFloat()
   }
 
   /**
