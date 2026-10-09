@@ -7,6 +7,7 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
 import java.io.File
+import java.io.FileInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.min
@@ -23,23 +24,14 @@ class AndroidAudioFileReader(
     val lower = path.lowercase()
 
     if (lower.endsWith(".wav") || lower.endsWith(".wave")) {
-      val bytes =
+      val input =
         if (uri != null) {
-          context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+          context.contentResolver.openInputStream(uri)
             ?: throw IllegalArgumentException("Unable to read WAV content from URI.")
         } else {
-          File(path).readBytes()
+          FileInputStream(File(path))
         }
-      val data = WavFileParser.parse(bytes)
-      val durationMs = (data.samples.size * 1000L) / data.sampleRate.toLong()
-      onInfo(AudioStreamInfo(data.sampleRate, data.channels, durationMs))
-      val chunkSize = 8192
-      var idx = 0
-      while (idx < data.samples.size) {
-        val end = min(data.samples.size, idx + chunkSize)
-        onSamples(data.samples.copyOfRange(idx, end))
-        idx = end
-      }
+      input.use { WavFileParser.stream(it::read, onInfo, onSamples) }
       return
     }
 

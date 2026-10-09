@@ -16,16 +16,8 @@ class JvmAudioFileReader : AudioFileReader {
     val lower = path.lowercase()
     when {
       lower.endsWith(".wav") || lower.endsWith(".wave") -> {
-        val bytes = FileBytesReader.readBytes(path)
-        val data = WavFileParser.parse(bytes)
-        val durationMs = (data.samples.size * 1000L) / data.sampleRate.toLong()
-        onInfo(AudioStreamInfo(data.sampleRate, data.channels, durationMs))
-        val chunkSize = 8192
-        var idx = 0
-        while (idx < data.samples.size) {
-          val end = min(data.samples.size, idx + chunkSize)
-          onSamples(data.samples.copyOfRange(idx, end))
-          idx = end
+        FileInputStream(path).use { input ->
+          WavFileParser.stream(input::read, onInfo, onSamples)
         }
       }
 

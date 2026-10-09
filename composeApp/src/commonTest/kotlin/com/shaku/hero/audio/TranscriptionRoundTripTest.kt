@@ -14,6 +14,39 @@ import kotlin.test.assertTrue
 
 class TranscriptionRoundTripTest {
   @Test
+  fun wavReaderStreamsSamplesInBoundedChunks() {
+    val source = FloatArray(20_000) { index -> if (index % 2 == 0) 0.25f else -0.5f }
+    val wavBytes = encodeWav16BitMono(source, 48000)
+    val samples = ArrayList<Float>()
+    var sampleRate = 0
+    var offset = 0
+    var chunkCount = 0
+
+    WavFileParser.stream(
+      read = { destination, destinationOffset, length ->
+        if (offset >= wavBytes.size) {
+          -1
+        } else {
+          val count = minOf(length, wavBytes.size - offset)
+          wavBytes.copyInto(destination, destinationOffset, offset, offset + count)
+          offset += count
+          count
+        }
+      },
+      onInfo = { sampleRate = it.sampleRate },
+      onSamples = {
+        samples.addAll(it.toList())
+        chunkCount += 1
+      },
+    )
+
+    assertEquals(48000, sampleRate)
+    assertEquals(source.size, samples.size)
+    assertTrue(chunkCount > 1)
+    assertTrue(source.indices.all { abs(source[it] - samples[it]) < 0.0001f })
+  }
+
+  @Test
   fun testNotationToWavToTranscriptionRoundTrip() {
     val notation =
       "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +

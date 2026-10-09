@@ -23,6 +23,74 @@ interface AudioFileReader {
 }
 
 object WavFileParser {
+  fun stream(
+    read: (ByteArray, Int, Int) -> Int,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+  ) {
+    val riffHeader = readExactly(read, 12)
+    if (readString(riffHeader, 0, 4) != "RIFF" || readString(riffHeader, 8, 4) != "WAVE") {
+      throw IllegalArgumentException("Invalid WAV file: missing RIFF/WAVE headers")
+    }
+
+    var fmt: FmtChunk? = null
+    while (true) {
+      val chunkHeader = readExactly(read, 8)
+      val chunkId = readString(chunkHeader, 0, 4)
+      val chunkSize = readIntLE(chunkHeader, 4).toLong() and 0xFFFFFFFFL
+
+      when (chunkId) {
+        "fmt " -> {
+          if (chunkSize < 16) throw IllegalArgumentException("Invalid WAV file: fmt chunk too short")
+          val format = readExactly(read, 16)
+          fmt =
+            FmtChunk(
+              audioFormat = readShortLE(format, 0),
+              channels = readShortLE(format, 2),
+              sampleRate = readIntLE(format, 4),
+              blockAlign = readShortLE(format, 12),
+              bitsPerSample = readShortLE(format, 14),
+            )
+          skipExactly(read, chunkSize - 16 + (chunkSize and 1L))
+        }
+
+        "data" -> {
+          val format = fmt ?: throw IllegalArgumentException("Invalid WAV file: missing fmt chunk before data")
+          validateFormat(format)
+          val bytesPerFrame = format.blockAlign
+          val bytesPerSample = format.bitsPerSample / 8
+          val maxChunkBytes = maxOf(bytesPerFrame, 32_768 / bytesPerFrame * bytesPerFrame)
+          val durationMs = (chunkSize.toDouble() * 1000.0 / (bytesPerFrame * format.sampleRate)).toLong()
+          onInfo(AudioStreamInfo(format.sampleRate, format.channels, durationMs))
+
+          var remaining = chunkSize
+          while (remaining > 0) {
+            val bytesToRead = min(remaining, maxChunkBytes.toLong()).toInt()
+            val chunk = readExactly(read, bytesToRead)
+            val frames = bytesToRead / bytesPerFrame
+            if (frames > 0) {
+              val samples = FloatArray(frames)
+              var offset = 0
+              for (frame in 0 until frames) {
+                var sum = 0.0f
+                for (channel in 0 until format.channels) {
+                  sum += decodeSample(chunk, offset, format.audioFormat)
+                  offset += bytesPerSample
+                }
+                samples[frame] = sum / format.channels.toFloat()
+              }
+              onSamples(samples)
+            }
+            remaining -= bytesToRead
+          }
+          return
+        }
+
+        else -> skipExactly(read, chunkSize + (chunkSize and 1L))
+      }
+    }
+  }
+
   fun parse(bytes: ByteArray): AudioFileData {
     if (bytes.size < 12) {
       throw IllegalArgumentException("Invalid WAV file: too short")
@@ -93,61 +161,76 @@ object WavFileParser {
     dataSize: Int,
     fmt: FmtChunk,
   ): AudioFileData {
-    val channels = fmt.channels
-    val sampleRate = fmt.sampleRate
-    val bits = fmt.bitsPerSample
-    val format = fmt.audioFormat
-
-    if (channels <= 0 || sampleRate <= 0) {
-      throw IllegalArgumentException("Invalid WAV file: bad format values")
-    }
-
-    val bytesPerSample = bits / 8
-    if (bytesPerSample <= 0) {
-      throw IllegalArgumentException("Invalid WAV file: unsupported bit depth $bits")
-    }
-
-    val frameSize = bytesPerSample * channels
-    if (frameSize <= 0) {
-      throw IllegalArgumentException("Invalid WAV file: invalid frame size")
-    }
-
+    validateFormat(fmt)
+    val frameSize = fmt.blockAlign
     val totalFrames = min(dataSize / frameSize, (bytes.size - dataOffset) / frameSize)
     val samples = FloatArray(totalFrames)
+    val bytesPerSample = fmt.bitsPerSample / 8
 
     var offset = dataOffset
     for (frame in 0 until totalFrames) {
       var sum = 0.0f
-      for (ch in 0 until channels) {
-        val sample =
-          when (format) {
-            1 -> { // PCM
-              when (bits) {
-                16 -> {
-                  val s = readShortLE(bytes, offset).toShort().toInt()
-                  s / 32768.0f
-                }
-
-                else -> throw IllegalArgumentException("Unsupported PCM bit depth: $bits")
-              }
-            }
-
-            3 -> { // IEEE float
-              when (bits) {
-                32 -> Float.fromBits(readIntLE(bytes, offset))
-                else -> throw IllegalArgumentException("Unsupported float bit depth: $bits")
-              }
-            }
-
-            else -> throw IllegalArgumentException("Unsupported WAV format: $format")
-          }
-        sum += sample
+      for (channel in 0 until fmt.channels) {
+        sum += decodeSample(bytes, offset, fmt.audioFormat)
         offset += bytesPerSample
       }
-      samples[frame] = sum / channels.toFloat()
+      samples[frame] = sum / fmt.channels.toFloat()
     }
 
-    return AudioFileData(samples, sampleRate, channels)
+    return AudioFileData(samples, fmt.sampleRate, fmt.channels)
+  }
+
+  private fun validateFormat(fmt: FmtChunk) {
+    if (fmt.channels <= 0 || fmt.sampleRate <= 0 || fmt.blockAlign <= 0) {
+      throw IllegalArgumentException("Invalid WAV file: bad format values")
+    }
+    if (fmt.blockAlign != fmt.channels * (fmt.bitsPerSample / 8)) {
+      throw IllegalArgumentException("Invalid WAV file: invalid block alignment")
+    }
+    if (fmt.bitsPerSample !in listOf(16, 32)) {
+      throw IllegalArgumentException("Unsupported WAV bit depth: ${fmt.bitsPerSample}")
+    }
+    if ((fmt.audioFormat == 1 && fmt.bitsPerSample != 16) || (fmt.audioFormat == 3 && fmt.bitsPerSample != 32)) {
+      throw IllegalArgumentException("Unsupported WAV format: ${fmt.audioFormat}")
+    }
+  }
+
+  private fun decodeSample(
+    bytes: ByteArray,
+    offset: Int,
+    format: Int,
+  ): Float =
+    when (format) {
+      1 -> readShortLE(bytes, offset).toShort().toInt() / 32768.0f
+      3 -> Float.fromBits(readIntLE(bytes, offset))
+      else -> throw IllegalArgumentException("Unsupported WAV format: $format")
+    }
+
+  private fun readExactly(
+    read: (ByteArray, Int, Int) -> Int,
+    size: Int,
+  ): ByteArray {
+    val bytes = ByteArray(size)
+    var offset = 0
+    while (offset < size) {
+      val count = read(bytes, offset, size - offset)
+      if (count <= 0) throw IllegalArgumentException("Invalid WAV file: unexpected end of file")
+      offset += count
+    }
+    return bytes
+  }
+
+  private fun skipExactly(
+    read: (ByteArray, Int, Int) -> Int,
+    size: Long,
+  ) {
+    val scratch = ByteArray(4096)
+    var remaining = size
+    while (remaining > 0) {
+      val count = read(scratch, 0, min(remaining, scratch.size.toLong()).toInt())
+      if (count <= 0) throw IllegalArgumentException("Invalid WAV file: unexpected end of file")
+      remaining -= count
+    }
   }
 
   private data class FmtChunk(
