@@ -172,7 +172,7 @@ class HeroViewModel(
   }
 
   fun setBpm(newBpm: Int) {
-    _uiState.value = _uiState.value.copy(bpm = newBpm)
+    _uiState.value = _uiState.value.copy(bpm = newBpm.coerceIn(40, 120))
   }
 
   fun setNotation(notation: NotationSettings?) {

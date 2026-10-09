@@ -88,6 +88,15 @@ class HeroViewModelTest {
   }
 
   @Test
+  fun bpmIsBoundedToSupportedTempoRange() {
+    viewModel.setBpm(0)
+    assertEquals(40, viewModel.uiState.value.bpm)
+
+    viewModel.setBpm(240)
+    assertEquals(120, viewModel.uiState.value.bpm)
+  }
+
+  @Test
   fun testNotationSetting() {
     assertEquals(TimingNotation.KINKO_DOTS, viewModel.uiState.value.notation.timingNotation)
     assertEquals(NoteGlyphSet.KINKO_KANA, viewModel.uiState.value.notation.noteGlyphSet)

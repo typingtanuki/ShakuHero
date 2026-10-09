@@ -96,13 +96,11 @@ kotlin {
   }
 }
 
-// Task to copy logo to Compose Multiplatform resources
 tasks.register<Copy>("copyLogoToComposeResources") {
   from("src/commonMain/resources/logo.png")
   into("src/commonMain/composeResources/drawable")
 }
 
-// Fix Gradle warning about implicit dependency on logo copying
 tasks.configureEach {
   if (name.startsWith("copyNonXmlValueResources")) {
     dependsOn("copyLogoToComposeResources")

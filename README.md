@@ -24,6 +24,6 @@ Prerequisites: JDK 25 and Android SDK tooling for Android builds.
 Shared tests and style checks:
 
 ```bash
-./gradlew :composeApp:desktopTest
+./gradlew :composeApp:desktopTest --no-daemon --rerun
 ./gradlew ktlintCheck
 ```
