@@ -36,6 +36,13 @@ class SettingsViewModel(
         ),
     )
 
+  val pitchMatchPrecision: StateFlow<Float> =
+    preferences.pitchMatchPrecision.stateIn(
+      scope = settingsScope,
+      started = SharingStarted.WhileSubscribed(5000),
+      initialValue = 0.8f,
+    )
+
   val volumeThreshold: StateFlow<Float> =
     preferences.volumeThreshold.stateIn(
       scope = settingsScope,
@@ -57,6 +64,12 @@ class SettingsViewModel(
 
   fun updateTimingNotation(value: TimingNotation) {
     updateSettings(customNotation.value.copy(timingNotation = value))
+  }
+
+  fun updatePitchMatchPrecision(value: Float) {
+    settingsScope.launch {
+      preferences.setPitchMatchPrecision(value.coerceIn(0f, 1f))
+    }
   }
 
   fun updateVolumeThreshold(value: Float) {

@@ -40,6 +40,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.NoteColumnsRightToLeft
+import com.shaku.hero.ui.components.PitchMatchPrecisionSlider
 import com.shaku.hero.ui.components.VolumeThresholdSlider
 import com.shaku.hero.ui.components.WesternNoteSheet
 import com.shaku.hero.viewmodel.HeroUiState
@@ -52,6 +53,7 @@ fun SettingsScreen(
   viewModel: SettingsViewModel = koinViewModel(),
 ) {
   val customNotation by viewModel.customNotation.collectAsState()
+  val pitchMatchPrecision by viewModel.pitchMatchPrecision.collectAsState()
   val volumeThreshold by viewModel.volumeThreshold.collectAsState()
 
   Scaffold(
@@ -119,6 +121,11 @@ fun SettingsScreen(
         Text(
           text = "Audio Settings",
           style = MaterialTheme.typography.h6,
+        )
+
+        PitchMatchPrecisionSlider(
+          value = pitchMatchPrecision,
+          onValueChange = viewModel::updatePitchMatchPrecision,
         )
 
         VolumeThresholdSlider(
