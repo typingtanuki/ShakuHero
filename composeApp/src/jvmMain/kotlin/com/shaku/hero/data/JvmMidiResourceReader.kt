@@ -17,10 +17,12 @@ class JvmMidiResourceReader : MidiResourceReader {
         if ("file" == protocol) {
           val resourcePath = Paths.get(resourceUrl.toURI())
           if (Files.exists(resourcePath)) {
-            Files.list(resourcePath).forEach { path ->
-              if (path.toString().endsWith(".mid")) {
-                val fileName = path.fileName.toString()
-                midiFiles.add(fileName.removeSuffix(".mid"))
+            Files.list(resourcePath).use { paths ->
+              paths.forEach { path ->
+                if (path.toString().endsWith(".mid")) {
+                  val fileName = path.fileName.toString()
+                  midiFiles.add(fileName.removeSuffix(".mid"))
+                }
               }
             }
           }
@@ -63,7 +65,7 @@ class JvmMidiResourceReader : MidiResourceReader {
         ?: JvmMidiResourceReader::class.java.getResourceAsStream(resourcePath)
 
     if (resourceStream != null) {
-      return resourceStream.readBytes()
+      return resourceStream.use { it.readBytes() }
     }
 
     // Fallback search logic similar to original MidiParser.jvm.kt
