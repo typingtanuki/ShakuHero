@@ -121,10 +121,15 @@ class DesktopAudioCapture : AudioCapture {
 
       try {
         audioLine?.let { line ->
+          if (line.isRunning) {
+            try {
+              line.stop()
+            } catch (_: Exception) {
+            }
+          }
           try {
-            if (line.isRunning) line.stop()
-          } finally {
             line.close()
+          } catch (_: Exception) {
           }
         }
       } finally {

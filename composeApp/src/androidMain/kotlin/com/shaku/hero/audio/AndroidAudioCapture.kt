@@ -130,10 +130,15 @@ class AndroidAudioCapture(
 
       try {
         audioRecord?.let { record ->
+          if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+            try {
+              record.stop()
+            } catch (_: Exception) {
+            }
+          }
           try {
-            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
-          } finally {
             record.release()
+          } catch (_: Exception) {
           }
         }
       } finally {
