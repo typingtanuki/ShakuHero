@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import android.content.Context
+import android.net.Uri
 import java.io.IOException
 
 class AndroidMidiResourceReader(
@@ -19,10 +20,13 @@ class AndroidMidiResourceReader(
 
   override fun readFileAsBytes(filePath: String): ByteArray {
     try {
-      val assetManager = context.assets
-      return assetManager.open("midi/$filePath").readBytes()
+      if (filePath.startsWith("content://")) {
+        return context.contentResolver.openInputStream(Uri.parse(filePath))?.use { it.readBytes() }
+          ?: throw IOException("Unable to open MIDI content URI")
+      }
+      return context.assets.open("midi/$filePath").use { it.readBytes() }
     } catch (e: IOException) {
-      throw Exception("Failed to read MIDI file from assets: ${e.message}")
+      throw Exception("Failed to read MIDI file: ${e.message}")
     }
   }
 }

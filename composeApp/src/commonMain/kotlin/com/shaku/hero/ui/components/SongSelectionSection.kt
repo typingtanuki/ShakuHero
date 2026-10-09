@@ -52,7 +52,7 @@ fun songSelectionSection(
   onTabSelected: (SongSelectionTab) -> Unit,
   onSongStringInputChanged: (String) -> Unit,
   onImportSongString: () -> Unit,
-  onImportFile: (String) -> Unit,
+  onImportFile: (String, String) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onClearError: () -> Unit,
@@ -63,7 +63,7 @@ fun songSelectionSection(
     rememberFilePickerLauncher(
       type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
       onResult = { file ->
-        file?.path?.let { onImportFile(it) }
+        file?.path?.let { path -> onImportFile(path, file.name) }
       },
     )
 

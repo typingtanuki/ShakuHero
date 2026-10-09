@@ -121,7 +121,7 @@ fun HeroScreen(
             onTabSelected = { viewModel.setSongSelectionTab(it) },
             onSongStringInputChanged = { viewModel.setSongStringInput(it) },
             onImportSongString = { viewModel.importSongString() },
-            onImportFile = { viewModel.importFile(it) },
+            onImportFile = { path, name -> viewModel.importFile(path, name) },
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },
             onClearError = { viewModel.clearError() },

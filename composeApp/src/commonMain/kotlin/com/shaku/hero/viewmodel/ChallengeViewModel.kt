@@ -712,24 +712,28 @@ class ChallengeViewModel(
     }
   }
 
-  fun importFile(fileName: String) {
+  fun importFile(
+    filePath: String,
+    displayName: String = filePath,
+  ) {
     processingScope.launch {
       try {
-        if (fileName.endsWith(".mid") || fileName.endsWith(".midi")) {
-          val tracks = songDatabase.getMidiShakuConverter().processFile(fileName)
+        val extension = displayName.substringAfterLast('.', "").lowercase()
+        if (extension == "mid" || extension == "midi") {
+          val tracks = songDatabase.getMidiShakuConverter().processFile(filePath)
           if (tracks.isEmpty()) {
             showError("Import Error", "No tracks could be imported from the MIDI file.")
           } else {
             _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
           }
-        } else if (fileName.endsWith(".wav") || fileName.endsWith(".mp3")) {
+        } else if (extension == "wav" || extension == "mp3") {
           // Implement audio transcription logic
           val transcriptionEngine = FluteTranscriptionEngine()
           var session: FluteTranscriptionEngine.TranscriptionSession? = null
           var processedSamples = 0L
 
           audioFileReader.streamAudioFile(
-            path = fileName,
+            path = filePath,
             onInfo = { info ->
               session =
                 transcriptionEngine.createSession(
