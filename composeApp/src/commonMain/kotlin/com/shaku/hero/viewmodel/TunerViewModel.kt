@@ -120,6 +120,10 @@ class TunerViewModel(
     }
   }
 
+  fun clearPermissionDialog() {
+    _uiState.value = _uiState.value.copy(showPermissionDialog = false)
+  }
+
   /**
    * Stop tuning
    */

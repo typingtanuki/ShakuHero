@@ -1,68 +1,35 @@
 package com.shaku.hero.ui
 
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.ui.theme.ShakuHeroTheme
-import org.koin.compose.koinInject
 
 /**
  * Android-specific application entry point that uses Android back button handling
  */
 @Composable
 fun AndroidShakuHeroApp() {
-  val audioCapture: AudioCapture = koinInject()
+  val permissionLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
   ShakuHeroTheme {
     Surface(
       modifier = Modifier.fillMaxSize(),
       color = MaterialTheme.colors.background,
     ) {
-      var permissionGranted by remember { mutableStateOf<Boolean?>(null) }
-
-      // Launch a side effect to check permission on first composition
-      LaunchedEffect(Unit) {
-        permissionGranted =
-          try {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-              audioCapture.hasMicrophonePermission()
-            }
-          } catch (e: Exception) {
-            false
-          }
-      }
-
       Box(modifier = Modifier.fillMaxSize()) {
-        when (permissionGranted) {
-          null -> {
-            // Optionally show a splash/loading indicator here
-          }
-
-          true -> {
-            // Use Android-specific navigation with back button support
-            AndroidNavigation()
-          }
-
-          false -> {
-            MicrophonePermissionScreen(
-              onPermissionGranted = {
-                permissionGranted = true
-              },
-              onPermissionDenied = {
-                permissionGranted = false
-              },
-            )
-          }
-        }
+        AndroidNavigation(
+          onRequestMicrophonePermission = {
+            permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+          },
+        )
       }
     }
   }

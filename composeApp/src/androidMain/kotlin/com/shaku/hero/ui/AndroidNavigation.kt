@@ -16,7 +16,7 @@ import com.shaku.hero.ui.screens.tunerScreen
  * Android-specific navigation component that handles the system back button
  */
 @Composable
-fun AndroidNavigation() {
+fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
 
@@ -39,6 +39,7 @@ fun AndroidNavigation() {
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
+        onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
 
     AppRoute.HERO ->
@@ -46,6 +47,7 @@ fun AndroidNavigation() {
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
+        onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
 
     AppRoute.CHALLENGE ->
@@ -53,6 +55,7 @@ fun AndroidNavigation() {
         onBack = {
           currentRoute = AppRoute.MAIN_MENU
         },
+        onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
 
     AppRoute.SETTINGS ->

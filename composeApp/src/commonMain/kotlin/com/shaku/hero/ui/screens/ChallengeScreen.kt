@@ -32,6 +32,7 @@ import com.shaku.hero.ui.components.ChallengeProgressBar
 import com.shaku.hero.ui.components.HeroSettingsSection
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
+import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ChallengeViewModel
@@ -44,11 +45,22 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun ChallengeScreen(
   onBack: () -> Unit,
+  onRequestMicrophonePermission: () -> Unit = {},
   viewModel: ChallengeViewModel = koinViewModel<ChallengeViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+
+  if (uiState.showPermissionDialog) {
+    permissionDialog(
+      onRequestPermission = {
+        viewModel.clearPermissionDialog()
+        onRequestMicrophonePermission()
+      },
+      onDismiss = viewModel::clearPermissionDialog,
+    )
+  }
 
   // Handle back gesture
   BackHandler(enabled = true) {

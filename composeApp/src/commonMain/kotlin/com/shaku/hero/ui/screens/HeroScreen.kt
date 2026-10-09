@@ -31,6 +31,7 @@ import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.HeroSettingsSection
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
+import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.HeroViewModel
@@ -43,11 +44,22 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HeroScreen(
   onBack: () -> Unit,
+  onRequestMicrophonePermission: () -> Unit = {},
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+
+  if (uiState.showPermissionDialog) {
+    permissionDialog(
+      onRequestPermission = {
+        viewModel.clearPermissionDialog()
+        onRequestMicrophonePermission()
+      },
+      onDismiss = viewModel::clearPermissionDialog,
+    )
+  }
 
   // Handle back gesture specifically for Hero screen internal state
   BackHandler(enabled = true) {

@@ -33,6 +33,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -43,9 +44,20 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun tunerScreen(
   onBack: () -> Unit,
+  onRequestMicrophonePermission: () -> Unit = {},
   viewModel: TunerViewModel = koinViewModel<TunerViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
+
+  if (uiState.showPermissionDialog) {
+    permissionDialog(
+      onRequestPermission = {
+        viewModel.clearPermissionDialog()
+        onRequestMicrophonePermission()
+      },
+      onDismiss = viewModel::clearPermissionDialog,
+    )
+  }
 
   // Clean up when screen is disposed (e.g., navigating away)
   DisposableEffect(Unit) {

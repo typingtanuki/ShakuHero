@@ -535,6 +535,10 @@ class HeroViewModel(
 
   private fun startMicrophone() {
     processingScope.launch {
+      if (!audioCapture.hasMicrophonePermission()) {
+        _uiState.value = _uiState.value.copy(showPermissionDialog = true)
+        return@launch
+      }
       if (audioCapture.startCapture()) {
         _uiState.value =
           _uiState.value.copy(
@@ -550,6 +554,10 @@ class HeroViewModel(
         startAudioProcessing()
       }
     }
+  }
+
+  fun clearPermissionDialog() {
+    _uiState.value = _uiState.value.copy(showPermissionDialog = false)
   }
 
   private fun stopMicrophone() {
