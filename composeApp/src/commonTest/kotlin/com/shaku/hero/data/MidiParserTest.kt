@@ -105,8 +105,7 @@ class MidiParserTest {
     }
   }
 
-  private fun parseMidi(vararg trackData: ByteArray): MidiData =
-    midiParser(buildMidi(*trackData)).parseMidiFile("tempo.mid")
+  private fun parseMidi(vararg trackData: ByteArray): MidiData = midiParser(buildMidi(*trackData)).parseMidiFile("tempo.mid")
 
   private fun buildMidi(vararg trackData: ByteArray): ByteArray {
     val bytes = mutableListOf<Byte>()
