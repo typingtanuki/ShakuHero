@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class MidiParserTest {
   @Test
@@ -94,7 +95,20 @@ class MidiParserTest {
     assertEquals(4.0, note.durationInSixteenths)
   }
 
-  private fun parseMidi(vararg trackData: ByteArray): MidiData {
+  @Test
+  fun rejectsTrackChunkThatExtendsPastFile() {
+    val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
+    bytes[21] = 20.toByte()
+
+    assertFailsWith<Exception> {
+      midiParser(bytes).parseMidiFile("truncated.mid")
+    }
+  }
+
+  private fun parseMidi(vararg trackData: ByteArray): MidiData =
+    midiParser(buildMidi(*trackData)).parseMidiFile("tempo.mid")
+
+  private fun buildMidi(vararg trackData: ByteArray): ByteArray {
     val bytes = mutableListOf<Byte>()
     bytes.addAll("MThd".encodeToByteArray().toList())
     bytes.addAll(byteArrayOf(0, 0, 0, 6, 0, 1, 0, trackData.size.toByte(), 1, 0xE0.toByte()).toList())
@@ -112,12 +126,15 @@ class MidiParserTest {
       bytes.addAll(track.toList())
     }
 
-    val reader =
+    return bytes.toByteArray()
+  }
+
+  private fun midiParser(bytes: ByteArray) =
+    MidiParser(
       object : MidiResourceReader {
         override fun getMidiFilesFromResources(): List<String> = emptyList()
 
-        override fun readFileAsBytes(filePath: String): ByteArray = bytes.toByteArray()
-      }
-    return MidiParser(reader).parseMidiFile("tempo.mid")
-  }
+        override fun readFileAsBytes(filePath: String): ByteArray = bytes
+      },
+    )
 }

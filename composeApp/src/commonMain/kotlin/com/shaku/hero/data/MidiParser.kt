@@ -28,8 +28,8 @@ class MidiParser(
     }
 
     val headerLength = reader.readInt()
-    if (headerLength < 6) {
-      throw Exception("Invalid MIDI file: header length $headerLength is too short")
+    if (headerLength < 6 || headerLength.toLong() > reader.size - reader.pos) {
+      throw Exception("Invalid MIDI file: invalid header length $headerLength")
     }
     reader.readShort() // format
     val trackCount = reader.readShort()
@@ -53,20 +53,22 @@ class MidiParser(
 
     val trackChunks = mutableListOf<MidiTrackChunk>()
     for (i in 0 until trackCount) {
-      if (!reader.hasMore()) {
-        println("Reached EOF before reading all tracks (expected $trackCount, at $i)")
-        break
+      if (reader.size - reader.pos < 8) {
+        throw Exception("Invalid MIDI file: incomplete chunk header at track $i")
       }
 
       val chunkHeaderPos = reader.pos
       val chunkType = reader.readString(4)
       val chunkSize = reader.readInt().toLong() and 0xFFFFFFFFL
       val chunkDataPos = reader.pos
+      if (chunkSize > reader.size - chunkDataPos || chunkSize > Int.MAX_VALUE) {
+        throw Exception("Invalid MIDI file: truncated $chunkType chunk")
+      }
 
       if (chunkType == "MTrk") {
         trackChunks.add(MidiTrackChunk(chunkDataPos, chunkSize.toInt()))
       }
-      reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
+      reader.setPosition((chunkDataPos + chunkSize).toInt())
     }
 
     val trackParser = MidiTrackParser(reader, division)
