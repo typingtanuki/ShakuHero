@@ -15,7 +15,7 @@ Prerequisites: JDK 25 and Android SDK tooling for Android builds.
 ./gradlew :composeApp:run
 
 # Android (device/emulator configured)
-./gradlew :composeApp:installDebug
+./gradlew :androidApp:installDebug
 
 # Build all configured targets
 ./gradlew assemble
@@ -25,5 +25,5 @@ Shared tests and style checks:
 
 ```bash
 ./gradlew :composeApp:desktopTest
-./gradlew :composeApp:ktlintCheck
+./gradlew ktlintCheck
 ```

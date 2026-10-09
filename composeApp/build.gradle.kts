@@ -4,10 +4,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
   alias(libs.plugins.kotlinMultiplatform)
-  alias(libs.plugins.androidApplication)
+  alias(libs.plugins.androidMultiplatformLibrary)
   alias(libs.plugins.jetbrainsCompose)
-  id("org.jetbrains.kotlin.plugin.compose") version "2.4.0"
-  id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+  alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.ktlint)
   alias(libs.plugins.kotlin.serialization)
 }
 
@@ -24,10 +24,21 @@ ktlint {
 }
 
 kotlin {
-  androidTarget {
+  android {
+    namespace = "com.shaku.hero.shared"
+    compileSdk = 37
+    minSdk = 24
+    withHostTest {}
+    androidResources {
+      enable = true
+    }
     compilerOptions {
       jvmTarget.set(JvmTarget.JVM_25)
     }
+  }
+
+  compilerOptions {
+    freeCompilerArgs.add("-Xexpect-actual-classes")
   }
 
   jvm("desktop") {
@@ -39,18 +50,17 @@ kotlin {
   sourceSets {
     val commonMain by getting {
       dependencies {
-        implementation(compose.runtime)
-        implementation(compose.foundation)
-        implementation(compose.material)
-        implementation(compose.ui)
-        implementation(compose.components.resources)
-        implementation(compose.materialIconsExtended)
+        implementation(libs.compose.runtime)
+        implementation(libs.compose.foundation)
+        implementation(libs.compose.material)
+        implementation(libs.compose.ui)
+        implementation(libs.compose.resources)
+        implementation(libs.compose.icons.extended)
         implementation(libs.filekit.compose)
 
         implementation(libs.koin.core)
         implementation(libs.koin.compose)
         implementation(libs.koin.compose.viewmodel)
-        implementation(libs.androidx.datastore.preferences)
         implementation(libs.kotlinx.serialization.json)
         implementation(libs.kotlinx.coroutines.core)
       }
@@ -71,9 +81,7 @@ kotlin {
 
     val androidMain by getting {
       dependencies {
-        implementation(libs.androidx.activity.compose)
-        implementation(libs.androidx.appcompat)
-        implementation(libs.androidx.core.ktx)
+        implementation(libs.androidx.datastore.preferences)
         implementation(libs.koin.android)
       }
     }
@@ -88,59 +96,10 @@ kotlin {
   }
 }
 
-android {
-  compileSdk = 37
-  namespace = "com.shaku.hero"
-
-  sourceSets["main"].assets.srcDir("src/androidMain/assets")
-
-  defaultConfig {
-    applicationId = "com.shaku.hero"
-    minSdk = 24
-    targetSdk = 37
-    versionCode = 1
-    versionName = "1.0.0"
-  }
-
-  buildTypes {
-    release {
-      isMinifyEnabled = false
-      proguardFiles(
-        getDefaultProguardFile("proguard-android-optimize.txt"),
-        "proguard-rules.pro",
-      )
-    }
-  }
-
-  compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_25
-    targetCompatibility = JavaVersion.VERSION_25
-  }
-}
-
-// Task to copy MIDI files
-tasks.register<Copy>("copyMidiToAndroidAssets") {
-  from("src/commonMain/resources/midi")
-  into("src/androidMain/assets/midi")
-}
-
-// Task to copy logo to Android resources for use as app icon
-tasks.register<Copy>("copyLogoToAndroidRes") {
-  from("src/commonMain/resources/logo.png")
-  into("src/androidMain/res/drawable")
-}
-
 // Task to copy logo to Compose Multiplatform resources
 tasks.register<Copy>("copyLogoToComposeResources") {
   from("src/commonMain/resources/logo.png")
   into("src/commonMain/composeResources/drawable")
-}
-
-// Ensure the copies run before every build and fix implicit dependencies
-tasks.named("preBuild") {
-  dependsOn("copyMidiToAndroidAssets")
-  dependsOn("copyLogoToAndroidRes")
-  dependsOn("copyLogoToComposeResources")
 }
 
 // Fix Gradle warning about implicit dependency on logo copying

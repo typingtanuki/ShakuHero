@@ -5,7 +5,7 @@
 ### Build & Run
 * **Full Build**: `./gradlew assemble`
 * **Desktop App**: `./gradlew :composeApp:run`
-* **Android App**: `./gradlew :composeApp:installDebug`
+* **Android App**: `./gradlew :androidApp:installDebug`
 
 ### Testing
 * **All Tests**: `./gradlew :composeApp:desktopTest --no-daemon --rerun --info`
@@ -13,8 +13,8 @@
 * **Verification**: Run tests after every change to critical logic (notation, pitch, audio).
 
 ### Linting & Formatting
-* **Check Style**: `./gradlew :composeApp:ktlintCheck`
-* **Fix Style**: `./gradlew :composeApp:ktlintFormat`
+* **Check Style**: `./gradlew ktlintCheck`
+* **Fix Style**: `./gradlew ktlintFormat`
 * **Conventions**: ktlint is enforced; 2-space indentation is standard.
 
 ## Strategy
@@ -100,7 +100,7 @@
 ### Verification Loop
 1. Implement change.
 2. Run relevant tests: `./gradlew :composeApp:desktopTest --tests "package.ClassName"`.
-3. Run linting: `./gradlew :composeApp:ktlintCheck`.
+3. Run linting: `./gradlew ktlintCheck`.
 4. Ensure build succeeds: `./gradlew assemble`.
 
 ## Project Context
