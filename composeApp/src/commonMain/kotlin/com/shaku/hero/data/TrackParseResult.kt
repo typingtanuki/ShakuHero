@@ -9,4 +9,5 @@ data class TrackParseResult(
   val instrumentNames: Map<Int, String?>,
   val tempoBPM: Float?,
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
+  val tempoChanges: List<TempoChange> = emptyList(),
 )

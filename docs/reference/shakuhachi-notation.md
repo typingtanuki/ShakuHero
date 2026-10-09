@@ -1,47 +1,56 @@
-# Shakuhachi Notation Reference
+# Shakuhachi notation reference
 
-ShakuHero supports three primary notation styles for displaying and practicing songs.
+ShakuHero represents a song as notes, rests, phrase separators, register choices, durations, and selected expression properties. Its display presets are practice views; see [Notation fidelity](notation-fidelity.md) for important limitations.
 
-## Notation Styles
+## Note vocabulary
 
-### 1. Kinko-like Notation
-A traditional-style notation based on the Kinko school. It uses Japanese kanji to represent notes and registers.
+The Kinko-kana labels implemented by the app are:
 
-*   **Notes**: ロ (Ro), ツ (Tsu), レ (Re), チ (Chi), リ (Ri), ヒ (Hi).
-*   **Meri (Lowered Pitches)**: Append "メ" (e.g., ツメ) or "大メ" (e.g., ツ大メ).
-*   **Registers**: 乙 (Otsu), 甲 (Kan), 大甲 (Dai Kan).
-*   **Layout**: Traditional right-to-left vertical columns.
+| Note | App label | Lowered variants |
+|---|---|---|
+| Ro | ロ | ロメ |
+| Tsu | ツ | ツメ, ツ大メ |
+| Re | レ | レメ |
+| Chi | チ | チメ |
+| Ri | リ | リメ, リ大メ |
+| Hi | ヒ | ヒメ |
+| Rest | 0 | — |
 
-### 2. Western-like Notation
-Displays equivalent Western musical notes (e.g., D4, F#5). Useful for players familiar with Western music theory.
+The hole indicators are simplified five-hole states: open, closed, and partially closed. They are not a complete fingering dictionary.
 
-### 3. Dynamic Notation (Pill Style)
-A modern, simplified view designed for intuitive practice.
+## Display presets
 
-*   **Visual Representation**: Notes are displayed as vertical "pills" (rounded boxes).
-*   **Single Column**: Notes are organized in a single, centered vertical column.
-*   **Uniform Speed**: Notes scroll vertically at a constant speed towards a fixed "play line".
+- **Kinko** uses Kinko-kana note labels, kanji register marks, Kinko-style timing marks, and app card layout.
+- **Chikuho** uses the app's Fuhou glyph mapping, kanji register marks, tick timing marks, and fixed-size cards. This mapping has not been validated as a complete Chikuho score system.
+- **Western** maps the app pitch model to a treble-staff-inspired view.
+- Custom display settings and romaji/number glyph sets are represented in code, although not every combination is exposed as a named UI preset.
 
-## Card Display Styles
-In Kinko and Dynamic modes, the text displayed on the note cards can be changed:
+Register labels are **乙** (Otsu), **甲** (Kan), and **大甲** (Dai-kan). Romanized register labels are Ot, Ka, and DK; numeric labels are 1, 2, and 3. Card text styling and the registered notes are distinct: display notation does not change the underlying pitch.
 
-*   **Kana (Default)**: Traditional Japanese characters (ロ, ツ, 乙...).
-*   **English**: 2-character Romanized labels (Ro, Ts, Ot, Ka...).
-*   **Number**: Number of open holes (0-5) with suffixes for meri (m) and dai-meri (d).
+## Text input grammar
 
-## Notation Parser Syntax
-The internal `SongNotationParser` reads strings in the format:
+The **String** import accepts Kinko-kana tokens, not whichever display glyph happens to be selected. Parsing is sequential:
 
-`NoteName[RegisterMarker](Duration,Pause,Vibrato,Attack,Release)`
+- `乙`, `甲`, and `大甲` change the active register for following notes; the initial register is Otsu.
+- `0` creates a rest.
+- `/` creates a phrase-end marker.
+- `|` halves the default duration of 4 sixteenth-note units; repeated bars continue halving to a minimum of 1.
+- `-` adds 4 units to the current duration for each suffix.
+- `~` adds 4 units and marks tremolo; it is supported on note tokens.
+- `△` marks a strong attack and `"` marks mura-iki. These can precede a note in either order.
+- An optional `[Song title]` at the beginning sets the imported title.
+- Whitespace is ignored.
 
-*   **NoteName**: Kinko-like character.
-*   **RegisterMarker**: `乙`, `甲`, or `大甲` (default `乙`).
-*   **Duration**: Note length in 16th notes (default 4).
-*   **Pause**: Silence after the note in 16th notes (default 0).
+Examples:
 
-**Example**: `ロ乙(8,0)ツ(4,4)`
-(2-beat Ro in Otsu, followed by 1-beat Tsu and a 1-beat rest).
+```text
+[Scale] ロ ツ レ チ リ ヒ
+甲ロ 乙ツ| 0 /
+△ロ "ツ ロ~
+```
 
-## Visual Elements in Hero Mode
-*   **Hole Indicators**: Vertical diagram showing closed (●), open (○), or partially covered (◐) holes.
-*   **Register Change Marker**: Displayed next to the first note when the register transitions.
+The parser rejects unknown note symbols and invalid too-short durations. If a marker is not followed by a valid note or rest, import fails with a parse error.
+
+## Duration units
+
+Song durations are stored in sixteenth-note units: 4 units is one quarter-note duration at the selected BPM, 2 is an eighth, and 1 is a sixteenth. Playback converts these units to elapsed time using the selected tempo. MIDI conversion may quantize durations to its supported duration set; see the [MIDI reference](midi-technical-details.md).

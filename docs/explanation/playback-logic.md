@@ -1,37 +1,26 @@
-# Playback Logic
+# Playback and play-along logic
 
-This document explains the internal state management for song playback in Hero Mode.
+Hero mode combines two independent activities: timed guide playback and microphone-based pitch matching. The guide follows the song timeline at the selected BPM; enabling the microphone adds feedback but does not gate the guide on a correct note.
 
-## State Machine
+## Hero playback lifecycle
 
-The playback follows a simple state machine with three primary variables: `currentNoteIndex`, `isPlaying`, and `isPaused`.
+`HeroViewModel` owns the selected song, playback job, current note, pause state, and UI progress.
 
-### 1. Initial State
-*   `currentNoteIndex = 0`
-*   `isPlaying = false`
-*   `isPaused = false`
+- Selecting a song prepares the tone player and resets progress to the beginning.
+- Play starts or resumes the coroutine that walks the song's note list.
+- Each note or rest is timed using its sixteenth-note duration and the selected BPM. Non-rest notes are sent to the injected tone player when available.
+- Pause cancels the playback job and stops the guide tone while retaining the current progress for resumption.
+- Stop cancels playback and listening, resets note/progress state, and returns to the beginning.
+- Clicking a rendered note updates the current position, allowing practice to jump within the song.
 
-### 2. Starting Playback
-When the user clicks "Play":
-*   The `playSongByMachine()` process starts.
-*   If `isPaused` is false, `currentNoteIndex` is reset to 0.
-*   The system iterates through the notes, updating `currentNoteIndex` as each note is played or detected.
+The UI progress job updates independently so the displayed progress can account for tone-player output latency.
 
-### 3. Pausing
-When the user clicks "Pause":
-*   `pausePlaying()` is called.
-*   The active playback job is canceled.
-*   `isPaused` is set to `true`.
-*   `currentNoteIndex` remains at the position of the last attempted note.
+## Pitch matching
 
-### 4. Resuming
-When the user clicks "Play" while `isPaused` is true:
-*   `isPaused` is set to `false`.
-*   Playback resumes from `currentNoteIndex` onwards, without resetting.
+When microphone listening is enabled, captured samples are checked against the expected note by `ExpectedNoteDetector` (currently `GoertzelNoteDetector`). The ViewModel exposes the detected pitch and match progress to the UI. The tuner instead uses `YinPitchDetector` to estimate an unconstrained pitch. The two displays can therefore respond differently to the same recording.
 
-### 5. Stopping
-When the user clicks "Stop":
-*   `stopPlaying()` is called.
-*   The active job is canceled.
-*   `isPaused` is set to `false`.
-*   `currentNoteIndex` is reset to 0.
+## Challenge mode
+
+Challenge mode has a separate `ChallengeViewModel` and dynamic-layout progress. It adds a countdown/lead-in and accuracy tracking while sharing the song inputs and platform audio services. Its time-signature visibility preference only controls the marker; the selected meter remains part of the song data.
+
+Implementation details can change; the ViewModels and playback components are the source of truth. Related user-facing controls are listed in the [UI reference](../reference/ui-reference.md).

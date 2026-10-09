@@ -1,30 +1,30 @@
-# How to Import and Practice with MIDI Songs
+# Import a file or notation string
 
-ShakuHero allows you to practice with your own MIDI files. This guide explains how to prepare and use them.
+Hero and Challenge modes can load a song from a file or from ShakuHero's notation text. Imported songs are available for the current session; this guide does not require copying files into an application folder.
 
-## 1. Preparing Your MIDI File
+## Import MIDI, WAV, or MP3
 
-For the best experience:
-*   Use standard MIDI files (`.mid`).
-*   The app assumes the MIDI notes are written for a **1.8 Shaku** instrument. If you use a different length, the app will automatically transpose the notes so the fingering remains the same.
-*   If your file has multiple tracks, ShakuHero will prompt you to select the track you wish to practice.
+1. Open **Play Along** or **Challenge Mode** from the main menu.
+2. In song selection, open the **File** tab and choose **Import File**.
+3. Select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker.
+4. For MIDI, choose one of the imported tracks. For audio, select the shakuhachi length before import so the transcription engine can map detected pitches; the transcribed song opens when processing finishes.
+5. Select the MIDI track you want to practice.
 
-## 2. Importing the File
+MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available; see the [MIDI reference](../reference/midi-technical-details.md).
 
-1.  Connect your device to your computer or use a file manager.
-2.  Locate the `midi` folder in the application's data directory.
-3.  Copy your `.mid` files into this folder.
+WAV and MP3 files are transcribed from their audio. Results depend on clear, mostly monophonic shakuhachi audio, the selected length, and the chosen tempo; this is an estimate, not a source-separation tool. File decoding support can vary by platform.
 
-## 3. Practicing in Hero Mode
+## Load notation text
 
-1.  Open ShakuHero and go to the **Hero** tab.
-2.  Open the song selector.
-3.  Scroll to the bottom of the list to find your imported MIDI files.
-4.  Select a file. If it contains multiple tracks, select the desired one from the popup.
-5.  Press **Start** to begin practicing.
+1. In song selection, open the **String** tab.
+2. Paste or type a notation string (syntax is documented in [Shakuhachi notation](../reference/shakuhachi-notation.md)).
+3. Choose **Load Song**. A valid string opens as a song for practice.
 
-## Tips for MIDI Practice
+Notation text uses the app's Kinko-kana input vocabulary, even if another display style is selected later. Text-imported songs use 4/4 by default.
 
-*   **Timing**: You can adjust the BPM in the settings.
-*   **Progress Indicators**: Look for the circular progress around the note to see its duration.
-*   **Transposition**: Don't worry about transposing your MIDI files; ShakuHero handles it based on your selected Shakuhachi length.
+## If import fails
+
+- Confirm the extension is one of the file types offered by the picker.
+- For MIDI, try a file with a melodic track containing at least ten changing notes. Extremely short, percussion-only, or unsupported tracks may not convert.
+- For audio transcription, confirm the file contains a clear flute line and re-import with the correct instrument length and tempo.
+- If the app reports an error, try another file; the app does not repair malformed or unsupported files.

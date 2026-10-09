@@ -1,42 +1,29 @@
 # ShakuHero
 
-Multiplatform Shakuhachi training application.
+ShakuHero is a Kotlin Multiplatform shakuhachi tuner and practice app for Android and desktop (JVM). It provides a microphone-based tuner, timed song playback with optional pitch matching, a challenge mode, and MIDI/audio/notation-string imports.
 
-## Features
+## Documentation
 
-*   **Tuner Mode**: Real-time pitch detection with Shakuhachi-specific labels and visual feedback.
-*   **Hero Mode**: Interactive song practice. Supports traditional notation and MIDI files.
-*   **Multi-Platform**: Runs on Android and Desktop (JVM).
+Documentation follows the [Diátaxis](https://diataxis.fr/) framework. Start at the [documentation index](docs/index.md) for tutorials, how-to guides, references, and explanations.
 
-## Documentation (Diataxis)
+## Build and run
 
-Our documentation is organized following the [Diataxis](https://diataxis.fr/) framework:
+Prerequisites: JDK 25 and Android SDK tooling for Android builds.
 
-### [Tutorials](docs/tutorials/)
-*   [Getting Started](docs/tutorials/getting-started.md): Your first steps with ShakuHero.
+```bash
+# Desktop
+./gradlew :composeApp:run
 
-### [How-to Guides](docs/how-to/)
-*   [Importing MIDI Songs](docs/how-to/import-midi-songs.md): How to use your own music files.
-*   [Advanced Practice Features](docs/how-to/use-advanced-practice-features.md): Difficulty filters and timing support.
+# Android (device/emulator configured)
+./gradlew :composeApp:installDebug
 
-### [Reference](docs/reference/)
-*   [Pitch Guide](docs/reference/pitch-guide.md): Frequencies and notation mapping.
-*   [UI Reference](docs/reference/ui-reference.md): Detailed layout descriptions.
-*   [Shakuhachi Notation](docs/reference/shakuhachi-notation.md): Kinko-like and Western-like notation styles.
-*   [MIDI Technical Reference](docs/reference/midi-technical-details.md): MIDI message handling and conversion logic.
-*   [Note Frequency Converter](docs/reference/note-frequency-converter.md): Technical documentation for the frequency utility.
+# Build all configured targets
+./gradlew assemble
+```
 
-### [Explanation](docs/explanation/)
-*   [Introduction](docs/explanation/introduction.md): High-level overview of the project.
-*   [Architecture](docs/explanation/architecture.md): Technical details of the audio pipeline.
-*   [Playback Logic](docs/explanation/playback-logic.md): Internal state machine for Hero Mode.
+Shared tests and style checks:
 
-## Getting Started for Developers
-
-### Prerequisites
-*   Android Studio / IntelliJ IDEA
-*   JDK 17+
-
-### Build & Run
-*   **Android**: `./gradlew :composeApp:installDebug`
-*   **Desktop**: `./gradlew :composeApp:run`
+```bash
+./gradlew :composeApp:desktopTest
+./gradlew :composeApp:ktlintCheck
+```

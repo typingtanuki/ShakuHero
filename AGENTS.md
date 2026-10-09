@@ -63,13 +63,18 @@
 
 ## Documentation
 
-### Diátaxis Framework
-* Keep the `docs/` folder updated following the Diátaxis framework:
-    * `tutorials/`: Step-by-step learning.
-    * `how-to/`: Goal-oriented guides.
-    * `reference/`: Technical descriptions (APIs, notation rules).
-    * `explanation/`: Deep dives into architecture or mechanisms.
-* Update `docs/explanation/architecture.md` if high-level component structures change.
+### Diátaxis and maintenance
+* Treat `docs/index.md` as the documentation table of contents and keep README documentation links in sync with it.
+* Classify new and moved content using [Diátaxis](https://diataxis.fr/):
+    * `docs/tutorials/`: a guided, successful first learning experience.
+    * `docs/how-to/`: steps to achieve a specific goal, without duplicating the tutorial.
+    * `docs/reference/`: factual descriptions of implemented UI, formats, rules, and limits.
+    * `docs/explanation/`: context and reasoning about architecture or behavior.
+* Before editing docs, inspect the relevant implementation and links/callers; code is the source of truth. Remove or merge superseded pages and fix every inbound link rather than leaving stale duplicate instructions.
+* Do not claim a platform, feature, notation convention, file format, or behavior that is not implemented. Call out approximations and unverified real-instrument or school-specific behavior explicitly. Avoid release snapshots, TODOs, and future-feature promises in user documentation.
+* Use Mermaid `C4Context`/`C4Container` diagrams in Markdown for system or architecture diagrams. Keep them consistent with the current module and platform boundaries; do not use hand-drawn ASCII architecture diagrams.
+* Update `docs/explanation/architecture.md` when high-level components or data flows change, and update the relevant reference/how-to page whenever user-visible behavior or an input format changes.
+* Check relative Markdown links and ensure docs remain reachable from `docs/index.md`. Documentation-only changes do not require app tests; run a Markdown/link check if the repository provides one, otherwise inspect changed links and rendered Mermaid syntax manually.
 
 ## Quality Standards
 

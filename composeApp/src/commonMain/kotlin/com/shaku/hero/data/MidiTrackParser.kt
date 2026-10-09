@@ -26,6 +26,7 @@ class MidiTrackParser(
   fun parse(
     offset: Int,
     length: Int,
+    fileTempoChanges: List<TempoChange>? = null,
   ): TrackParseResult {
     reader.setPosition(offset)
     val endPos = offset + length
@@ -48,7 +49,6 @@ class MidiTrackParser(
     val currentPortamento = mutableMapOf<Int, Boolean>()
 
     val tempoChanges = mutableListOf<TempoChange>()
-    var currentTempoMicrosecondsPerQuarter = 500_000
 
     var lastStatusByte = 0
 
@@ -61,17 +61,10 @@ class MidiTrackParser(
       val durationTicks = endTime - active.startTime
       if (durationTicks <= 0) return
 
-      var tempoForNote = currentTempoMicrosecondsPerQuarter
-      for (tempoChange in tempoChanges) {
-        if (active.startTime >= tempoChange.tick) {
-          tempoForNote = tempoChange.microsecondsPerQuarter
-        } else {
-          break
-        }
-      }
-
-      val startTimeMs = (active.startTime * tempoForNote) / (division * 1000)
-      val durationMs = (durationTicks * tempoForNote) / (division * 1000)
+      val activeTempoChanges = fileTempoChanges ?: tempoChanges
+      val startTimeMs = tickToMilliseconds(active.startTime, activeTempoChanges)
+      val endTimeMs = tickToMilliseconds(endTime, activeTempoChanges)
+      val durationMs = endTimeMs - startTimeMs
 
       val note =
         MidiNote(
@@ -88,6 +81,8 @@ class MidiTrackParser(
           brightness = active.brightness,
           aftertouch = active.aftertouch,
           portamento = active.portamento,
+          startTimeInSixteenths = active.startTime * 4.0 / division,
+          durationInSixteenths = durationTicks * 4.0 / division,
         )
       notesByChannel.getOrPut(channel) { mutableListOf() }.add(note)
     }
@@ -210,9 +205,10 @@ class MidiTrackParser(
                   val b2 = reader.readByte()
                   val b3 = reader.readByte()
                   val microsecondsPerBeat = (b1 shl 16) or (b2 shl 8) or b3
-                  currentTempoMicrosecondsPerQuarter = microsecondsPerBeat
-                  tempoChanges.add(TempoChange(absoluteTime, microsecondsPerBeat))
-                  tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
+                  if (microsecondsPerBeat > 0) {
+                    tempoChanges.add(TempoChange(absoluteTime, microsecondsPerBeat))
+                    tempoBPM = 60_000_000.0f / microsecondsPerBeat.toFloat()
+                  }
                   reader.skip(metaLength - 3)
                 } else {
                   reader.skip(metaLength)
@@ -320,8 +316,30 @@ class MidiTrackParser(
       notesByChannel,
       trackName,
       instrumentNames,
-      tempoBPM ?: 120.0f,
+      tempoBPM ?: fileTempoChanges?.lastOrNull()?.let {
+        60_000_000.0f / it.microsecondsPerQuarter.toFloat()
+      } ?: 120.0f,
       timeSignature,
+      tempoChanges,
     )
+  }
+
+  private fun tickToMilliseconds(
+    tick: Long,
+    tempoChanges: List<TempoChange>,
+  ): Long {
+    var elapsedMicroseconds = 0.0
+    var currentTick = 0L
+    var currentTempo = 500_000
+
+    for (tempoChange in tempoChanges) {
+      if (tempoChange.tick > tick) break
+      elapsedMicroseconds += (tempoChange.tick - currentTick) * currentTempo.toDouble()
+      currentTick = tempoChange.tick
+      currentTempo = tempoChange.microsecondsPerQuarter
+    }
+
+    elapsedMicroseconds += (tick - currentTick) * currentTempo.toDouble()
+    return round(elapsedMicroseconds / (division * 1000.0)).toLong()
   }
 }

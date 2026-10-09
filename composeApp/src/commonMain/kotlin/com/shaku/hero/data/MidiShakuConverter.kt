@@ -73,6 +73,7 @@ class MidiShakuConverter(
 
     data class Event(
       val time: Long,
+      val positionInSixteenths: Double?,
       val type: Int,
       val note: MidiNote,
     )
@@ -80,14 +81,20 @@ class MidiShakuConverter(
       notes
         .flatMap { note ->
           listOf(
-            Event(note.startTimeMs, 1, note), // note-on
-            Event(note.startTimeMs + note.durationMs, 0, note), // note-off
+            Event(note.startTimeMs, note.startTimeInSixteenths, 1, note), // note-on
+            Event(
+              note.startTimeMs + note.durationMs,
+              note.startTimeInSixteenths?.let { it + (note.durationInSixteenths ?: 0.0) },
+              0,
+              note,
+            ), // note-off
           )
         }.sortedWith(compareBy<Event> { it.time }.thenBy { it.type })
 
     val active = mutableListOf<MidiNote>()
     val result = mutableListOf<MidiNote>()
     var lastTime = events.first().time
+    var lastPositionInSixteenths = events.first().positionInSixteenths
     var lastEmitted: MidiNote? = null
     var lastSourceNote: MidiNote? = null
 
@@ -107,7 +114,9 @@ class MidiShakuConverter(
     fun addSegment(
       note: MidiNote,
       start: Long,
+      startPositionInSixteenths: Double?,
       duration: Int,
+      durationInSixteenths: Double?,
       sourceNote: MidiNote,
     ) {
       if (duration <= 0) return
@@ -115,11 +124,27 @@ class MidiShakuConverter(
         val prev = result.last()
         val prevEnd = prev.startTimeMs + prev.durationMs
         if (prevEnd == start && lastSourceNote === sourceNote) {
-          result[result.lastIndex] = prev.copy(durationMs = prev.durationMs + duration)
+          result[result.lastIndex] =
+            prev.copy(
+              durationMs = prev.durationMs + duration,
+              durationInSixteenths =
+                if (prev.durationInSixteenths != null && durationInSixteenths != null) {
+                  prev.durationInSixteenths + durationInSixteenths
+                } else {
+                  null
+                },
+            )
           return
         }
       }
-      result.add(note.copy(startTimeMs = start, durationMs = duration))
+      result.add(
+        note.copy(
+          startTimeMs = start,
+          durationMs = duration,
+          startTimeInSixteenths = startPositionInSixteenths,
+          durationInSixteenths = durationInSixteenths,
+        ),
+      )
     }
 
     for (event in events) {
@@ -127,7 +152,20 @@ class MidiShakuConverter(
       val chosen = choose(active, lastEmitted)
 
       if (chosen != null && time > lastTime) {
-        addSegment(chosen, lastTime, (time - lastTime).toInt(), chosen)
+        val durationInSixteenths =
+          if (lastPositionInSixteenths != null && event.positionInSixteenths != null) {
+            event.positionInSixteenths - lastPositionInSixteenths
+          } else {
+            null
+          }
+        addSegment(
+          chosen,
+          lastTime,
+          lastPositionInSixteenths,
+          (time - lastTime).toInt(),
+          durationInSixteenths,
+          chosen,
+        )
         lastEmitted = chosen
         lastSourceNote = chosen
       }
@@ -139,6 +177,7 @@ class MidiShakuConverter(
       }
 
       lastTime = time
+      lastPositionInSixteenths = event.positionInSixteenths
     }
 
     return result
@@ -424,13 +463,37 @@ class MidiShakuConverter(
       if (next.midiNumber == current.midiNumber && gap <= 0) {
         val newEndTime =
           max(current.startTimeMs + current.durationMs, next.startTimeMs + next.durationMs)
-        current = current.copy(durationMs = (newEndTime - current.startTimeMs).toInt())
+        val mergedDurationInSixteenths =
+          if (
+            current.startTimeInSixteenths != null &&
+            current.durationInSixteenths != null &&
+            next.startTimeInSixteenths != null &&
+            next.durationInSixteenths != null
+          ) {
+            max(
+              current.startTimeInSixteenths + current.durationInSixteenths,
+              next.startTimeInSixteenths + next.durationInSixteenths,
+            ) - current.startTimeInSixteenths
+          } else {
+            null
+          }
+        current =
+          current.copy(
+            durationMs = (newEndTime - current.startTimeMs).toInt(),
+            durationInSixteenths = mergedDurationInSixteenths,
+          )
         preProcessedNotes.add(current)
       } else {
         if (gap < 0) {
           current =
             current.copy(
               durationMs = (next.startTimeMs - current.startTimeMs).toInt().coerceAtLeast(1),
+              durationInSixteenths =
+                if (current.startTimeInSixteenths != null && next.startTimeInSixteenths != null) {
+                  (next.startTimeInSixteenths - current.startTimeInSixteenths).coerceAtLeast(0.0)
+                } else {
+                  null
+                },
             )
         }
         preProcessedNotes.add(current)
@@ -505,7 +568,8 @@ class MidiShakuConverter(
         val currentMidi = preProcessedNotes[i]
         val (nextNote, nextRegister) = chosenNotes[i]
 
-        val noteDuration16th = quantizeNoteDuration(currentMidi.durationMs / msPer16th)
+        val noteDuration16th =
+          quantizeNoteDuration(currentMidi.durationInSixteenths ?: currentMidi.durationMs / msPer16th)
 
         candidate.add(
           ShakuhachiNoteWithRegister(
@@ -527,8 +591,26 @@ class MidiShakuConverter(
 
         // Handle gap as a REST note
         if (i < preProcessedNotes.size - 1) {
-          val gapMs = max(0.0, (preProcessedNotes[i + 1].startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble())
-          val gapDuration16th = (gapMs / msPer16th).roundToInt()
+          val nextMidi = preProcessedNotes[i + 1]
+          val gapInSixteenths =
+            if (
+              currentMidi.startTimeInSixteenths != null &&
+              currentMidi.durationInSixteenths != null &&
+              nextMidi.startTimeInSixteenths != null
+            ) {
+              (
+                nextMidi.startTimeInSixteenths -
+                  (currentMidi.startTimeInSixteenths + currentMidi.durationInSixteenths)
+              ).coerceAtLeast(0.0)
+            } else {
+              val gapMs =
+                max(
+                  0.0,
+                  (nextMidi.startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble(),
+                )
+              gapMs / msPer16th
+            }
+          val gapDuration16th = gapInSixteenths.roundToInt()
           if (gapDuration16th > 0) {
             candidate.add(
               ShakuhachiNoteWithRegister(

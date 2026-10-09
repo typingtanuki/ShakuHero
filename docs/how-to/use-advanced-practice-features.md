@@ -1,28 +1,30 @@
-# How to Use Advanced Practice Features
+# Adjust a practice session
 
-ShakuHero provides several features to customize your practice session in Hero Mode.
+Hero and Challenge share song selection, tempo, instrument-length selection, and pitch matching. Challenge always uses the dynamic practice layout.
 
-## 1. Adjusting Song Timing
+## Change tempo and instrument length
 
-While the default behavior is to advance only when you hit the correct pitch, you can enable timing for MIDI-based songs.
+On a song's playback screen, use **BPM** to select a tempo (40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
 
-1.  Select a MIDI song in **Hero Mode**.
-2.  In the settings, look for the **BPM (Beats Per Minute)** slider.
-3.  Adjust the slider to your desired tempo.
-4.  When playing, a **circular progress indicator** will appear around the current and next notes:
-    *   A full circle represents 4 beats.
-    *   The circle fills as time passes.
-    *   Pause between notes are indicated by a '.' with its own timing circle.
+## Choose a notation view
 
-## 2. Filtering Songs by Difficulty
+In Hero mode, the **Notation** selector offers Kinko, Chikuho, and Western views. Challenge mode uses the dynamic layout. These are practice representations, not a promise of a complete school-specific score; see [Notation fidelity](../reference/notation-fidelity.md).
 
-If the song list is too long, you can filter it based on the techniques required.
+## Filter the song list
 
-1.  Open the **Hero Mode** settings.
-2.  Locate the **Difficulty Filters** section.
-3.  Toggle the checkboxes for the skills you want to include:
-    *   **Kan register**: Shows songs requiring the second octave.
-    *   **Dai Kan register**: Shows songs requiring the third octave.
-    *   **Meri**: Shows songs requiring half-hole/lowered pitch techniques.
-    *   **Dai Meri**: Shows songs requiring deep meri techniques.
-4.  Unchecking a box will hide all songs that require that specific skill.
+Open the filter control on the **Songs** tab and toggle the requirements to include:
+
+- meri notes
+- dai meri notes
+- Kan register
+- dai Kan register
+
+Use the search field to find a song by title. Filters affect the song list, not songs imported from the **String** or **File** tabs.
+
+## Use pitch matching
+
+On the playback screen, enable the microphone to show pitch feedback while the guide plays. Grant microphone permission if requested. If matching is unstable, reduce background noise, play one note at a time, and check the selected instrument length. The tuner and play-along matcher use different detection paths, so their feedback can differ.
+
+## Challenge mode
+
+Challenge mode uses a dynamic practice layout, countdown/lead-in, and accuracy feedback. The time-signature marker is hidden in the current Challenge screen; this does not change the song's underlying meter or timing. See the [time-signature reference](../reference/time-signatures.md).

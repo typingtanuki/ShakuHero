@@ -1,38 +1,30 @@
-# Getting Started with ShakuHero
+# Get started with ShakuHero
 
-This tutorial will guide you through your first session with ShakuHero, from tuning your instrument to playing your first song.
+This tutorial takes you through a first tuning check and a short song-practice session. It assumes ShakuHero is installed and running.
 
-## 1. Tuning Your Shakuhachi
+## Tune your flute
 
-Before playing, it's important to ensure your instrument is correctly tuned and that you are hitting the right pitches.
+1. Choose **Tuner** from the main menu.
+2. Select the length printed for your flute. The selected length sets the app's theoretical pitch targets; it does not calibrate an individual instrument.
+3. Choose the register you want to check.
+4. Start listening and play a steady note, such as Ro.
+5. Compare the detected pitch with the target shown on screen. Move your embouchure and adjust the flute as you normally would; the displayed pitch is a guide, not a hardware-calibrated measurement.
+6. Stop listening when you are done.
 
-1.  Open the **Tuner** tab.
-2.  Select your Shakuhachi length (e.g., 1.8 Shaku) from the settings.
-3.  Select the **Otsu** register.
-4.  Tap the **Start** button.
-5.  Play a **RO** note (all holes closed).
-6.  Observe the vertical scale:
-    *   The **horizontal mark** shows your detected pitch.
-    *   The color turns **green** when you are perfectly in tune.
-    *   The labels at the bottom show the current, higher, and lower notes.
+If the tuner does not respond, check microphone permission and make sure the instrument is audible to the device microphone. See [UI reference](../reference/ui-reference.md) for screen details.
 
-## 2. Playing Your First Song
+## Practice a song
 
-Once you're in tune, you can try practicing a song in Hero Mode.
+1. Return to the main menu and choose **Play Along** (Hero mode).
+2. In **Songs**, search or browse for a song. The app includes built-in MIDI songs as well as notation-based examples.
+3. Select a song. On the playback screen, choose the instrument length and a tempo; choose Kinko, Chikuho, or Western notation if desired.
+4. Start playback. Use the microphone control to enable pitch matching when you want to play along. Playback can be paused or stopped.
+5. Follow the current note, its fingering information, and the progress indicator. Select another note to jump to that point.
 
-1.  Switch to the **Hero** tab.
-2.  Select a song from the library (e.g., a simple practice scale).
-3.  Choose your preferred notation style: **Kinko-like** (traditional) or **Western-like**.
-4.  Tap **Start**.
-5.  Look at the horizontal list of notes. The large note on the left is your current target.
-6.  Play the note shown (e.g., ロ for RO in Kinko style).
-7.  The app will only advance to the next note once it detects you are playing the correct pitch.
-8.  Follow the hole indicators at the bottom of each note if you are unsure of the fingering.
+Hero mode plays the guide sequence at the selected tempo. Pitch matching is a separate listening feature; it does not make the basic playback wait for a correct pitch.
 
-## 3. Using MIDI Files
+## Next steps
 
-If you have your own MIDI files, you can use them for practice.
-
-1.  Place your `.mid` files in the `midi` folder on your device.
-2.  In Hero Mode, scroll to the bottom of the song list.
-3.  Select your MIDI file and start practicing.
+- [Import a MIDI or audio file, or paste notation](../how-to/import-midi-songs.md)
+- [Adjust tempo, notation, and song filters](../how-to/use-advanced-practice-features.md)
+- [Understand supported notation and its limits](../reference/notation-fidelity.md)

@@ -1,29 +1,31 @@
-# Shakuhachi Pitch Reference
+# Pitch and instrument-length reference
 
-This reference provides the fundamental frequencies and mapping for various Shakuhachi lengths and registers used in ShakuHero.
+ShakuHero calculates theoretical pitch targets from a selected shakuhachi length. The model uses equal-tempered MIDI pitches referenced to A4 = 440 Hz; it cannot calibrate an individual flute or compensate for temperature, construction, or playing technique.
 
-## Pitch Table by Length
+## Length choices
 
-| Shaku | Cm   | RO (Otsu)  | RO (Kan)    | RO (Dai Kan)  |
-|-------|------|------------|-------------|---------------|
-| 1.3   | 40.0 | G (392Hz)  | G' (784Hz)  | G'' (1568Hz)  |
-| 1.8   | 54.5 | D (294Hz)  | D' (587Hz)  | D'' (1175Hz)  |
-| 2.4   | 75.0 | A (220Hz)  | A' (440Hz)  | A'' (880Hz)   |
+The app offers these nominal lengths in shaku: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8.
 
-*(Refer to the full database in `ShakuhachiPitchDatabase.kt` for other lengths)*
-
-## Notation Mapping (Kinko-like)
-
-| Character | Name | Fingering                  |
-|:----------|:-----|:---------------------------|
-| ロ         | Ro   | All holes closed           |
-| ツ         | Tsu  | Hole 1 open, others closed |
-| レ         | Re   | Holes 1, 2 open            |
-| チ         | Chi  | Holes 1, 2, 3 open         |
-| リ         | Ri   | Hole 4 open (thumb)        |
+The length converter maps each length to the nearest entry in an internal standard-length table and assigns an Otsu Ro MIDI pitch. Other note pitches are generated as semitone intervals from that Ro pitch. For example, the 1.8-shaku mapping uses D4 (approximately 293.66 Hz) for Otsu Ro; displayed roundings may differ.
 
 ## Registers
 
-*   **Otsu (乙)**: Fundamental octave.
-*   **Kan (甲)**: Second octave (overblown).
-*   **Dai Kan (大甲)**: Third octave (advanced).
+The internal register shifts are:
+
+| Register | Shift from Otsu |
+|---|---:|
+| Otsu (乙) | 0 semitones |
+| Kan (甲) | +12 semitones |
+| Dai-kan (大甲) | +19 semitones |
+
+These are the app's pitch-model values, not claims that every register is exactly an octave apart. Note-specific intervals include selected meri and dai-meri variants. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md).
+
+## Frequency conversion
+
+Given MIDI note number `n`, the app uses equal temperament:
+
+```text
+frequency = 440 × 2^((n - 69) / 12)
+```
+
+Pitch detection compares measured audio against these theoretical frequencies. Results can be affected by microphone input, room noise, the selected length, and the player's tone. A stable reference instrument or tuner is needed for real-instrument calibration.

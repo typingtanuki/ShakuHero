@@ -1,60 +1,84 @@
-# Technical Architecture
+# ShakuHero architecture
 
-ShakuHero is built as a Kotlin Multiplatform (KMP) application, sharing most of its logic across Android and Desktop.
+ShakuHero is a Kotlin Multiplatform application targeting Android and JVM desktop. Compose screens, ViewModels, song models, notation conversion, pitch models, and most analysis logic are shared. Platform source sets supply audio, file, resource, and preference integrations.
 
-## System Overview
+## System context
 
-The application follows a standard MVVM (Model-View-ViewModel) pattern, with the UI layer built using Jetpack Compose (Multiplatform).
-
-### Audio Pipeline
-
-The core of ShakuHero is its real-time audio processing pipeline:
-
-1.  **Capture**: The `AudioCapture` interface abstracts platform-specific APIs.
-    *   **Android**: Uses `AudioRecord` for low-latency capture.
-    *   **Desktop**: Uses `TargetDataLine` via the Java Sound API.
-2.  **Pitch Detection**: Raw PCM samples are processed by `PitchDetector`. The current implementation uses an autocorrelation algorithm optimized for the frequency range of a Shakuhachi.
-3.  **Mapping**: Detected frequencies are mapped to Shakuhachi notes using the `ShakuhachiPitchDatabase`. This mapping is dynamic based on the selected instrument length (e.g., 1.8 Shaku).
-
-## Data Flow
-
-### Tuner Mode
-`AudioCapture` -> `PitchDetector` -> `TunerViewModel` -> `Compose UI`
-*   Provides real-time feedback on pitch proximity.
-*   The `TunerViewModel` manages the state of the scale and detected frequency.
-
-### Hero Mode
-`MidiParser` / `ShakuhachiSongDatabase` -> `HeroViewModel` -> `Compose UI`
-*   **Playback**: `TonePlayer` generates synthetic guide tones.
-*   **Practice**: Uses `AudioCapture` to advance the song only when the correct pitch is sustained by the player.
-
-### Time Signature Flow
-
-```
-MIDI File (meta event 0x58)
-       ↓
-MidiTrackParser (TimeSignature.fromMidiBytes)
-       ↓
-TrackParseResult.timeSignature
-       ↓
-MidiShakuConverter (propagates to ShakuhachiSong)
-       ↓
-ShakuhachiSong.timeSignature
-       ↓
-MeasureCalculator (calculates boundaries, render info, tied segments)
-       ↓
-UI Components (WesternNoteSheet, NoteColumnsRightToLeft, DynamicNoteColumn)
+```mermaid
+C4Context
+  title ShakuHero system context
+  Person(player, "Player", "Tunes a shakuhachi and practices songs")
+  System(shakuHero, "ShakuHero", "Android and desktop practice application")
+  System_Ext(microphone, "Device microphone", "Audio input for tuner and pitch matching")
+  System_Ext(files, "Local files", "MIDI, WAV, or MP3 selected for import")
+  Rel(player, shakuHero, "Uses")
+  Rel(shakuHero, microphone, "Captures audio with permission")
+  Rel(player, files, "Selects a song or recording")
+  Rel(shakuHero, files, "Reads selected file")
 ```
 
-## Key Components
+## Application containers
 
-| Component                 | Responsibility                                                                  |
-|:--------------------------|:--------------------------------------------------------------------------------|
-| `MidiParser`              | Processes MIDI files to extract notes, tempo, and time signature.               |
-| `MidiShakuConverter`      | Converts MIDI data into Shakuhachi-specific note sequences.                     |
-| `ShakuhachiPitchDatabase` | Stores and computes frequencies for different lengths and registers.            |
-| `HeroViewModel`           | Manages the practice session, including song progress and BPM.                  |
-| `NoteFrequencyConverter`  | Handles conversions between MIDI notes, Hz, and Western note names.             |
-| `SongNotationParser`      | Parses Kinko-like notation strings into playable notes.                         |
-| `TimeSignature`           | Data class representing musical time signatures (e.g., 4/4, 6/8).               |
-| `MeasureCalculator`       | Calculates measure boundaries and provides rendering information for bar lines. |
+```mermaid
+C4Container
+  title ShakuHero application containers
+  Person(player, "Player", "Uses the app")
+  System_Boundary(app, "ShakuHero application") {
+    Container(ui, "Compose UI", "Kotlin Multiplatform Compose", "Screens, song cards, tuner, and notation displays")
+    Container(vm, "ViewModels", "Kotlin, StateFlow, coroutines", "Owns screen state, selection, playback, and listening workflows")
+    Container(shared, "Shared domain and data", "Kotlin", "Song/pitch models, parsers, MIDI conversion, notation, and audio analysis")
+    Container(platform, "Platform adapters", "Android and JVM", "Microphone capture, tone output, file/resource readers, and preferences")
+  }
+  System_Ext(microphone, "Device microphone", "Audio input")
+  System_Ext(localFiles, "Local files and bundled MIDI", "Selected imports and built-in songs")
+  Rel(player, ui, "Interacts with")
+  Rel(ui, vm, "Sends actions and observes StateFlow")
+  Rel(vm, shared, "Uses")
+  Rel(vm, platform, "Uses injected interfaces")
+  Rel(platform, microphone, "Captures samples")
+  Rel(platform, localFiles, "Reads files and resources")
+  Rel(shared, platform, "Depends on shared interfaces")
+```
+
+The platform boundary is implemented in `androidMain` and `jvmMain`; Koin combines those platform bindings with the common module. iOS is not a current target.
+
+## Main data flows
+
+### Tuner
+
+1. `TunerViewModel` starts the injected `AudioCapture` and receives sample buffers.
+2. `YinPitchDetector` estimates pitch and confidence.
+3. `ShakuhachiPitchDatabase` finds a nearby target for the selected length and register.
+4. The ViewModel publishes state through `StateFlow`, which the Compose screen renders.
+
+Targets are theoretical equal-tempered pitches; the application does not calibrate a specific flute.
+
+### Hero and Challenge practice
+
+`HeroViewModel` and `ChallengeViewModel` own song selection, playback, microphone matching, and progress. `TonePlayer` produces guide tones. The expected-note matcher (`GoertzelNoteDetector`) checks for the current target, separately from the tuner's general-purpose pitch detector. The ViewModels expose screen state as `StateFlow` to shared Compose UI.
+
+### Song inputs
+
+- Bundled MIDI resources are loaded by `ShakuhachiSongDatabase` and converted by `MidiShakuConverter`.
+- A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter`.
+- WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`.
+- Text input is parsed by `SongNotationParser`.
+
+All paths produce a `ShakuhachiSong` containing shakuhachi notes and durations. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
+
+### Notation rendering
+
+`NotationSettings` selects glyphs, register labels, timing marks, card sizing, and layout. Shared converters provide note/register labels; Compose components render Kinko-style cards, the app's Fuhou/Chikuho preset, the dynamic practice layout, or the Western-staff-inspired view. Preset names do not imply complete fidelity to a particular school's score conventions; see [Notation fidelity](../reference/notation-fidelity.md).
+
+## State, dependencies, and tests
+
+ViewModels own mutable state and expose read-only flows. Preferences are provided through shared interfaces with Android and desktop implementations. Audio capture/playback and file readers are injected so platform APIs stay outside common business logic.
+
+Shared tests live under `composeApp/src/commonTest`. They cover selected parser, pitch, MIDI, audio, measure, and ViewModel behavior; passing them does not establish equivalent real-device audio behavior on Android and desktop. See the repository [build and test commands](../../AGENTS.md).
+
+## Current boundaries
+
+- MIDI conversion selects a monophonic line and quantizes durations.
+- Audio transcription and pitch matching depend on recording quality and selected theoretical flute length.
+- Notation views support a limited note vocabulary and simplified timing/fingering displays.
+- Microphone capture and generated audio behavior depend on platform implementation and hardware.

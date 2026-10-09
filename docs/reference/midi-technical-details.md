@@ -1,58 +1,33 @@
-# MIDI Technical Reference
+# MIDI import reference
 
-This document details how ShakuHero handles MIDI files, from low-level message parsing to Shakuhachi note conversion.
+This page describes the current MIDI file path. The app imports Standard MIDI files selected through the **File** tab and converts their tracks into shakuhachi practice songs.
 
-## Handled MIDI Messages
+## Parsing
 
-The `MidiTrackParser` processes the following MIDI events:
+`MidiParser` reads MIDI header and track chunks, then `MidiTrackParser` parses supported events. The parser recognizes note-on/note-off (including velocity-zero note-on as note-off), track/instrument names, program changes, tempo metadata (`0x51`), time-signature metadata (`0x58`), pitch bend, channel/polyphonic pressure, and selected controller values. Controller and expression values are attached to note data where the model supports them; this is not a general-purpose MIDI event editor.
 
-### Note Events
-*   **Note On (0x90)**: Starts a note. If velocity is 0, it is treated as Note Off.
-*   **Note Off (0x80)**: Ends a note.
-*   **Polyphonic Key Pressure (0xA0)**: Mapped to `aftertouch`.
-*   **Channel Pressure (0xD0)**: Mapped to `aftertouch`.
+Each note stores its start and duration in milliseconds and, for PPQ timing, in sixteenth-note units. Tempo events are collected across tracks and used to convert tick positions to elapsed time, including tempo changes during a note. Files with SMPTE division currently fall back to a default PPQ division, so that timing is approximate.
 
-### Control Change (0xB0)
-The following controllers are mapped to note properties:
-*   **0x01 (Modulation)**: Mapped to `vibrato`.
-*   **0x07 / 0x0B (Volume/Expression)**: Mapped to `expression`.
-*   **0x41 (Portamento)**: Mapped to `portamento` (boolean, On if value >= 64).
-*   **0x4A (Brightness)**: Mapped to `brightness`.
-*   **0x4B (Decay Time)**: Mapped to `decay`.
-*   **0x5C (Tremolo Level)**: Mapped to `tremolo`.
+Track and channel note groups are converted independently. A track with no notes is omitted. The time signature is taken from its parsed metadata; files without it default to 4/4.
 
-### Other Events
-*   **Program Change (0xC0)**: Used to identify the instrument name for track labeling.
-*   **Pitch Bend (0xE0)**: Mapped to `pitchBend` (normalized to ±2 semitones).
-*   **Meta Events (0xFF)**:
-    *   `0x03` (Track Name) & `0x04` (Instrument Name): Used for track identification.
-    *   `0x51` (Set Tempo): Used to calculate absolute time in milliseconds.
+## Track selection and conversion
 
-## MIDI to Shakuhachi Conversion
+For each candidate track, the converter:
 
-The `MidiShakuConverter` performs the conversion using the following logic:
+1. Resolves overlapping notes into a monophonic line, favoring active notes by velocity, then duration and proximity to the previous pitch.
+2. Merges touching repeated pitches and limits overlaps where necessary.
+3. Rejects lines with fewer than ten converted events or only one repeated pitch.
+4. Maps MIDI semitone intervals onto the app's Ro-to-Hi notes and Otsu/Kan/Dai-kan register model. It scores fingering changes, partial-hole use, meri variants, and register changes to choose a low-cost mapping.
+5. Quantizes note durations to the nearest supported sixteenth-unit duration: 1, 2, 3, 4, 6, 8, 12, 16, or 24. Gaps can become rests.
 
-### 1. Pre-processing
-*   **Quantization**: Note and pause durations are quantized to the nearest 16th note value from a set of valid durations (1, 2, 3, 4, 6, 8, 12, 16, 24).
-*   **Note Merging**: Consecutive identical MIDI notes with no gap are merged into a single long note.
+When instrument names are present, track candidates are prioritized in this order: Shakuhachi; Japanese instruments such as Shamisen or Koto; wind instruments; synths; then other eligible tracks. If a higher-priority group is present, lower-priority groups are not offered. Imported results are listed for the user to select.
 
-### 2. Transposition and Mapping
-The converter assumes the MIDI is written for a **1.8 Shaku** instrument. It attempts to find the best mapping by:
-1.  Iterating through every possible starting Shakuhachi note (across all registers).
-2.  Calculating subsequent notes based on the semi-tone intervals found in the MIDI track.
-3.  Validating if the resulting intervals stay within the playable range of a Shakuhachi (from RO Otsu to HI Dai Kan).
+This conversion preserves a playable contour where possible, not the original instrument's fingering or every aspect of a polyphonic arrangement. The resulting note/register assignment is an approximation.
 
-### 3. Fitness and Scoring (Complexity)
-Multiple valid conversion candidates may exist. The "best" candidate is selected based on a **Complexity Score**. A lower score is considered a better fit:
+## Time signature and measures
 
-| Feature              | Penalty (Score)          |
-|:---------------------|:-------------------------|
-| **Kan Register**     | +5 per register change   |
-| **Dai Kan Register** | +100 per register change |
-| **Meri Note**        | +3 per note              |
-| **Dai Meri Note**    | +15 per note             |
+MIDI time-signature metadata is stored with the imported song and shown in the song settings. The Western view uses the stored measure length to draw measure lines and tie note segments across boundaries. Text-entered songs use 4/4. See [Time signatures](time-signatures.md) for the internal unit and limitations.
 
-The final score is normalized by the total number of notes: `Score = TotalComplexity / NoteCount`. The candidate with the minimum score is chosen.
+## Built-in MIDI resources
 
-### 4. Register Optimization
-If a song contains only Otsu notes and "Kan Ro" (the first note of the second octave), the converter automatically optimizes "Kan Ro" to "Hi" in the Otsu register to simplify the fingering for the player.
+The app also loads MIDI resources bundled with the application into its built-in song library. User-selected file imports are separate from those bundled resources and do not require copying a file into a special folder.

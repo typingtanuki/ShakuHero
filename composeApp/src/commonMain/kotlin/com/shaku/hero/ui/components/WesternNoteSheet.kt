@@ -57,6 +57,8 @@ private data class WesternElementInfo(
   val note: ShakuhachiNoteWithRegister,
   val isPause: Boolean,
   val width: Dp,
+  val barAfterThis: Boolean,
+  val isLastSegment: Boolean,
 )
 
 @Composable
@@ -72,28 +74,40 @@ fun WesternNoteSheet(
     remember(songNotes, timeSignature) {
       MeasureCalculator.getTiedNoteSegments(songNotes, timeSignature)
     }
-  val renderInfo =
-    remember(songNotes, timeSignature) {
-      MeasureCalculator.getRenderInfo(songNotes, timeSignature)
-    }
-
   val unitWidth = 20.dp
   val minSymbolWidth = 40.dp
   val symbolWidth = 40.dp
 
   val elements =
-    remember(songNotes) {
+    remember(songNotes, timeSignature, tiedNoteSegments) {
       val list = mutableListOf<WesternElementInfo>()
-      songNotes.forEachIndexed { i, n ->
-        val isRest = n.note == ShakuhachiNote.REST
-        val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
-        val noteW =
-          if (isPhraseEnd) {
-            12.dp
-          } else {
-            (n.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
-          }
-        list.add(WesternElementInfo(i, n, isRest, noteW))
+      var cumulativeDuration = 0
+      songNotes.forEachIndexed { i, note ->
+        val segments =
+          tiedNoteSegments[i]
+            ?: listOf(MeasureCalculator.TiedNoteSegment(i, note.noteDuration, true, true))
+        segments.forEach { segment ->
+          val segmentNote = note.copy(noteDuration = segment.noteDuration)
+          cumulativeDuration += segment.noteDuration
+          val isPhraseEnd = note.note == ShakuhachiNote.PHRASE_END
+          val width =
+            if (isPhraseEnd) {
+              12.dp
+            } else {
+              (segment.noteDuration * unitWidth.value).dp.coerceAtLeast(minSymbolWidth)
+            }
+          list.add(
+            WesternElementInfo(
+              ni = i,
+              note = segmentNote,
+              isPause = note.note == ShakuhachiNote.REST,
+              width = width,
+              barAfterThis =
+                cumulativeDuration > 0 && cumulativeDuration % timeSignature.sixteenthNotesPerMeasure == 0,
+              isLastSegment = segment.isLast,
+            ),
+          )
+        }
       }
       list
     }
@@ -107,7 +121,7 @@ fun WesternNoteSheet(
     val maxWidth = constraints.maxWidth
 
     val rows =
-      remember(elements, maxWidth, renderInfo) {
+      remember(elements, maxWidth) {
         val result = mutableListOf<List<WesternElementInfo>>()
         var currentRow = mutableListOf<WesternElementInfo>()
         var currentRowWidth = 0.dp
@@ -172,8 +186,6 @@ fun WesternNoteSheet(
                 val ni = info.ni
                 val isCurrent = ni == currentNoteIndex
                 val isPlayed = ni < currentNoteIndex
-                val tiedSegments = tiedNoteSegments[ni]
-
                 val pbProg =
                   if (uiState.playbackNoteIndex == ni) {
                     uiState.playbackProgress
@@ -192,53 +204,57 @@ fun WesternNoteSheet(
                     0f
                   }
 
-                if (info.note.note == ShakuhachiNote.PHRASE_END) {
-                  PhraseEndLine(modifier = Modifier.width(info.width).fillMaxHeight())
-                } else if (info.isPause) {
-                  PauseOnStaff(
-                    note = info.note,
-                    length = selectedLength,
-                    playbackProgress = pbProg,
-                    playAlongProgress = paProg,
-                    isPlayed = isPlayed,
-                    onClick = { onNoteClick(ni) },
-                    modifier = Modifier.width(info.width).fillMaxHeight(),
-                  )
-                } else {
-                  val pitch =
-                    ShakuhachiPitchDatabase
-                      .getPitches(selectedLength, info.note.register)
-                      .find { it.note == info.note.note }
-                  val midiNote =
-                    if (pitch != null) {
-                      NoteFrequencyConverter.frequencyToMidiNote(
-                        pitch.frequency,
+                Box(modifier = Modifier.width(info.width).fillMaxHeight()) {
+                  when {
+                    info.note.note == ShakuhachiNote.PHRASE_END ->
+                      PhraseEndLine(modifier = Modifier.fillMaxSize())
+
+                    info.isPause ->
+                      PauseOnStaff(
+                        note = info.note,
+                        length = selectedLength,
+                        playbackProgress = pbProg,
+                        playAlongProgress = paProg,
+                        isPlayed = isPlayed,
+                        onClick = { onNoteClick(ni) },
+                        modifier = Modifier.fillMaxSize(),
                       )
-                    } else {
-                      60
+
+                    else -> {
+                      val pitch =
+                        ShakuhachiPitchDatabase
+                          .getPitches(selectedLength, info.note.register)
+                          .find { it.note == info.note.note }
+                      val midiNote =
+                        if (pitch != null) {
+                          NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency)
+                        } else {
+                          60
+                        }
+
+                      Row(modifier = Modifier.fillMaxSize()) {
+                        NoteSymbol(
+                          note = info.note,
+                          length = selectedLength,
+                          midiNote = midiNote,
+                          noteDuration = info.note.noteDuration,
+                          isCurrent = isCurrent,
+                          isPlayed = isPlayed,
+                          hasTie = !info.isLastSegment,
+                          onClick = { onNoteClick(ni) },
+                          modifier = Modifier.width(symbolWidth).fillMaxHeight(),
+                        )
+                        NoteSpace(
+                          playbackProgress = pbProg,
+                          playAlongProgress = paProg,
+                          modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                      }
                     }
-
-                  val noteDuration =
-                    tiedSegments?.firstOrNull()?.noteDuration ?: info.note.noteDuration
-                  val hasTie =
-                    tiedSegments != null && (tiedSegments.size > 1 || !tiedSegments.first().isLast)
-
-                  Row(modifier = Modifier.width(info.width).fillMaxHeight()) {
-                    NoteSymbol(
-                      note = info.note,
-                      length = selectedLength,
-                      midiNote = midiNote,
-                      noteDuration = noteDuration,
-                      isCurrent = isCurrent,
-                      isPlayed = isPlayed,
-                      hasTie = hasTie,
-                      onClick = { onNoteClick(ni) },
-                      modifier = Modifier.width(symbolWidth).fillMaxHeight(),
-                    )
-                    NoteSpace(
-                      playbackProgress = pbProg,
-                      playAlongProgress = paProg,
-                      modifier = Modifier.weight(1f).fillMaxHeight(),
+                  }
+                  if (info.barAfterThis) {
+                    MeasureBarLine(
+                      modifier = Modifier.align(Alignment.CenterEnd).width(3.dp).fillMaxHeight(),
                     )
                   }
                 }
@@ -281,6 +297,21 @@ private fun TrebleClef(modifier: Modifier) {
       "𝄞",
       fontSize = 38.sp,
       color = MaterialTheme.colors.onSurface,
+    )
+  }
+}
+
+@Composable
+private fun MeasureBarLine(modifier: Modifier) {
+  val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
+  Canvas(modifier = modifier) {
+    val spacing = 8.dp.toPx()
+    val centerY = size.height / 2
+    drawLine(
+      color = lineColor,
+      start = Offset(size.width / 2, centerY - 2 * spacing),
+      end = Offset(size.width / 2, centerY + 2 * spacing),
+      strokeWidth = 1.dp.toPx(),
     )
   }
 }

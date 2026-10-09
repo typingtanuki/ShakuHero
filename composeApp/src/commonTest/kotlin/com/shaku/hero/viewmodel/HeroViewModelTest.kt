@@ -42,7 +42,8 @@ class FakeAudioFileReader : AudioFileReader {
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
   ) {
-    TODO("Not yet implemented")
+    onInfo(AudioStreamInfo(sampleRate = 44100, channels = 1, durationMs = 1L))
+    onSamples(floatArrayOf(0f, 0.25f, -0.25f, 0f))
   }
 }
 
@@ -69,6 +70,21 @@ class HeroViewModelTest {
         songDatabase,
         audioFileReader = FakeAudioFileReader(),
       )
+  }
+
+  @Test
+  fun fakeAudioFileReaderEmitsInfoAndSamples() {
+    var receivedSampleRate = 0
+    var receivedSampleCount = 0
+
+    FakeAudioFileReader().streamAudioFile(
+      path = "fake.wav",
+      onInfo = { receivedSampleRate = it.sampleRate },
+      onSamples = { receivedSampleCount = it.size },
+    )
+
+    assertEquals(44100, receivedSampleRate)
+    assertEquals(4, receivedSampleCount)
   }
 
   @Test

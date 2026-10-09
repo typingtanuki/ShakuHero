@@ -1,0 +1,34 @@
+# ShakuHero documentation
+
+ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. These documents are grouped using [Diátaxis](https://diataxis.fr/): tutorials teach by doing, how-to guides help complete a task, reference pages describe implemented behavior, and explanations discuss how or why the system works.
+
+## Tutorials
+
+- [Get started](tutorials/getting-started.md) — tune a flute and practice a song for the first time.
+
+## How-to guides
+
+- [Import a file or notation string](how-to/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
+- [Adjust a practice session](how-to/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
+
+## Reference
+
+- [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
+- [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
+- [Notation conversion](reference/notation-conversion.md) — what the notation displays encode.
+- [Notation fidelity](reference/notation-fidelity.md) — known limits of the Kinko-style, Chikuho-style, and Western views.
+- [Pitch guide](reference/pitch-guide.md) — instrument lengths, registers, and pitch model.
+- [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
+- [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
+- [Atari reference](reference/atari-mechanism.md) — the strike effect used by generated tones.
+
+## Explanation
+
+- [Architecture](explanation/architecture.md) — system boundaries, shared components, and data flows.
+- [Playback logic](explanation/playback-logic.md) — how timed playback and pitch-following practice differ.
+- [Time signatures and measures](explanation/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
+- [Current engineering limits](explanation/project-review.md) — known implementation constraints and validation gaps.
+
+## For contributors
+
+See the repository [README](../README.md) for build prerequisites and commands. Keep documentation aligned with the implementation; contributor guidance is in [AGENTS.md](../AGENTS.md).

@@ -24,7 +24,7 @@ class GoertzelNoteDetector(
   private val windowMs: Int = 110,
   private val hopMs: Int = 20,
   private val volumeThreshold: Float = 5.0f, // Value between 0 (accept all) and 100 (reject all)
-  private val minCenterToSideRatio: Float = 1.4f,
+  private val minCenterToSideRatio: Float = 1.0f,
   private val useYinGuard: Boolean = false,
   private val yinMinConfidence: Float = 0.35f,
   private val yinMaxCentsDeviation: Float = 40f,
@@ -44,6 +44,10 @@ class GoertzelNoteDetector(
 
   // Sliding window buffer
   private var buffer = FloatArray(0)
+  private var analysisWindow = FloatArray(0)
+  private var windowedWindow = FloatArray(0)
+  private val filterFrequencies = FloatArray(5)
+  private val magnitudes = FloatArray(5)
   private var bufferSize = 0
   private var bufferWriteIndex = 0
   private var bufferFill = 0
@@ -67,6 +71,8 @@ class GoertzelNoteDetector(
 
     bufferSize = lastWindowSamples * 2
     buffer = FloatArray(bufferSize)
+    analysisWindow = FloatArray(lastWindowSamples)
+    windowedWindow = FloatArray(lastWindowSamples)
     bufferWriteIndex = 0
     bufferFill = 0
   }
@@ -92,8 +98,7 @@ class GoertzelNoteDetector(
 
     if (pendingSamples < lastHopSamples && lastDecision != null) {
       // Check if we have enough volume to justify keeping the last decision
-      val recentWindow = readLatestWindow(lastHopSamples)
-      val recentRms = calculateRms(recentWindow)
+      val recentRms = calculateLatestRms(lastHopSamples)
       if (recentRms >= rmsThreshold) {
         return lastDecision!!.copy(timestamp = timestamp)
       } else {
@@ -104,8 +109,8 @@ class GoertzelNoteDetector(
     }
 
     // Analyze the most recent window, stepping by hop size
-    val window = readLatestWindow(lastWindowSamples)
-    val result = analyzeWindow(window, sampleRate, expectedFrequency, precision, timestamp)
+    readLatestWindow(lastWindowSamples, analysisWindow)
+    val result = analyzeWindow(analysisWindow, sampleRate, expectedFrequency, precision, timestamp)
     pendingSamples = 0
     lastDecision = result
     return result
@@ -128,13 +133,24 @@ class GoertzelNoteDetector(
     pendingSamples += samples.size
   }
 
-  private fun readLatestWindow(windowSize: Int): FloatArray {
-    val window = FloatArray(windowSize)
+  private fun readLatestWindow(
+    windowSize: Int,
+    target: FloatArray,
+  ) {
     val startIndex = (bufferWriteIndex - windowSize + bufferSize) % bufferSize
     for (i in 0 until windowSize) {
-      window[i] = buffer[(startIndex + i) % bufferSize]
+      target[i] = buffer[(startIndex + i) % bufferSize]
     }
-    return window
+  }
+
+  private fun calculateLatestRms(windowSize: Int): Float {
+    var sum = 0f
+    val startIndex = (bufferWriteIndex - windowSize + bufferSize) % bufferSize
+    for (i in 0 until windowSize) {
+      val sample = buffer[(startIndex + i) % bufferSize]
+      sum += sample * sample
+    }
+    return sqrt(sum / windowSize)
   }
 
   private fun analyzeWindow(
@@ -149,21 +165,29 @@ class GoertzelNoteDetector(
       return ExpectedNoteDetector.DetectionResult(false, 0f, null, 0f, timestamp)
     }
 
-    val windowed = applyHannWindow(window)
+    applyHannWindow(window, windowedWindow)
 
-    val filterFrequencies = buildFilterFrequencies(expectedFrequency)
-    val magnitudes = FloatArray(filterFrequencies.size)
+    buildFilterFrequencies(expectedFrequency)
     for (i in filterFrequencies.indices) {
-      magnitudes[i] = goertzelMagnitude(windowed, sampleRate, filterFrequencies[i])
+      magnitudes[i] = goertzelMagnitude(windowedWindow, sampleRate, filterFrequencies[i])
     }
 
     val centerIndex = 2
     val centerMag = magnitudes[centerIndex]
-    val maxMag = magnitudes.maxOrNull() ?: 0f
-    val totalMag = magnitudes.sum().coerceAtLeast(1e-6f)
+    var maxMag = 0f
+    var maxIndex = centerIndex
+    var totalMag = 0f
+    for (i in magnitudes.indices) {
+      val magnitude = magnitudes[i]
+      totalMag += magnitude
+      if (magnitude > maxMag) {
+        maxMag = magnitude
+        maxIndex = i
+      }
+    }
+    totalMag = totalMag.coerceAtLeast(1e-6f)
 
     // Dominant frequency estimate from the strongest bin
-    val maxIndex = magnitudes.indices.maxByOrNull { magnitudes[it] } ?: centerIndex
     val detectedFrequency = filterFrequencies[maxIndex]
 
     val dominantRatio = (maxMag / totalMag).coerceIn(0f, 1f)
@@ -173,7 +197,6 @@ class GoertzelNoteDetector(
     val proximity = (centerMag / max(maxMag, 1e-6f)).coerceIn(0f, 1f)
 
     val normalizedPrecision = precision.coerceIn(0f, 1f)
-    val allowedBins = allowedBinsForPrecision(normalizedPrecision)
     val minDominantRatio = (0.25f + 0.35f * normalizedPrecision).coerceIn(0.25f, 0.6f)
 
     var sideMax = 0f
@@ -188,14 +211,19 @@ class GoertzelNoteDetector(
     val dominantMag = maxMag
     val dominantToSideRatio = (dominantMag / sideMean).coerceIn(0f, 100f)
     val dominantToSideMaxRatio = (dominantMag / max(sideMax, 1e-6f)).coerceIn(0f, 100f)
-    val minCenterToSide =
-      (minCenterToSideRatio + 0.4f * normalizedPrecision).coerceIn(minCenterToSideRatio, 3.0f)
+    val minCenterToSide = minCenterToSideRatio
     val passesSpectralGate =
       dominantToSideRatio >= minCenterToSide &&
         dominantToSideMaxRatio >= minCenterToSide
 
+    val isAllowedBin =
+      when {
+        normalizedPrecision >= 0.8f -> maxIndex == centerIndex
+        normalizedPrecision >= 0.5f -> maxIndex in 1..3
+        else -> true
+      }
     val preliminaryPass =
-      allowedBins.contains(maxIndex) &&
+      isAllowedBin &&
         confidence >= minDominantRatio &&
         passesSpectralGate
 
@@ -205,7 +233,7 @@ class GoertzelNoteDetector(
       } else if (!preliminaryPass) {
         false
       } else {
-        val yinResult = yinDetector.detectPitch(windowed, sampleRate)
+        val yinResult = yinDetector.detectPitch(windowedWindow, sampleRate)
         val yinPitch = yinResult.pitch
         if (yinPitch == null) {
           false
@@ -232,7 +260,7 @@ class GoertzelNoteDetector(
    * Builds the 5 Goertzel filter frequencies:
    * [-1 tone, -1/2 tone, center, +1/2 tone, +1 tone]
    */
-  private fun buildFilterFrequencies(centerFrequency: Float): FloatArray {
+  private fun buildFilterFrequencies(centerFrequency: Float) {
     val semitone = 2.0.pow(1.0 / 12.0)
     val halfTone = semitone.pow(0.5)
     val wholeTone = semitone.pow(2.0)
@@ -242,21 +270,12 @@ class GoertzelNoteDetector(
     val downWhole = (centerFrequency / wholeTone).toFloat()
     val upWhole = (centerFrequency * wholeTone).toFloat()
 
-    return floatArrayOf(downWhole, downHalf, centerFrequency, upHalf, upWhole)
+    filterFrequencies[0] = downWhole
+    filterFrequencies[1] = downHalf
+    filterFrequencies[2] = centerFrequency
+    filterFrequencies[3] = upHalf
+    filterFrequencies[4] = upWhole
   }
-
-  /**
-   * Map precision to allowed bins:
-   * - 1.0 => only center
-   * - 0.5 => center ± 1/2 tone
-   * - 0.0 => center ± 1/2 tone ± 1 tone
-   */
-  private fun allowedBinsForPrecision(precision: Float): Set<Int> =
-    when {
-      precision >= 0.8f -> setOf(2) // center only
-      precision >= 0.5f -> setOf(1, 2, 3) // ± half tone
-      else -> setOf(0, 1, 2, 3, 4) // ± half and whole tone
-    }
 
   private fun applyConfidenceBoost(
     baseConfidence: Float,
@@ -278,16 +297,15 @@ class GoertzelNoteDetector(
     return sqrt(sum / samples.size)
   }
 
-  private fun applyHannWindow(samples: FloatArray): FloatArray {
-    val n = samples.size
-    if (n == 0) return samples
-    val windowed = FloatArray(n)
-    val denom = (n - 1).coerceAtLeast(1)
-    for (i in 0 until n) {
+  private fun applyHannWindow(
+    samples: FloatArray,
+    target: FloatArray,
+  ) {
+    val denom = (samples.size - 1).coerceAtLeast(1)
+    for (i in samples.indices) {
       val w = 0.5f * (1f - cos((2.0 * PI * i) / denom))
-      windowed[i] = samples[i] * w.toFloat()
+      target[i] = samples[i] * w.toFloat()
     }
-    return windowed
   }
 
   private fun centsDifference(

@@ -1,95 +1,29 @@
-# Time Signature Support
+# Time-signature reference
 
-This reference documents ShakuHero's time signature support for developers and advanced users.
+A `TimeSignature` stores a numerator, denominator, and measure length in sixteenth-note units. The app uses this metadata primarily for display and measure layout; it does not provide a full rhythm editor.
 
-## Overview
+## Defaults and sources
 
-ShakuHero supports musical time signatures for both imported MIDI files and string notation songs. The implementation automatically detects, stores, and displays time signature information.
+| Song source | Default or source of meter |
+|---|---|
+| MIDI import | Parsed MIDI time-signature metadata; 4/4 if absent |
+| Notation-string import | 4/4 |
+| Built-in song | Song's configured meter, generally 4/4 |
 
-## Supported Time Signatures
+The meter is shown in the Hero playback settings. The current Challenge screen hides the marker; this does not change the song's meter.
 
-| Signature | Name           | Description                      |
-|-----------|----------------|----------------------------------|
-| 4/4       | Common Time    | 4 quarter-note beats per measure |
-| 3/4       | Waltz Time     | 3 quarter-note beats per measure |
-| 6/8       | Compound Duple | 6 eighth-note beats per measure  |
-| 2/2       | Cut Time       | 2 half-note beats per measure    |
+## Internal duration unit
 
-## Data Model
+Note durations use sixteenth-note units. The measure size is calculated as:
 
-### TimeSignature Class
-
-```kotlin
-data class TimeSignature(
-  val numerator: Int,           // Beats per measure
-  val denominator: Int,         // Note value (4=quarter, 8=eighth, etc.)
-  val sixteenthNotesPerMeasure: Int  // Internal duration unit
-)
+```text
+sixteenthNotesPerMeasure = numerator × (16 / denominator)
 ```
 
-### Properties
+Examples: 4/4 = 16 units, 3/4 = 12 units, and 6/8 = 12 units. Playback interprets four duration units as a quarter-note duration at the selected BPM. MIDI tempo changes affect conversion from MIDI ticks to time, but Hero's playback tempo is controlled by the BPM setting.
 
-- **numerator**: The top number of the time signature (e.g., 4 in 4/4)
-- **denominator**: The bottom number (e.g., 4 = quarter note)
-- **sixteenthNotesPerMeasure**: Total duration of a measure in sixteenth notes
+## Rendering
 
-### Methods
+The Western staff view places measure bars at boundaries derived from cumulative note and rest durations. Notes that cross a boundary are drawn as tied segments while still interacting as one source note. The app's Kinko- and Chikuho-style card views do not render equivalent measure-bar notation. Phrase-end markers are a separate notation element and should not be confused with calculated meter boundaries.
 
-- **format()**: Returns formatted string (e.g., "4/4", "6/8")
-
-### Presets
-
-```kotlin
-TimeSignature.COMMON_TIME  // 4/4
-TimeSignature.WALTZ_TIME   // 3/4
-TimeSignature.CUT_TIME     // 2/2
-TimeSignature.SIX_EIGHT    // 6/8
-```
-
-## MIDI Import
-
-Time signatures are parsed from MIDI meta event 0x58 (Time Signature):
-
-```kotlin
-fun fromMidiBytes(nn: Int, dd: Int, mm: Int = 8): TimeSignature
-```
-
-- `nn`: Numerator (from MIDI byte 0)
-- `dd`: Denominator power (from MIDI byte 1, where 2^dd = denominator)
-- `mm`: MIDI clocks per metronome click (not used for display)
-
-## Song Data Flow
-
-```
-MIDI File → MidiTrackParser → TrackParseResult → MidiShakuConverter → ShakuhachiSong
-                    ↓
-              TimeSignature (stored in TrackParseResult)
-                    ↓
-              ShakuhachiSong.timeSignature
-                    ↓
-              UI (WesternNoteSheet, KinkoNotation, etc.)
-```
-
-## Measure Calculation
-
-The `MeasureCalculator` object handles:
-
-1. **calculateBoundaries()**: Find all measure boundaries
-2. **getMeasureEndPositions()**: Get note indices where measures end
-3. **getRenderInfo()**: Determine which elements need bar lines
-4. **getTiedNoteSegments()**: Split notes crossing measure boundaries
-
-## Default Behavior
-
-| Source                      | Default Time Signature |
-|-----------------------------|------------------------|
-| MIDI with time signature    | Parsed from file       |
-| MIDI without time signature | 4/4 (Common Time)      |
-| String notation             | 4/4 (Common Time)      |
-
-## Challenge Mode
-
-In Challenge Mode, time signature display can be toggled:
-
-- **Hidden** (default): Tests rhythmic awareness
-- **Visible**: Shows time signature marker in settings
+The model derives measure units with integer arithmetic and is intended for conventional denominators representable in sixteenth-note units. It is not a complete notation engine for arbitrary or changing meters. MIDI tempo maps are handled separately from time signatures.

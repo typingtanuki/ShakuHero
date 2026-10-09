@@ -3,6 +3,11 @@ package com.shaku.hero.data
 /**
  * MIDI file parser
  */
+private data class MidiTrackChunk(
+  val offset: Int,
+  val length: Int,
+)
+
 class MidiParser(
   private val midiResourceReader: MidiResourceReader,
 ) {
@@ -46,9 +51,7 @@ class MidiParser(
         rawDivision
       }
 
-    val tracks = mutableListOf<MidiTrack>()
-    val trackParser = MidiTrackParser(reader, division)
-
+    val trackChunks = mutableListOf<MidiTrackChunk>()
     for (i in 0 until trackCount) {
       if (!reader.hasMore()) {
         println("Reached EOF before reading all tracks (expected $trackCount, at $i)")
@@ -58,17 +61,23 @@ class MidiParser(
       val chunkHeaderPos = reader.pos
       val chunkType = reader.readString(4)
       val chunkSize = reader.readInt().toLong() and 0xFFFFFFFFL
+      val chunkDataPos = reader.pos
 
-      if (chunkType != "MTrk") {
-        reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
-        continue
+      if (chunkType == "MTrk") {
+        trackChunks.add(MidiTrackChunk(chunkDataPos, chunkSize.toInt()))
       }
+      reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
+    }
 
-      val trackParseResult = trackParser.parse(reader.pos, chunkSize.toInt())
+    val trackParser = MidiTrackParser(reader, division)
+    val trackMetadata = trackChunks.map { trackChunk -> trackParser.parse(trackChunk.offset, trackChunk.length) }
+    val fileTempoChanges = trackMetadata.flatMap { it.tempoChanges }.sortedBy { it.tick }
+    val tracks = mutableListOf<MidiTrack>()
 
-      if (trackParseResult.notesByChannel.isEmpty()) {
-        continue
-      }
+    for (index in trackChunks.indices) {
+      val trackChunk = trackChunks[index]
+      val trackParseResult = trackParser.parse(trackChunk.offset, trackChunk.length, fileTempoChanges)
+      if (trackParseResult.notesByChannel.isEmpty()) continue
 
       trackParseResult.notesByChannel.forEach { (channel, notes) ->
         val instrumentName = trackParseResult.instrumentNames[channel]
@@ -82,8 +91,6 @@ class MidiParser(
           ),
         )
       }
-
-      reader.setPosition((chunkHeaderPos + 8 + chunkSize).toInt())
     }
 
     if (tracks.isEmpty()) {

@@ -1,102 +1,27 @@
-# Time Signatures and Measure Structure
+# Time signatures and measure structure
 
-This document explains how time signatures and measures work in ShakuHero's musical notation system.
+Time signatures describe a notated measure; playback durations in ShakuHero are stored independently as sixteenth-note units. Keeping those concepts separate lets a song retain meter metadata while the same note model drives playback and several display styles.
 
-## What is a Time Signature?
+## Duration and meter
 
-A time signature is a musical notation that indicates:
+A note's duration is stored in sixteenth-note units: 4 units correspond to a quarter note, 2 to an eighth, and 1 to a sixteenth. At tempo `BPM`, the playback duration of one unit is `60,000 / BPM / 4` milliseconds.
 
-1. **How many beats** are in each measure (numerator)
-2. **Which note value** receives one beat (denominator)
+For a time signature with numerator `n` and denominator `d`, the implementation derives a measure size in these units as:
 
-For example, 4/4 means "4 quarter-note beats per measure."
-
-## How Time Signatures Work
-
-### Beat Units
-
-The denominator tells you which note value equals one beat:
-
-| Denominator | Note Value     | Example |
-|-------------|----------------|---------|
-| 1           | Whole note     | 𝅝      |
-| 2           | Half note      | 𝅗𝅥    |
-| 4           | Quarter note   | ♩       |
-| 8           | Eighth note    | ♪       |
-| 16          | Sixteenth note | ♬       |
-
-### Measure Duration
-
-The total duration of a measure in sixteenth notes is:
-
-```
-measure_duration = numerator × (16 / denominator)
+```text
+unitsPerMeasure = n × (16 / d)
 ```
 
-For example:
-- **4/4**: 4 × 4 = 16 sixteenth notes
-- **3/4**: 3 × 4 = 12 sixteenth notes
-- **6/8**: 6 × 2 = 12 sixteenth notes
+Thus 4/4 has 16 units per measure; 3/4 and 6/8 each have 12. The value expresses a measure's total duration, not necessarily how a musician groups its beats.
 
-## Measure Boundaries
+## Rendering measures
 
-A measure boundary (bar line) occurs when the cumulative duration reaches a multiple of the measure duration.
+The Western staff renderer accumulates note/rest durations to locate measure boundaries. A note that crosses a boundary is displayed in multiple tied segments, but each segment retains the original note index so playback, progress, and click navigation remain associated with the source note.
 
-### Example: 6/8 Time
+Kinko- and Chikuho-style card views show their own timing marks but do not currently draw equivalent measure boundaries. Phrase separators in text notation are explicit content, separate from meter-derived bar lines.
 
-With 6 eighth notes per measure (12 sixteenth notes):
+## MIDI and text songs
 
-| Note | Duration    | Cumulative | Measure End? |
-|------|-------------|------------|--------------|
-| 1    | 2 (eighth)  | 2          | No           |
-| 2    | 4 (quarter) | 6          | No           |
-| 3    | 2 (eighth)  | 8          | No           |
-| 4    | 4 (quarter) | 12         | **Yes**      |
-| 5    | 2 (eighth)  | 14         | No           |
-| 6    | 4 (quarter) | 18         | **Yes**      |
+MIDI files may include time-signature metadata, which is retained with the imported song; absent metadata defaults to 4/4. Text-imported songs use 4/4. The BPM setting controls Hero playback; it is not a full tempo-map editor. MIDI tempo maps are parsed for MIDI timing conversion, but that behavior is distinct from the displayed meter.
 
-## Tied Notes
-
-When a note is longer than the remaining space in a measure, it crosses the bar line. In Western notation:
-
-1. The note is **split** into two (or more) segments
-2. A **tie** connects the segments
-3. You play the combined duration without stopping
-
-### Example
-
-In 3/4 time (12 sixteenth notes), a half note (8 sixteenths) starting at beat 3:
-
-- First segment: 4 sixteenths (fills remaining space in measure)
-- Second segment: 4 sixteenths (begins next measure)
-- Tied together
-
-## Notation Style Differences
-
-### Western Notation
-
-- **Bar lines**: Vertical lines separating measures
-- **Tied notes**: Split at boundaries with tie symbols
-- **Visual**: Traditional Western staff notation
-
-### Kinko/Chikuho Notation
-
-- **Measure lines**: Horizontal lines between notes
-- **No splitting**: Notes stay whole at boundaries
-- **Visual**: Traditional Japanese character-based
-
-## Internal Representation
-
-ShakuHero uses sixteenth notes as the internal duration unit:
-
-- Quarter note = 4 sixteenths
-- Eighth note = 2 sixteenths
-- Sixteenth note = 1 sixteenth
-
-This allows consistent duration calculation across different time signatures.
-
-## See Also
-
-- [Time Signature Reference](../reference/time-signatures.md)
-- [Reading Bar Lines in Western Notation](../how-to/reading-bar-lines.md)
-- [Measure Lines in Kinko and Chikuho](../how-to/measure-lines-kinko-chikuho.md)
+The measure calculation uses integer sixteenth-note units and is intended for conventional meters representable by that unit. It does not implement arbitrary denominator values, changing meters, beat grouping, or full notation engraving. See the [time-signature reference](../reference/time-signatures.md) for current data behavior.

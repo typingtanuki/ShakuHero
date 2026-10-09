@@ -14,6 +14,8 @@ class YinPitchDetector : PitchDetector {
 
   private val minPowerThreshold = 0.005f
   private val yinThreshold = 0.15f
+  private var differenceFunction = FloatArray(0)
+  private var normalizedDifference = FloatArray(0)
 
   private val timeSource = TimeSource.Monotonic
   private val startMark = timeSource.markNow()
@@ -39,7 +41,8 @@ class YinPitchDetector : PitchDetector {
 
     if (maxLag <= minLag) return PitchDetector.PitchResult(null, 0.0f, timestamp)
 
-    val diff = FloatArray(maxLag + 1)
+    ensureScratchCapacity(maxLag + 1)
+    val diff = differenceFunction
     for (tau in 0..maxLag) {
       var sum = 0.0f
       for (i in 0 until (samples.size / 2)) {
@@ -50,7 +53,7 @@ class YinPitchDetector : PitchDetector {
     }
 
     // Step 2: Cumulative mean normalized difference function (CMNDF)
-    val cmndf = FloatArray(maxLag + 1)
+    val cmndf = normalizedDifference
     cmndf[0] = 1.0f
     var runningSum = 0.0f
     for (tau in 1..maxLag) {
@@ -111,6 +114,13 @@ class YinPitchDetector : PitchDetector {
 
     decayState()
     return PitchDetector.PitchResult(null, 0.0f, timestamp)
+  }
+
+  private fun ensureScratchCapacity(size: Int) {
+    if (differenceFunction.size < size) {
+      differenceFunction = FloatArray(size)
+      normalizedDifference = FloatArray(size)
+    }
   }
 
   private fun calculateRMS(samples: FloatArray): Float {

@@ -104,6 +104,9 @@ object SongNotationParser {
       }
 
       // 3. Parse note or '0'
+      if (i >= notationToParse.length) {
+        throw IllegalArgumentException("Expression marker must be followed by a note")
+      }
       if (notationToParse[i] == '0') {
         isRest = true
         i++
@@ -121,6 +124,7 @@ object SongNotationParser {
         val c = notationToParse[i]
         when (c) {
           '|' -> {
+            require(duration > 1) { "Duration cannot be shorter than one sixteenth note" }
             duration /= 2
             i++
           }

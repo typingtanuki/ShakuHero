@@ -35,7 +35,6 @@ kotlin {
       jvmTarget.set(JvmTarget.JVM_25)
     }
   }
-}
 
   sourceSets {
     val commonMain by getting {

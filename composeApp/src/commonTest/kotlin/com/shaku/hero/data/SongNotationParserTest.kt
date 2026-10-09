@@ -63,6 +63,20 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun rejectsDurationBelowOneSixteenth() {
+    assertFailsWith<IllegalArgumentException> {
+      SongNotationParser.parseNotation("ロ|||")
+    }
+  }
+
+  @Test
+  fun rejectsExpressionMarkerWithoutNote() {
+    assertFailsWith<IllegalArgumentException> {
+      SongNotationParser.parseNotation("△")
+    }
+  }
+
+  @Test
   fun testParseRestWithSuffixes() {
     val notation = "ロ 0| ツ 0|| レ 0- チ 0~~~"
     val (songName, notes) = SongNotationParser.parseNotation(notation)
