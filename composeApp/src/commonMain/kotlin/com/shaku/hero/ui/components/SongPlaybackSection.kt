@@ -15,6 +15,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -66,11 +67,14 @@ fun SongPlaybackSection(
 
       Spacer(modifier = Modifier.width(8.dp))
 
-      Text(
-        "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
-        style = MaterialTheme.typography.caption,
-        color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-      )
+      Column {
+        Text(uiState.selectedSong?.title.orEmpty(), style = MaterialTheme.typography.subtitle2)
+        Text(
+          "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
+          style = MaterialTheme.typography.caption,
+          color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+        )
+      }
 
       Spacer(modifier = Modifier.weight(1f))
 
@@ -109,6 +113,20 @@ fun SongPlaybackSection(
         IconButton(onClick = onStop) {
           Icon(Icons.Default.Stop, contentDescription = "Stop")
         }
+      }
+    }
+
+    uiState.selectedSong?.practiceTip?.let { practiceTip ->
+      Surface(
+        color = MaterialTheme.colors.primary.copy(alpha = 0.08f),
+        shape = MaterialTheme.shapes.small,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+      ) {
+        Text(
+          practiceTip,
+          style = MaterialTheme.typography.body2,
+          modifier = Modifier.padding(12.dp),
+        )
       }
     }
 

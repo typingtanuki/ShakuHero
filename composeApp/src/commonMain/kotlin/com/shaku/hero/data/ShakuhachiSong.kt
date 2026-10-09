@@ -17,4 +17,5 @@ data class ShakuhachiSong(
   val notes: List<ShakuhachiNoteWithRegister>,
   val difficulty: Int = 1,
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
+  val practiceTip: String? = null,
 )
