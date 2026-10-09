@@ -329,6 +329,15 @@ class ChallengeViewModel(
           while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
             delay(16)
           }
+          if (noteWithRegister.note != ShakuhachiNote.PHRASE_END) {
+            val state = _uiState.value
+            _uiState.value =
+              state.copy(
+                noteAccuracy =
+                  state.noteAccuracy +
+                    (noteIndex to (state.noteCorrectDurationProgress[noteIndex] ?: 0f)),
+              )
+          }
           if (!isRest) {
             tonePlayer?.stopTone()
           }

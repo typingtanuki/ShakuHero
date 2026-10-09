@@ -3,6 +3,7 @@ package com.shaku.hero.ui.components
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -13,9 +14,9 @@ import androidx.compose.ui.unit.dp
 /**
  * Challenge mode progress bar showing note accuracy overview
  * Shows chunks for each note/pause with color coding:
- * - Green: perfect match (90%+)
- * - Yellow: partial match (90%+)
- * - Red: miss (90%+)
+ * - Green: at least 90% accurate
+ * - Yellow: at least 50% accurate
+ * - Red: less than 50% accurate
  */
 @Composable
 fun ChallengeProgressBar(
@@ -25,11 +26,15 @@ fun ChallengeProgressBar(
 ) {
   if (totalNotes <= 0) return
 
+  val pendingColor = MaterialTheme.colors.onSurface.copy(alpha = 0.16f)
+  val markerColor = MaterialTheme.colors.onSurface.copy(alpha = 0.3f)
+  val missedColor = MaterialTheme.colors.error
+
   Canvas(
     modifier =
       Modifier
         .fillMaxWidth()
-        .height(10.dp),
+        .height(14.dp),
   ) {
     val chunkWidth = size.width / totalNotes
 
@@ -38,10 +43,10 @@ fun ChallengeProgressBar(
       val accuracy = noteAccuracy[noteIndex]
       val color =
         when {
-          accuracy == null -> Color.Black // Unplayed notes are black
-          accuracy >= 0.9f -> Color.Green
-          accuracy >= 0.5f -> Color.Yellow
-          else -> Color.Red
+          accuracy == null -> pendingColor
+          accuracy >= 0.9f -> Color(0xFF4CAF50)
+          accuracy >= 0.5f -> Color(0xFFFFC107)
+          else -> missedColor
         }
 
       val startX = noteIndex * chunkWidth
@@ -57,7 +62,7 @@ fun ChallengeProgressBar(
       val indicatorWidth = chunkWidth
       val indicatorStartX = currentNoteIndex * chunkWidth
       drawRect(
-        color = Color.Black.copy(alpha = 0.3f),
+        color = markerColor,
         topLeft = Offset(indicatorStartX, 0f),
         size = Size(indicatorWidth, size.height),
       )

@@ -1,6 +1,7 @@
 package com.shaku.hero.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.ChallengeProgressBar
 import com.shaku.hero.ui.components.HeroSettingsSection
@@ -36,6 +38,7 @@ import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ChallengeViewModel
+import com.shaku.hero.viewmodel.averageAccuracyPercent
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -185,6 +188,15 @@ fun ChallengeScreen(
         totalNotes = uiState.totalNotes,
         currentNoteIndex = uiState.currentNoteIndex,
       )
+      val totalScorableNotes = uiState.songNotes.count { it.note != ShakuhachiNote.PHRASE_END }
+      val averageAccuracy = averageAccuracyPercent(uiState.noteAccuracy.values)
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text("Completed ${uiState.noteAccuracy.size}/$totalScorableNotes")
+        Text(averageAccuracy?.let { "Accuracy $it%" } ?: "Accuracy —")
+      }
     }
   }
 }
