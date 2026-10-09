@@ -54,6 +54,9 @@ class DesktopAudioCapture : AudioCapture {
     bufferSize: Int,
   ): Boolean {
     return withContext(Dispatchers.IO) {
+      if (_captureState.value == AudioCapture.CaptureState.ERROR) {
+        stopCapture()
+      }
       if (_captureState.value != AudioCapture.CaptureState.IDLE) {
         return@withContext false
       }
@@ -116,15 +119,19 @@ class DesktopAudioCapture : AudioCapture {
       captureJob?.cancel()
       captureJob = null
 
-      audioLine?.apply {
-        stop()
-        close()
+      try {
+        audioLine?.let { line ->
+          try {
+            if (line.isRunning) line.stop()
+          } finally {
+            line.close()
+          }
+        }
+      } finally {
+        audioLine = null
+        captureScope = null
+        _captureState.value = AudioCapture.CaptureState.IDLE
       }
-      audioLine = null
-
-      captureScope = null
-
-      _captureState.value = AudioCapture.CaptureState.IDLE
     }
   }
 

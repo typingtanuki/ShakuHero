@@ -47,6 +47,9 @@ class AndroidAudioCapture(
     bufferSize: Int,
   ): Boolean {
     return withContext(Dispatchers.IO) {
+      if (_captureState.value == AudioCapture.CaptureState.ERROR) {
+        stopCapture()
+      }
       if (_captureState.value != AudioCapture.CaptureState.IDLE) {
         return@withContext false
       }
@@ -125,17 +128,19 @@ class AndroidAudioCapture(
       captureJob?.cancel()
       captureJob = null
 
-      audioRecord?.apply {
-        if (state == AudioRecord.STATE_INITIALIZED) {
-          stop()
-          release()
+      try {
+        audioRecord?.let { record ->
+          try {
+            if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) record.stop()
+          } finally {
+            record.release()
+          }
         }
+      } finally {
+        audioRecord = null
+        captureScope = null
+        _captureState.value = AudioCapture.CaptureState.IDLE
       }
-      audioRecord = null
-
-      captureScope = null
-
-      _captureState.value = AudioCapture.CaptureState.IDLE
     }
   }
 
