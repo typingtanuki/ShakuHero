@@ -208,6 +208,7 @@ private fun NotationStyleDropdown(
       NotationPreset.Kinko,
       NotationPreset.Chikuho,
       NotationPreset.Tozan,
+      NotationPreset.Myoan,
       NotationPreset.Western,
     )
 
@@ -225,6 +226,7 @@ private fun NotationStyleDropdown(
         NotationPreset.Kinko -> "Kinko"
         NotationPreset.Chikuho -> "Chikuho"
         NotationPreset.Tozan -> "Tozan"
+        NotationPreset.Myoan -> "Myōan"
         NotationPreset.Western -> "Western"
         null -> "Custom"
         else -> "Unknown"

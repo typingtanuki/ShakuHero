@@ -58,6 +58,12 @@ Distinguish inline and terminal circle meanings by column position and surroundi
 | Tamane / Koro (玉音 / 吹込) | タマネ / コロ | Vertical annotation beside the note; fluttering or throat-trill effect. |
 | Muraiki (ムライキ) | ムライキ | Text mark beside a high-register note; explosive, noisy breath attack. |
 
-## Scope and variation
+## App implementation and limits
 
-A main Myōan notation mode should support the Taizan-ha core glyphs, meri/dai-meri modifiers, Otsu/Kan/Dai-Kan marks, vertical right-to-left layout, proportional spacing and prolongation tails, pause/breath/section marks, and the listed ornaments. The alternate 一–五 number-based presentation is a separate display layer mapped to the same five underlying note identities; it does not change primary score parsing. Kari remains contextual unless a specific modern edition requires an explicit mark.
+The selectable Myōan preset displays フ・ホ・ウ・ハ・リ for RO・TSU・RE・CHI・RI, with メ／大メ modifier variants and 〇, △, Atari, Nayashi, Oshimeri, タマネ, コロ, and ムライキ marks. Kan and Dai-Kan use one and two dots above the glyph. The app also accepts 乙 as a text-only register reset after a Kan/Dai-Kan prefix; Otsu is otherwise unmarked.
+
+Card columns flow top-to-bottom and right-to-left. The app maps its stored duration units to relative card height and draws a tail for longer notes; these are practice-layout proportions, not measured manuscript spacing or metronomic values. A 〇 is an unmeasured spacer unless it is the last non-whitespace symbol on its input line, where it becomes a zero-duration phrase boundary. `||` always means a zero-duration boundary. △ is a zero-duration breath event. These text rules approximate context by line position because the song model does not retain manuscript column geometry.
+
+Meri/dai-meri is preserved as a visible note variant, but its pitch target uses the unmodified base-note reference; the app does not infer a fixed cents offset or claim to model the player's expressive intonation. The app-only high endpoint uses ヒ for HI. Atari dot input (`.`) and `>` both render as the app's pointer mark. Kari remains contextual and is not parsed as a standalone Myōan mark.
+
+The historical 一–五 mapping is intentionally separate from the primary glyph/parser and is not included in this preset yet; its alternate-display task is tracked separately. See [notation fidelity](notation-fidelity.md) for the preset's broader limits.

@@ -29,6 +29,24 @@ class TozanPitchCalibrationTest {
   }
 
   @Test
+  fun myoanMeriUsesTheBaseReferenceWithoutKinkoOffset() {
+    val baseFrequency = pitchFor(ShakuhachiNote.TSU)
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
+    val target =
+      ShakuhachiPitchDatabase.resolvePitchTarget(
+        note,
+        NotationPreset.Myoan.toSettings(),
+        ShakuhachiLength.L_1_8,
+        null,
+        TozanPitchCalibration(),
+      )
+
+    assertNotNull(target)
+    assertEquals(baseFrequency, target.frequency)
+    assertNull(target.acceptedFrequencyRange)
+  }
+
+  @Test
   fun calibratedMeriAndKariResolveAgainstTheBasePitchNotKinkoVariantPitch() {
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val meriKey = TozanPitchCalibrationKey(ShakuhachiNote.TSU, TozanPitchModifier.MERI, ShakuhachiRegister.OTSU)

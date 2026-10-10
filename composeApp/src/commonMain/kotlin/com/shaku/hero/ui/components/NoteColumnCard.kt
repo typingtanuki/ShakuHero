@@ -108,7 +108,25 @@ fun NoteColumnCard(
     ) {
       if (type == CardType.PHRASE_END) {
         val color = onSurfaceColor.copy(alpha = 0.5f)
-        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
+        if (notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
+          val center = Offset(size.width / 2, size.height / 2)
+          if (note?.myoanDoubleBarEnd == true) {
+            drawLine(
+              color,
+              Offset(4.dp.toPx(), center.y - 2.dp.toPx()),
+              Offset(size.width - 4.dp.toPx(), center.y - 2.dp.toPx()),
+              1.dp.toPx(),
+            )
+            drawLine(
+              color,
+              Offset(4.dp.toPx(), center.y + 2.dp.toPx()),
+              Offset(size.width - 4.dp.toPx(), center.y + 2.dp.toPx()),
+              1.dp.toPx(),
+            )
+          } else {
+            drawCircle(color, 7.dp.toPx(), center, style = Stroke(width = 2.dp.toPx()))
+          }
+        } else if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
           val center = Offset(size.width / 2, size.height / 2)
           drawCircle(color, 7.dp.toPx(), center, style = Stroke(width = 2.dp.toPx()))
           drawCircle(color, 4.dp.toPx(), center, style = Stroke(width = 1.dp.toPx()))
@@ -139,6 +157,14 @@ fun NoteColumnCard(
       if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
       drawDurationLines(markup, note, duration, indicatorColor, type, notation)
       drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer)
+      if (notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA && type == CardType.NOTE && note != null && note.noteDuration > 4) {
+        drawLine(
+          indicatorColor,
+          Offset(size.width / 2, 28.dp.toPx()),
+          Offset(size.width / 2, size.height),
+          strokeWidth = 1.dp.toPx(),
+        )
+      }
 
       if (markup.dots.isNotEmpty()) {
         drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer)
@@ -163,6 +189,8 @@ fun NoteColumnCard(
         drawRepeat(textColor, textMeasurer)
       } else if (note?.breathPause == true && type == CardType.PAUSE) {
         drawBreathPause(textColor, textMeasurer)
+      } else if (type == CardType.PAUSE && note != null && notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
+        drawCircle(textColor, 4.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(width = 1.5.dp.toPx()))
       } else if (markup.showPauseCircle && type == CardType.PAUSE) {
         drawPause(
           textColor,
@@ -178,7 +206,9 @@ fun NoteColumnCard(
         if (type == CardType.NOTE && note.attackStrength > 1.0f) {
           drawStrongAttackIndicator(
             textColor,
-            notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA || notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA,
+            notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA ||
+              notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA ||
+              notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA,
           )
         }
       }
@@ -509,7 +539,7 @@ private fun DrawScope.drawRegisterLabel(
       regLabel,
       style = TextStyle(fontSize = 9.sp, color = secondaryColor),
     )
-  if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS) {
+  if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS || notation.registerGlyphSet() == RegisterGlyphSet.MYOAN_DOTS) {
     val centerX = size.width / 2
     val centerY = 3.dp.toPx()
     val radius = 1.5.dp.toPx()
@@ -592,7 +622,13 @@ private fun DrawScope.drawMainNote(
     topLeft =
       Offset(
         (size.width - glyphLayoutResult.size.width) / 2,
-        if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS) 12.dp.toPx() else 4.dp.toPx(),
+        if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS ||
+          notation.registerGlyphSet() == RegisterGlyphSet.MYOAN_DOTS
+        ) {
+          12.dp.toPx()
+        } else {
+          4.dp.toPx()
+        },
       ),
   )
 }
@@ -617,7 +653,7 @@ private fun DrawScope.drawMeri(
             ),
         )
       val x =
-        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
+        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA || notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
           size.width - meriMarkLayoutResult.size.width - 2.dp.toPx()
         } else {
           2.dp.toPx()
@@ -650,7 +686,8 @@ private fun DrawScope.drawTozanOrnaments(
 ) {
   val tozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
   val chikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
-  if ((!tozan && !chikuho) || note == null) return
+  val myoan = notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA
+  if ((!tozan && !chikuho && !myoan) || note == null) return
   if (type == CardType.NOTE && note.nayashi) {
     val path =
       Path().apply {
@@ -671,7 +708,7 @@ private fun DrawScope.drawTozanOrnaments(
       }
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
-  if (tozan && type == CardType.NOTE && note.oshimeri) {
+  if ((tozan || myoan) && type == CardType.NOTE && note.oshimeri) {
     val x = size.width - 5.dp.toPx()
     val top = 8.dp.toPx()
     val bottom = 16.dp.toPx()
@@ -701,6 +738,16 @@ private fun DrawScope.drawTozanOrnaments(
         label,
         style = TextStyle(fontSize = 7.sp, lineHeight = 7.sp, color = color),
       )
+    drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
+  }
+  if (myoan && type == CardType.NOTE && (note.tamane || note.koro || note.muraIki)) {
+    val label =
+      buildString {
+        if (note.tamane) append("タ\nマ\nネ")
+        if (note.koro) append("コ\nロ")
+        if (note.muraIki) append("ム\nラ\nイ\nキ")
+      }
+    val layout = textMeasurer.measure(label, style = TextStyle(fontSize = 7.sp, lineHeight = 7.sp, color = color))
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
   }
 }

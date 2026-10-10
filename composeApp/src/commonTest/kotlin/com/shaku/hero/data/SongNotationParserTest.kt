@@ -12,6 +12,63 @@ import kotlin.test.assertTrue
 
 class SongNotationParserTest {
   @Test
+  fun myoanKanaModifiersAndRegisterMarksRoundTrip() {
+    val glyphSet = NoteGlyphSet.MYOAN_KANA
+    val parsed = SongNotationParser.parseNotation("フ ホ大メ •ウ ••ハ 乙リ", glyphSet).second
+
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU_DM, ShakuhachiNote.RE, ShakuhachiNote.CHI, ShakuhachiNote.RI),
+      parsed.map { it.note },
+    )
+    assertEquals(
+      listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN, ShakuhachiRegister.DAI_KAN, ShakuhachiRegister.OTSU),
+      parsed.map { it.register },
+    )
+
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals("フホ大メ•ウ••ハ乙リ", converted)
+    assertEquals(parsed.map { it.note }, reparsed.map { it.note })
+    assertEquals(parsed.map { it.register }, reparsed.map { it.register })
+  }
+
+  @Test
+  fun myoanBreathAndOrnamentsRoundTrip() {
+    val glyphSet = NoteGlyphSet.MYOAN_KANA
+    val parsed = SongNotationParser.parseNotation("△>⌒フメ↓タマネコロムライキ", glyphSet).second
+
+    assertEquals(true, parsed.first().breathPause)
+    assertTrue(parsed[1].attackStrength > 1f)
+    assertEquals(true, parsed[1].nayashi)
+    assertEquals(true, parsed[1].oshimeri)
+    assertEquals(true, parsed[1].tamane)
+    assertEquals(true, parsed[1].koro)
+    assertEquals(true, parsed[1].muraIki)
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    assertEquals("△>⌒フメ↓タマネコロムライキ", converted)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(parsed.map { it.breathPause }, reparsed.map { it.breathPause })
+    assertEquals(parsed.map { it.muraIki }, reparsed.map { it.muraIki })
+    assertEquals(parsed.map { it.tamane }, reparsed.map { it.tamane })
+    assertEquals(parsed.map { it.koro }, reparsed.map { it.koro })
+  }
+
+  @Test
+  fun myoanCirclesDependOnTerminalPositionAndDoubleBarsStayDistinct() {
+    val glyphSet = NoteGlyphSet.MYOAN_KANA
+    val parsed = SongNotationParser.parseNotation("フ〇ホ〇", glyphSet).second
+
+    assertEquals(ShakuhachiNote.REST, parsed[1].note)
+    assertEquals(ShakuhachiNote.PHRASE_END, parsed[3].note)
+    assertEquals(0, parsed[1].noteDuration)
+    val columnEnd = SongNotationParser.parseNotation("フ〇\nホ", glyphSet).second
+    assertEquals(ShakuhachiNote.PHRASE_END, columnEnd[1].note)
+    val doubleBar = SongNotationParser.parseNotation("フ||", glyphSet).second.last()
+    assertEquals(true, doubleBar.myoanDoubleBarEnd)
+    assertEquals("フ||", SongNotationParser.toNotationString(listOf(parsed.first(), doubleBar), null, glyphSet))
+  }
+
+  @Test
   fun chikuhoCoreGlyphsMapToTheRightPitchesAndRoundTrip() {
     val glyphSet = NoteGlyphSet.FUHOU_KANA
     val expected =

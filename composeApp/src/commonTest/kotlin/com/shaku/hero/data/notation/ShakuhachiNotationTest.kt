@@ -76,6 +76,39 @@ class ShakuhachiNotationTest {
   }
 
   @Test
+  fun myoanPresetUsesKanaDotsAndProportionalSpatialTiming() {
+    val settings = NotationPreset.Myoan.toSettings()
+    val converter = RegisterGlyphConverters.forGlyphSet(RegisterGlyphSet.MYOAN_DOTS)
+
+    assertEquals(NoteGlyphSet.MYOAN_KANA, settings.noteGlyphSet)
+    assertEquals(RegisterGlyphSet.MYOAN_DOTS, settings.registerGlyphSet)
+    assertEquals(TimingNotation.MYOAN_SPATIAL, settings.timingNotation)
+    assertEquals(CardSize.PROPORTIONAL, settings.cardSize)
+    assertEquals(NoteLayout.CARD, settings.layout)
+    assertEquals(false, ShakuhachiNotation(settings).useDurationCard())
+    assertEquals(true, NotationPreset.Myoan.isSame(settings))
+    assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
+    assertEquals("•", converter.getLabel(ShakuhachiRegister.KAN))
+    assertEquals("••", converter.getLabel(ShakuhachiRegister.DAI_KAN))
+  }
+
+  @Test
+  fun myoanKanaUsesItsFivePrimaryNoteIdentities() {
+    val expected =
+      mapOf(
+        ShakuhachiNote.RO to "フ",
+        ShakuhachiNote.TSU to "ホ",
+        ShakuhachiNote.RE to "ウ",
+        ShakuhachiNote.CHI to "ハ",
+        ShakuhachiNote.RI to "リ",
+      )
+
+    expected.entries.forEach { entry ->
+      assertEquals(entry.value, ShakuhachiNoteNotationConverter.getLabel(entry.key, NoteGlyphSet.MYOAN_KANA))
+    }
+  }
+
+  @Test
   fun tozanTimingAndRestMarkupUseFourUnitsPerBeat() {
     val tozanNotation = ShakuhachiNotation(NotationPreset.Tozan.toSettings())
 

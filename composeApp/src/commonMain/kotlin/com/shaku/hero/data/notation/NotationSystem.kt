@@ -7,6 +7,7 @@ enum class NoteGlyphSet {
   KINKO_KANA,
   FUHOU_KANA,
   TOZAN_KANA,
+  MYOAN_KANA,
   KINKO_ROMAJI,
   FUHOU_ROMAJI,
   NUMBERS,
@@ -27,6 +28,7 @@ enum class RegisterGlyphSet {
   NUMBERS,
   TOZAN_DOTS,
   CHIKUHO_DOTS,
+  MYOAN_DOTS,
 }
 
 @Serializable
@@ -41,6 +43,7 @@ enum class TimingNotation {
   KINKO_DOTS,
   CHIKUHO_TICKS,
   TOZAN_TICKS,
+  MYOAN_SPATIAL,
   NONE,
 }
 
@@ -63,6 +66,9 @@ sealed class NotationPreset {
 
   @Serializable
   data object Tozan : NotationPreset()
+
+  @Serializable
+  data object Myoan : NotationPreset()
 
   @Serializable
   data object Dynamic : NotationPreset()
@@ -110,6 +116,15 @@ sealed class NotationPreset {
           registerGlyphSet = RegisterGlyphSet.TOZAN_DOTS,
           cardSize = CardSize.SEMI_PROPORTIONAL,
           timingNotation = TimingNotation.TOZAN_TICKS,
+          layout = NoteLayout.CARD,
+        )
+
+      is Myoan ->
+        NotationSettings(
+          noteGlyphSet = NoteGlyphSet.MYOAN_KANA,
+          registerGlyphSet = RegisterGlyphSet.MYOAN_DOTS,
+          cardSize = CardSize.PROPORTIONAL,
+          timingNotation = TimingNotation.MYOAN_SPATIAL,
           layout = NoteLayout.CARD,
         )
 

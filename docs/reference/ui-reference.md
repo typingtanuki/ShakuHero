@@ -26,7 +26,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 - **Length** selects the pitch/fingering model for playback.
 - **BPM** selects guide playback tempo.
-- **Notation** offers Kinko, Chikuho, Tozan, and Western display presets.
+- **Notation** offers Kinko, Chikuho, Tozan, Myōan, and Western display presets. Myōan uses a partial notation-inspired practice card view; see [Myōan reference](ryouan-notation.md) for its limitations.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location.

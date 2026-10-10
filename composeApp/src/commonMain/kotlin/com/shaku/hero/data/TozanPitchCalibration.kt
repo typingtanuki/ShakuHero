@@ -59,7 +59,7 @@ data class TozanPitchCalibration(
     length: ShakuhachiLength,
     customRange: CustomPitchRange? = null,
   ): TozanPitchTarget? {
-    val baseNote = note.note.tozanBaseNote()
+    val baseNote = note.note.unmodifiedBaseNote()
     val baseFrequency =
       ShakuhachiPitchDatabase
         .getPitches(length, note.register, customRange)
@@ -73,7 +73,7 @@ data class TozanPitchCalibration(
     baseFrequency: Float,
   ): TozanPitchTarget? {
     val modifier = note.tozanPitchModifier()
-    val key = TozanPitchCalibrationKey(note.note.tozanBaseNote(), modifier, note.register)
+    val key = TozanPitchCalibrationKey(note.note.unmodifiedBaseNote(), modifier, note.register)
     val calibration = entryFor(key)
     if (modifier != TozanPitchModifier.STANDARD && calibration == null) return null
 
@@ -157,7 +157,8 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   calibration: TozanPitchCalibration,
 ): NotePitchTarget? {
   val tozan = notation.noteGlyphSet == NoteGlyphSet.TOZAN_KANA
-  val baseNote = if (tozan) note.note.tozanBaseNote() else note.note
+  val myoan = notation.noteGlyphSet == NoteGlyphSet.MYOAN_KANA
+  val baseNote = if (tozan || myoan) note.note.unmodifiedBaseNote() else note.note
   val pitch = getPitches(length, note.register, customRange).find { it.note == baseNote } ?: return null
   if (!tozan) return NotePitchTarget(pitch.frequency, pitch.atariFrequency, null)
 
@@ -165,7 +166,7 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   return NotePitchTarget(target.centerFrequency, pitch.atariFrequency, target.frequencyRange())
 }
 
-fun ShakuhachiNote.tozanBaseNote(): ShakuhachiNote =
+fun ShakuhachiNote.unmodifiedBaseNote(): ShakuhachiNote =
   when (this) {
     ShakuhachiNote.RO_M -> ShakuhachiNote.RO
     ShakuhachiNote.TSU_M, ShakuhachiNote.TSU_DM -> ShakuhachiNote.TSU

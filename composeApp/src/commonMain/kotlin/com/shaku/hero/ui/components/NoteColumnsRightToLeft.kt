@@ -96,6 +96,7 @@ fun NoteColumnsRightToLeft(
         val measureUnits = uiState.selectedSong?.timeSignature?.sixteenthNotesPerMeasure ?: 16
         val isTozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
         val isChikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
+        val isMyoan = notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST
@@ -107,7 +108,7 @@ fun NoteColumnsRightToLeft(
                 CardType.PHRASE_END,
                 n,
                 0,
-                8.dp, // Thin horizontal line height
+                if (isMyoan) 18.dp else 8.dp, // Thin horizontal line height
                 i,
                 0,
                 0,
@@ -121,6 +122,8 @@ fun NoteColumnsRightToLeft(
             val h =
               when {
                 isChikuho -> getChikuhoNoteHeight(n.noteDuration, baseH)
+                isMyoan && isRest -> 24.dp
+                isMyoan -> getMyoanNoteHeight(n.noteDuration, baseH)
                 isRest -> getPauseHeight(n.noteDuration, notation.cardSize(), baseH)
                 else -> baseH
               }
@@ -377,6 +380,11 @@ fun NoteColumnsRightToLeft(
     }
   }
 }
+
+private fun getMyoanNoteHeight(
+  noteDuration: Int,
+  baseH: Dp,
+): Dp = (baseH * (noteDuration / 4f).coerceAtLeast(0.5f)).coerceAtLeast(34.dp)
 
 private fun getChikuhoNoteHeight(
   noteDuration: Int,

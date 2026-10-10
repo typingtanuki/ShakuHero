@@ -49,7 +49,36 @@ object SongNotationParser {
         continue
       }
 
-      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA) && notationToParse[i] == '△') {
+      if (glyphSet == NoteGlyphSet.MYOAN_KANA && notationToParse.startsWith("||", i)) {
+        notes.add(
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.PHRASE_END,
+            register = activeRegister,
+            noteDuration = 0,
+            myoanDoubleBarEnd = true,
+          ),
+        )
+        i += 2
+        continue
+      }
+
+      if (glyphSet == NoteGlyphSet.MYOAN_KANA && notationToParse[i] == '〇') {
+        val lineEnd = notationToParse.indexOf('\n', i + 1).takeIf { it >= 0 } ?: notationToParse.length
+        val isTerminal = notationToParse.substring(i + 1, lineEnd).isBlank()
+        notes.add(
+          ShakuhachiNoteWithRegister(
+            note = if (isTerminal) ShakuhachiNote.PHRASE_END else ShakuhachiNote.REST,
+            register = activeRegister,
+            noteDuration = 0,
+          ),
+        )
+        i++
+        continue
+      }
+
+      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA || glyphSet == NoteGlyphSet.MYOAN_KANA) &&
+        notationToParse[i] == '△'
+      ) {
         notes.add(
           ShakuhachiNoteWithRegister(
             note = ShakuhachiNote.REST,
@@ -76,8 +105,14 @@ object SongNotationParser {
       }
 
       // 1. Check for register marker (state change)
+      val registerGlyphSet = if (glyphSet == NoteGlyphSet.MYOAN_KANA) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI
       val registerMatch =
-        ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, RegisterGlyphSet.KANJI)
+        ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, registerGlyphSet)
+          ?: if (glyphSet == NoteGlyphSet.MYOAN_KANA) {
+            ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, RegisterGlyphSet.KANJI)
+          } else {
+            null
+          }
       if (registerMatch != null) {
         activeRegister = registerMatch.register
         i += registerMatch.length
@@ -113,14 +148,20 @@ object SongNotationParser {
             }
           }
 
+          '.' -> {
+            if (glyphSet != NoteGlyphSet.MYOAN_KANA) break
+            attackStrengthValue = 1.5f
+            i++
+          }
+
           '>' -> {
-            if (glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA) break
+            if (glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA && glyphSet != NoteGlyphSet.MYOAN_KANA) break
             attackStrengthValue = 1.5f
             i++
           }
 
           '⌒' -> {
-            if (glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA) break
+            if (glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA && glyphSet != NoteGlyphSet.MYOAN_KANA) break
             nayashiValue = true
             i++
           }
@@ -149,6 +190,8 @@ object SongNotationParser {
       var shadingValue = false
       var karakaraValue = false
       var korokoroValue = false
+      var tamaneValue = false
+      var koroValue = false
       if (glyphSet == NoteGlyphSet.TOZAN_KANA) {
         while (i < notationToParse.length) {
           when {
@@ -205,11 +248,40 @@ object SongNotationParser {
         }
       }
 
+      if (glyphSet == NoteGlyphSet.MYOAN_KANA) {
+        while (i < notationToParse.length) {
+          when {
+            notationToParse.startsWith("タマネ", i) -> {
+              tamaneValue = true
+              i += 3
+            }
+
+            notationToParse.startsWith("コロ", i) -> {
+              koroValue = true
+              i += 2
+            }
+
+            notationToParse.startsWith("ムライキ", i) -> {
+              muraIkiValue = true
+              i += 4
+            }
+
+            notationToParse[i] == '↓' -> {
+              oshimeriValue = true
+              i++
+            }
+
+            else -> break
+          }
+        }
+      }
+
       var duration = 4
       var tremoloSuffixPresent = false
 
       // 3. Parse duration suffixes: |, -, ~
       while (i < notationToParse.length) {
+        if (glyphSet == NoteGlyphSet.MYOAN_KANA && notationToParse.startsWith("||", i)) break
         val c = notationToParse[i]
         when (c) {
           '|' -> {
@@ -256,6 +328,8 @@ object SongNotationParser {
           shading = shadingValue,
           karakara = karakaraValue,
           korokoro = korokoroValue,
+          tamane = tamaneValue,
+          koro = koroValue,
           kari = kariValue,
           nayashi = nayashiValue,
           yuri = yuriValue,
@@ -285,34 +359,59 @@ object SongNotationParser {
 
     for (note in notes) {
       if (note.note == ShakuhachiNote.PHRASE_END) {
-        sb.append('/')
+        if (glyphSet == NoteGlyphSet.MYOAN_KANA) {
+          sb.append(if (note.myoanDoubleBarEnd) "||" else "〇")
+        } else {
+          sb.append('/')
+        }
         continue
       }
-      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA) && note.breathPause) {
+      if (glyphSet == NoteGlyphSet.MYOAN_KANA && note.note == ShakuhachiNote.REST && !note.breathPause) {
+        sb.append('〇')
+        continue
+      }
+      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA || glyphSet == NoteGlyphSet.MYOAN_KANA) &&
+        note.breathPause
+      ) {
         sb.append('△')
         continue
       }
 
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
-        sb.append(
-          ShakuhachiRegisterNotationConverter.getLabel(
-            note.register,
-            RegisterGlyphSet.KANJI,
-          ),
-        )
+        if (glyphSet == NoteGlyphSet.MYOAN_KANA && note.register == ShakuhachiRegister.OTSU) {
+          if (currentRegister != null) sb.append('乙')
+        } else {
+          sb.append(
+            ShakuhachiRegisterNotationConverter.getLabel(
+              note.register,
+              if (glyphSet == NoteGlyphSet.MYOAN_KANA) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI,
+            ),
+          )
+        }
         currentRegister = note.register
       }
 
       // Add strong attack marker (△) if attackStrength > 1.0f
       if (note.attackStrength > 1.0f && note.note != ShakuhachiNote.REST) {
-        sb.append(if (glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA) '>' else '△')
+        sb.append(
+          if (glyphSet == NoteGlyphSet.TOZAN_KANA ||
+            glyphSet == NoteGlyphSet.FUHOU_KANA ||
+            glyphSet == NoteGlyphSet.MYOAN_KANA
+          ) {
+            '>'
+          } else {
+            '△'
+          },
+        )
       }
 
       // Add mura-iki marker ("") if muraIki is true
-      if (note.muraIki && note.note != ShakuhachiNote.REST) {
+      if (note.muraIki && note.note != ShakuhachiNote.REST && glyphSet != NoteGlyphSet.MYOAN_KANA) {
         sb.append('"')
       }
-      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA) && note.nayashi) {
+      if ((glyphSet == NoteGlyphSet.TOZAN_KANA || glyphSet == NoteGlyphSet.FUHOU_KANA || glyphSet == NoteGlyphSet.MYOAN_KANA) &&
+        note.nayashi
+      ) {
         sb.append('⌒')
       }
 
@@ -325,6 +424,12 @@ object SongNotationParser {
         if (note.shading) sb.append('◓')
         if (note.karakara) sb.append("カラカラ")
         if (note.korokoro) sb.append("コロコロ")
+      }
+      if (glyphSet == NoteGlyphSet.MYOAN_KANA) {
+        if (note.oshimeri) sb.append('↓')
+        if (note.tamane) sb.append("タマネ")
+        if (note.koro) sb.append("コロ")
+        if (note.muraIki) sb.append("ムライキ")
       }
       if (glyphSet == NoteGlyphSet.TOZAN_KANA) {
         if (note.kari) sb.append('カ')

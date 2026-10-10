@@ -18,8 +18,9 @@ Chikuho's core glyphs, registers, duration ticks, measured rests, breath, shadin
 
 ## 4. Myōan Taizan-ha
 
-1. [Myōan Taizan-ha notation support](add-myoan-notation.md) — add the primary glyph vocabulary, modifiers, registers, vertical layout, pauses/breaths/section boundaries, and ornaments.
-2. [Myōan alternate number notation](add-myoan-number-notation.md) — add the 一–五 presentation layer after primary note identities are available. Keep it display-only and separate from score parsing.
+The primary Myōan preset now includes the core note vocabulary, register marks, relative card spacing, pause/breath/section distinctions, and its documented ornament subset. It remains a partial practice view; the historical number-based display is the remaining task.
+
+- [Myōan alternate number notation](add-myoan-number-notation.md) — add the 一–五 presentation layer. Keep it display-only and separate from score parsing.
 
 ## Shared completion checks
 
