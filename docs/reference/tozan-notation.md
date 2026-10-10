@@ -66,3 +66,9 @@ Use size and placement to distinguish measured inline rest circles from structur
 - **Oshimeri:** small descending arrow beside the duration backbone, indicating an active head-tilt pitch drop.
 
 These symbols specify the standard Tozan forms summarized here; individual score layouts may adapt their placement to the column.
+
+## Current app scope
+
+The Tozan preset currently uses card columns rather than a Tozan score-page layout. It renders the five core note glyphs (with ハ mapped to the app's RI pitch/fingering identity), supported meri variants, Kan/Dai-Kan dot marks, horizontal duration ticks, measured-rest circles, and a double-circle phrase-end card. Its duration baseline is 4 app sixteenth-note units: durations 2 and 1 receive one and two ticks respectively; other values receive no Tozan tick. Rest circles are rounded up to one per 4-unit beat.
+
+The app does not yet render a continuous vertical backbone or *hyōshi-sen* grid, and it has no separate breath-pause, kari, Atari, Nayashi, yuri-sen/dynamic-swell, or Oshimeri model/renderer. Tozan text conversion is available through the parser API but the String import screen continues to parse Kinko glyphs. Pitch uses the shared app pitch model, not a Tozan-specific contextual meri/kari tuning model. The preset is therefore a partial Tozan-style practice display, not a complete transcription of *Tozan-ryū Gakufu*.

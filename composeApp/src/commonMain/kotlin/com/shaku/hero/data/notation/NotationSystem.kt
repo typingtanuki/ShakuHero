@@ -39,6 +39,7 @@ enum class CardSize {
 enum class TimingNotation {
   KINKO_DOTS,
   CHIKUHO_TICKS,
+  TOZAN_TICKS,
   NONE,
 }
 
@@ -58,6 +59,9 @@ sealed class NotationPreset {
 
   @Serializable
   data object Chikuho : NotationPreset()
+
+  @Serializable
+  data object Tozan : NotationPreset()
 
   @Serializable
   data object Dynamic : NotationPreset()
@@ -96,6 +100,15 @@ sealed class NotationPreset {
           registerGlyphSet = RegisterGlyphSet.KANJI,
           cardSize = CardSize.FIXED,
           timingNotation = TimingNotation.CHIKUHO_TICKS,
+          layout = NoteLayout.CARD,
+        )
+
+      is Tozan ->
+        NotationSettings(
+          noteGlyphSet = NoteGlyphSet.TOZAN_KANA,
+          registerGlyphSet = RegisterGlyphSet.TOZAN_DOTS,
+          cardSize = CardSize.SEMI_PROPORTIONAL,
+          timingNotation = TimingNotation.TOZAN_TICKS,
           layout = NoteLayout.CARD,
         )
 

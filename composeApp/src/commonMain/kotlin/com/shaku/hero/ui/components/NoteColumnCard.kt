@@ -39,6 +39,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
+import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.TickType
@@ -104,13 +105,19 @@ fun NoteColumnCard(
       modifier = Modifier.fillMaxSize(),
     ) {
       if (type == CardType.PHRASE_END) {
-        val lineThickness = 1.dp.toPx()
-        drawLine(
-          color = onSurfaceColor.copy(alpha = 0.5f),
-          start = Offset(4.dp.toPx(), size.height / 2),
-          end = Offset(size.width - 4.dp.toPx(), size.height / 2),
-          strokeWidth = lineThickness,
-        )
+        val color = onSurfaceColor.copy(alpha = 0.5f)
+        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
+          val center = Offset(size.width / 2, size.height / 2)
+          drawCircle(color, 7.dp.toPx(), center, style = Stroke(width = 2.dp.toPx()))
+          drawCircle(color, 4.dp.toPx(), center, style = Stroke(width = 1.dp.toPx()))
+        } else {
+          drawLine(
+            color = color,
+            start = Offset(4.dp.toPx(), size.height / 2),
+            end = Offset(size.width - 4.dp.toPx(), size.height / 2),
+            strokeWidth = 1.dp.toPx(),
+          )
+        }
         return@Canvas
       }
 
@@ -508,13 +515,15 @@ private fun DrawScope.drawMeri(
               color = onSurfaceColor.copy(alpha = 0.7f),
             ),
         )
+      val x =
+        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
+          size.width - meriMarkLayoutResult.size.width - 2.dp.toPx()
+        } else {
+          2.dp.toPx()
+        }
       drawText(
         meriMarkLayoutResult,
-        topLeft =
-          Offset(
-            2.dp.toPx(),
-            4.dp.toPx() + 10.dp.toPx(),
-          ),
+        topLeft = Offset(x, 4.dp.toPx() + 10.dp.toPx()),
       )
     }
   }

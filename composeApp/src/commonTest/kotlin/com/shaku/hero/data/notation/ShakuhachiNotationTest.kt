@@ -9,6 +9,32 @@ class ShakuhachiNotationTest {
   private val notation = ShakuhachiNotation(NotationPreset.Kinko.toSettings())
 
   @Test
+  fun tozanPresetUsesItsGlyphRegisterAndTimingSettings() {
+    val settings = NotationPreset.Tozan.toSettings()
+
+    assertEquals(NoteGlyphSet.TOZAN_KANA, settings.noteGlyphSet)
+    assertEquals(RegisterGlyphSet.TOZAN_DOTS, settings.registerGlyphSet)
+    assertEquals(TimingNotation.TOZAN_TICKS, settings.timingNotation)
+    assertEquals(NoteLayout.CARD, settings.layout)
+    val tozanNotation = ShakuhachiNotation(settings)
+    assertEquals("ハ", tozanNotation.getNoteGlyph(ShakuhachiNote.RI))
+    assertEquals("ヒ", tozanNotation.getNoteGlyph(ShakuhachiNote.HI))
+  }
+
+  @Test
+  fun tozanTimingAndRestMarkupUseFourUnitsPerBeat() {
+    val tozanNotation = ShakuhachiNotation(NotationPreset.Tozan.toSettings())
+
+    assertEquals(emptyList(), tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 4, 0).ticks)
+    assertEquals(1, tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 2, 0).ticks.size)
+    assertEquals(2, tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 1, 0).ticks.size)
+    assertEquals(
+      listOf(DotMark(DotSide.RIGHT, "〇"), DotMark(DotSide.RIGHT, "〇")),
+      tozanNotation.getNoteDurationMarkup(ShakuhachiNote.REST, 8, 0).dots,
+    )
+  }
+
+  @Test
   fun tozanRegisterDotsAreDistinctByRegister() {
     val tozanNotation =
       ShakuhachiNotation(

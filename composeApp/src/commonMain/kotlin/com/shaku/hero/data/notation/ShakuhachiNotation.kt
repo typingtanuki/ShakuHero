@@ -44,6 +44,8 @@ class ShakuhachiNotation(
 
   fun registerGlyphSet(): RegisterGlyphSet = settings.registerGlyphSet
 
+  fun noteGlyphSet(): NoteGlyphSet = settings.noteGlyphSet
+
   fun useDurationCard(): Boolean = settings.timingNotation === TimingNotation.KINKO_DOTS
 
   fun useRepeatGlyph(): Boolean = settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI
@@ -124,6 +126,13 @@ private object ShakuhachiNotationDetails {
         getChikuhoNoteDurationMarkup(noteDuration, hasTremolo)
       }
     }
+    if (timingNotation == TimingNotation.TOZAN_TICKS) {
+      return if (isRest) {
+        getTozanPauseDurationMarkup(noteDuration)
+      } else {
+        getTozanNoteDurationMarkup(noteDuration, hasTremolo)
+      }
+    }
 
     return DurationMarkup()
   }
@@ -144,6 +153,29 @@ private object ShakuhachiNotationDetails {
             )
           },
       isTremolo = hasTremolo,
+    )
+  }
+
+  private fun getTozanNoteDurationMarkup(
+    noteDuration: Int,
+    hasTremolo: Boolean,
+  ): DurationMarkup {
+    val tickCount =
+      when (noteDuration) {
+        2 -> 1
+        1 -> 2
+        else -> 0
+      }
+    return DurationMarkup(
+      ticks = List(tickCount) { TickMark(TickType.HORIZONTAL) },
+      isTremolo = hasTremolo,
+    )
+  }
+
+  private fun getTozanPauseDurationMarkup(restDuration: Int): DurationMarkup {
+    val beatCount = (restDuration + 3) / 4
+    return DurationMarkup(
+      dots = List(beatCount) { DotMark(DotSide.RIGHT, "〇") },
     )
   }
 

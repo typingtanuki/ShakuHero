@@ -207,6 +207,7 @@ private fun NotationStyleDropdown(
     listOf(
       NotationPreset.Kinko,
       NotationPreset.Chikuho,
+      NotationPreset.Tozan,
       NotationPreset.Western,
     )
 
@@ -223,6 +224,7 @@ private fun NotationStyleDropdown(
       when (preset) {
         NotationPreset.Kinko -> "Kinko"
         NotationPreset.Chikuho -> "Chikuho"
+        NotationPreset.Tozan -> "Tozan"
         NotationPreset.Western -> "Western"
         null -> "Custom"
         else -> "Unknown"

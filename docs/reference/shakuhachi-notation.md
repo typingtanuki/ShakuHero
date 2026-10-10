@@ -22,6 +22,7 @@ The app's Hi is a fixed high-end model note one octave above Ro, with the ヒ gl
 
 - **Kinko** uses Kinko-kana note labels, kanji register marks, Kinko-style timing marks, and app card layout.
 - **Chikuho** uses the app's Fuhou glyph mapping, kanji register marks, tick timing marks, and fixed-size cards. This mapping has not been validated as a complete Chikuho score system.
+- **Tozan** displays the app's Tozan glyph mapping, dot register marks, and baseline/half/quarter duration ticks in card views. Its Tozan-specific text conversion can be used through `SongNotationParser` with `TOZAN_KANA`; the String import screen still parses Kinko tokens.
 - **Western** maps the app pitch model to a treble-staff-inspired view.
 - Custom display settings and romaji/number glyph sets are represented in code, although not every combination is exposed as a named UI preset.
 
