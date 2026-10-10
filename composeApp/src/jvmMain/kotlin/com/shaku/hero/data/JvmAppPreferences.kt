@@ -16,6 +16,7 @@ class JvmAppPreferences : AppPreferences {
   private val volumeThresholdKey = "volume_threshold"
   private val customPitchRangeKey = "custom_pitch_range"
   private val useCustomPitchRangeKey = "use_custom_pitch_range"
+  private val tozanPitchCalibrationKey = "tozan_pitch_calibration"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
@@ -86,6 +87,14 @@ class JvmAppPreferences : AppPreferences {
       }.getOrNull(),
     )
 
+  override val tozanPitchCalibration =
+    MutableStateFlow(
+      runCatching {
+        Json.decodeFromString<TozanPitchCalibration>(prefs.get(tozanPitchCalibrationKey, "{}"))
+          .takeIf { it.isValid() }
+      }.getOrNull() ?: TozanPitchCalibration(),
+    )
+
   override val volumeThreshold =
     MutableStateFlow(
       try {
@@ -125,6 +134,12 @@ class JvmAppPreferences : AppPreferences {
   override suspend fun setUseCustomPitchRange(enabled: Boolean) {
     prefs.putBoolean(useCustomPitchRangeKey, enabled)
     useCustomPitchRange.value = enabled
+  }
+
+  override suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration) {
+    require(calibration.isValid())
+    prefs.put(tozanPitchCalibrationKey, Json.encodeToString(calibration))
+    tozanPitchCalibration.value = calibration
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

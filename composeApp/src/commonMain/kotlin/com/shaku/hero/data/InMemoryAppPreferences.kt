@@ -23,6 +23,7 @@ class InMemoryAppPreferences(
   override val volumeThreshold = MutableStateFlow(initialVolumeThreshold)
   override val customPitchRange = MutableStateFlow<CustomPitchRange?>(null)
   override val useCustomPitchRange = MutableStateFlow(false)
+  override val tozanPitchCalibration = MutableStateFlow(TozanPitchCalibration())
 
   override suspend fun setNotation(newNotation: NotationSettings) {
     println(newNotation.timingNotation)
@@ -52,6 +53,11 @@ class InMemoryAppPreferences(
 
   override suspend fun setUseCustomPitchRange(enabled: Boolean) {
     useCustomPitchRange.value = enabled
+  }
+
+  override suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration) {
+    require(calibration.isValid())
+    tozanPitchCalibration.value = calibration
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

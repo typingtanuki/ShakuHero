@@ -6,9 +6,13 @@ import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitch
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.TozanPitchCalibration
+import com.shaku.hero.data.TozanPitchCalibrationKey
+import com.shaku.hero.data.TozanPitchModifier
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
@@ -45,6 +49,11 @@ class TunerViewModel(
   private var calibrationSampleCount = 0
   private var useCustomRangePreference = false
   private val calibrationFrequencies = mutableListOf<Float>()
+  private var pendingTozanPitchKey: TozanPitchCalibrationKey? = null
+  private val tozanCaptureFrequencies = FloatArray(256)
+  private var tozanCaptureCount = 0
+  private var tozanCaptureStartedAt: Long? = null
+  private var tozanCaptureFrequencySum = 0f
 
   init {
     // Set up audio capture state monitoring
@@ -88,6 +97,12 @@ class TunerViewModel(
         _uiState.value = _uiState.value.copy(notationSettings = notation)
       }
     }
+
+    processingScope.launch {
+      preferences.tozanPitchCalibration.collectLatest { calibration ->
+        _uiState.value = _uiState.value.copy(tozanPitchCalibration = calibration)
+      }
+    }
   }
 
   /**
@@ -107,6 +122,41 @@ class TunerViewModel(
     _uiState.value = _uiState.value.copy(useCustomRange = shouldEnable)
     processingScope.launch { preferences.setUseCustomPitchRange(shouldEnable) }
     updateAvailablePitches()
+  }
+
+  fun captureTozanPitchTarget(
+    baseNote: ShakuhachiNote,
+    modifier: TozanPitchModifier,
+    register: ShakuhachiRegister,
+  ) {
+    if (_uiState.value.calibrating) {
+      _uiState.value = _uiState.value.copy(tozanPitchCaptureMessage = "Finish the custom tuning calibration first")
+      return
+    }
+    pendingTozanPitchKey = TozanPitchCalibrationKey(baseNote, modifier, register)
+    resetTozanPitchCapture()
+    _uiState.value = _uiState.value.copy(tozanPitchCaptureActive = true, tozanPitchCaptureMessage = "Play the selected note steadily")
+    startTuning()
+  }
+
+  fun cancelTozanPitchCapture() {
+    if (pendingTozanPitchKey == null) return
+    pendingTozanPitchKey = null
+    resetTozanPitchCapture()
+    _uiState.value = _uiState.value.copy(tozanPitchCaptureActive = false, tozanPitchCaptureMessage = "Capture cancelled")
+  }
+
+  fun clearTozanPitchTarget(key: TozanPitchCalibrationKey) {
+    val updated = _uiState.value.tozanPitchCalibration.withoutEntry(key)
+    processingScope.launch {
+      preferences.setTozanPitchCalibration(updated)
+    }
+  }
+
+  private fun resetTozanPitchCapture() {
+    tozanCaptureCount = 0
+    tozanCaptureStartedAt = null
+    tozanCaptureFrequencySum = 0f
   }
 
   fun startCalibration() {
@@ -178,11 +228,14 @@ class TunerViewModel(
       audioProcessingJob = null
 
       audioCapture.stopCapture()
+      pendingTozanPitchKey = null
+      resetTozanPitchCapture()
 
       _uiState.value =
         _uiState.value.copy(
           isListening = false,
           calibrating = false,
+          tozanPitchCaptureActive = false,
           useCustomRange = useCustomRangePreference && _uiState.value.customPitchRange != null,
           detectedPitch = null,
           targetPitch = null,
@@ -330,6 +383,11 @@ class TunerViewModel(
       return
     }
 
+    if (pendingTozanPitchKey != null) {
+      processTozanPitchCapture(rawPitch, rms, pitchResult.confidence, now)
+      return
+    }
+
     if (rawPitch != null) {
       // Find closest Shakuhachi pitch
       val closestResult =
@@ -424,6 +482,75 @@ class TunerViewModel(
     }
   }
 
+  private fun processTozanPitchCapture(
+    rawPitch: Float?,
+    rms: Float,
+    confidence: Float,
+    now: Long,
+  ) {
+    val key = pendingTozanPitchKey ?: return
+    if (rawPitch == null || rms <= 0.005f || confidence < 0.8f) {
+      resetTozanPitchCapture()
+      _uiState.value = _uiState.value.copy(tozanPitchCaptureMessage = "Play the selected note steadily")
+      return
+    }
+
+    val average = if (tozanCaptureCount == 0) rawPitch else tozanCaptureFrequencySum / tozanCaptureCount
+    val startedAt = tozanCaptureStartedAt
+    if (startedAt == null || kotlin.math.abs(rawPitch - average) / average > 0.02f) {
+      resetTozanPitchCapture()
+      tozanCaptureStartedAt = now
+    }
+    if (tozanCaptureCount < tozanCaptureFrequencies.size) {
+      tozanCaptureFrequencies[tozanCaptureCount++] = rawPitch
+      tozanCaptureFrequencySum += rawPitch
+    }
+
+    val captureStart = tozanCaptureStartedAt ?: now
+    if (now - captureStart < 2000L || tozanCaptureCount < 2) return
+
+    val state = _uiState.value
+    val baseFrequency =
+      ShakuhachiPitchDatabase
+        .getPitches(
+          state.selectedLength,
+          key.register,
+          state.customPitchRange.takeIf { state.useCustomRange },
+        ).find { it.note == key.baseNote }
+        ?.frequency
+    if (baseFrequency == null) {
+      pendingTozanPitchKey = null
+      _uiState.value = state.copy(tozanPitchCaptureActive = false, tozanPitchCaptureMessage = "Could not find the base pitch")
+      return
+    }
+
+    val entry =
+      runCatching {
+        TozanPitchCalibration.capture(
+          key,
+          baseFrequency,
+          tozanCaptureFrequencies.take(tozanCaptureCount).toList(),
+        )
+      }.getOrElse {
+        pendingTozanPitchKey = null
+        _uiState.value =
+          state.copy(
+            tozanPitchCaptureActive = false,
+            tozanPitchCaptureMessage = "Captured pitch is outside the supported range",
+          )
+        return
+      }
+    val updated = state.tozanPitchCalibration.withEntry(entry)
+    pendingTozanPitchKey = null
+    _uiState.value =
+      state.copy(
+        tozanPitchCalibration = updated,
+        tozanPitchCaptureActive = false,
+        tozanPitchCaptureMessage = "Tozan pitch target saved",
+      )
+    processingScope.launch { preferences.setTozanPitchCalibration(updated) }
+  }
+
   private fun updateAvailablePitches() {
     val pitches =
       ShakuhachiPitchDatabase.getPitches(
@@ -478,4 +605,7 @@ data class TunerUiState(
   val lowerNote: Pitch? = null,
   val notationSettings: NotationSettings? = null,
   val clarity: Float = 0.0f,
+  val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
+  val tozanPitchCaptureActive: Boolean = false,
+  val tozanPitchCaptureMessage: String = "",
 )

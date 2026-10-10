@@ -11,6 +11,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 - **Length** selects a theoretical shakuhachi pitch table.
 - **Register** selects Otsu, Kan, or Dai-kan targets.
 - **Start/Stop** controls microphone capture.
+- **Calibrate Tozan Meri / Kari** records a pitch center and observed range for a selected base note, modifier, and register; Tozan modified notes require a saved calibration for synthesis and matching.
 - The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, the flute, room, and microphone.
 
 ## Play Along (Hero)

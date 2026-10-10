@@ -26,6 +26,7 @@ class AndroidAppPreferences(
   private val volumeThresholdKey = stringPreferencesKey("volume_threshold")
   private val customPitchRangeKey = stringPreferencesKey("custom_pitch_range")
   private val useCustomPitchRangeKey = stringPreferencesKey("use_custom_pitch_range")
+  private val tozanPitchCalibrationKey = stringPreferencesKey("tozan_pitch_calibration")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
     context.dataStore.data.map { prefs ->
@@ -88,6 +89,14 @@ class AndroidAppPreferences(
       }.getOrNull()
     }
 
+  override val tozanPitchCalibration: Flow<TozanPitchCalibration> =
+    context.dataStore.data.map { prefs ->
+      runCatching {
+        prefs[tozanPitchCalibrationKey]?.let { Json.decodeFromString<TozanPitchCalibration>(it) }
+          ?.takeIf { it.isValid() }
+      }.getOrNull() ?: TozanPitchCalibration()
+    }
+
   override val volumeThreshold: Flow<Float> =
     context.dataStore.data.map { prefs ->
       (prefs[volumeThresholdKey]?.toFloatOrNull() ?: 5.0f).coerceIn(0.0f, 100.0f)
@@ -118,6 +127,11 @@ class AndroidAppPreferences(
 
   override suspend fun setUseCustomPitchRange(enabled: Boolean) {
     context.dataStore.edit { it[useCustomPitchRangeKey] = enabled.toString() }
+  }
+
+  override suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration) {
+    require(calibration.isValid())
+    context.dataStore.edit { it[tozanPitchCalibrationKey] = Json.encodeToString(calibration) }
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

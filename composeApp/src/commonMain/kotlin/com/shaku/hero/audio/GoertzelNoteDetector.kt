@@ -82,6 +82,7 @@ class GoertzelNoteDetector(
     sampleRate: Int,
     expectedFrequency: Float,
     precision: Float,
+    expectedFrequencyRange: ClosedFloatingPointRange<Float>?,
   ): ExpectedNoteDetector.DetectionResult {
     val timestamp = startMark.elapsedNow().inWholeMilliseconds
     if (samples.isEmpty() || expectedFrequency <= 0f || sampleRate <= 0) {
@@ -110,7 +111,8 @@ class GoertzelNoteDetector(
 
     // Analyze the most recent window, stepping by hop size
     readLatestWindow(lastWindowSamples, analysisWindow)
-    val result = analyzeWindow(analysisWindow, sampleRate, expectedFrequency, precision, timestamp)
+    val result =
+      analyzeWindow(analysisWindow, sampleRate, expectedFrequency, precision, timestamp, expectedFrequencyRange)
     pendingSamples = 0
     lastDecision = result
     return result
@@ -159,6 +161,7 @@ class GoertzelNoteDetector(
     expectedFrequency: Float,
     precision: Float,
     timestamp: Long,
+    expectedFrequencyRange: ClosedFloatingPointRange<Float>?,
   ): ExpectedNoteDetector.DetectionResult {
     val rms = calculateRms(window)
     if (rms < rmsThreshold) {
@@ -218,6 +221,7 @@ class GoertzelNoteDetector(
 
     val isAllowedBin =
       when {
+        expectedFrequencyRange != null -> true
         normalizedPrecision >= 0.8f -> maxIndex == centerIndex
         normalizedPrecision >= 0.5f -> maxIndex in 1..3
         else -> true
@@ -227,17 +231,23 @@ class GoertzelNoteDetector(
         confidence >= minDominantRatio &&
         passesSpectralGate
 
-    val yinGuardPass =
-      if (!useYinGuard) {
-        true
-      } else if (!preliminaryPass) {
-        false
+    val yinResult =
+      if (useYinGuard || expectedFrequencyRange != null) {
+        yinDetector.detectPitch(windowedWindow, sampleRate)
       } else {
-        val yinResult = yinDetector.detectPitch(windowedWindow, sampleRate)
-        val yinPitch = yinResult.pitch
-        if (yinPitch == null) {
-          false
-        } else {
+        null
+      }
+    val yinPitch = yinResult?.pitch
+    val yinGuardPass =
+      when {
+        expectedFrequencyRange != null ->
+          yinPitch != null &&
+            yinPitch in expectedFrequencyRange &&
+            yinResult.confidence >= yinMinConfidence
+
+        !useYinGuard -> true
+        yinPitch == null -> false
+        else -> {
           val centsOff = centsDifference(yinPitch, expectedFrequency)
           val maxCents =
             (yinMaxCentsDeviation + 35f * (1f - normalizedPrecision)).coerceAtLeast(20f)
@@ -250,7 +260,7 @@ class GoertzelNoteDetector(
     return ExpectedNoteDetector.DetectionResult(
       isExpected = isExpected,
       confidence = confidence,
-      detectedFrequency = detectedFrequency,
+      detectedFrequency = if (expectedFrequencyRange != null) yinPitch else detectedFrequency,
       proximity = proximity,
       timestamp = timestamp,
     )

@@ -18,10 +18,13 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.TimeSignature
+import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
+import com.shaku.hero.data.requiresTozanCalibration
+import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
@@ -59,6 +62,7 @@ data class ChallengeUiState(
   override val pitchProximity: Float = 0.0f,
   override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   override val customPitchRange: CustomPitchRange? = null,
+  val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
   override val useCustomRange: Boolean = false,
   val statusMessage: String = "Ready to play",
   val showPermissionDialog: Boolean = false,
@@ -152,6 +156,12 @@ class ChallengeViewModel(
       preferences.useCustomPitchRange.collectLatest { enabled ->
         useCustomRangePreference = enabled
         _uiState.value = _uiState.value.copy(useCustomRange = enabled && _uiState.value.customPitchRange != null)
+      }
+    }
+
+    processingScope.launch {
+      preferences.tozanPitchCalibration.collectLatest { calibration ->
+        _uiState.value = _uiState.value.copy(tozanPitchCalibration = calibration)
       }
     }
 
@@ -281,15 +291,15 @@ class ChallengeViewModel(
             (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
 
           if (!isRest) {
+            val state = _uiState.value
             val pitch =
-              ShakuhachiPitchDatabase
-                .getPitches(
-                  _uiState.value.selectedLength,
-                  noteWithRegister.register,
-                  _uiState.value.customPitchRange.takeIf {
-                    _uiState.value.useCustomRange
-                  },
-                ).find { it.note == noteWithRegister.note }
+              ShakuhachiPitchDatabase.resolvePitchTarget(
+                noteWithRegister,
+                state.notation,
+                state.selectedLength,
+                state.customPitchRange.takeIf { state.useCustomRange },
+                state.tozanPitchCalibration,
+              )
 
             if (pitch != null && tonePlayer != null) {
               tonePlayer.playTone(
@@ -308,6 +318,8 @@ class ChallengeViewModel(
                 aftertouch = noteWithRegister.aftertouch,
                 portamento = noteWithRegister.portamento,
               )
+            } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {
+              _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }
 
@@ -440,10 +452,15 @@ class ChallengeViewModel(
 
       if (!isRest) {
         val length = _uiState.value.selectedLength
+        val state = _uiState.value
         val pitch =
-          ShakuhachiPitchDatabase
-            .getPitches(length, note.register, _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange })
-            .find { it.note == note.note }
+          ShakuhachiPitchDatabase.resolvePitchTarget(
+            note,
+            state.notation,
+            length,
+            state.customPitchRange.takeIf { state.useCustomRange },
+            state.tozanPitchCalibration,
+          )
 
         if (pitch != null && tonePlayer != null) {
           val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
@@ -464,6 +481,8 @@ class ChallengeViewModel(
             aftertouch = note.aftertouch,
             portamento = note.portamento,
           )
+        } else if (pitch == null && note.requiresTozanCalibration(state.notation)) {
+          _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
         }
       }
     }
@@ -656,9 +675,13 @@ class ChallengeViewModel(
           } else if (currentNote != null) {
             val length = state.selectedLength
             val expectedPitch =
-              ShakuhachiPitchDatabase
-                .getPitches(length, currentNote.register, state.customPitchRange.takeIf { state.useCustomRange })
-                .find { it.note == currentNote.note }
+              ShakuhachiPitchDatabase.resolvePitchTarget(
+                currentNote,
+                state.notation,
+                length,
+                state.customPitchRange.takeIf { state.useCustomRange },
+                state.tozanPitchCalibration,
+              )
 
             if (expectedPitch != null) {
               val expectedFrequency = expectedPitch.frequency
@@ -677,6 +700,7 @@ class ChallengeViewModel(
                   sample.sampleRate,
                   expectedFrequency,
                   pitchMatchPrecision,
+                  expectedPitch.acceptedFrequencyRange,
                 )
 
               val detectedFrequency = detection.detectedFrequency
@@ -721,6 +745,8 @@ class ChallengeViewModel(
                       state.noteCorrectDurationProgress + (currentIndex to nextProgress),
                   )
               }
+            } else if (currentNote.requiresTozanCalibration(state.notation)) {
+              _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }
         }

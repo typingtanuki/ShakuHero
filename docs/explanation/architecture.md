@@ -51,7 +51,7 @@ The platform boundary is implemented in `androidMain` and `jvmMain`; Koin combin
 3. `ShakuhachiPitchDatabase` finds a nearby target for the selected length and register.
 4. The ViewModel publishes state through `StateFlow`, which the Compose screen renders.
 
-Targets are theoretical equal-tempered pitches; the application does not calibrate a specific flute.
+General tuner targets are theoretical equal-tempered pitches. A separate Tozan calibration profile stores measured pitch centers and observed ranges by base note, modifier, and register; Hero and Challenge use those targets for Tozan synthesis and expected-note matching. Profiles are persisted through the platform preference adapters, and modified Tozan notes remain unavailable for matching/playback until calibrated.
 
 ### Hero and Challenge practice
 

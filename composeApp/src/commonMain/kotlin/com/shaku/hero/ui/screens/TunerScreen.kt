@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
 import androidx.compose.material.Icon
@@ -24,13 +25,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.TozanPitchCalibrationKey
+import com.shaku.hero.data.TozanPitchModifier
+import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.permissionDialog
@@ -48,6 +57,10 @@ fun tunerScreen(
   viewModel: TunerViewModel = koinViewModel<TunerViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
+  var showTozanCalibration by remember { mutableStateOf(false) }
+  var tozanBaseNote by remember { mutableStateOf(ShakuhachiNote.TSU) }
+  var tozanModifier by remember { mutableStateOf(TozanPitchModifier.MERI) }
+  var tozanRegister by remember(uiState.selectedRegister) { mutableStateOf(uiState.selectedRegister) }
 
   if (uiState.showPermissionDialog) {
     permissionDialog(
@@ -56,6 +69,83 @@ fun tunerScreen(
         onRequestMicrophonePermission()
       },
       onDismiss = viewModel::clearPermissionDialog,
+    )
+  }
+
+  if (showTozanCalibration) {
+    val key = TozanPitchCalibrationKey(tozanBaseNote, tozanModifier, tozanRegister)
+    val entry = uiState.tozanPitchCalibration.entryFor(key)
+    AlertDialog(
+      onDismissRequest = {
+        viewModel.cancelTozanPitchCapture()
+        showTozanCalibration = false
+      },
+      title = { Text("Tozan pitch calibration") },
+      text = {
+        Column {
+          Text("Play each selected modifier and register steadily to record its target and observed range.")
+          HeroDropdown(
+            label = "Base note",
+            options =
+              listOf(
+                ShakuhachiNote.RO,
+                ShakuhachiNote.TSU,
+                ShakuhachiNote.RE,
+                ShakuhachiNote.CHI,
+                ShakuhachiNote.RI,
+                ShakuhachiNote.HI,
+              ),
+            selected = tozanBaseNote,
+            onSelected = { tozanBaseNote = it },
+            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.TOZAN_KANA) },
+          )
+          HeroDropdown(
+            label = "Modifier",
+            options = TozanPitchModifier.entries,
+            selected = tozanModifier,
+            onSelected = { tozanModifier = it },
+            optionToText = { it.name.replace('_', ' ') },
+          )
+          HeroDropdown(
+            label = "Register",
+            options = ShakuhachiPitchDatabase.getAllRegisters(),
+            selected = tozanRegister,
+            onSelected = { tozanRegister = it },
+            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
+          )
+          if (entry != null) {
+            Text("Saved: center ${entry.centerCents.toInt()}¢, range ${entry.minimumCents.toInt()}–${entry.maximumCents.toInt()}¢")
+          }
+          if (uiState.tozanPitchCaptureMessage.isNotEmpty()) {
+            Text(uiState.tozanPitchCaptureMessage)
+          }
+        }
+      },
+      confirmButton = {
+        Button(
+          enabled = !uiState.tozanPitchCaptureActive || !uiState.isListening,
+          onClick = { viewModel.captureTozanPitchTarget(tozanBaseNote, tozanModifier, tozanRegister) },
+        ) {
+          Text(if (uiState.tozanPitchCaptureActive && uiState.isListening) "Listening..." else "Capture target")
+        }
+      },
+      dismissButton = {
+        Row {
+          if (entry != null) {
+            Button(onClick = { viewModel.clearTozanPitchTarget(key) }) {
+              Text("Clear")
+            }
+          }
+          Button(
+            onClick = {
+              viewModel.cancelTozanPitchCapture()
+              showTozanCalibration = false
+            },
+          ) {
+            Text("Close")
+          }
+        }
+      },
     )
   }
 
@@ -137,6 +227,10 @@ fun tunerScreen(
             optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
           )
         }
+      }
+
+      Button(onClick = { showTozanCalibration = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("CALIBRATE TOZAN MERI / KARI")
       }
 
       // Clarity Gauge (only shown when listening)

@@ -12,6 +12,7 @@ interface AppPreferences {
   val volumeThreshold: Flow<Float>
   val customPitchRange: Flow<CustomPitchRange?>
   val useCustomPitchRange: Flow<Boolean>
+  val tozanPitchCalibration: Flow<TozanPitchCalibration>
 
   suspend fun setCustomNotation(notation: NotationSettings)
 
@@ -26,6 +27,8 @@ interface AppPreferences {
   suspend fun setCustomPitchRange(range: CustomPitchRange?)
 
   suspend fun setUseCustomPitchRange(enabled: Boolean)
+
+  suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration)
 
   suspend fun setShakuhachiRegister(register: ShakuhachiRegister)
 }

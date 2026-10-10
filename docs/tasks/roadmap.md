@@ -8,7 +8,7 @@ The Kinko-specific fidelity tasks are complete.
 
 ## 2. Tozan
 
-Implement [Tozan-ryū notation support](add-tozan-notation.md) after the shared timing, rest, register, and expression representation is settled. Its task covers preset/settings compatibility, note and modifier conversion, registers, duration marks, measured rests, breath/section distinctions, ornaments, practice-view rendering, and focused tests. Reuse the shared concepts established for Kinko where their semantics match, without assuming school-specific symbols have identical meanings.
+Tozan-ryū notation support is implemented as a selectable, partial practice view with glyph conversion, registers, timing, rests, expression marks, and user-calibrated pitch targets. The reference documents its current limitations; do not treat the preset as a complete score transcription.
 
 ## 3. Chikuho
 

@@ -32,6 +32,7 @@ interface ExpectedNoteDetector {
     sampleRate: Int,
     expectedFrequency: Float,
     precision: Float,
+    expectedFrequencyRange: ClosedFloatingPointRange<Float>? = null,
   ): DetectionResult
 
   /**
