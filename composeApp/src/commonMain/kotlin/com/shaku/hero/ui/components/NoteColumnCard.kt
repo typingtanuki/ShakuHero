@@ -138,7 +138,7 @@ fun NoteColumnCard(
 
       if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
       drawDurationLines(markup, note, duration, indicatorColor, type, notation)
-      drawTozanOrnaments(note, notation, type, indicatorColor)
+      drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer)
 
       if (markup.dots.isNotEmpty()) {
         drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer)
@@ -176,7 +176,10 @@ fun NoteColumnCard(
         )
         // Draw strong attack indicator for Kinko notation
         if (type == CardType.NOTE && note.attackStrength > 1.0f) {
-          drawStrongAttackIndicator(textColor, notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA)
+          drawStrongAttackIndicator(
+            textColor,
+            notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA || notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA,
+          )
         }
       }
 
@@ -309,7 +312,8 @@ private fun DrawScope.drawDurationLines(
   type: CardType,
   notation: ShakuhachiNotation,
 ) {
-  val showsChikuhoBackbone = type == CardType.NOTE || type == CardType.DURATION || type == CardType.PAUSE
+  val showsChikuhoBackbone =
+    type == CardType.NOTE || type == CardType.DURATION || (type == CardType.PAUSE && note?.breathPause != true)
   if (notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA && showsChikuhoBackbone) {
     val centerX = size.width / 2
     drawLine(indicatorColor, Offset(centerX, 0f), Offset(centerX, size.height), strokeWidth = 1.dp.toPx())
@@ -642,8 +646,11 @@ private fun DrawScope.drawTozanOrnaments(
   notation: ShakuhachiNotation,
   type: CardType,
   color: Color,
+  textMeasurer: TextMeasurer,
 ) {
-  if (notation.noteGlyphSet() != NoteGlyphSet.TOZAN_KANA || note == null) return
+  val tozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
+  val chikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
+  if ((!tozan && !chikuho) || note == null) return
   if (type == CardType.NOTE && note.nayashi) {
     val path =
       Path().apply {
@@ -652,7 +659,7 @@ private fun DrawScope.drawTozanOrnaments(
       }
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
-  if ((type == CardType.NOTE || type == CardType.DURATION) && (note.yuri || note.dynamicSwell)) {
+  if (tozan && (type == CardType.NOTE || type == CardType.DURATION) && (note.yuri || note.dynamicSwell)) {
     val x = size.width - 3.dp.toPx()
     val path =
       Path().apply {
@@ -664,7 +671,7 @@ private fun DrawScope.drawTozanOrnaments(
       }
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
-  if (type == CardType.NOTE && note.oshimeri) {
+  if (tozan && type == CardType.NOTE && note.oshimeri) {
     val x = size.width - 5.dp.toPx()
     val top = 8.dp.toPx()
     val bottom = 16.dp.toPx()
@@ -678,16 +685,34 @@ private fun DrawScope.drawTozanOrnaments(
       }
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
+  if (chikuho && type == CardType.NOTE && note.shading) {
+    val layout = textMeasurer.measure("◓", style = TextStyle(fontSize = 9.sp, color = color))
+    drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), size.height - layout.size.height))
+  }
+  if (chikuho && (type == CardType.NOTE || type == CardType.DURATION) && (note.karakara || note.korokoro)) {
+    val label =
+      when {
+        note.karakara && note.korokoro -> "カ\nラ\nカ\nラ\nコ\nロ\nコ\nロ"
+        note.karakara -> "カ\nラ\nカ\nラ"
+        else -> "コ\nロ\nコ\nロ"
+      }
+    val layout =
+      textMeasurer.measure(
+        label,
+        style = TextStyle(fontSize = 7.sp, lineHeight = 7.sp, color = color),
+      )
+    drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
+  }
 }
 
 private fun DrawScope.drawStrongAttackIndicator(
   color: Color,
-  tozan: Boolean,
+  usePointer: Boolean,
 ) {
   val x = 2.dp.toPx()
   val y = 2.dp.toPx()
   val size = 8.dp.toPx()
-  if (tozan) {
+  if (usePointer) {
     val path =
       Path().apply {
         moveTo(x, y)

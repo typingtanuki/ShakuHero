@@ -39,6 +39,30 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun chikuhoBreathShadingNayashiAndRollsRoundTripWithoutChangingKinkoTriangleInput() {
+    val glyphSet = NoteGlyphSet.FUHOU_KANA
+    val parsed = SongNotationParser.parseNotation("△>⌒ふ◓カラカラコロコロ", glyphSet).second
+
+    assertEquals(true, parsed[0].breathPause)
+    assertEquals(0, parsed[0].noteDuration)
+    assertTrue(parsed[1].attackStrength > 1f)
+    assertEquals(true, parsed[1].nayashi)
+    assertEquals(true, parsed[1].shading)
+    assertEquals(true, parsed[1].karakara)
+    assertEquals(true, parsed[1].korokoro)
+
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    assertEquals("△乙>⌒ふ◓カラカラコロコロ", converted)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(parsed.map { it.breathPause }, reparsed.map { it.breathPause })
+    assertEquals(parsed.map { it.shading }, reparsed.map { it.shading })
+    assertEquals(parsed.map { it.karakara }, reparsed.map { it.karakara })
+    assertEquals(parsed.map { it.korokoro }, reparsed.map { it.korokoro })
+    val kinkoAttack = SongNotationParser.parseNotation("△ロ").second.single()
+    assertTrue(kinkoAttack.attackStrength > 1f)
+  }
+
+  @Test
   fun tozanTextConversionUsesHaAndPreservesTheRiPitchIdentity() {
     val glyphSet = NoteGlyphSet.TOZAN_KANA
     val parsed = SongNotationParser.parseNotation("ロ ツ レ チ ハメ/", glyphSet)
