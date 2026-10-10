@@ -188,8 +188,8 @@ fun NoteColumnCard(
       if (hyoshiSenAtEnd) {
         drawLine(
           color = indicatorColor,
-          start = Offset(0f, size.height),
-          end = Offset(size.width, size.height),
+          start = Offset(0f, size.height - 1.dp.toPx()),
+          end = Offset(size.width, size.height - 1.dp.toPx()),
           strokeWidth = 2.dp.toPx(),
         )
       }

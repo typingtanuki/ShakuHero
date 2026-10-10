@@ -2,6 +2,9 @@ package com.shaku.hero.data.notation
 
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -16,6 +19,8 @@ class ShakuhachiNotationTest {
     assertEquals(RegisterGlyphSet.TOZAN_DOTS, settings.registerGlyphSet)
     assertEquals(TimingNotation.TOZAN_TICKS, settings.timingNotation)
     assertEquals(NoteLayout.CARD, settings.layout)
+    assertEquals(true, NotationPreset.Tozan.isSame(settings))
+    assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
     assertEquals(true, ShakuhachiNotation(settings).useDurationCard())
     val tozanNotation = ShakuhachiNotation(settings)
     assertEquals("ハ", tozanNotation.getNoteGlyph(ShakuhachiNote.RI))
