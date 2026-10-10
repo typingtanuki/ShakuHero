@@ -35,7 +35,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Work tracker
 
-- [Kinko rhythm-mark quantization](tasks/kinko-rhythm-mark-quantization.md)
 - [Kinko phrase and pause marks](tasks/kinko-phrase-and-pause-marks.md)
 - [Chikuho core note glyphs](tasks/chikuho-core-note-glyphs.md)
 - [Chikuho duration ticks](tasks/chikuho-duration-ticks.md)

@@ -43,7 +43,11 @@ These pitch descriptions are approximate. Instrument, fingering, register, schoo
 
 Kinko notation uses a vertical temporal backbone rather than relying on Western barlines alone. The backbone indicates progression down the column; lateral ticks (often described as *koku* or subdivision marks) divide or articulate duration. Longer vertical spans can indicate sustained sound.
 
-Left- and right-side tick placement can distinguish primary pacing, ornament triggers, or coordination cues in ensemble (*gassō*) material. The supplied conventions do **not** define a universal mapping from each tick pattern to a precise duration or MIDI offset. Do not infer fixed half-note/quarter-note values from the side of a tick alone. Software timing requires an edition-specific interpretation or an explicit quantization rule.
+Left- and right-side tick placement can distinguish primary pacing, ornament triggers, or coordination cues in ensemble (*gassō*) material. The supplied conventions do **not** define a universal mapping from each tick pattern to a precise duration or MIDI offset. Do not infer fixed half-note/quarter-note values from the side of a tick alone.
+
+ShakuHero uses this explicit **app-only quantization** for its Kinko practice cards. Note durations are stored in sixteenth-note units (4 units are one quarter note). For a note spanning `[start, end)`, where `start` is the cumulative duration before that note, a right dot is produced for each occupied unit position divisible by 4; a left dot is produced for each position congruent to 2 modulo 4. If there is at least one right-dot position, only the right-dot count is shown; otherwise the left-dot count is shown. Duration 1 draws two short lines, duration 2 draws one, and other durations draw no duration line. Rest cards use the same dot-position rule with triangle symbols and also show a pause circle.
+
+This quantization is an app display convention, not an edition-specific Kinko rule or a complete duration encoding: dot placement depends on the note's cumulative start position, and marks do not define authoritative MIDI timing. Actual playback uses the stored duration units and tempo.
 
 ## Phrases, breath, and *ma*
 
