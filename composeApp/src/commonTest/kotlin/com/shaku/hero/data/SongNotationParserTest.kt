@@ -25,6 +25,12 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun rejectsUnmodeledKinkoUAndGoNoHiTokens() {
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("ウ") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("五") }
+  }
+
+  @Test
   fun testParseDurationSuffixes() {
     val notation = "リ||チ|レリ-ツ--ロ---リ~~~"
     val (songName, notes) = SongNotationParser.parseNotation(notation)

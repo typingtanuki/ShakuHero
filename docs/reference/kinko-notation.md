@@ -24,10 +24,10 @@ Additional notes and variants occur in Kinko and related repertories:
 
 - **Tsu-meri (ツメ):** lowered Tsu. Its nominal pitch is around E-flat4, but performance may be roughly 20–30 cents below equal-tempered E-flat or otherwise shaded toward D-sharp. Do not treat it as a universally fixed semitone.
 - **Re-meri (レメ):** lowered Re; its target varies between F4 and F-sharp4 depending on context and tradition.
-- **U (ウ):** a distinct intermediate pitch associated with Chi-meri, approximately G-sharp4/A-flat4.
+- **U (ウ):** a distinct intermediate pitch associated with Chi-meri in some sources, approximately G-sharp4/A-flat4. ShakuHero does not model this note; `ウ` is not accepted by the Kinko text parser, and no app pitch or fingering is implied.
 - **I (イ):** a high/chromatic variant associated with Ri, approximately B4 or a flattened C5.
 - **App Hi (ヒ):** the model's high endpoint, one octave above Ro (D5 on the 1.8-shaku reference flute), with a fixed five-hole fingering state. The Kinko converter displays this note as ヒ (and ヒメ when lowered). This is the app's explicit practice-note identity, not a claim that all Kinko sources use the same meaning or pitch for ヒ.
-- **Go no Hi (五) and alternate Hi (ハ / 比):** these terms and glyphs have context- and lineage-dependent use. The current note model does not represent them as separate note identities or fingering variants; do not infer them from the app's ヒ note.
+- **Go no Hi (五) and alternate Hi (ハ / 比):** these terms and glyphs have context- and lineage-dependent use. ShakuHero does not model them as separate note identities or fingering variants; `五` is not accepted by the Kinko text parser, and they must not be inferred from the app's ヒ note.
 
 These pitch descriptions are approximate. Instrument, fingering, register, school, and phrase context affect sounding pitch. A renderer should not infer a single universal frequency from the note name alone.
 
