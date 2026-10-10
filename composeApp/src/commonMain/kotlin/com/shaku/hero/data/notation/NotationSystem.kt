@@ -25,6 +25,7 @@ enum class RegisterGlyphSet {
   KANJI,
   ROMAJI,
   NUMBERS,
+  TOZAN_DOTS,
 }
 
 @Serializable

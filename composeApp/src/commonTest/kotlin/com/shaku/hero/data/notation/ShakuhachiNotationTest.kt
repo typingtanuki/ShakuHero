@@ -1,11 +1,25 @@
 package com.shaku.hero.data.notation
 
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class ShakuhachiNotationTest {
   private val notation = ShakuhachiNotation(NotationPreset.Kinko.toSettings())
+
+  @Test
+  fun tozanRegisterDotsAreDistinctByRegister() {
+    val tozanNotation =
+      ShakuhachiNotation(
+        NotationPreset.Kinko.toSettings().copy(registerGlyphSet = RegisterGlyphSet.TOZAN_DOTS),
+      )
+
+    assertEquals("", tozanNotation.getRegisterLabel(ShakuhachiRegister.OTSU))
+    assertEquals("•", tozanNotation.getRegisterLabel(ShakuhachiRegister.KAN))
+    assertEquals("••", tozanNotation.getRegisterLabel(ShakuhachiRegister.DAI_KAN))
+    assertEquals(2, RegisterGlyphConverters.forGlyphSet(RegisterGlyphSet.TOZAN_DOTS).patterns.size)
+  }
 
   @Test
   fun kinkoMeasuredRestAndPhraseEndAreDistinct() {

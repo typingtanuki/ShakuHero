@@ -42,6 +42,8 @@ class ShakuhachiNotation(
 ) {
   fun cardSize(): CardSize = settings.cardSize
 
+  fun registerGlyphSet(): RegisterGlyphSet = settings.registerGlyphSet
+
   fun useDurationCard(): Boolean = settings.timingNotation === TimingNotation.KINKO_DOTS
 
   fun useRepeatGlyph(): Boolean = settings.noteGlyphSet === NoteGlyphSet.KINKO_KANA || settings.noteGlyphSet === NoteGlyphSet.KINKO_ROMAJI

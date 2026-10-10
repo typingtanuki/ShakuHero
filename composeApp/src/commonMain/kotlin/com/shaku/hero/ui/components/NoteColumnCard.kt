@@ -39,6 +39,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
+import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.TickType
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -429,10 +430,13 @@ private fun DrawScope.drawRegisterLabel(
       regLabel,
       style = TextStyle(fontSize = 9.sp, color = secondaryColor),
     )
-  drawText(
-    textLayoutResult,
-    topLeft = Offset(size.width - 12.dp.toPx(), 0.dp.toPx()),
-  )
+  val topLeft =
+    if (notation.registerGlyphSet() == RegisterGlyphSet.TOZAN_DOTS) {
+      Offset((size.width - textLayoutResult.size.width) / 2 - 10.dp.toPx(), 0.dp.toPx())
+    } else {
+      Offset(size.width - 12.dp.toPx(), 0.dp.toPx())
+    }
+  drawText(textLayoutResult, topLeft = topLeft)
 }
 
 private fun DrawScope.drawRepeat(
