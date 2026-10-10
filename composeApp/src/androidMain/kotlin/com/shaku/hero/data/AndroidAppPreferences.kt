@@ -92,7 +92,8 @@ class AndroidAppPreferences(
   override val tozanPitchCalibration: Flow<TozanPitchCalibration> =
     context.dataStore.data.map { prefs ->
       runCatching {
-        prefs[tozanPitchCalibrationKey]?.let { Json.decodeFromString<TozanPitchCalibration>(it) }
+        prefs[tozanPitchCalibrationKey]
+          ?.let { Json.decodeFromString<TozanPitchCalibration>(it) }
           ?.takeIf { it.isValid() }
       }.getOrNull() ?: TozanPitchCalibration()
     }

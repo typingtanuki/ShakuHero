@@ -186,7 +186,7 @@ class PitchDetectionTest {
     val length = ShakuhachiLength.L_1_8
     val register = ShakuhachiRegister.OTSU
 
-    // Test with a frequency between RO (~294Hz) and TSU_DM (Eb4 ~311Hz)
+    // Test with a frequency between RO (~294Hz) and TSU_M (~307Hz)
     val testFrequency = 300f
 
     val result = ShakuhachiPitchDatabase.findSurroundingPitches(testFrequency, length, register)
@@ -200,9 +200,9 @@ class PitchDetectionTest {
     assertNotNull(result.current, "Should have current note")
     assertEquals(ShakuhachiNote.RO, result.current.note, "Current note should be RO")
 
-    // Upper note should be RO (just above the frequency, as per current pitch table)
+    // Kinko's Tsu-meri target is the nearest pitch above 300 Hz.
     assertNotNull(result.upper, "Should have upper note")
-    assertEquals(ShakuhachiNote.TSU_DM, result.upper.note, "Upper note should be TSU_DM")
+    assertEquals(ShakuhachiNote.TSU_M, result.upper.note, "Upper note should be TSU_M")
   }
 
   /**

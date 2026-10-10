@@ -90,7 +90,8 @@ class JvmAppPreferences : AppPreferences {
   override val tozanPitchCalibration =
     MutableStateFlow(
       runCatching {
-        Json.decodeFromString<TozanPitchCalibration>(prefs.get(tozanPitchCalibrationKey, "{}"))
+        Json
+          .decodeFromString<TozanPitchCalibration>(prefs.get(tozanPitchCalibrationKey, "{}"))
           .takeIf { it.isValid() }
       }.getOrNull() ?: TozanPitchCalibration(),
     )
