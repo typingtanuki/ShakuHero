@@ -4,6 +4,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -21,6 +22,7 @@ class FluteTranscriptionEngine(
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
     val bpm: Int,
+    val toneMapping: ToneMapping = ToneMapping.KINKO,
   )
 
   fun transcribe(
@@ -93,7 +95,7 @@ class FluteTranscriptionEngine(
         val blockIndex = (timeMs / msPer16th).toInt()
         ensureBlock(blockIndex)
 
-        val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
+        val blockNote = classifyPitch(result.pitch, result.confidence, config.length, config.toneMapping)
         val tally = blockTallies[blockIndex]
         tally[blockNote] = (tally[blockNote] ?: 0) + 1
 
@@ -142,13 +144,14 @@ class FluteTranscriptionEngine(
     pitch: Float?,
     confidence: Float,
     length: ShakuhachiLength,
+    toneMapping: ToneMapping,
   ): BlockNote {
     if (pitch == null || confidence < minConfidence) {
       return BlockNote(ShakuhachiNote.REST, null)
     }
 
     val closest =
-      ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length)
+      ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length, toneMapping)
         ?: return BlockNote(ShakuhachiNote.REST, null)
     val cents = 1200.0 * log2(pitch / closest.pitch.frequency)
     return if (abs(cents) > maxCentsDeviation) {

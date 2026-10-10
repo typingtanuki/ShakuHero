@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -54,6 +55,34 @@ class TozanPitchCalibrationTest {
       )
     assertNotNull(numberTarget)
     assertEquals(target.frequency, numberTarget.frequency)
+  }
+
+  @Test
+  fun tozanToneMappingRequiresCalibrationEvenWithKinkoGlyphs() {
+    val settings = NotationPreset.Kinko.toSettings().copy(toneMapping = ToneMapping.TOZAN)
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
+    val baseFrequency = pitchFor(ShakuhachiNote.TSU)
+    val key = TozanPitchCalibrationKey(ShakuhachiNote.TSU, TozanPitchModifier.MERI, ShakuhachiRegister.OTSU)
+    val entry = TozanPitchCalibration.capture(key, baseFrequency, listOf(baseFrequency * 0.94f, baseFrequency * 0.95f))
+
+    assertNull(
+      ShakuhachiPitchDatabase.resolvePitchTarget(
+        note,
+        settings,
+        ShakuhachiLength.L_1_8,
+        null,
+        TozanPitchCalibration(),
+      ),
+    )
+    assertNotNull(
+      ShakuhachiPitchDatabase.resolvePitchTarget(
+        note,
+        settings,
+        ShakuhachiLength.L_1_8,
+        null,
+        TozanPitchCalibration().withEntry(entry),
+      ),
+    )
   }
 
   @Test

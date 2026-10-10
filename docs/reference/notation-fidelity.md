@@ -15,6 +15,10 @@ ShakuHero provides notation-inspired practice views. Its Kinko, Chikuho, Tozan, 
 
 For the Kinko preset, ヒ denotes the app's fixed high-end HI note one octave above Ro. It is not an implementation of every source-specific 五のヒ or alternate ハ / 比 fingering. The glyph definitions are in `data/notation/NoteGlyphConverters.kt`; presets are in `data/notation/NotationSystem.kt`; the note and fingering subset is in `data/ShakuhachiNote.kt`. The Western pitch conversion and drawing are in `ui/components/WesternNoteSheet.kt` and `data/ShakuhachiPitchDatabase.kt`.
 
+### Tone mapping setting
+
+The **Tone mapping** control is independent of the displayed glyph set, and each notation preset selects a matching default. Kinko retains the app's approximate 25-cent Tsu-meri adjustment; Chikuho uses the app's equal-tempered semitone variants without that Kinko-only adjustment; Tozan uses measured targets for modified notes and has no supported uncalibrated meri/kari target; Myōan maps modified notes to their base-note target because a reliable universal offset is not established. The Chikuho semitone model and Myōan base-note target are practice approximations, not authoritative school-specific intonation. Tone mapping does not change glyph parsing or MIDI's semitone-based import.
+
 ## Where the model is a useful approximation
 
 - The app models a five-hole instrument with a compact set of open, closed, and partially covered hole states. This communicates common fingering patterns, but cannot express every alternative fingering or instrument-specific technique.

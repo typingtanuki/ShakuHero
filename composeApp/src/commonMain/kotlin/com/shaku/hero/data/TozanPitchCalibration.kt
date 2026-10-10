@@ -1,8 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationSettings
-import com.shaku.hero.data.notation.NoteGlyphSet
-import com.shaku.hero.data.notation.isMyoan
+import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.Serializable
 import kotlin.math.ln
@@ -157,10 +156,11 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   customRange: CustomPitchRange?,
   calibration: TozanPitchCalibration,
 ): NotePitchTarget? {
-  val tozan = notation.noteGlyphSet == NoteGlyphSet.TOZAN_KANA
-  val myoan = notation.noteGlyphSet.isMyoan()
-  val baseNote = if (tozan || myoan) note.note.unmodifiedBaseNote() else note.note
-  val pitch = getPitches(length, note.register, customRange).find { it.note == baseNote } ?: return null
+  val tozan = notation.toneMapping == ToneMapping.TOZAN
+  val pitchNote = if (tozan) note.note.unmodifiedBaseNote() else note.note
+  val pitch =
+    getPitches(length, note.register, customRange, notation.toneMapping)
+      .find { it.note == pitchNote } ?: return null
   if (!tozan) return NotePitchTarget(pitch.frequency, pitch.atariFrequency, null)
 
   val target = calibration.targetFor(note, pitch.frequency) ?: return null
@@ -179,7 +179,7 @@ fun ShakuhachiNote.unmodifiedBaseNote(): ShakuhachiNote =
   }
 
 fun ShakuhachiNoteWithRegister.requiresTozanCalibration(notation: NotationSettings): Boolean =
-  notation.noteGlyphSet == NoteGlyphSet.TOZAN_KANA &&
+  notation.toneMapping == ToneMapping.TOZAN &&
     note != ShakuhachiNote.REST &&
     note != ShakuhachiNote.PHRASE_END &&
     tozanPitchModifier() != TozanPitchModifier.STANDARD

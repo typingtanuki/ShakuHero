@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.notation.ToneMapping
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -41,6 +43,39 @@ class ShakuhachiPitchDatabaseTest {
     assertEquals("D#4", pitch.westernNote)
     assertEquals(-125, ShakuhachiNote.TSU_M.pitchOffsetCents())
     kotlin.test.assertTrue(pitch.frequency < equalTemperedEb)
+  }
+
+  @Test
+  fun toneMappingsApplySchoolSpecificMeris() {
+    fun pitch(
+      mapping: ToneMapping,
+      note: ShakuhachiNote,
+    ): Float =
+      ShakuhachiPitchDatabase
+        .getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU, toneMapping = mapping)
+        .single { it.note == note }
+        .frequency
+
+    val kinkoTsuMeri = pitch(ToneMapping.KINKO, ShakuhachiNote.TSU_M)
+    val chikuhoTsuMeri = pitch(ToneMapping.CHIKUHO, ShakuhachiNote.TSU_M)
+    val myoanTsuMeri = pitch(ToneMapping.MYOAN, ShakuhachiNote.TSU_M)
+    val tozanTsuMeri = pitch(ToneMapping.TOZAN, ShakuhachiNote.TSU_M)
+
+    assertEquals(
+      chikuhoTsuMeri,
+      kinkoTsuMeri * 2.0.pow(125.0 / 1200.0).toFloat(),
+      0.02f,
+    )
+    assertEquals(
+      pitch(ToneMapping.MYOAN, ShakuhachiNote.TSU),
+      myoanTsuMeri,
+      0.001f,
+    )
+    assertEquals(
+      pitch(ToneMapping.TOZAN, ShakuhachiNote.TSU),
+      tozanTsuMeri,
+      0.001f,
+    )
   }
 
   @Test

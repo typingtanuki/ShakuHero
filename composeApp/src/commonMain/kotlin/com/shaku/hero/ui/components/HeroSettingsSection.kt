@@ -22,6 +22,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.ToneMapping
 
 /**
  * Hero mode settings section
@@ -215,25 +216,33 @@ private fun NotationStyleDropdown(
 
   val selectedPreset = presets.find { it.isSame(notation) }
 
-  HeroDropdown(
-    label = "Notation",
-    options = presets + listOf(null), // null for custom
-    selected = selectedPreset,
-    onSelected = { preset ->
-      onNotationChanged(preset?.toSettings())
-    },
-    optionToText = { preset ->
-      when (preset) {
-        NotationPreset.Kinko -> "Kinko"
-        NotationPreset.Chikuho -> "Chikuho"
-        NotationPreset.Tozan -> "Tozan"
-        NotationPreset.Myoan -> "Myōan"
-        NotationPreset.MyoanNumbers -> "Myōan numbers"
-        NotationPreset.Western -> "Western"
-        null -> "Custom"
-        else -> "Unknown"
-      }
-    },
-    modifier = modifier,
-  )
+  Column(modifier = modifier) {
+    HeroDropdown(
+      label = "Notation",
+      options = presets + listOf(null), // null for custom
+      selected = selectedPreset,
+      onSelected = { preset ->
+        onNotationChanged(preset?.toSettings())
+      },
+      optionToText = { preset ->
+        when (preset) {
+          NotationPreset.Kinko -> "Kinko"
+          NotationPreset.Chikuho -> "Chikuho"
+          NotationPreset.Tozan -> "Tozan"
+          NotationPreset.Myoan -> "Myōan"
+          NotationPreset.MyoanNumbers -> "Myōan numbers"
+          NotationPreset.Western -> "Western"
+          null -> "Custom"
+          else -> "Unknown"
+        }
+      },
+    )
+    HeroDropdown(
+      label = "Tone mapping",
+      options = ToneMapping.entries,
+      selected = notation.toneMapping,
+      onSelected = { toneMapping -> onNotationChanged(notation.copy(toneMapping = toneMapping)) },
+      optionToText = { it.name.replace('_', ' ') },
+    )
+  }
 }

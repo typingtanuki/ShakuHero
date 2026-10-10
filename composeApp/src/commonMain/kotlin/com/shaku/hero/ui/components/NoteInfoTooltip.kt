@@ -28,6 +28,7 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
+import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.round
 
@@ -35,12 +36,13 @@ import kotlin.math.round
 fun NoteInfoTooltip(
   note: ShakuhachiNoteWithRegister,
   length: ShakuhachiLength,
+  toneMapping: ToneMapping = ToneMapping.KINKO,
   modifier: Modifier = Modifier,
 ) {
   val frequency =
-    remember(note, length) {
+    remember(note, length, toneMapping) {
       ShakuhachiPitchDatabase
-        .getPitches(length, note.register)
+        .getPitches(length, note.register, toneMapping = toneMapping)
         .find { it.note == note.note }
         ?.frequency
     }

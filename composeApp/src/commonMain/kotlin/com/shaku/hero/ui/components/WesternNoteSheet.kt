@@ -49,6 +49,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.MeasureCalculator
+import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 
@@ -213,6 +214,7 @@ fun WesternNoteSheet(
                       PauseOnStaff(
                         note = info.note,
                         length = selectedLength,
+                        toneMapping = uiState.notation.toneMapping,
                         playbackProgress = pbProg,
                         playAlongProgress = paProg,
                         isPlayed = isPlayed,
@@ -223,8 +225,11 @@ fun WesternNoteSheet(
                     else -> {
                       val pitch =
                         ShakuhachiPitchDatabase
-                          .getPitches(selectedLength, info.note.register)
-                          .find { it.note == info.note.note }
+                          .getPitches(
+                            selectedLength,
+                            info.note.register,
+                            toneMapping = uiState.notation.toneMapping,
+                          ).find { it.note == info.note.note }
                       val midiNote =
                         if (pitch != null) {
                           NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency)
@@ -236,6 +241,7 @@ fun WesternNoteSheet(
                         NoteSymbol(
                           note = info.note,
                           length = selectedLength,
+                          toneMapping = uiState.notation.toneMapping,
                           midiNote = midiNote,
                           noteDuration = info.note.noteDuration,
                           isCurrent = isCurrent,
@@ -350,6 +356,7 @@ private fun PauseOnStaff(
   isPlayed: Boolean,
   onClick: () -> Unit,
   modifier: Modifier,
+  toneMapping: ToneMapping = ToneMapping.KINKO,
 ) {
   val color =
     if (isPlayed) MaterialTheme.colors.onSurface.copy(alpha = 0.3f) else MaterialTheme.colors.onSurface
@@ -410,7 +417,7 @@ private fun PauseOnStaff(
         alignment = Alignment.TopCenter,
         offset = IntOffset(0, (-40).dp.value.toInt()),
       ) {
-        NoteInfoTooltip(note, length)
+        NoteInfoTooltip(note, length, toneMapping)
       }
     }
   }
@@ -427,6 +434,7 @@ private fun NoteSymbol(
   hasTie: Boolean = false,
   onClick: () -> Unit,
   modifier: Modifier,
+  toneMapping: ToneMapping = ToneMapping.KINKO,
 ) {
   val color =
     when {
@@ -490,7 +498,7 @@ private fun NoteSymbol(
         alignment = Alignment.TopCenter,
         offset = IntOffset(0, (-40).dp.value.toInt()),
       ) {
-        NoteInfoTooltip(note, length)
+        NoteInfoTooltip(note, length, toneMapping)
       }
     }
   }
