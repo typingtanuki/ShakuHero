@@ -55,6 +55,7 @@ class FluteTranscriptionEngine(
     private var processedSamples: Long = 0L
 
     private var buffer = FloatArray(safeFrameSize * 2)
+    private val frame = FloatArray(safeFrameSize)
     private var head = 0
     private var count = 0
 
@@ -83,7 +84,6 @@ class FluteTranscriptionEngine(
 
     private fun processFrames() {
       while (count >= safeFrameSize) {
-        val frame = FloatArray(safeFrameSize)
         for (i in 0 until safeFrameSize) {
           frame[i] = buffer[(head + i) % buffer.size]
         }
