@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DurationMarkup
+import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
@@ -253,7 +254,7 @@ fun NoteColumnsRightToLeft(
                     val subIdx = card.subIdx
 
                     val markup =
-                      if (ni >= 0) {
+                      if (ni >= 0 && !(notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA && card.type == CardType.DURATION)) {
                         notation.getNoteDurationMarkup(
                           songNotes[ni].note,
                           card.duration,

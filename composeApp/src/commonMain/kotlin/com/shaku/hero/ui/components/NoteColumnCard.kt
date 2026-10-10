@@ -135,7 +135,7 @@ fun NoteColumnCard(
         }
 
       drawTicks(markup, indicatorColor)
-      drawDurationLines(markup, note, indicatorColor, type)
+      drawDurationLines(markup, note, indicatorColor, type, notation)
 
       if (markup.dots.isNotEmpty()) {
         drawSideDots(markup, secondaryColor, type, textMeasurer)
@@ -171,7 +171,7 @@ fun NoteColumnCard(
         )
         // Draw strong attack indicator for Kinko notation
         if (note.attackStrength > 1.0f) {
-          drawStrongAttackIndicator(textColor)
+          drawStrongAttackIndicator(textColor, notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA)
         }
       }
 
@@ -293,7 +293,18 @@ private fun DrawScope.drawDurationLines(
   note: ShakuhachiNoteWithRegister?,
   indicatorColor: Color,
   type: CardType,
+  notation: ShakuhachiNotation,
 ) {
+  if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA && (type == CardType.NOTE || type == CardType.DURATION)) {
+    drawLine(
+      color = indicatorColor,
+      start = Offset(size.width / 2, 0f),
+      end = Offset(size.width / 2, size.height),
+      strokeWidth = if (type == CardType.DURATION) 2f else 1f,
+    )
+    return
+  }
+
   // Kinko duration lines
   if (markup.lineCount > 0 || markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f)) {
     val centerX = size.width / 2
@@ -529,14 +540,29 @@ private fun DrawScope.drawMeri(
   }
 }
 
-private fun DrawScope.drawStrongAttackIndicator(color: Color) {
-  val triangleSize = 8.dp.toPx()
-  val trianglePath =
-    Path().apply {
-      moveTo(2.dp.toPx(), 2.dp.toPx())
-      lineTo(2.dp.toPx() + triangleSize, 2.dp.toPx())
-      lineTo(2.dp.toPx() + triangleSize / 2, 2.dp.toPx() + triangleSize)
-      close()
-    }
-  drawPath(trianglePath, color, style = Fill)
+private fun DrawScope.drawStrongAttackIndicator(
+  color: Color,
+  tozan: Boolean,
+) {
+  val x = 2.dp.toPx()
+  val y = 2.dp.toPx()
+  val size = 8.dp.toPx()
+  if (tozan) {
+    val path =
+      Path().apply {
+        moveTo(x, y)
+        lineTo(x + size, y + size / 2)
+        lineTo(x, y + size)
+      }
+    drawPath(path, color, style = Stroke(width = 2.dp.toPx()))
+  } else {
+    val trianglePath =
+      Path().apply {
+        moveTo(x, y)
+        lineTo(x + size, y)
+        lineTo(x + size / 2, y + size)
+        close()
+      }
+    drawPath(trianglePath, color, style = Fill)
+  }
 }

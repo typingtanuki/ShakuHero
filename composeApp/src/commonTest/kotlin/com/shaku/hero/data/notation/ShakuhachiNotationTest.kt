@@ -16,6 +16,7 @@ class ShakuhachiNotationTest {
     assertEquals(RegisterGlyphSet.TOZAN_DOTS, settings.registerGlyphSet)
     assertEquals(TimingNotation.TOZAN_TICKS, settings.timingNotation)
     assertEquals(NoteLayout.CARD, settings.layout)
+    assertEquals(true, ShakuhachiNotation(settings).useDurationCard())
     val tozanNotation = ShakuhachiNotation(settings)
     assertEquals("ハ", tozanNotation.getNoteGlyph(ShakuhachiNote.RI))
     assertEquals("ヒ", tozanNotation.getNoteGlyph(ShakuhachiNote.HI))
