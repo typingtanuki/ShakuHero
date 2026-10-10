@@ -25,7 +25,7 @@ class YinPitchDetector : PitchDetector {
     sampleRate: Int,
   ): PitchDetector.PitchResult {
     val timestamp = startMark.elapsedNow().inWholeMilliseconds
-    if (samples.size < 128) return PitchDetector.PitchResult(null, 0.0f, timestamp)
+    if (samples.size < 128 || sampleRate <= 0) return PitchDetector.PitchResult(null, 0.0f, timestamp)
 
     // Filter out silence
     val rms = calculateRMS(samples)
@@ -45,7 +45,7 @@ class YinPitchDetector : PitchDetector {
     val diff = differenceFunction
     for (tau in 0..maxLag) {
       var sum = 0.0f
-      for (i in 0 until (samples.size / 2)) {
+      for (i in 0 until (samples.size - tau)) {
         val d = samples[i] - samples[i + tau]
         sum += d * d
       }
