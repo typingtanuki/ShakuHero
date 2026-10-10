@@ -81,4 +81,4 @@ The minimum target is modern standardized Chikuho-ryū mainline notation: the hi
 
 ## Current app scope
 
-The Chikuho preset and parser map the five core glyphs ふ, ほ, う, は, り to the app's RO, TSU, RE, CHI, and RI pitch identities. The app also retains い for its HI endpoint as an extension outside this five-note core. Register, duration, rest, breath, and ornament rendering remain simplified and are tracked as separate roadmap work; this preset is not a complete Chikuho score transcription.
+The Chikuho preset and parser map the five core glyphs ふ, ほ, う, は, り to the app's RO, TSU, RE, CHI, and RI pitch identities. The app also retains い for its HI endpoint as an extension outside this five-note core. On note cards, Otsu has no register mark, Kan has one dot above the glyph, and Dai-Kan has two. Text parsing still uses the shared Kanji register prefixes rather than these visual dots. Duration, rest, breath, and ornament rendering remain simplified and are tracked as separate roadmap work; this preset is not a complete Chikuho score transcription.

@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DotSide
 import com.shaku.hero.data.notation.DurationMarkup
@@ -460,6 +461,20 @@ private fun DrawScope.drawRegisterLabel(
       regLabel,
       style = TextStyle(fontSize = 9.sp, color = secondaryColor),
     )
+  if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS) {
+    val centerX = size.width / 2
+    val centerY = 3.dp.toPx()
+    val radius = 1.5.dp.toPx()
+    when (note.register) {
+      ShakuhachiRegister.OTSU -> Unit
+      ShakuhachiRegister.KAN -> drawCircle(secondaryColor, radius, Offset(centerX, centerY))
+      ShakuhachiRegister.DAI_KAN -> {
+        drawCircle(secondaryColor, radius, Offset(centerX - 2.5.dp.toPx(), centerY))
+        drawCircle(secondaryColor, radius, Offset(centerX + 2.5.dp.toPx(), centerY))
+      }
+    }
+    return
+  }
   val topLeft =
     if (notation.registerGlyphSet() == RegisterGlyphSet.TOZAN_DOTS) {
       Offset((size.width - textLayoutResult.size.width) / 2 - 10.dp.toPx(), 0.dp.toPx())
@@ -526,7 +541,11 @@ private fun DrawScope.drawMainNote(
 
   drawText(
     glyphLayoutResult,
-    topLeft = Offset((size.width - glyphLayoutResult.size.width) / 2, 4.dp.toPx()),
+    topLeft =
+      Offset(
+        (size.width - glyphLayoutResult.size.width) / 2,
+        if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS) 12.dp.toPx() else 4.dp.toPx(),
+      ),
   )
 }
 

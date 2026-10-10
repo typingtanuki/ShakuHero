@@ -26,6 +26,7 @@ enum class RegisterGlyphSet {
   ROMAJI,
   NUMBERS,
   TOZAN_DOTS,
+  CHIKUHO_DOTS,
 }
 
 @Serializable
@@ -97,7 +98,7 @@ sealed class NotationPreset {
       is Chikuho ->
         NotationSettings(
           noteGlyphSet = NoteGlyphSet.FUHOU_KANA,
-          registerGlyphSet = RegisterGlyphSet.KANJI,
+          registerGlyphSet = RegisterGlyphSet.CHIKUHO_DOTS,
           cardSize = CardSize.FIXED,
           timingNotation = TimingNotation.CHIKUHO_TICKS,
           layout = NoteLayout.CARD,

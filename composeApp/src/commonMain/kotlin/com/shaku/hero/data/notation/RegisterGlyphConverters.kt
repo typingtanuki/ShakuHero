@@ -28,6 +28,7 @@ object RegisterGlyphConverters {
       RegisterGlyphSet.ROMAJI -> RomajiRegisterConverter
       RegisterGlyphSet.NUMBERS -> NumberRegisterConverter
       RegisterGlyphSet.TOZAN_DOTS -> TozanDotRegisterConverter
+      RegisterGlyphSet.CHIKUHO_DOTS -> ChikuhoDotRegisterConverter
     }
 }
 
@@ -73,6 +74,27 @@ private object RomajiRegisterConverter : RegisterGlyphConverter {
 
 private object TozanDotRegisterConverter : RegisterGlyphConverter {
   override val glyphSet: RegisterGlyphSet = RegisterGlyphSet.TOZAN_DOTS
+
+  private val labels =
+    mapOf(
+      ShakuhachiRegister.OTSU to "",
+      ShakuhachiRegister.KAN to "•",
+      ShakuhachiRegister.DAI_KAN to "••",
+    )
+
+  override val patterns: List<RegisterPattern> =
+    labels.entries
+      .filter { it.value.isNotEmpty() }
+      .map { RegisterPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(register: ShakuhachiRegister): String = labels.getValue(register)
+
+  override fun getGlyph(register: ShakuhachiRegister): String = getLabel(register)
+}
+
+private object ChikuhoDotRegisterConverter : RegisterGlyphConverter {
+  override val glyphSet: RegisterGlyphSet = RegisterGlyphSet.CHIKUHO_DOTS
 
   private val labels =
     mapOf(

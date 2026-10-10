@@ -12,6 +12,20 @@ class ShakuhachiNotationTest {
   private val notation = ShakuhachiNotation(NotationPreset.Kinko.toSettings())
 
   @Test
+  fun chikuhoPresetUsesItsRegisterDotsAndPersistsTheSettings() {
+    val settings = NotationPreset.Chikuho.toSettings()
+    val converter = RegisterGlyphConverters.forGlyphSet(RegisterGlyphSet.CHIKUHO_DOTS)
+
+    assertEquals(RegisterGlyphSet.CHIKUHO_DOTS, settings.registerGlyphSet)
+    assertEquals(true, NotationPreset.Chikuho.isSame(settings))
+    assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
+    assertEquals("", converter.getLabel(ShakuhachiRegister.OTSU))
+    assertEquals("•", converter.getLabel(ShakuhachiRegister.KAN))
+    assertEquals("••", converter.getLabel(ShakuhachiRegister.DAI_KAN))
+    assertEquals(2, converter.patterns.size)
+  }
+
+  @Test
   fun tozanPresetUsesItsGlyphRegisterAndTimingSettings() {
     val settings = NotationPreset.Tozan.toSettings()
 
