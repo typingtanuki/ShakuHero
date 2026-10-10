@@ -12,6 +12,33 @@ import kotlin.test.assertTrue
 
 class SongNotationParserTest {
   @Test
+  fun chikuhoCoreGlyphsMapToTheRightPitchesAndRoundTrip() {
+    val glyphSet = NoteGlyphSet.FUHOU_KANA
+    val expected =
+      listOf(
+        ShakuhachiNote.RO to "ふ",
+        ShakuhachiNote.TSU to "ほ",
+        ShakuhachiNote.RE to "う",
+        ShakuhachiNote.CHI to "は",
+        ShakuhachiNote.RI to "り",
+      )
+    val patterns = ShakuhachiNoteNotationConverter.getPatterns(glyphSet)
+    expected.forEach { mapping ->
+      assertEquals(mapping.second, ShakuhachiNoteNotationConverter.getLabel(mapping.first, glyphSet))
+      assertEquals(mapping.first, patterns.single { it.pattern == mapping.second }.note)
+    }
+
+    val parsed = SongNotationParser.parseNotation("ふほうはり", glyphSet).second
+    assertEquals(expected.map { it.first }, parsed.map { it.note })
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    assertEquals("乙ふほうはり", converted)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(parsed.map { it.note }, reparsed.map { it.note })
+    val kinkoChi = SongNotationParser.parseNotation("チ").second.single()
+    assertEquals(ShakuhachiNote.CHI, kinkoChi.note)
+  }
+
+  @Test
   fun tozanTextConversionUsesHaAndPreservesTheRiPitchIdentity() {
     val glyphSet = NoteGlyphSet.TOZAN_KANA
     val parsed = SongNotationParser.parseNotation("ロ ツ レ チ ハメ/", glyphSet)

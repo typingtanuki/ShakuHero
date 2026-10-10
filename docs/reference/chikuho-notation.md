@@ -78,3 +78,7 @@ A minimum implementation targeting this guide should support:
 4. Basic meri (メ or shading indicator) and structural rest/breath marks.
 
 The minimum target is modern standardized Chikuho-ryū mainline notation: the hiragana note set (ふ, ほ, う, は, り), Otsu and Kan, the backbone/tick rhythm system, meri/shading, structural rests, and breath marks. The glyph conventions above provide a concrete starting legend. Variants in published scores may still require edition-aware handling.
+
+## Current app scope
+
+The Chikuho preset and parser map the five core glyphs ふ, ほ, う, は, り to the app's RO, TSU, RE, CHI, and RI pitch identities. The app also retains い for its HI endpoint as an extension outside this five-note core. Register, duration, rest, breath, and ornament rendering remain simplified and are tracked as separate roadmap work; this preset is not a complete Chikuho score transcription.
