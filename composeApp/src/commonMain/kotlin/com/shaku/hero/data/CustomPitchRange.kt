@@ -24,7 +24,8 @@ data class CustomPitchRange(
       low = otsuLow
       high = otsuHigh
     }
-    val normalized = (note.intervalFromRo / 12f).coerceIn(0f, 1f)
+    val normalized =
+      ((note.intervalFromRo + note.pitchOffsetCents() / 100f) / 12f).coerceIn(0f, 1f)
     return low * (high / low).pow(normalized)
   }
 

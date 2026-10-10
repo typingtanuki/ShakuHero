@@ -58,7 +58,7 @@ object ShakuhachiPitchDatabase {
         .map { note ->
           val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval
-          val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+          val freq = pitchFrequency(roMidi, note, register)
           ShakuhachiPitchWithRegister(note, register, freq)
         }
     }
@@ -121,13 +121,13 @@ object ShakuhachiPitchDatabase {
             .map { note ->
               val interval = note.intervalFromRo + reg.registerShift
               val midi = roMidi + interval
-              val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+              val freq = pitchFrequency(roMidi, note, reg)
 
               val atariNote = note.atariNote()
               val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
               val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
-              val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+              val westernNote = NoteFrequencyConverter.frequencyToNote(freq)
               midi to ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
             }
 
@@ -152,13 +152,13 @@ object ShakuhachiPitchDatabase {
         .map { note ->
           val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval
-          val freq = NoteFrequencyConverter.midiNoteToFrequency(midi)
+          val freq = pitchFrequency(roMidi, note, register)
 
           val atariNote = note.atariNote()
           val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
           val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
-          val westernNote = NoteFrequencyConverter.getWesternNoteNameFromMidi(midi)
+          val westernNote = NoteFrequencyConverter.frequencyToNote(freq)
           ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
         }
     }
@@ -290,6 +290,15 @@ object ShakuhachiPitchDatabase {
       lowerNote,
     )
   }
+
+  private fun pitchFrequency(
+    roMidi: Int,
+    note: ShakuhachiNote,
+    register: ShakuhachiRegister,
+  ): Float =
+    NoteFrequencyConverter.midiPositionToFrequency(
+      roMidi + note.intervalFromRo + register.registerShift + note.pitchOffsetCents() / 100.0,
+    )
 
   /**
    * Get all available Shakuhachi lengths

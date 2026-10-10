@@ -61,8 +61,16 @@ object NoteFrequencyConverter {
    */
   fun midiNoteToFrequency(midiNote: Int): Float {
     require(midiNote in 0..127) { "MIDI note must be between 0 and 127, got $midiNote" }
-    return (A4_FREQUENCY * 2.0.pow((midiNote - 69).toDouble() / 12.0)).roundToLong().toFloat()
+    return frequencyFromMidiPosition(midiNote.toDouble())
   }
+
+  fun midiPositionToFrequency(midiPosition: Double): Float {
+    require(midiPosition.isFinite() && midiPosition in 0.0..127.0) { "MIDI position must be between 0 and 127, got $midiPosition" }
+    return frequencyFromMidiPosition(midiPosition)
+  }
+
+  private fun frequencyFromMidiPosition(midiPosition: Double): Float =
+    (A4_FREQUENCY * 2.0.pow((midiPosition - 69.0) / 12.0)).roundToLong().toFloat()
 
   /**
    * Convert MIDI note number to western note name.
