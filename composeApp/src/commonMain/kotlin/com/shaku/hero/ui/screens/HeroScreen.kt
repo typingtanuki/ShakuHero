@@ -110,6 +110,7 @@ fun HeroScreen(
         onNotationChanged = { notation ->
           viewModel.setNotation(notation)
         },
+        onUseCustomRange = viewModel::useCustomRange,
       )
     }
 
@@ -136,6 +137,7 @@ fun HeroScreen(
             onImportFile = { path, name -> viewModel.importFile(path, name) },
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },
+            onUseCustomRange = viewModel::useCustomRange,
             onClearError = { viewModel.clearError() },
           )
         }

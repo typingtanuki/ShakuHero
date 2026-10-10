@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.components
 
+import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.notation.NotationSettings
@@ -11,6 +12,8 @@ import com.shaku.hero.viewmodel.SongSelectionTab
  * Interface for components that need song selection state
  */
 interface SongSelectionUiState {
+  val customPitchRange: CustomPitchRange?
+  val useCustomRange: Boolean
   val selectedTab: SongSelectionTab
   val availableSongs: List<ShakuhachiSong>
   val selectedSong: ShakuhachiSong?
@@ -54,6 +57,8 @@ interface SongPlaybackUiState {
  */
 interface HeroSettingsUiState {
   val selectedLength: ShakuhachiLength
+  val customPitchRange: CustomPitchRange?
+  val useCustomRange: Boolean
   val bpm: Int
   val notation: NotationSettings
   val selectedSong: ShakuhachiSong?

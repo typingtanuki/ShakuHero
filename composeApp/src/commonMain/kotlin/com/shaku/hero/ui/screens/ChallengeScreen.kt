@@ -107,6 +107,7 @@ fun ChallengeScreen(
         onLengthChanged = { viewModel.setLength(it) },
         onBpmChanged = { viewModel.setBpm(it) },
         onNotationChanged = { viewModel.setNotation(it) },
+        onUseCustomRange = viewModel::useCustomRange,
         showTimeSignatureMarker = uiState.showTimeSignatures,
       )
     }
@@ -132,6 +133,7 @@ fun ChallengeScreen(
             onImportFile = { path, name -> viewModel.importFile(path, name) },
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },
+            onUseCustomRange = viewModel::useCustomRange,
             onClearError = { viewModel.clearError() },
           )
         }

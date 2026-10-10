@@ -21,6 +21,8 @@ class InMemoryAppPreferences(
   override val shakuhachiRegister = MutableStateFlow(initialRegister)
   override val pitchMatchPrecision = MutableStateFlow(initialPitchMatchPrecision)
   override val volumeThreshold = MutableStateFlow(initialVolumeThreshold)
+  override val customPitchRange = MutableStateFlow<CustomPitchRange?>(null)
+  override val useCustomPitchRange = MutableStateFlow(false)
 
   override suspend fun setNotation(newNotation: NotationSettings) {
     println(newNotation.timingNotation)
@@ -41,6 +43,15 @@ class InMemoryAppPreferences(
 
   override suspend fun setVolumeThreshold(threshold: Float) {
     volumeThreshold.value = threshold.coerceIn(0.0f, 100.0f)
+  }
+
+  override suspend fun setCustomPitchRange(range: CustomPitchRange?) {
+    require(range == null || range.isValid())
+    customPitchRange.value = range
+  }
+
+  override suspend fun setUseCustomPitchRange(enabled: Boolean) {
+    useCustomPitchRange.value = enabled
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

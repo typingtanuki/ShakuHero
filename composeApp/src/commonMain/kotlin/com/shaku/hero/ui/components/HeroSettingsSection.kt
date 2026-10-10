@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ fun HeroSettingsSection(
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onBpmChanged: (Int) -> Unit,
   onNotationChanged: (NotationSettings?) -> Unit,
+  onUseCustomRange: (Boolean) -> Unit = {},
   showTimeSignatureMarker: Boolean = true,
 ) {
   val selectedLength = uiState.selectedLength
@@ -67,6 +69,12 @@ fun HeroSettingsSection(
           }
         }
         Spacer(modifier = Modifier.height(8.dp))
+      }
+
+      if (uiState.customPitchRange != null) {
+        TextButton(onClick = { onUseCustomRange(!uiState.useCustomRange) }) {
+          Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
+        }
       }
 
       if (isCompact) {

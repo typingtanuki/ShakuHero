@@ -14,6 +14,8 @@ class JvmAppPreferences : AppPreferences {
   private val customNotationKey = "custom_notation"
   private val pitchMatchPrecisionKey = "pitch_match_precision"
   private val volumeThresholdKey = "volume_threshold"
+  private val customPitchRangeKey = "custom_pitch_range"
+  private val useCustomPitchRangeKey = "use_custom_pitch_range"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
@@ -75,6 +77,15 @@ class JvmAppPreferences : AppPreferences {
       },
     )
 
+  override val useCustomPitchRange = MutableStateFlow(prefs.getBoolean(useCustomPitchRangeKey, false))
+
+  override val customPitchRange =
+    MutableStateFlow(
+      runCatching {
+        Json.decodeFromString<CustomPitchRange?>(prefs.get(customPitchRangeKey, "null"))?.takeIf { it.isValid() }
+      }.getOrNull(),
+    )
+
   override val volumeThreshold =
     MutableStateFlow(
       try {
@@ -103,6 +114,17 @@ class JvmAppPreferences : AppPreferences {
     val clamped = precision.coerceIn(0f, 1f)
     prefs.put(pitchMatchPrecisionKey, clamped.toString())
     pitchMatchPrecision.value = clamped
+  }
+
+  override suspend fun setCustomPitchRange(range: CustomPitchRange?) {
+    require(range == null || range.isValid())
+    if (range == null) prefs.remove(customPitchRangeKey) else prefs.put(customPitchRangeKey, Json.encodeToString(range))
+    customPitchRange.value = range
+  }
+
+  override suspend fun setUseCustomPitchRange(enabled: Boolean) {
+    prefs.putBoolean(useCustomPitchRangeKey, enabled)
+    useCustomPitchRange.value = enabled
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

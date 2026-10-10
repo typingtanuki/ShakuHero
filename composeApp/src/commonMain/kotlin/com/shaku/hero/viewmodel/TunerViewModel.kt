@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.data.AppPreferences
+import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitch
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -39,6 +40,11 @@ class TunerViewModel(
   private var audioProcessingJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var lastDebugLogTime: Long = 0L
+  private var calibrationStartedAt: Long? = null
+  private var calibrationFrequencySum = 0f
+  private var calibrationSampleCount = 0
+  private var useCustomRangePreference = false
+  private val calibrationFrequencies = mutableListOf<Float>()
 
   init {
     // Set up audio capture state monitoring
@@ -54,6 +60,25 @@ class TunerViewModel(
     processingScope.launch {
       preferences.shakuhachiRegister.collectLatest { register ->
         _uiState.value = _uiState.value.copy(selectedRegister = register)
+        updateAvailablePitches()
+      }
+    }
+
+    processingScope.launch {
+      preferences.customPitchRange.collectLatest { range ->
+        _uiState.value =
+          _uiState.value.copy(
+            customPitchRange = range,
+            useCustomRange = useCustomRangePreference && range != null,
+          )
+        updateAvailablePitches()
+      }
+    }
+
+    processingScope.launch {
+      preferences.useCustomPitchRange.collectLatest { enabled ->
+        useCustomRangePreference = enabled
+        _uiState.value = _uiState.value.copy(useCustomRange = enabled && _uiState.value.customPitchRange != null)
         updateAvailablePitches()
       }
     }
@@ -77,6 +102,26 @@ class TunerViewModel(
   /**
    * Set Shakuhachi register
    */
+  fun useCustomRange(enabled: Boolean) {
+    val shouldEnable = enabled && _uiState.value.customPitchRange != null
+    _uiState.value = _uiState.value.copy(useCustomRange = shouldEnable)
+    processingScope.launch { preferences.setUseCustomPitchRange(shouldEnable) }
+    updateAvailablePitches()
+  }
+
+  fun startCalibration() {
+    calibrationFrequencies.clear()
+    resetCalibrationTone()
+    _uiState.value = _uiState.value.copy(calibrating = true, calibrationStep = 0, useCustomRange = false)
+    startTuning()
+  }
+
+  private fun resetCalibrationTone() {
+    calibrationStartedAt = null
+    calibrationFrequencySum = 0f
+    calibrationSampleCount = 0
+  }
+
   fun setRegister(register: ShakuhachiRegister) {
     processingScope.launch {
       preferences.setShakuhachiRegister(register)
@@ -137,6 +182,8 @@ class TunerViewModel(
       _uiState.value =
         _uiState.value.copy(
           isListening = false,
+          calibrating = false,
+          useCustomRange = useCustomRangePreference && _uiState.value.customPitchRange != null,
           detectedPitch = null,
           targetPitch = null,
           pitchProximity = 0.0f,
@@ -227,6 +274,62 @@ class TunerViewModel(
       )
     }
 
+    if (_uiState.value.calibrating) {
+      val now = System.currentTimeMillis()
+      if (rawPitch != null && rms > 0.005f && pitchResult.confidence >= 0.8f) {
+        val start = calibrationStartedAt
+        val average = if (calibrationSampleCount == 0) rawPitch else calibrationFrequencySum / calibrationSampleCount
+        if (start == null || kotlin.math.abs(rawPitch - average) / average > 0.02f) {
+          resetCalibrationTone()
+          calibrationStartedAt = now
+        }
+        calibrationFrequencySum += rawPitch
+        calibrationSampleCount++
+        val stableStart = calibrationStartedAt ?: now
+        if (now - stableStart >= 2000L && calibrationSampleCount > 1) {
+          calibrationFrequencies.add(calibrationFrequencySum / calibrationSampleCount)
+          resetCalibrationTone()
+          if (calibrationFrequencies.size == 4) {
+            val range =
+              CustomPitchRange(
+                calibrationFrequencies[0],
+                calibrationFrequencies[1],
+                calibrationFrequencies[2],
+                calibrationFrequencies[3],
+              )
+            if (range.isValid()) {
+              processingScope.launch {
+                preferences.setCustomPitchRange(range)
+                preferences.setUseCustomPitchRange(true)
+              }
+              _uiState.value =
+                _uiState.value.copy(
+                  calibrating = false,
+                  calibrationStep = 4,
+                  useCustomRange = true,
+                  statusMessage = "Custom tuning range saved",
+                )
+              stopTuning()
+            } else {
+              calibrationFrequencies.clear()
+              _uiState.value =
+                _uiState.value.copy(
+                  calibrating = false,
+                  calibrationStep = 0,
+                  statusMessage = "Calibration range was invalid. Start calibration again.",
+                )
+              stopTuning()
+            }
+          } else {
+            _uiState.value = _uiState.value.copy(calibrationStep = calibrationFrequencies.size)
+          }
+        }
+      } else {
+        resetCalibrationTone()
+      }
+      return
+    }
+
     if (rawPitch != null) {
       // Find closest Shakuhachi pitch
       val closestResult =
@@ -234,6 +337,7 @@ class TunerViewModel(
           rawPitch,
           _uiState.value.selectedLength,
           _uiState.value.selectedRegister,
+          _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
         )
 
       if (closestResult != null) {
@@ -243,6 +347,7 @@ class TunerViewModel(
             rawPitch,
             _uiState.value.selectedLength,
             _uiState.value.selectedRegister,
+            _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
           )
 
         val glyphSet = _uiState.value.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
@@ -324,6 +429,7 @@ class TunerViewModel(
       ShakuhachiPitchDatabase.getPitches(
         _uiState.value.selectedLength,
         _uiState.value.selectedRegister,
+        _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
       )
     _uiState.value =
       _uiState.value.copy(
@@ -360,6 +466,10 @@ data class TunerUiState(
   val availablePitches: List<ShakuhachiPitch> = emptyList(),
   val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   val selectedRegister: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+  val customPitchRange: CustomPitchRange? = null,
+  val useCustomRange: Boolean = false,
+  val calibrating: Boolean = false,
+  val calibrationStep: Int = 0,
   val statusMessage: String = "Ready to tune",
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,

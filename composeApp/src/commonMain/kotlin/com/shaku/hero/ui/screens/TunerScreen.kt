@@ -121,7 +121,12 @@ fun tunerScreen(
             optionToText = { "${it.value} shaku" },
           )
 
-          Spacer(modifier = Modifier.height(16.dp))
+          if (uiState.customPitchRange != null) {
+            Button(onClick = { viewModel.useCustomRange(!uiState.useCustomRange) }) {
+              Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+          }
 
           // Register selector
           HeroDropdown(
@@ -171,6 +176,22 @@ fun tunerScreen(
               modifier = Modifier.align(Alignment.End),
             )
           }
+        }
+      }
+
+      if (uiState.calibrating) {
+        Text(
+          text = "Play ${listOf(
+            "Otsu RO (lowest)",
+            "Otsu HI (highest)",
+            "Kan RO (lowest)",
+            "Kan HI (highest)",
+          ).getOrElse(uiState.calibrationStep) { "done" }} steadily for 2 seconds",
+          style = MaterialTheme.typography.subtitle1,
+        )
+      } else {
+        Button(onClick = viewModel::startCalibration, modifier = Modifier.fillMaxWidth()) {
+          Text("CALIBRATE CUSTOM RANGE")
         }
       }
 

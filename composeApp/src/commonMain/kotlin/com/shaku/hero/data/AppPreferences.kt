@@ -10,6 +10,8 @@ interface AppPreferences {
   val customNotation: Flow<NotationSettings>
   val pitchMatchPrecision: Flow<Float>
   val volumeThreshold: Flow<Float>
+  val customPitchRange: Flow<CustomPitchRange?>
+  val useCustomPitchRange: Flow<Boolean>
 
   suspend fun setCustomNotation(notation: NotationSettings)
 
@@ -20,6 +22,10 @@ interface AppPreferences {
   suspend fun setPitchMatchPrecision(precision: Float)
 
   suspend fun setVolumeThreshold(threshold: Float)
+
+  suspend fun setCustomPitchRange(range: CustomPitchRange?)
+
+  suspend fun setUseCustomPitchRange(enabled: Boolean)
 
   suspend fun setShakuhachiRegister(register: ShakuhachiRegister)
 }

@@ -56,6 +56,7 @@ fun songSelectionSection(
   onImportFile: (String, String) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
+  onUseCustomRange: (Boolean) -> Unit,
   onClearError: () -> Unit,
 ) {
   var showFilters by remember { mutableStateOf(false) }
@@ -129,6 +130,9 @@ fun songSelectionSection(
           onTrackSelected = onSongSelected,
           selectedLength = selectedLength,
           onLengthChanged = onLengthChanged,
+          onUseCustomRange = onUseCustomRange,
+          hasCustomRange = uiState.customPitchRange != null,
+          useCustomRange = uiState.useCustomRange,
         )
       }
     }
@@ -289,6 +293,9 @@ private fun importFileTab(
   onTrackSelected: (ShakuhachiSong) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
+  onUseCustomRange: (Boolean) -> Unit,
+  hasCustomRange: Boolean,
+  useCustomRange: Boolean,
 ) {
   Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
     Button(
@@ -309,6 +316,12 @@ private fun importFileTab(
       modifier = Modifier.fillMaxWidth(),
       optionToText = { "${it.value} shaku" },
     )
+
+    if (hasCustomRange) {
+      androidx.compose.material.TextButton(onClick = { onUseCustomRange(!useCustomRange) }) {
+        Text(if (useCustomRange) "Using custom range" else "Use custom tuning range")
+      }
+    }
 
     Spacer(modifier = Modifier.height(16.dp))
 

@@ -24,6 +24,8 @@ class AndroidAppPreferences(
   private val customNotationKey = stringPreferencesKey("custom_notation")
   private val pitchMatchPrecisionKey = stringPreferencesKey("pitch_match_precision")
   private val volumeThresholdKey = stringPreferencesKey("volume_threshold")
+  private val customPitchRangeKey = stringPreferencesKey("custom_pitch_range")
+  private val useCustomPitchRangeKey = stringPreferencesKey("use_custom_pitch_range")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
     context.dataStore.data.map { prefs ->
@@ -76,6 +78,16 @@ class AndroidAppPreferences(
       (prefs[pitchMatchPrecisionKey]?.toFloatOrNull() ?: 0.8f).coerceIn(0f, 1f)
     }
 
+  override val useCustomPitchRange: Flow<Boolean> =
+    context.dataStore.data.map { it[useCustomPitchRangeKey]?.toBooleanStrictOrNull() ?: false }
+
+  override val customPitchRange: Flow<CustomPitchRange?> =
+    context.dataStore.data.map { prefs ->
+      runCatching {
+        prefs[customPitchRangeKey]?.let { Json.decodeFromString<CustomPitchRange>(it) }?.takeIf { it.isValid() }
+      }.getOrNull()
+    }
+
   override val volumeThreshold: Flow<Float> =
     context.dataStore.data.map { prefs ->
       (prefs[volumeThresholdKey]?.toFloatOrNull() ?: 5.0f).coerceIn(0.0f, 100.0f)
@@ -95,6 +107,17 @@ class AndroidAppPreferences(
 
   override suspend fun setPitchMatchPrecision(precision: Float) {
     context.dataStore.edit { it[pitchMatchPrecisionKey] = precision.coerceIn(0f, 1f).toString() }
+  }
+
+  override suspend fun setCustomPitchRange(range: CustomPitchRange?) {
+    require(range == null || range.isValid())
+    context.dataStore.edit { prefs ->
+      if (range == null) prefs.remove(customPitchRangeKey) else prefs[customPitchRangeKey] = Json.encodeToString(range)
+    }
+  }
+
+  override suspend fun setUseCustomPitchRange(enabled: Boolean) {
+    context.dataStore.edit { it[useCustomPitchRangeKey] = enabled.toString() }
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

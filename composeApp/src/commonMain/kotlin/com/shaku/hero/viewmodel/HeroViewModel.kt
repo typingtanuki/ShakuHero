@@ -8,6 +8,7 @@ import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -70,6 +71,8 @@ data class HeroUiState(
   override val lastDetectedPitch: Pair<String, Float>? = null,
   override val pitchProximity: Float = 0.0f,
   override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  override val customPitchRange: CustomPitchRange? = null,
+  override val useCustomRange: Boolean = false,
   val statusMessage: String = "Ready to play",
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,
@@ -119,6 +122,7 @@ class HeroViewModel(
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
   private var volumeThreshold: Float = 5.0f
+  private var useCustomRangePreference = false
   private var lastExpectedFrequency: Float? = null
 
   private var currentNoteIndex: Int = 0
@@ -155,6 +159,20 @@ class HeroViewModel(
     processingScope.launch {
       preferences.shakuhachiLength.collectLatest { length ->
         _uiState.value = _uiState.value.copy(selectedLength = length)
+      }
+    }
+
+    processingScope.launch {
+      preferences.customPitchRange.collectLatest { range ->
+        _uiState.value =
+          _uiState.value.copy(customPitchRange = range, useCustomRange = useCustomRangePreference && range != null)
+      }
+    }
+
+    processingScope.launch {
+      preferences.useCustomPitchRange.collectLatest { enabled ->
+        useCustomRangePreference = enabled
+        _uiState.value = _uiState.value.copy(useCustomRange = enabled && _uiState.value.customPitchRange != null)
       }
     }
 
@@ -279,8 +297,13 @@ class HeroViewModel(
           if (!isRest) {
             val pitch =
               ShakuhachiPitchDatabase
-                .getPitches(_uiState.value.selectedLength, noteWithRegister.register)
-                .find { it.note == noteWithRegister.note }
+                .getPitches(
+                  _uiState.value.selectedLength,
+                  noteWithRegister.register,
+                  _uiState.value.customPitchRange.takeIf {
+                    _uiState.value.useCustomRange
+                  },
+                ).find { it.note == noteWithRegister.note }
 
             if (pitch != null && tonePlayer != null) {
               tonePlayer.playTone(
@@ -440,7 +463,7 @@ class HeroViewModel(
         val length = _uiState.value.selectedLength
         val pitch =
           ShakuhachiPitchDatabase
-            .getPitches(length, note.register)
+            .getPitches(length, note.register, _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange })
             .find { it.note == note.note }
 
         if (pitch != null && tonePlayer != null) {
@@ -519,6 +542,12 @@ class HeroViewModel(
         (!filters.enableKanFilter && note.register == ShakuhachiRegister.KAN) ||
         (!filters.enableDaiKanFilter && note.register == ShakuhachiRegister.DAI_KAN)
     }
+
+  fun useCustomRange(enabled: Boolean) {
+    val shouldEnable = enabled && _uiState.value.customPitchRange != null
+    _uiState.value = _uiState.value.copy(useCustomRange = shouldEnable)
+    processingScope.launch { preferences.setUseCustomPitchRange(shouldEnable) }
+  }
 
   fun setLength(length: ShakuhachiLength) {
     processingScope.launch {
@@ -683,7 +712,7 @@ class HeroViewModel(
             val length = state.selectedLength
             val expectedPitch =
               ShakuhachiPitchDatabase
-                .getPitches(length, currentNote.register)
+                .getPitches(length, currentNote.register, state.customPitchRange.takeIf { state.useCustomRange })
                 .find { it.note == currentNote.note }
 
             if (expectedPitch != null) {
@@ -709,6 +738,7 @@ class HeroViewModel(
                     detectedFrequency,
                     state.selectedLength,
                     null,
+                    state.customPitchRange.takeIf { state.useCustomRange },
                   )
                 val detectedLabel =
                   closestDetected?.let {

@@ -34,7 +34,19 @@ object ShakuhachiPitchDatabase {
   fun getPitches(
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
-  ): List<ShakuhachiPitch> = computePitches(length.value.toDouble(), register)
+    customRange: CustomPitchRange? = null,
+  ): List<ShakuhachiPitch> {
+    if (customRange == null) return computePitches(length.value.toDouble(), register)
+    val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)
+    return registers.flatMap { pitchRegister ->
+      computePitches(length.value.toDouble(), pitchRegister).map { pitch ->
+        pitch.copy(
+          frequency = customRange.frequency(pitch.note, pitchRegister),
+          atariFrequency = customRange.frequency(pitch.note.atariNote(), pitchRegister),
+        )
+      }
+    }
+  }
 
   fun getPitchesWithRegister(length: ShakuhachiLength): List<ShakuhachiPitchWithRegister> {
     val roMidi =
@@ -159,8 +171,9 @@ object ShakuhachiPitchDatabase {
     frequency: Float,
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
+    customRange: CustomPitchRange? = null,
   ): PitchDetectionResult? {
-    val pitches = getPitches(length, register)
+    val pitches = getPitches(length, register, customRange)
 
     if (pitches.isEmpty()) return null
 
@@ -209,8 +222,9 @@ object ShakuhachiPitchDatabase {
     frequency: Float,
     length: ShakuhachiLength,
     register: ShakuhachiRegister,
+    customRange: CustomPitchRange? = null,
   ): SurroundingPitches? {
-    val pitches = getPitches(length, register)
+    val pitches = getPitches(length, register, customRange)
     if (pitches.isEmpty()) return null
 
     // Sort pitches by frequency to find surrounding notes
