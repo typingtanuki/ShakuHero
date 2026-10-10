@@ -103,10 +103,11 @@ class MidiShakuConverter(
       last: MidiNote?,
     ): MidiNote? {
       if (activeNotes.isEmpty()) return null
+      val lastPitch = last?.let { it.midiNumber + it.pitchBend }
       return activeNotes.maxWithOrNull(
         compareBy<MidiNote> { it.velocity }
           .thenBy { it.durationMs }
-          .thenBy { if (last == null) 0 else -abs(it.midiNumber - last.midiNumber) }
+          .thenBy { note -> lastPitch?.let { -abs(note.midiNumber + note.pitchBend - it) } ?: 0.0 }
           .thenBy { it.midiNumber },
       )
     }

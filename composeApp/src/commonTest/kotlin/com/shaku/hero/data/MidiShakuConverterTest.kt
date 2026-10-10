@@ -84,6 +84,23 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun overlappingNoteSelectionUsesPitchBendDistance() {
+    val midiPitches = listOf(62, 64, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+    val overlappingLine =
+      listOf(MidiNote(62, 0, 1000)) +
+        listOf(
+          MidiNote(63, 500, 1000, pitchBend = 1f),
+          MidiNote(64, 500, 1000, pitchBend = -2f),
+        ) +
+        midiPitches.drop(2).mapIndexed { index, midi -> MidiNote(midi, (index + 3) * 500L, 500) }
+
+    val actual = converter.convertMidiToShakuhachiNotes(overlappingLine, 120f)
+
+    assertNull(actual.error)
+    assertEquals(-2f, actual.notes[1].pitchBend)
+  }
+
+  @Test
   fun midiSemitoneMappingIncludesKinkoTsuMeriReference() {
     val midiNotes =
       listOf(62, 63, 67, 69, 72, 74, 74, 72, 69, 67)
