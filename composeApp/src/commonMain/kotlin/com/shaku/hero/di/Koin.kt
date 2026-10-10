@@ -7,6 +7,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.YinPitchDetector
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
@@ -27,7 +28,7 @@ fun initKoin(appDeclaration: KoinAppDeclaration = {}) =
 val commonModule =
   module {
     singleOf(::MidiParser)
-    singleOf(::MidiShakuConverter)
+    single { MidiShakuConverter(get(), ShakuhachiLength.L_1_8) }
     singleOf(::ShakuhachiSongDatabase)
     single<ExpectedNoteDetector> { GoertzelNoteDetector() }
     single<PitchDetector> { YinPitchDetector() }

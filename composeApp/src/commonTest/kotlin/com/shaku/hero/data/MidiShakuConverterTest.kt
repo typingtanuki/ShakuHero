@@ -101,7 +101,7 @@ class MidiShakuConverterTest {
   }
 
   @Test
-  fun midiSemitoneMappingIncludesKinkoTsuMeriReference() {
+  fun midiSemitoneMappingPreservesAbsoluteOnePointEightPitch() {
     val midiNotes =
       listOf(62, 63, 67, 69, 72, 74, 74, 72, 69, 67)
         .mapIndexed { index, midi -> MidiNote(midi, index * 500L, 500) }
@@ -109,7 +109,13 @@ class MidiShakuConverterTest {
     val result = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
 
     assertNull(result.error)
-    assertEquals(ShakuhachiNote.TSU_M, result.notes[1].note)
+    assertEquals(ShakuhachiNote.TSU_DM, result.notes[1].note)
+    val standardPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    for (index in midiNotes.indices) {
+      val resultNote = result.notes[index]
+      val pitch = standardPitches.first { it.note == resultNote.note && it.register == resultNote.register }
+      assertEquals(midiNotes[index].midiNumber, NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency))
+    }
   }
 
   @Test

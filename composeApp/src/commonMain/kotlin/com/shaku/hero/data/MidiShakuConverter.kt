@@ -10,7 +10,9 @@ import kotlin.math.round
  */
 class MidiShakuConverter(
   private val midiParser: MidiParser,
+  private val length: ShakuhachiLength = ShakuhachiLength.L_1_8,
 ) {
+  private val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
 
   private val shakuhachiIntervals: Map<Pair<ShakuhachiNote, ShakuhachiRegister>, Int> =
@@ -202,6 +204,16 @@ class MidiShakuConverter(
         else -> 0
       }
     return registerCost + meriCost
+  }
+
+  private fun absolutePitchCost(
+    midiNote: MidiNote,
+    candidate: Pair<ShakuhachiNote, ShakuhachiRegister>,
+  ): Int {
+    val shakuhachiMidiPosition =
+      roMidi + candidate.first.intervalFromRo + candidate.second.registerShift + candidate.first.pitchOffsetCents() / 100.0
+    val midiPosition = midiNote.midiNumber + midiNote.pitchBend
+    return (abs(shakuhachiMidiPosition - midiPosition) * 100.0).roundToInt()
   }
 
   private fun transitionCost(
@@ -510,7 +522,9 @@ class MidiShakuConverter(
     for (startChoice in shakuhachiIntervals.keys) {
       val prevCosts = mutableMapOf<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>()
       val backPointers = mutableListOf<MutableMap<Pair<ShakuhachiNote, ShakuhachiRegister>, Pair<ShakuhachiNote, ShakuhachiRegister>>>()
-      prevCosts[startChoice] = fingeringCost(startChoice.first, startChoice.second)
+      prevCosts[startChoice] =
+        fingeringCost(startChoice.first, startChoice.second) +
+        absolutePitchCost(preProcessedNotes.first(), startChoice)
       var valid = true
 
       for (i in 1 until preProcessedNotes.size) {
@@ -526,7 +540,8 @@ class MidiShakuConverter(
           for (candidate in possibleNotes) {
             val cost =
               prevCost + transitionCost(prevPair.first, prevPair.second, candidate.first, candidate.second) +
-                fingeringCost(candidate.first, candidate.second)
+                fingeringCost(candidate.first, candidate.second) +
+                absolutePitchCost(preProcessedNotes[i], candidate)
             val existing = nextCosts[candidate]
             if (existing == null || cost < existing) {
               nextCosts[candidate] = cost
