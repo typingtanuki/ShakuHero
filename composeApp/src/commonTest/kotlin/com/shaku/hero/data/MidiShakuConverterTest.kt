@@ -84,6 +84,18 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun midiSemitoneMappingIncludesKinkoTsuMeriReference() {
+    val midiNotes =
+      listOf(62, 63, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi -> MidiNote(midi, index * 500L, 500) }
+
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+
+    assertNull(result.error)
+    assertEquals(ShakuhachiNote.TSU_M, result.notes[1].note)
+  }
+
+  @Test
   fun testConvertMidiToShakuhachiNotes_TooFewNotes() {
     val midiNotes = listOf(MidiNote(60, 0, 500))
     val result = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)

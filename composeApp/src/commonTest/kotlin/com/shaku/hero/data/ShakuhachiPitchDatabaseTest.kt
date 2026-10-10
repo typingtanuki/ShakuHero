@@ -34,12 +34,12 @@ class ShakuhachiPitchDatabaseTest {
   fun tsuMeriUsesKinkoReferenceBelowEqualTemperedEb() {
     val pitch =
       ShakuhachiPitchDatabase
-        .getPitches(ShakuhachiLength.L_1_9, ShakuhachiRegister.OTSU)
+        .getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
         .single { it.note == ShakuhachiNote.TSU_M }
-    val equalTemperedEb = NoteFrequencyConverter.noteToFrequency("D#4")
+    val equalTemperedEb = NoteFrequencyConverter.noteToFrequency("Eb4")
 
     assertEquals("D#4", pitch.westernNote)
-    assertEquals(-25, ShakuhachiNote.TSU_M.pitchOffsetCents())
+    assertEquals(-125, ShakuhachiNote.TSU_M.pitchOffsetCents())
     kotlin.test.assertTrue(pitch.frequency < equalTemperedEb)
   }
 

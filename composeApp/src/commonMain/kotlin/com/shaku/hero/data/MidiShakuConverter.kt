@@ -18,7 +18,7 @@ class MidiShakuConverter(
       .filter { it != ShakuhachiNote.REST }
       .flatMap { note ->
         ShakuhachiRegister.allRegisters.map { register ->
-          val interval = note.intervalFromRo + register.registerShift
+          val interval = round(note.intervalFromRo + note.pitchOffsetCents() / 100.0).toInt() + register.registerShift
           (note to register) to interval
         }
       }.toMap()
