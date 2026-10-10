@@ -26,8 +26,8 @@ Additional notes and variants occur in Kinko and related repertories:
 - **Re-meri (レメ):** lowered Re; its target varies between F4 and F-sharp4 depending on context and tradition.
 - **U (ウ):** a distinct intermediate pitch associated with Chi-meri, approximately G-sharp4/A-flat4.
 - **I (イ):** a high/chromatic variant associated with Ri, approximately B4 or a flattened C5.
-- **Go no Hi (五 / ヒ):** a reference to the open fifth (back/thumb) hole; the supplied convention associates it with a D5 high-register anchor. The written form and exact pitch depend on context.
-- **Hi (ハ / 比):** an alternative-fingering note used in some lineages, including traditions intersecting with Kinko idioms; its pitch is not fixed here and may lie around the A4/B4 boundary.
+- **App Hi (ヒ):** the model's high endpoint, one octave above Ro (D5 on the 1.8-shaku reference flute), with a fixed five-hole fingering state. The Kinko converter displays this note as ヒ (and ヒメ when lowered). This is the app's explicit practice-note identity, not a claim that all Kinko sources use the same meaning or pitch for ヒ.
+- **Go no Hi (五) and alternate Hi (ハ / 比):** these terms and glyphs have context- and lineage-dependent use. The current note model does not represent them as separate note identities or fingering variants; do not infer them from the app's ヒ note.
 
 These pitch descriptions are approximate. Instrument, fingering, register, school, and phrase context affect sounding pitch. A renderer should not infer a single universal frequency from the note name alone.
 

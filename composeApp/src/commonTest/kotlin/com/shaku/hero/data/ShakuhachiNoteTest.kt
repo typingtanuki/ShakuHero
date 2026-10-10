@@ -18,6 +18,13 @@ class ShakuhachiNoteTest {
   }
 
   @Test
+  fun kinkoHiIsTheAppHighEndpointNotTheAlternateHaVariant() {
+    assertEquals(12, ShakuhachiNote.HI.intervalFromRo)
+    assertEquals("ヒ", ShakuhachiNoteNotationConverter.getNoteGlyph(ShakuhachiNote.HI, NoteGlyphSet.KINKO_KANA))
+    assertEquals("ヒメ", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.HI_M, NoteGlyphSet.KINKO_KANA))
+  }
+
+  @Test
   fun testEnglishLabels() {
     assertEquals("Ro", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RO, NoteGlyphSet.KINKO_ROMAJI))
     assertEquals("RoM", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RO_M, NoteGlyphSet.KINKO_ROMAJI))

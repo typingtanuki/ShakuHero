@@ -13,10 +13,10 @@ The Kinko-kana labels implemented by the app are:
 | Re | レ | レメ |
 | Chi | チ | チメ |
 | Ri | リ | リメ, リ大メ |
-| Hi | ヒ | ヒメ |
+| App Hi | ヒ | ヒメ |
 | Rest | 0 | — |
 
-The hole indicators are simplified five-hole states: open, closed, and partially closed. They are not a complete fingering dictionary.
+The app's Hi is a fixed high-end model note one octave above Ro, with the ヒ glyph; it is not a separate representation for lineage-specific 五のヒ or alternate ハ / 比 notes. The hole indicators are simplified five-hole states: open, closed, and partially closed. They are not a complete fingering dictionary.
 
 ## Display presets
 

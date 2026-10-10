@@ -11,7 +11,7 @@ ShakuHero provides notation-inspired practice views. Its Kinko and Chikuho prese
 | **Dynamic view** | A vertically scrolling/card practice layout with duration-sized elements. | A modern training interface, not a traditional notation system. |
 | **Western view** | Equal-tempered pitches mapped to MIDI note numbers and placed on a treble staff. | A Western-staff-oriented visualization of the app's pitch model. It does not preserve every spelling, key signature, or rhythm detail of a professionally engraved score. See the rendering limitation in the [project review](../explanation/project-review.md). |
 
-The glyph definitions are in `data/notation/NoteGlyphConverters.kt`; presets are in `data/notation/NotationSystem.kt`; the note and fingering subset is in `data/ShakuhachiNote.kt`. The Western pitch conversion and drawing are in `ui/components/WesternNoteSheet.kt` and `data/ShakuhachiPitchDatabase.kt`.
+For the Kinko preset, ヒ denotes the app's fixed high-end HI note one octave above Ro. It is not an implementation of every source-specific 五のヒ or alternate ハ / 比 fingering. The glyph definitions are in `data/notation/NoteGlyphConverters.kt`; presets are in `data/notation/NotationSystem.kt`; the note and fingering subset is in `data/ShakuhachiNote.kt`. The Western pitch conversion and drawing are in `ui/components/WesternNoteSheet.kt` and `data/ShakuhachiPitchDatabase.kt`.
 
 ## Where the model is a useful approximation
 

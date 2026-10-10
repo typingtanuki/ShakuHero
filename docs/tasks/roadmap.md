@@ -4,12 +4,11 @@ This roadmap groups the open task documents into dependency-aware phases. Comple
 
 ## 1. Kinko
 
-Resolve the Kinko-specific musical semantics before extending its rendering:
+Resolve the remaining Kinko-specific musical semantics before extending its rendering:
 
-1. [Kinko Hi glyph and pitch](kinko-hi-glyph-and-pitch.md) — decide the supported identity/glyph convention and align guide and converter.
-2. [Kinko U and Go no Hi coverage](kinko-missing-notes.md) — define model semantics and pitch/fingering behavior, or explicitly document unsupported cases.
-3. [Kinko rhythm-mark quantization](kinko-rhythm-mark-quantization.md) — specify the duration-unit mapping and its visual quantization.
-4. [Kinko phrase and pause marks](kinko-phrase-and-pause-marks.md) — distinguish breath, full rest, and phrase/section ending in the model and display.
+1. [Kinko U and Go no Hi coverage](kinko-missing-notes.md) — define model semantics and pitch/fingering behavior, or explicitly document unsupported cases.
+2. [Kinko rhythm-mark quantization](kinko-rhythm-mark-quantization.md) — specify the duration-unit mapping and its visual quantization.
+3. [Kinko phrase and pause marks](kinko-phrase-and-pause-marks.md) — distinguish breath, full rest, and phrase/section ending in the model and display.
 
 The note identity and pitch decisions establish semantics for the rhythm and phrase work that follows.
 
