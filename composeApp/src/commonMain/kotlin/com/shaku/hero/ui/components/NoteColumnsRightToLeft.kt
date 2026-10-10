@@ -30,6 +30,7 @@ import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.DurationMarkup
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
+import com.shaku.hero.data.notation.chikuhoDurationScale
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
 /**
@@ -94,6 +95,7 @@ fun NoteColumnsRightToLeft(
         }
         val measureUnits = uiState.selectedSong?.timeSignature?.sixteenthNotesPerMeasure ?: 16
         val isTozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
+        val isChikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST
@@ -116,7 +118,12 @@ fun NoteColumnsRightToLeft(
             val infoIdx = renderIdx
             renderIdx++
             val type = if (isRest) CardType.PAUSE else CardType.NOTE
-            val h = if (isRest) getPauseHeight(n.noteDuration, notation.cardSize(), baseH) else baseH
+            val h =
+              when {
+                isRest -> getPauseHeight(n.noteDuration, notation.cardSize(), baseH)
+                isChikuho -> getChikuhoNoteHeight(n.noteDuration, baseH)
+                else -> baseH
+              }
             flatCards.add(
               CardInfo(
                 type,
@@ -370,6 +377,11 @@ fun NoteColumnsRightToLeft(
     }
   }
 }
+
+private fun getChikuhoNoteHeight(
+  noteDuration: Int,
+  baseH: Dp,
+): Dp = (baseH * chikuhoDurationScale(noteDuration)).coerceAtLeast(30.dp)
 
 private fun getNoteHeight(
   noteDuration: Int,

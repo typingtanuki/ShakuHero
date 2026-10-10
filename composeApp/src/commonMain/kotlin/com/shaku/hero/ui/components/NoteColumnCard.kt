@@ -136,7 +136,7 @@ fun NoteColumnCard(
           else -> onSurfaceColor.copy(alpha = 0.75f)
         }
 
-      drawTicks(markup, indicatorColor)
+      if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
       drawDurationLines(markup, note, indicatorColor, type, notation)
       drawTozanOrnaments(note, notation, type, indicatorColor)
 
@@ -308,6 +308,21 @@ private fun DrawScope.drawDurationLines(
   type: CardType,
   notation: ShakuhachiNotation,
 ) {
+  if (notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA && (type == CardType.NOTE || type == CardType.DURATION)) {
+    val centerX = size.width / 2
+    drawLine(indicatorColor, Offset(centerX, 0f), Offset(centerX, size.height), strokeWidth = 1.dp.toPx())
+    val branchCount = markup.ticks.size
+    for (branch in 0 until branchCount) {
+      val y = size.height * (branch + 1) / (branchCount + 1)
+      drawLine(
+        indicatorColor,
+        Offset(centerX, y),
+        Offset(centerX + 8.dp.toPx(), y),
+        strokeWidth = 1.dp.toPx(),
+      )
+    }
+    return
+  }
   if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA && (type == CardType.NOTE || type == CardType.DURATION)) {
     drawLine(
       color = indicatorColor,

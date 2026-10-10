@@ -35,7 +35,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Work tracker
 
-- [Chikuho duration ticks](tasks/chikuho-duration-ticks.md)
 - [Chikuho measured rest tokens](tasks/chikuho-measured-rest-tokens.md)
 - [Chikuho expression marks](tasks/chikuho-expression-marks.md)
 - [Add Myōan Taizan-ha notation support](tasks/add-myoan-notation.md)

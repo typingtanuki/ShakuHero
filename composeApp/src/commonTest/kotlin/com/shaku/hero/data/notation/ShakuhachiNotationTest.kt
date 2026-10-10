@@ -12,6 +12,25 @@ class ShakuhachiNotationTest {
   private val notation = ShakuhachiNotation(NotationPreset.Kinko.toSettings())
 
   @Test
+  fun chikuhoDurationMarksUseFourUnitsPerBaselineAndPreserveOddLengths() {
+    val chikuho = ShakuhachiNotation(NotationPreset.Chikuho.toSettings())
+
+    assertEquals(1f, chikuhoDurationScale(4))
+    assertEquals(0.5f, chikuhoDurationScale(2))
+    assertEquals(0.25f, chikuhoDurationScale(1))
+    assertEquals(0.75f, chikuhoDurationScale(3))
+    assertEquals(1.25f, chikuhoDurationScale(5))
+    assertEquals(emptyList(), chikuho.getNoteDurationMarkup(ShakuhachiNote.RO, 4, 0).ticks)
+    assertEquals(listOf(TickMark(TickType.HORIZONTAL)), chikuho.getNoteDurationMarkup(ShakuhachiNote.RO, 2, 0).ticks)
+    assertEquals(
+      listOf(TickMark(TickType.HORIZONTAL), TickMark(TickType.HORIZONTAL)),
+      chikuho.getNoteDurationMarkup(ShakuhachiNote.RO, 1, 0).ticks,
+    )
+    assertEquals(emptyList(), chikuho.getNoteDurationMarkup(ShakuhachiNote.RO, 3, 0).ticks)
+    assertEquals(emptyList(), chikuho.getNoteDurationMarkup(ShakuhachiNote.RO, 5, 0).ticks)
+  }
+
+  @Test
   fun chikuhoPresetUsesItsRegisterDotsAndPersistsTheSettings() {
     val settings = NotationPreset.Chikuho.toSettings()
     val converter = RegisterGlyphConverters.forGlyphSet(RegisterGlyphSet.CHIKUHO_DOTS)

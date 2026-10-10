@@ -34,6 +34,8 @@ enum class TickType {
   VERTICAL,
 }
 
+internal fun chikuhoDurationScale(noteDuration: Int): Float = noteDuration.coerceAtLeast(1) / 4f
+
 /**
  * Interface for different shakuhachi notation systems.
  */
@@ -142,17 +144,15 @@ private object ShakuhachiNotationDetails {
     noteDuration: Int,
     hasTremolo: Boolean,
   ): DurationMarkup {
-    val horizontalCount = noteDuration / 4
-    val verticalCount = (noteDuration % 4) / 2
+    val branchCount =
+      when (noteDuration) {
+        2 -> 1
+        1 -> 2
+        else -> 0
+      }
 
     return DurationMarkup(
-      ticks =
-        List(horizontalCount) { TickMark(TickType.HORIZONTAL) } +
-          List(verticalCount) {
-            TickMark(
-              TickType.VERTICAL,
-            )
-          },
+      ticks = List(branchCount) { TickMark(TickType.HORIZONTAL) },
       isTremolo = hasTremolo,
     )
   }

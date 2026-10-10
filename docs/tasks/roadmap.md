@@ -14,11 +14,10 @@ Tozan-ryū notation support is implemented as a selectable, partial practice vie
 
 Use this order to establish note identity and core score structure before adding dependent marks:
 
-The core Chikuho glyph mapping, parser round-trip, and register marks are complete. Continue with duration ticks, measured rests, and expression marks in the order below.
+The core Chikuho glyph mapping, parser round-trip, register marks, and duration ticks are complete. Continue with measured rests and expression marks in the order below.
 
-1. [Chikuho duration ticks](chikuho-duration-ticks.md) — define the baseline and subdivision behavior on the notation backbone.
-2. [Chikuho measured rest tokens](chikuho-measured-rest-tokens.md) — render beat counts against the established duration model.
-3. [Chikuho expression marks](chikuho-expression-marks.md) — distinguish breath and ornament marks from measured rests and endings.
+1. [Chikuho measured rest tokens](chikuho-measured-rest-tokens.md) — render beat counts against the established duration model.
+2. [Chikuho expression marks](chikuho-expression-marks.md) — distinguish breath and ornament marks from measured rests and endings.
 
 ## 4. Myōan Taizan-ha
 
