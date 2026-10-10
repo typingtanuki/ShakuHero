@@ -137,11 +137,11 @@ fun NoteColumnCard(
         }
 
       if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
-      drawDurationLines(markup, note, indicatorColor, type, notation)
+      drawDurationLines(markup, note, duration, indicatorColor, type, notation)
       drawTozanOrnaments(note, notation, type, indicatorColor)
 
       if (markup.dots.isNotEmpty()) {
-        drawSideDots(markup, secondaryColor, type, textMeasurer)
+        drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer)
       }
 
       if (type == CardType.NOTE && note != null && abs(note.pitchBend) > 0.0f) {
@@ -167,7 +167,7 @@ fun NoteColumnCard(
         drawPause(
           textColor,
         )
-      } else if (note != null && note.note != ShakuhachiNote.PHRASE_END && type != CardType.DURATION) {
+      } else if (note != null && note.note != ShakuhachiNote.PHRASE_END && type != CardType.DURATION && type != CardType.PAUSE) {
         drawMainNote(
           note,
           textColor,
@@ -304,16 +304,25 @@ private fun DrawScope.drawTicks(
 private fun DrawScope.drawDurationLines(
   markup: DurationMarkup,
   note: ShakuhachiNoteWithRegister?,
+  duration: Int,
   indicatorColor: Color,
   type: CardType,
   notation: ShakuhachiNotation,
 ) {
-  if (notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA && (type == CardType.NOTE || type == CardType.DURATION)) {
+  val showsChikuhoBackbone = type == CardType.NOTE || type == CardType.DURATION || type == CardType.PAUSE
+  if (notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA && showsChikuhoBackbone) {
     val centerX = size.width / 2
     drawLine(indicatorColor, Offset(centerX, 0f), Offset(centerX, size.height), strokeWidth = 1.dp.toPx())
     val branchCount = markup.ticks.size
     for (branch in 0 until branchCount) {
-      val y = size.height * (branch + 1) / (branchCount + 1)
+      val completedUnits = duration / 4 * 4
+      val remainder = duration % 4
+      val y =
+        if (remainder > 0) {
+          size.height * (completedUnits + remainder * (branch + 1).toFloat() / (branchCount + 1)) / duration
+        } else {
+          size.height * (branch + 1) / (branchCount + 1)
+        }
       drawLine(
         indicatorColor,
         Offset(centerX, y),
@@ -380,6 +389,8 @@ private fun DrawScope.drawSideDots(
   markup: DurationMarkup,
   secondaryColor: Color,
   type: CardType,
+  duration: Int,
+  notation: ShakuhachiNotation,
   textMeasurer: TextMeasurer,
 ) {
   if (type == CardType.DURATION) {
@@ -388,6 +399,24 @@ private fun DrawScope.drawSideDots(
 
   val dotsLeft = markup.dots.filter { it.side == DotSide.LEFT }
   val dotsRight = markup.dots.filter { it.side == DotSide.RIGHT }
+  if (type == CardType.PAUSE && notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA && duration > 0) {
+    dotsRight.forEachIndexed { index, dot ->
+      val textLayoutResult =
+        textMeasurer.measure(
+          dot.symbol,
+          style = TextStyle(fontSize = 7.sp, color = secondaryColor, lineHeight = 7.sp),
+        )
+      drawText(
+        textLayoutResult,
+        topLeft =
+          Offset(
+            size.width - textLayoutResult.size.width - 2.dp.toPx(),
+            size.height * ((index * 4 + 2).toFloat() / duration) - textLayoutResult.size.height / 2,
+          ),
+      )
+    }
+    return
+  }
   val topPadding = 24.dp.toPx()
   val horizontalPadding = 2.dp.toPx()
 

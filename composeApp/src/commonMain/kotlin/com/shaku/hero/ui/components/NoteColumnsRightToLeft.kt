@@ -120,8 +120,8 @@ fun NoteColumnsRightToLeft(
             val type = if (isRest) CardType.PAUSE else CardType.NOTE
             val h =
               when {
-                isRest -> getPauseHeight(n.noteDuration, notation.cardSize(), baseH)
                 isChikuho -> getChikuhoNoteHeight(n.noteDuration, baseH)
+                isRest -> getPauseHeight(n.noteDuration, notation.cardSize(), baseH)
                 else -> baseH
               }
             flatCards.add(

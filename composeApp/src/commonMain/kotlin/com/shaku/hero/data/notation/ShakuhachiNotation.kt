@@ -256,18 +256,18 @@ private object ShakuhachiNotationDetails {
   }
 
   private fun getChikuhoPauseDurationMarkup(pauseDuration: Int): DurationMarkup {
-    val horizontalCount = pauseDuration / 4
-    val verticalCount = (pauseDuration % 4) / 2
+    val completeBeats = pauseDuration / 4
+    val remainder = pauseDuration % 4
+    val branchCount =
+      when (remainder) {
+        2 -> 1
+        1 -> 2
+        else -> 0
+      }
 
     return DurationMarkup(
-      ticks =
-        List(horizontalCount) { TickMark(TickType.HORIZONTAL) } +
-          List(verticalCount) {
-            TickMark(
-              TickType.VERTICAL,
-            )
-          },
-      showPauseCircle = true,
+      dots = List(completeBeats) { DotMark(DotSide.RIGHT, "〇") },
+      ticks = List(branchCount) { TickMark(TickType.HORIZONTAL) },
     )
   }
 }

@@ -31,6 +31,21 @@ class ShakuhachiNotationTest {
   }
 
   @Test
+  fun chikuhoMeasuredRestsShowOneCirclePerCompleteBaselineBeat() {
+    val chikuho = ShakuhachiNotation(NotationPreset.Chikuho.toSettings())
+
+    assertEquals(listOf(DotMark(DotSide.RIGHT, "〇")), chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 4, 0).dots)
+    assertEquals(
+      listOf(DotMark(DotSide.RIGHT, "〇"), DotMark(DotSide.RIGHT, "〇")),
+      chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 8, 0).dots,
+    )
+    assertEquals(3, chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 12, 0).dots.size)
+    assertEquals(emptyList(), chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 2, 0).dots)
+    assertEquals(1, chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 2, 0).ticks.size)
+    assertEquals(false, chikuho.getNoteDurationMarkup(ShakuhachiNote.REST, 8, 0).showPauseCircle)
+  }
+
+  @Test
   fun chikuhoPresetUsesItsRegisterDotsAndPersistsTheSettings() {
     val settings = NotationPreset.Chikuho.toSettings()
     val converter = RegisterGlyphConverters.forGlyphSet(RegisterGlyphSet.CHIKUHO_DOTS)
