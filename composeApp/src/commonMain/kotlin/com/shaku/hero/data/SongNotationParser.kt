@@ -49,6 +49,19 @@ object SongNotationParser {
         continue
       }
 
+      if (glyphSet == NoteGlyphSet.TOZAN_KANA && notationToParse[i] == '△') {
+        notes.add(
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.REST,
+            register = activeRegister,
+            noteDuration = 0,
+            breathPause = true,
+          ),
+        )
+        i++
+        continue
+      }
+
       if (notationToParse[i] == '/') {
         // Phrase separator
         notes.add(
@@ -78,6 +91,7 @@ object SongNotationParser {
       // These can appear in any order, so we loop until we find a note or rest
       var attackStrengthValue = 1.0f
       var muraIkiValue = false
+      var nayashiValue = false
 
       while (i < notationToParse.length) {
         when (notationToParse[i]) {
@@ -99,6 +113,18 @@ object SongNotationParser {
             }
           }
 
+          '>' -> {
+            if (glyphSet != NoteGlyphSet.TOZAN_KANA) break
+            attackStrengthValue = 1.5f
+            i++
+          }
+
+          '⌒' -> {
+            if (glyphSet != NoteGlyphSet.TOZAN_KANA) break
+            nayashiValue = true
+            i++
+          }
+
           else -> break // Not a marker, break to parse the note
         }
       }
@@ -114,6 +140,43 @@ object SongNotationParser {
         np = notePatterns.find { notationToParse.startsWith(it.pattern, i) }
           ?: throw IllegalArgumentException("Invalid note symbol at index $i: '${notationToParse[i]}'")
         i += np.pattern.length
+      }
+
+      var kariValue = false
+      var yuriValue = false
+      var dynamicSwellValue = false
+      var oshimeriValue = false
+      if (glyphSet == NoteGlyphSet.TOZAN_KANA) {
+        while (i < notationToParse.length) {
+          when {
+            notationToParse.startsWith("カリ", i) -> {
+              kariValue = true
+              i += 2
+            }
+
+            notationToParse[i] == 'カ' -> {
+              kariValue = true
+              i++
+            }
+
+            notationToParse[i] == '〰' -> {
+              yuriValue = true
+              i++
+            }
+
+            notationToParse[i] == '∿' -> {
+              dynamicSwellValue = true
+              i++
+            }
+
+            notationToParse[i] == '↓' -> {
+              oshimeriValue = true
+              i++
+            }
+
+            else -> break
+          }
+        }
       }
 
       var duration = 4
@@ -164,6 +227,11 @@ object SongNotationParser {
           attackStrength = attackStrengthValue,
           releaseStrength = 0.5f,
           muraIki = muraIkiValue,
+          kari = kariValue,
+          nayashi = nayashiValue,
+          yuri = yuriValue,
+          dynamicSwell = dynamicSwellValue,
+          oshimeri = oshimeriValue,
         ),
       )
     }
@@ -191,6 +259,10 @@ object SongNotationParser {
         sb.append('/')
         continue
       }
+      if (glyphSet == NoteGlyphSet.TOZAN_KANA && note.breathPause) {
+        sb.append('△')
+        continue
+      }
 
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
         sb.append(
@@ -204,18 +276,27 @@ object SongNotationParser {
 
       // Add strong attack marker (△) if attackStrength > 1.0f
       if (note.attackStrength > 1.0f && note.note != ShakuhachiNote.REST) {
-        sb.append('△')
+        sb.append(if (glyphSet == NoteGlyphSet.TOZAN_KANA) '>' else '△')
       }
 
       // Add mura-iki marker ("") if muraIki is true
       if (note.muraIki && note.note != ShakuhachiNote.REST) {
         sb.append('"')
       }
+      if (glyphSet == NoteGlyphSet.TOZAN_KANA && note.nayashi) {
+        sb.append('⌒')
+      }
 
       if (note.note != ShakuhachiNote.REST) {
         sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, glyphSet))
       } else {
         sb.append('0')
+      }
+      if (glyphSet == NoteGlyphSet.TOZAN_KANA) {
+        if (note.kari) sb.append('カ')
+        if (note.yuri) sb.append('〰')
+        if (note.dynamicSwell) sb.append('∿')
+        if (note.oshimeri) sb.append('↓')
       }
       appendSuffixes(sb, note.noteDuration, note.tremoloAmplitude > 0f)
     }

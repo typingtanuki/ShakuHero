@@ -21,4 +21,10 @@ data class ShakuhachiNoteWithRegister(
   val aftertouch: Float = 0f,
   val portamento: Boolean = false,
   val muraIki: Boolean = false,
+  val breathPause: Boolean = false,
+  val kari: Boolean = false,
+  val nayashi: Boolean = false,
+  val yuri: Boolean = false,
+  val dynamicSwell: Boolean = false,
+  val oshimeri: Boolean = false,
 )

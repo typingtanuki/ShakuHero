@@ -77,6 +77,7 @@ fun NoteColumnCard(
   showPillBackground: Boolean = false,
   matchProgress: Float = 0f,
   length: ShakuhachiLength? = null,
+  hyoshiSenAtEnd: Boolean = false,
 ) {
   val colors = MaterialTheme.colors
   val primaryColor = colors.primary
@@ -136,12 +137,13 @@ fun NoteColumnCard(
 
       drawTicks(markup, indicatorColor)
       drawDurationLines(markup, note, indicatorColor, type, notation)
+      drawTozanOrnaments(note, notation, type, indicatorColor)
 
       if (markup.dots.isNotEmpty()) {
         drawSideDots(markup, secondaryColor, type, textMeasurer)
       }
 
-      if (note != null && abs(note.pitchBend) > 0.0f) {
+      if (type == CardType.NOTE && note != null && abs(note.pitchBend) > 0.0f) {
         drawPitchBend(note, secondaryColor)
       }
 
@@ -158,11 +160,13 @@ fun NoteColumnCard(
 
       if (isRepeat) {
         drawRepeat(textColor, textMeasurer)
+      } else if (note?.breathPause == true && type == CardType.PAUSE) {
+        drawBreathPause(textColor, textMeasurer)
       } else if (markup.showPauseCircle && type == CardType.PAUSE) {
         drawPause(
           textColor,
         )
-      } else if (note != null && note.note != ShakuhachiNote.PHRASE_END) {
+      } else if (note != null && note.note != ShakuhachiNote.PHRASE_END && type != CardType.DURATION) {
         drawMainNote(
           note,
           textColor,
@@ -170,20 +174,28 @@ fun NoteColumnCard(
           textMeasurer,
         )
         // Draw strong attack indicator for Kinko notation
-        if (note.attackStrength > 1.0f) {
+        if (type == CardType.NOTE && note.attackStrength > 1.0f) {
           drawStrongAttackIndicator(textColor, notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA)
         }
       }
 
       drawMeri(
-        note,
+        note.takeIf { type == CardType.NOTE },
         onSurfaceColor,
         notation,
         textMeasurer,
       )
+      if (hyoshiSenAtEnd) {
+        drawLine(
+          color = indicatorColor,
+          start = Offset(0f, size.height),
+          end = Offset(size.width, size.height),
+          strokeWidth = 2.dp.toPx(),
+        )
+      }
     }
 
-    if (isHovered && note != null && length != null && note.note != ShakuhachiNote.PHRASE_END) {
+    if (isHovered && type == CardType.NOTE && note != null && length != null && note.note != ShakuhachiNote.PHRASE_END) {
       Popup(
         alignment = Alignment.TopEnd,
         offset = IntOffset(x = (-40).dp.value.toInt(), y = 0),
@@ -473,6 +485,17 @@ private fun DrawScope.drawRepeat(
   )
 }
 
+private fun DrawScope.drawBreathPause(
+  textColor: Color,
+  textMeasurer: TextMeasurer,
+) {
+  val textLayoutResult = textMeasurer.measure("△", style = TextStyle(fontSize = 14.sp, color = textColor))
+  drawText(
+    textLayoutResult,
+    topLeft = Offset((size.width - textLayoutResult.size.width) / 2, 4.dp.toPx()),
+  )
+}
+
 private fun DrawScope.drawPause(textColor: Color) {
   drawCircle(
     color = textColor,
@@ -537,6 +560,60 @@ private fun DrawScope.drawMeri(
         topLeft = Offset(x, 4.dp.toPx() + 10.dp.toPx()),
       )
     }
+    if (note.kari && notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA) {
+      val kariLayoutResult =
+        textMeasurer.measure(
+          "カ",
+          style = TextStyle(fontSize = 10.sp, color = onSurfaceColor.copy(alpha = 0.7f)),
+        )
+      drawText(
+        kariLayoutResult,
+        topLeft = Offset(size.width - kariLayoutResult.size.width - 2.dp.toPx(), 4.dp.toPx() + 20.dp.toPx()),
+      )
+    }
+  }
+}
+
+private fun DrawScope.drawTozanOrnaments(
+  note: ShakuhachiNoteWithRegister?,
+  notation: ShakuhachiNotation,
+  type: CardType,
+  color: Color,
+) {
+  if (notation.noteGlyphSet() != NoteGlyphSet.TOZAN_KANA || note == null) return
+  if (type == CardType.NOTE && note.nayashi) {
+    val path =
+      Path().apply {
+        moveTo(size.width / 2 - 5.dp.toPx(), 8.dp.toPx())
+        quadraticTo(size.width / 2, 15.dp.toPx(), size.width / 2 + 5.dp.toPx(), 8.dp.toPx())
+      }
+    drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+  }
+  if ((type == CardType.NOTE || type == CardType.DURATION) && (note.yuri || note.dynamicSwell)) {
+    val x = size.width - 3.dp.toPx()
+    val path =
+      Path().apply {
+        moveTo(x, 0f)
+        for (segment in 1..12) {
+          val offset = if (segment % 2 == 0) -2.dp.toPx() else 2.dp.toPx()
+          lineTo(x + offset, size.height * segment / 12)
+        }
+      }
+    drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
+  }
+  if (type == CardType.NOTE && note.oshimeri) {
+    val x = size.width - 5.dp.toPx()
+    val top = 8.dp.toPx()
+    val bottom = 16.dp.toPx()
+    val path =
+      Path().apply {
+        moveTo(x, top)
+        lineTo(x, bottom)
+        moveTo(x - 3.dp.toPx(), bottom - 3.dp.toPx())
+        lineTo(x, bottom)
+        lineTo(x + 3.dp.toPx(), bottom - 3.dp.toPx())
+      }
+    drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
 }
 

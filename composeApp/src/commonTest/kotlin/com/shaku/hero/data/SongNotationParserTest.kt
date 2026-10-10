@@ -29,6 +29,46 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun tozanBreathAndMeasuredRestRoundTripAsDifferentEvents() {
+    val glyphSet = NoteGlyphSet.TOZAN_KANA
+    val parsed = SongNotationParser.parseNotation("△0>ロ", glyphSet).second
+
+    assertEquals(true, parsed[0].breathPause)
+    assertEquals(0, parsed[0].noteDuration)
+    assertEquals(false, parsed[1].breathPause)
+    assertEquals(4, parsed[1].noteDuration)
+    assertTrue(parsed[2].attackStrength > 1f)
+
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(parsed.map { it.note to it.breathPause }, reparsed.map { it.note to it.breathPause })
+    assertEquals(parsed[2].attackStrength > 1f, reparsed[2].attackStrength > 1f)
+  }
+
+  @Test
+  fun tozanMerisAndOrnamentsRetainTheirMeaningOnRoundTrip() {
+    val glyphSet = NoteGlyphSet.TOZAN_KANA
+    val parsed = SongNotationParser.parseNotation("ツメ⌒>ハカリ〰∿↓", glyphSet).second
+
+    assertEquals(ShakuhachiNote.TSU_M, parsed[0].note)
+    assertEquals(true, parsed[1].kari)
+    assertEquals(true, parsed[1].nayashi)
+    assertEquals(true, parsed[1].yuri)
+    assertEquals(true, parsed[1].dynamicSwell)
+    assertEquals(true, parsed[1].oshimeri)
+    assertTrue(parsed[1].attackStrength > 1f)
+
+    val converted = SongNotationParser.toNotationString(parsed, null, glyphSet)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(parsed.map { it.note }, reparsed.map { it.note })
+    assertEquals(parsed.map { it.kari }, reparsed.map { it.kari })
+    assertEquals(parsed.map { it.nayashi }, reparsed.map { it.nayashi })
+    assertEquals(parsed.map { it.yuri }, reparsed.map { it.yuri })
+    assertEquals(parsed.map { it.dynamicSwell }, reparsed.map { it.dynamicSwell })
+    assertEquals(parsed.map { it.oshimeri }, reparsed.map { it.oshimeri })
+  }
+
+  @Test
   fun testParseBasicNotes() {
     val notation = "乙ロ甲ツ大甲レ"
     val (songName, notes) = SongNotationParser.parseNotation(notation)

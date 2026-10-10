@@ -86,6 +86,14 @@ fun NoteColumnsRightToLeft(
         )
 
         val flatCards = mutableListOf<CardInfo>()
+        val noteStartUnits = IntArray(songNotes.size)
+        var totalSongUnits = 0
+        songNotes.forEachIndexed { index, songNote ->
+          noteStartUnits[index] = totalSongUnits
+          totalSongUnits += songNote.noteDuration
+        }
+        val measureUnits = uiState.selectedSong?.timeSignature?.sixteenthNotesPerMeasure ?: 16
+        val isTozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST
@@ -122,10 +130,19 @@ fun NoteColumnsRightToLeft(
               ),
             )
           } else {
-            val noteCards = (n.noteDuration / 4).coerceAtLeast(1)
+            val noteCards =
+              (if (isTozan) (n.noteDuration + 3) / 4 else n.noteDuration / 4).coerceAtLeast(1)
             for (cardIdx in 0 until noteCards) {
               val type = if (cardIdx == 0) CardType.NOTE else CardType.DURATION
-              val h = getNoteHeight(n.noteDuration, baseH)
+              val units =
+                if (isTozan) {
+                  (n.noteDuration - cardIdx * 4).coerceIn(1, 4)
+                } else if (n.noteDuration < 4) {
+                  n.noteDuration
+                } else {
+                  4
+                }
+              val h = getNoteHeight(if (isTozan) units else n.noteDuration, baseH)
               val infoIdx = renderIdx
               renderIdx++
               flatCards.add(
@@ -136,7 +153,7 @@ fun NoteColumnsRightToLeft(
                   h,
                   i,
                   cardIdx,
-                  if (n.noteDuration < 4) n.noteDuration else 4,
+                  units,
                   infoIdx,
                 ),
               )
@@ -270,12 +287,20 @@ fun NoteColumnsRightToLeft(
                       sIdx: Int,
                     ): Float {
                       if (sIdx == -1) return total
-                      val noteCards = (songNotes[ni].noteDuration / 4).coerceAtLeast(1)
+                      val duration = songNotes[ni].noteDuration
+                      val noteCards =
+                        (if (isTozan) (duration + 3) / 4 else duration / 4).coerceAtLeast(1)
                       if (noteCards <= 1) return total
                       val start = sIdx.toFloat() / noteCards
                       return ((total - start) * noteCards).coerceIn(0f, 1f)
                     }
 
+                    val cardEndUnits =
+                      if (ni >= 0) {
+                        noteStartUnits[ni] + card.subIdx * 4 + card.units
+                      } else {
+                        0
+                      }
                     val pbProg =
                       if (uiState.playbackNoteIndex == ni) {
                         getCardProg(uiState.playbackProgress, subIdx)
@@ -296,7 +321,12 @@ fun NoteColumnsRightToLeft(
 
                     NoteColumnCard(
                       type = card.type,
-                      note = card.note,
+                      note =
+                        if (card.type == CardType.DURATION && ni >= 0) {
+                          songNotes[ni]
+                        } else {
+                          card.note
+                        },
                       duration = card.duration,
                       showRegister = ni >= 0 && showReg[ni] && card.type == CardType.NOTE,
                       isCurrent = (ni == currentNoteIndex),
@@ -308,6 +338,10 @@ fun NoteColumnsRightToLeft(
                       notation = notation,
                       onClick = { if (ni >= 0) onNoteClick(ni) },
                       length = uiState.selectedLength,
+                      hyoshiSenAtEnd =
+                        isTozan &&
+                          card.units > 0 &&
+                          cardEndUnits % measureUnits == 0,
                       modifier =
                         Modifier
                           .width(40.dp)
