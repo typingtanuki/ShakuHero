@@ -1,0 +1,76 @@
+# Kinko-ryū shakuhachi notation: conventions and implementation scope
+
+This page summarizes the Kinko-ryū conventions and parsing-oriented rules used by ShakuHero. Kinko scores are read vertically, but details such as fingering, pitch inflection, glyph placement, and ornament marks vary among lineages and editions. The pitch values below are reference approximations, not fixed tuning requirements.
+
+## Reading direction and layout
+
+Read notes top-to-bottom within a column, then continue across columns from right to left. The vertical arrangement carries the musical sequence; adjacent columns may be scanned together to anticipate motifs, register changes, and phrase boundaries. That visual relationship does not define an additional timing rule.
+
+## Reference instrument and note vocabulary
+
+The pitch examples use a 1.8-shaku flute with a nominal D4 fundamental for Ro. The core Otsu vocabulary commonly includes Ro, Tsu, Re, Chi, and Ri:
+
+| Note | Kana | Reference pitch on 1.8-shaku flute | Simplified fingering¹ |
+|---|---|---|---|
+| Ro | ロ | D4 | All five front holes closed |
+| Tsu | ツ | F4 | Lowest front hole open |
+| Re | レ | G4 | Lowest two front holes open |
+| Chi | チ | A4 | Lowest three front holes open |
+| Ri | リ | C5 | Lowest four front holes open |
+
+¹ Fingering is schematic and does not encode meri shading, head angle, or all instrument/lineage variations.
+
+Additional notes and variants occur in Kinko and related repertories:
+
+- **Tsu-meri (ツメ):** lowered Tsu. Its nominal pitch is around E-flat4, but performance may be roughly 20–30 cents below equal-tempered E-flat or otherwise shaded toward D-sharp. Do not treat it as a universally fixed semitone.
+- **Re-meri (レメ):** lowered Re; its target varies between F4 and F-sharp4 depending on context and tradition.
+- **U (ウ):** a distinct intermediate pitch associated with Chi-meri, approximately G-sharp4/A-flat4.
+- **I (イ):** a high/chromatic variant associated with Ri, approximately B4 or a flattened C5.
+- **Go no Hi (五 / ヒ):** a reference to the open fifth (back/thumb) hole; the supplied convention associates it with a D5 high-register anchor. The written form and exact pitch depend on context.
+- **Hi (ハ / 比):** an alternative-fingering note used in some lineages, including traditions intersecting with Kinko idioms; its pitch is not fixed here and may lie around the A4/B4 boundary.
+
+These pitch descriptions are approximate. Instrument, fingering, register, school, and phrase context affect sounding pitch. A renderer should not infer a single universal frequency from the note name alone.
+
+## Meri and register markings
+
+*Meri* lowers pitch through head angle and/or finger shading; *kari* raises it. Printed Kinko notation may show meri by placing a small メ beside or over the base kana (for example ツメ or チメ), or by a slash/stroke through the character. Exact placement and form vary by edition. A digital rendering can place メ closely to the right of, or visually subordinate to, its base glyph; this is a readable convention, not a claim that every score uses that typography.
+
+- **Otsu (乙):** base note glyph without a high-register modifier.
+- **Kan (甲):** upper octave, approximately D5–C6 in this reference range. Scores may mark it with a small circle, dot, or other attached/superscript mark; the exact mark is edition-dependent.
+- **Dai-kan (大甲):** ultra-high register, D6 and above. Advanced scores may use specialized note variants or a 大 modifier combined with register marks. A digital system may model this as a distinct tier/double modification, but that is an implementation convention and is not a universal printed glyph.
+
+## Rhythm, duration, and timing marks
+
+Kinko notation uses a vertical temporal backbone rather than relying on Western barlines alone. The backbone indicates progression down the column; lateral ticks (often described as *koku* or subdivision marks) divide or articulate duration. Longer vertical spans can indicate sustained sound.
+
+Left- and right-side tick placement can distinguish primary pacing, ornament triggers, or coordination cues in ensemble (*gassō*) material. The supplied conventions do **not** define a universal mapping from each tick pattern to a precise duration or MIDI offset. Do not infer fixed half-note/quarter-note values from the side of a tick alone. Software timing requires an edition-specific interpretation or an explicit quantization rule.
+
+## Phrases, breath, and *ma*
+
+Kinko performance allows expressive flexibility in *ma* (musical space and timing), and phrases are not necessarily bounded by rigid metronomic bars.
+
+| Mark | Name | Meaning in this guide |
+|---|---|---|
+| △ | Iki-tsugi (息継ぎ) | Breath pause / inhalation point and natural sub-phrase boundary. |
+| 〇 | Kiri | Major structural break or full musical rest. |
+
+These clean geometric forms are modern readable representations of structural punctuation associated with historical handwritten marks. Their precise drawn form and duration can vary; the symbols do not by themselves specify a fixed number of beats.
+
+## Ornaments and articulation
+
+The following descriptions identify performance instructions, not a complete machine-readable glyph standard. Marks are placed adjacent to the target note, with exact shape and placement varying by score:
+
+| Technique | Typical indication | Performance meaning |
+|---|---|---|
+| Atari (当り) | Small point or chevron immediately to the left of the target note | Rapid finger tap articulating the tone without stopping the breath. |
+| Nayashi (なやし) | Curved stroke flowing into the top or side of the note | Initial pitch scoop into the target. |
+| Oshimeri (押メリ) | Arrow or downward-deflection stroke | Active head-angle pitch drop. |
+| Karakara / Koro koro | カラカラ / コロコロ written vertically beside notes | Rapid multi-finger flutter or trill-like loop. |
+
+These textual descriptions are insufficient to reliably parse arbitrary score images without edition-specific glyph definitions or examples.
+
+## Scope and variation
+
+This guide targets mainstream Kinko-ryū conventions as described in modern teaching contexts, not every Kinko lineage or publication. Fingering details, meri pitch offsets, register signs, and ornamental stroke placement can differ between schools and editions (including neighboring traditions and publishing variants). Where pitch bends are represented digitally, treat offsets as configurable/context-dependent rather than hardcoded absolute frequencies.
+
+The labels and approximate pitch descriptions here are not a substitute for a cited score edition or instrument-specific teaching source. The document defines a practical vocabulary and highlights where a software implementation needs explicit conventions; it does not establish a universal Kinko transcription standard.
