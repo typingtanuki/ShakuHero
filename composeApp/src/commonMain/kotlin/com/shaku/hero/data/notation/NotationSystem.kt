@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 enum class NoteGlyphSet {
   KINKO_KANA,
   FUHOU_KANA,
+  TOZAN_KANA,
   KINKO_ROMAJI,
   FUHOU_ROMAJI,
   NUMBERS,
