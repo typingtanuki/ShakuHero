@@ -3,7 +3,6 @@ package com.shaku.hero.audio
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sqrt
@@ -193,7 +192,7 @@ class GoertzelNoteDetector(
     val dominantRatio = (maxMag / totalMag).coerceIn(0f, 1f)
 
     // Confidence: dominant energy relative to total energy (boosted for lower expected frequencies)
-    val confidence = applyConfidenceBoost(dominantRatio, expectedFrequency)
+    val confidence = dominantRatio.coerceIn(0f, 1f)
     val proximity = (centerMag / max(maxMag, 1e-6f)).coerceIn(0f, 1f)
 
     val normalizedPrecision = precision.coerceIn(0f, 1f)
@@ -275,20 +274,6 @@ class GoertzelNoteDetector(
     filterFrequencies[2] = centerFrequency
     filterFrequencies[3] = upHalf
     filterFrequencies[4] = upWhole
-  }
-
-  private fun applyConfidenceBoost(
-    baseConfidence: Float,
-    expectedFrequency: Float,
-  ): Float {
-    if (expectedFrequency <= 0f) return baseConfidence.coerceIn(0f, 1f)
-
-    // Boost confidence for lower frequencies (below C6), capped to avoid over-amplification.
-    val reference = 1046.5f // C6
-    val octaveDistance = kotlin.math.log2(reference / expectedFrequency).coerceAtLeast(0.0f)
-    val boost = (0.35f * octaveDistance).coerceAtMost(0.65f)
-
-    return (baseConfidence + boost).coerceIn(0f, 1f)
   }
 
   private fun calculateRms(samples: FloatArray): Float {
