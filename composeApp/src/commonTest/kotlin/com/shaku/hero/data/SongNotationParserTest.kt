@@ -2,6 +2,8 @@ package com.shaku.hero.data
 
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -9,6 +11,23 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SongNotationParserTest {
+  @Test
+  fun tozanTextConversionUsesHaAndPreservesTheRiPitchIdentity() {
+    val glyphSet = NoteGlyphSet.TOZAN_KANA
+    val parsed = SongNotationParser.parseNotation("ロ ツ レ チ ハメ/", glyphSet)
+    val notes = parsed.second
+
+    assertEquals(6, notes.size)
+    assertEquals(ShakuhachiNote.RI_M, notes[4].note)
+    val converted = SongNotationParser.toNotationString(notes, null, glyphSet)
+    val reparsed = SongNotationParser.parseNotation(converted, glyphSet).second
+    assertEquals(notes.map { it.note }, reparsed.map { it.note })
+    assertEquals(
+      "リ",
+      ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RI, NoteGlyphSet.KINKO_KANA),
+    )
+  }
+
   @Test
   fun testParseBasicNotes() {
     val notation = "乙ロ甲ツ大甲レ"

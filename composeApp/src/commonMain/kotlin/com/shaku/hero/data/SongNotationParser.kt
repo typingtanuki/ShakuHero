@@ -10,10 +10,6 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
  * Utility for parsing song notation
  */
 object SongNotationParser {
-  // Map of note patterns to ShakuhachiNote
-  private val notePatterns: List<NotationPattern> =
-    ShakuhachiNoteNotationConverter.getPatterns(NoteGlyphSet.KINKO_KANA)
-
   /**
    * Parse song notation into individual notes
    * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters as stateful prefixes.
@@ -24,8 +20,12 @@ object SongNotationParser {
    * Supports song name at the beginning within [square brackets].
    * Supports " before a note to mark it as mura-iki (breathier sound).
    */
-  fun parseNotation(notation: String): Pair<String?, List<ShakuhachiNoteWithRegister>> {
+  fun parseNotation(
+    notation: String,
+    glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
+  ): Pair<String?, List<ShakuhachiNoteWithRegister>> {
     if (notation.isBlank()) return Pair(null, emptyList())
+    val notePatterns = ShakuhachiNoteNotationConverter.getPatterns(glyphSet)
 
     // Extract song name if present at the beginning within [square brackets]
     var songName: String? = null
@@ -177,6 +177,7 @@ object SongNotationParser {
   fun toNotationString(
     notes: List<ShakuhachiNoteWithRegister>,
     songName: String?,
+    glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
   ): String {
     val sb = StringBuilder()
     var currentRegister: ShakuhachiRegister? = null
@@ -212,7 +213,7 @@ object SongNotationParser {
       }
 
       if (note.note != ShakuhachiNote.REST) {
-        sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA))
+        sb.append(ShakuhachiNoteNotationConverter.getLabel(note.note, glyphSet))
       } else {
         sb.append('0')
       }
