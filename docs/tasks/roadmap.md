@@ -4,9 +4,7 @@ This roadmap groups the open task documents into dependency-aware phases. Comple
 
 ## 1. Kinko
 
-Resolve the remaining Kinko notation behavior before extending its rendering:
-
-1. [Kinko phrase and pause marks](kinko-phrase-and-pause-marks.md) — distinguish breath, full rest, and phrase/section ending in the model and display.
+The Kinko-specific fidelity tasks are complete.
 
 ## 2. Tozan
 

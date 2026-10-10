@@ -83,6 +83,20 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun restAttackMuraIkiAndPhraseEndHaveSeparateSemantics() {
+    val parsed = SongNotationParser.parseNotation("0△ロ\"ツ/")
+    val notes = parsed.second
+
+    assertEquals(ShakuhachiNote.REST, notes[0].note)
+    assertEquals(4, notes[0].noteDuration)
+    assertEquals(1.5f, notes[1].attackStrength)
+    assertEquals(false, notes[1].muraIki)
+    assertEquals(true, notes[2].muraIki)
+    assertEquals(ShakuhachiNote.PHRASE_END, notes[3].note)
+    assertEquals(0, notes[3].noteDuration)
+  }
+
+  @Test
   fun testParseRestWithSuffixes() {
     val notation = "ロ 0| ツ 0|| レ 0- チ 0~~~"
     val (songName, notes) = SongNotationParser.parseNotation(notation)

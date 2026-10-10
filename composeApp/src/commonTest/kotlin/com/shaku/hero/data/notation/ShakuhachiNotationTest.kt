@@ -8,6 +8,18 @@ class ShakuhachiNotationTest {
   private val notation = ShakuhachiNotation(NotationPreset.Kinko.toSettings())
 
   @Test
+  fun kinkoMeasuredRestAndPhraseEndAreDistinct() {
+    val rest = notation.getNoteDurationMarkup(ShakuhachiNote.REST, 4, 0)
+    assertEquals(listOf(DotMark(DotSide.RIGHT, "▲")), rest.dots)
+    assertEquals(true, rest.showPauseCircle)
+
+    val phraseEnd = notation.getNoteDurationMarkup(ShakuhachiNote.PHRASE_END, 0, 4)
+    assertEquals(emptyList(), phraseEnd.dots)
+    assertEquals(false, phraseEnd.showPauseCircle)
+    assertEquals("/", ShakuhachiNoteNotationConverter.getNoteGlyph(ShakuhachiNote.PHRASE_END, NoteGlyphSet.KINKO_KANA))
+  }
+
+  @Test
   fun kinkoDurationMarksFollowSixteenthUnitSlots() {
     val baseline = notation.getNoteDurationMarkup(ShakuhachiNote.RO, 4, 0)
     assertEquals(listOf(DotMark(DotSide.RIGHT, "•")), baseline.dots)

@@ -51,14 +51,18 @@ This quantization is an app display convention, not an edition-specific Kinko ru
 
 ## Phrases, breath, and *ma*
 
-Kinko performance allows expressive flexibility in *ma* (musical space and timing), and phrases are not necessarily bounded by rigid metronomic bars.
+Kinko performance allows expressive flexibility in *ma* (musical space and timing), and phrases are not necessarily bounded by rigid metronomic bars. Source-specific breath and phrase marks vary and do not imply a universal fixed pause duration.
 
-| Mark | Name | Meaning in this guide |
+ShakuHero uses these distinct app-level meanings:
+
+| Input / display | App meaning | Model and playback behavior |
 |---|---|---|
-| △ | Iki-tsugi (息継ぎ) | Breath pause / inhalation point and natural sub-phrase boundary. |
-| 〇 | Kiri | Major structural break or full musical rest. |
+| `0` / pause card circle with `▲` duration marks | Measured silence | A `REST` note with a stored duration; playback waits for that duration. The circle is a rest-card graphic, not a Kiri/section marker. |
+| `△` before a note | Strong attack | Increases the note's `attackStrength`; it is not an inhalation or pause. |
+| `"` before a note | Mura-iki articulation | Sets `muraIki` on the note; it is a timbral instruction, not a breath pause. |
+| `/` / horizontal divider | Phrase or section boundary | A zero-duration `PHRASE_END` marker; playback does not pause for it. |
 
-These clean geometric forms are modern readable representations of structural punctuation associated with historical handwritten marks. Their precise drawn form and duration can vary; the symbols do not by themselves specify a fixed number of beats.
+The app has no separate breath-pause event and does not parse source-style `〇` or `息継ぎ` as Kinko pause symbols. These app inputs and card graphics are deliberately distinct from edition-dependent score punctuation; players should not read them as authoritative reproductions of Kiri or Iki-tsugi.
 
 ## Ornaments and articulation
 
