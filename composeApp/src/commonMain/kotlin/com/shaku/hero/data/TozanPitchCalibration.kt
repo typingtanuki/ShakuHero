@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.isMyoan
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.Serializable
 import kotlin.math.ln
@@ -157,7 +158,7 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   calibration: TozanPitchCalibration,
 ): NotePitchTarget? {
   val tozan = notation.noteGlyphSet == NoteGlyphSet.TOZAN_KANA
-  val myoan = notation.noteGlyphSet == NoteGlyphSet.MYOAN_KANA
+  val myoan = notation.noteGlyphSet.isMyoan()
   val baseNote = if (tozan || myoan) note.note.unmodifiedBaseNote() else note.note
   val pitch = getPitches(length, note.register, customRange).find { it.note == baseNote } ?: return null
   if (!tozan) return NotePitchTarget(pitch.frequency, pitch.atariFrequency, null)

@@ -8,11 +8,14 @@ enum class NoteGlyphSet {
   FUHOU_KANA,
   TOZAN_KANA,
   MYOAN_KANA,
+  MYOAN_NUMBERS,
   KINKO_ROMAJI,
   FUHOU_ROMAJI,
   NUMBERS,
   WESTERN,
 }
+
+fun NoteGlyphSet.isMyoan(): Boolean = this == NoteGlyphSet.MYOAN_KANA || this == NoteGlyphSet.MYOAN_NUMBERS
 
 @Serializable
 enum class NoteLayout {
@@ -56,6 +59,15 @@ data class NotationSettings(
   val layout: NoteLayout,
 )
 
+private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =
+  NotationSettings(
+    noteGlyphSet = glyphSet,
+    registerGlyphSet = RegisterGlyphSet.MYOAN_DOTS,
+    cardSize = CardSize.PROPORTIONAL,
+    timingNotation = TimingNotation.MYOAN_SPATIAL,
+    layout = NoteLayout.CARD,
+  )
+
 @Serializable
 sealed class NotationPreset {
   @Serializable
@@ -69,6 +81,9 @@ sealed class NotationPreset {
 
   @Serializable
   data object Myoan : NotationPreset()
+
+  @Serializable
+  data object MyoanNumbers : NotationPreset()
 
   @Serializable
   data object Dynamic : NotationPreset()
@@ -119,14 +134,9 @@ sealed class NotationPreset {
           layout = NoteLayout.CARD,
         )
 
-      is Myoan ->
-        NotationSettings(
-          noteGlyphSet = NoteGlyphSet.MYOAN_KANA,
-          registerGlyphSet = RegisterGlyphSet.MYOAN_DOTS,
-          cardSize = CardSize.PROPORTIONAL,
-          timingNotation = TimingNotation.MYOAN_SPATIAL,
-          layout = NoteLayout.CARD,
-        )
+      is Myoan -> myoanSettings(NoteGlyphSet.MYOAN_KANA)
+
+      is MyoanNumbers -> myoanSettings(NoteGlyphSet.MYOAN_NUMBERS)
 
       is Dynamic ->
         NotationSettings(

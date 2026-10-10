@@ -18,9 +18,7 @@ Chikuho's core glyphs, registers, duration ticks, measured rests, breath, shadin
 
 ## 4. Myōan Taizan-ha
 
-The primary Myōan preset now includes the core note vocabulary, register marks, relative card spacing, pause/breath/section distinctions, and its documented ornament subset. It remains a partial practice view; the historical number-based display is the remaining task.
-
-- [Myōan alternate number notation](add-myoan-number-notation.md) — add the 一–五 presentation layer. Keep it display-only and separate from score parsing.
+The selectable Myōan kana and alternate 一–五 presets now share the same note identities, register, and relative timing model. Both remain partial practice views as described in the reference.
 
 ## Shared completion checks
 

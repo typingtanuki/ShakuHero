@@ -31,6 +31,7 @@ import com.shaku.hero.data.notation.DurationMarkup
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.chikuhoDurationScale
+import com.shaku.hero.data.notation.isMyoan
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
 /**
@@ -96,7 +97,7 @@ fun NoteColumnsRightToLeft(
         val measureUnits = uiState.selectedSong?.timeSignature?.sixteenthNotesPerMeasure ?: 16
         val isTozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
         val isChikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
-        val isMyoan = notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA
+        val isMyoan = notation.noteGlyphSet().isMyoan()
         var renderIdx = 0
         songNotes.forEachIndexed { i, n ->
           val isRest = n.note == ShakuhachiNote.REST

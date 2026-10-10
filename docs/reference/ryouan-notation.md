@@ -66,4 +66,4 @@ Card columns flow top-to-bottom and right-to-left. The app maps its stored durat
 
 Meri/dai-meri is preserved as a visible note variant, but its pitch target uses the unmodified base-note reference; the app does not infer a fixed cents offset or claim to model the player's expressive intonation. The app-only high endpoint uses ヒ for HI. Atari dot input (`.`) and `>` both render as the app's pointer mark. Kari remains contextual and is not parsed as a standalone Myōan mark.
 
-The historical 一–五 mapping is intentionally separate from the primary glyph/parser and is not included in this preset yet; its alternate-display task is tracked separately. See [notation fidelity](notation-fidelity.md) for the preset's broader limits.
+The selector also offers a separate **Myōan numbers** display, mapping 一–五 to the same RO–RI note identities. It retains each note's pitch, fingering, register, and duration; it does not change the primary kana preset's parser. The app-only HI endpoint remains ヒ in this number view because the reference defines no sixth numeral. See [notation fidelity](notation-fidelity.md) for the preset's broader limits.

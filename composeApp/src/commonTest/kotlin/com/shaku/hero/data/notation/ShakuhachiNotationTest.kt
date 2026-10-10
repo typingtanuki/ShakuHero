@@ -109,6 +109,42 @@ class ShakuhachiNotationTest {
   }
 
   @Test
+  fun myoanNumbersAreAnAlternateDisplayAndKeepGenericArabicNumbers() {
+    val settings = NotationPreset.MyoanNumbers.toSettings()
+    val expected =
+      mapOf(
+        ShakuhachiNote.RO to "一",
+        ShakuhachiNote.TSU to "二",
+        ShakuhachiNote.RE to "三",
+        ShakuhachiNote.CHI to "四",
+        ShakuhachiNote.RI to "五",
+      )
+
+    val numberPatterns = ShakuhachiNoteNotationConverter.getPatterns(NoteGlyphSet.MYOAN_NUMBERS)
+    assertEquals(NoteGlyphSet.MYOAN_NUMBERS, settings.noteGlyphSet)
+    assertEquals(RegisterGlyphSet.MYOAN_DOTS, settings.registerGlyphSet)
+    assertEquals(NotationPreset.Myoan.toSettings().copy(noteGlyphSet = NoteGlyphSet.MYOAN_NUMBERS), settings)
+    assertEquals(true, NotationPreset.MyoanNumbers.isSame(settings))
+    assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
+    expected.entries.forEach { entry ->
+      assertEquals(entry.value, ShakuhachiNoteNotationConverter.getLabel(entry.key, NoteGlyphSet.MYOAN_NUMBERS))
+      val parsedPattern = numberPatterns.single { it.pattern == entry.value }
+      assertEquals(entry.key, parsedPattern.note)
+    }
+    val genericNumbers =
+      mapOf(
+        ShakuhachiNote.RO to "0",
+        ShakuhachiNote.TSU to "1",
+        ShakuhachiNote.RE to "2",
+        ShakuhachiNote.CHI to "3",
+        ShakuhachiNote.RI to "4",
+      )
+    genericNumbers.entries.forEach { entry ->
+      assertEquals(entry.value, ShakuhachiNoteNotationConverter.getNoteGlyph(entry.key, NoteGlyphSet.NUMBERS))
+    }
+  }
+
+  @Test
   fun tozanTimingAndRestMarkupUseFourUnitsPerBeat() {
     val tozanNotation = ShakuhachiNotation(NotationPreset.Tozan.toSettings())
 

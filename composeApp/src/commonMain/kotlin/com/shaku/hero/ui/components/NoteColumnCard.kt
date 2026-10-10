@@ -44,6 +44,7 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.TickType
+import com.shaku.hero.data.notation.isMyoan
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 
@@ -108,7 +109,7 @@ fun NoteColumnCard(
     ) {
       if (type == CardType.PHRASE_END) {
         val color = onSurfaceColor.copy(alpha = 0.5f)
-        if (notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
+        if (notation.noteGlyphSet().isMyoan()) {
           val center = Offset(size.width / 2, size.height / 2)
           if (note?.myoanDoubleBarEnd == true) {
             drawLine(
@@ -157,7 +158,7 @@ fun NoteColumnCard(
       if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
       drawDurationLines(markup, note, duration, indicatorColor, type, notation)
       drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer)
-      if (notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA && type == CardType.NOTE && note != null && note.noteDuration > 4) {
+      if (notation.noteGlyphSet().isMyoan() && type == CardType.NOTE && note != null && note.noteDuration > 4) {
         drawLine(
           indicatorColor,
           Offset(size.width / 2, 28.dp.toPx()),
@@ -189,7 +190,7 @@ fun NoteColumnCard(
         drawRepeat(textColor, textMeasurer)
       } else if (note?.breathPause == true && type == CardType.PAUSE) {
         drawBreathPause(textColor, textMeasurer)
-      } else if (type == CardType.PAUSE && note != null && notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
+      } else if (type == CardType.PAUSE && note != null && notation.noteGlyphSet().isMyoan()) {
         drawCircle(textColor, 4.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(width = 1.5.dp.toPx()))
       } else if (markup.showPauseCircle && type == CardType.PAUSE) {
         drawPause(
@@ -208,7 +209,7 @@ fun NoteColumnCard(
             textColor,
             notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA ||
               notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA ||
-              notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA,
+              notation.noteGlyphSet().isMyoan(),
           )
         }
       }
@@ -653,7 +654,7 @@ private fun DrawScope.drawMeri(
             ),
         )
       val x =
-        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA || notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA) {
+        if (notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA || notation.noteGlyphSet().isMyoan()) {
           size.width - meriMarkLayoutResult.size.width - 2.dp.toPx()
         } else {
           2.dp.toPx()
@@ -686,7 +687,7 @@ private fun DrawScope.drawTozanOrnaments(
 ) {
   val tozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
   val chikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
-  val myoan = notation.noteGlyphSet() == NoteGlyphSet.MYOAN_KANA
+  val myoan = notation.noteGlyphSet().isMyoan()
   if ((!tozan && !chikuho && !myoan) || note == null) return
   if (type == CardType.NOTE && note.nayashi) {
     val path =

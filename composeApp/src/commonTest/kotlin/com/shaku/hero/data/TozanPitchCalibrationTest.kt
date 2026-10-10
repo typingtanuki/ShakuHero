@@ -44,6 +44,16 @@ class TozanPitchCalibrationTest {
     assertNotNull(target)
     assertEquals(baseFrequency, target.frequency)
     assertNull(target.acceptedFrequencyRange)
+    val numberTarget =
+      ShakuhachiPitchDatabase.resolvePitchTarget(
+        note,
+        NotationPreset.MyoanNumbers.toSettings(),
+        ShakuhachiLength.L_1_8,
+        null,
+        TozanPitchCalibration(),
+      )
+    assertNotNull(numberTarget)
+    assertEquals(target.frequency, numberTarget.frequency)
   }
 
   @Test

@@ -21,6 +21,7 @@ object NoteGlyphConverters {
       NoteGlyphSet.FUHOU_KANA -> FuhouKanaNoteConverter
       NoteGlyphSet.TOZAN_KANA -> TozanKanaNoteConverter
       NoteGlyphSet.MYOAN_KANA -> MyoanKanaNoteConverter
+      NoteGlyphSet.MYOAN_NUMBERS -> MyoanNumberNoteConverter
       NoteGlyphSet.KINKO_ROMAJI -> KinkoRomajiNoteConverter
       NoteGlyphSet.FUHOU_ROMAJI -> FuhouRomajiNoteConverter
       NoteGlyphSet.NUMBERS -> NumberNoteConverter
@@ -184,6 +185,51 @@ private object MyoanKanaNoteConverter : NoteGlyphConverter {
     when (note) {
       ShakuhachiNote.REST, ShakuhachiNote.PHRASE_END -> "〇"
       else -> getLabel(note).firstOrNull()?.toString() ?: ""
+    }
+
+  override fun getMeriSymbol(note: ShakuhachiNote): String =
+    when {
+      note == ShakuhachiNote.REST || note == ShakuhachiNote.PHRASE_END -> ""
+      note.isDaiMeri() -> "大"
+      note.isMeri() -> "メ"
+      else -> ""
+    }
+}
+
+private object MyoanNumberNoteConverter : NoteGlyphConverter {
+  override val glyphSet: NoteGlyphSet = NoteGlyphSet.MYOAN_NUMBERS
+  private val labels =
+    mapOf(
+      ShakuhachiNote.RO to "一",
+      ShakuhachiNote.RO_M to "一メ",
+      ShakuhachiNote.TSU to "二",
+      ShakuhachiNote.TSU_M to "二メ",
+      ShakuhachiNote.TSU_DM to "二大メ",
+      ShakuhachiNote.RE to "三",
+      ShakuhachiNote.RE_M to "三メ",
+      ShakuhachiNote.CHI to "四",
+      ShakuhachiNote.CHI_M to "四メ",
+      ShakuhachiNote.RI to "五",
+      ShakuhachiNote.RI_M to "五メ",
+      ShakuhachiNote.RI_DM to "五大メ",
+      ShakuhachiNote.HI to "ヒ",
+      ShakuhachiNote.HI_M to "ヒメ",
+      ShakuhachiNote.REST to "〇",
+      ShakuhachiNote.PHRASE_END to "〇",
+    )
+
+  override val patterns: List<NotationPattern> =
+    labels.entries
+      .filter { it.key != ShakuhachiNote.PHRASE_END }
+      .map { NotationPattern(it.value, it.key) }
+      .sortedByDescending { it.pattern.length }
+
+  override fun getLabel(note: ShakuhachiNote): String = labels.getValue(note)
+
+  override fun getGlyph(note: ShakuhachiNote): String =
+    when (note) {
+      ShakuhachiNote.REST, ShakuhachiNote.PHRASE_END -> "〇"
+      else -> labels.getValue(note).firstOrNull()?.toString() ?: ""
     }
 
   override fun getMeriSymbol(note: ShakuhachiNote): String =

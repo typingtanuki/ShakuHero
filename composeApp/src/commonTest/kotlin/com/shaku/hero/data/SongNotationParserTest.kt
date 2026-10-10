@@ -69,6 +69,22 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun myoanNumberDisplayMapsToTheSameNotesWithoutChangingThePrimaryParser() {
+    assertFailsWith<IllegalArgumentException> {
+      SongNotationParser.parseNotation("一", NoteGlyphSet.MYOAN_KANA)
+    }
+
+    val glyphSet = NoteGlyphSet.MYOAN_NUMBERS
+    val parsed = SongNotationParser.parseNotation("一二三四五", glyphSet).second
+
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RE, ShakuhachiNote.CHI, ShakuhachiNote.RI),
+      parsed.map { it.note },
+    )
+    assertEquals("一二三四五", SongNotationParser.toNotationString(parsed, null, glyphSet))
+  }
+
+  @Test
   fun chikuhoCoreGlyphsMapToTheRightPitchesAndRoundTrip() {
     val glyphSet = NoteGlyphSet.FUHOU_KANA
     val expected =
