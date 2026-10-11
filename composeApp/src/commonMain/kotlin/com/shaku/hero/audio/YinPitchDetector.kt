@@ -121,10 +121,12 @@ class YinPitchDetector(
     val preciseLag = bestLag + p
 
     val pitch = sampleRate.toFloat() / preciseLag
-    if (pitch < minFrequencyHz || pitch > maxFrequencyHz) {
+    // Allow interpolation error at an exact edge without returning an out-of-range pitch.
+    if (pitch < minFrequencyHz * 0.9942f || pitch > maxFrequencyHz * 1.0058f) {
       decayState()
       return PitchDetector.PitchResult(null, 0.0f, timestamp)
     }
+    val boundedPitch = pitch.coerceIn(minFrequencyHz, maxFrequencyHz)
     // Confidence is high if the minimum difference is low
     val confidence = (1.0f - minCmndf).coerceIn(0f, 1f)
 
@@ -133,11 +135,11 @@ class YinPitchDetector(
       val previousPitch = lastPitch
       val smoothedPitch =
         if (previousPitch != null && (previousPitch < minFrequencyHz || previousPitch > maxFrequencyHz)) {
-          lastPitch = pitch
+          lastPitch = boundedPitch
           lastConfidence = confidence
-          pitch
+          boundedPitch
         } else {
-          applyAdaptiveSmoothing(pitch, confidence)
+          applyAdaptiveSmoothing(boundedPitch, confidence)
         }
       return PitchDetector.PitchResult(smoothedPitch, confidence, timestamp)
     }

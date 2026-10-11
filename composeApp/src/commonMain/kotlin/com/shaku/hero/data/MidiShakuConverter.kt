@@ -1,7 +1,7 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.data.notation.ToneMapping
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
@@ -273,14 +273,18 @@ class MidiShakuConverter(
           val candidateConfigurations =
             listOf(ShakuhachiLength.L_1_8).flatMap { candidateLength ->
               mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
-            } + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }.flatMap { candidateLength ->
-              mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
-            }
+            } +
+              ShakuhachiLength.allLengths
+                .filter { it != ShakuhachiLength.L_1_8 }
+                .flatMap { candidateLength ->
+                  mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
+                }
           val bestFit =
-            candidateConfigurations.map { configuration ->
-              val candidateConverter = MidiShakuConverter(midiParser, configuration.first, configuration.second)
-              configuration to candidateConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
-            }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
+            candidateConfigurations
+              .map { configuration ->
+                val candidateConverter = MidiShakuConverter(midiParser, configuration.first, configuration.second)
+                configuration to candidateConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
+              }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
               .minByOrNull { it.second.fitScore ?: Int.MAX_VALUE }
           val trackId =
             listOfNotNull(

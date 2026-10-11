@@ -2,6 +2,7 @@ package com.shaku.hero.audio
 
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -112,6 +113,17 @@ class PitchDetectionImprovementTest {
 
     assertNotNull(result.pitch)
     assertTrue(abs(result.pitch - expected) < 2f)
+  }
+
+  @Test
+  fun yinAcceptsPitchAtLowerInstrumentFrequencyBound() {
+    val expected = 277f
+    val samples = generateSineWave(expected, sampleRate = 22050, duration = 0.1f)
+
+    val result = YinPitchDetector().detectPitch(samples, 22050, expected, 500f)
+
+    assertNotNull(result.pitch)
+    assertEquals(expected, result.pitch)
   }
 
   @Test
