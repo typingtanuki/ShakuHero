@@ -48,6 +48,44 @@ class TranscriptionRoundTripTest {
   }
 
   @Test
+  fun mergesOneUnitExcursionInRenderedAudio() {
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+      )
+    val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, 120, 48000)
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        48000,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120),
+      )
+
+    assertEquals(listOf(NoteSnapshot(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 9)), simplifySequence(transcribed))
+  }
+
+  @Test
+  fun preservesTwoUnitPassingPitchInRenderedAudio() {
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+      )
+    val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, 120, 48000)
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        48000,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120),
+      )
+
+    assertEquals(simplifySequence(expected), simplifySequence(transcribed))
+  }
+
+  @Test
   fun transcribesLowRegisterPitchChangesInOrder() {
     val length = ShakuhachiLength.L_1_8
     val bpm = 120
