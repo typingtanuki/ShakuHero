@@ -18,4 +18,6 @@ data class ShakuhachiSong(
   val difficulty: Int = 1,
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
   val practiceTip: String? = null,
+  val recommendedLength: ShakuhachiLength? = null,
+  val recommendedToneMapping: com.shaku.hero.data.notation.ToneMapping? = null,
 )

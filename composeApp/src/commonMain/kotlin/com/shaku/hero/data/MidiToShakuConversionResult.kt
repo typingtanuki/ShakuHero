@@ -8,4 +8,5 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 data class MidiToShakuConversionResult(
   val error: String?,
   val notes: List<ShakuhachiNoteWithRegister>,
+  val fitScore: Int? = null,
 )

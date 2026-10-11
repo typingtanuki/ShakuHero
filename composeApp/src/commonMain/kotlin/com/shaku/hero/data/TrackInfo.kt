@@ -10,4 +10,6 @@ data class TrackInfo(
   val notes: List<ShakuhachiNoteWithRegister>,
   val trackName: String?,
   val instrumentName: String?,
+  val recommendedLength: ShakuhachiLength,
+  val recommendedToneMapping: com.shaku.hero.data.notation.ToneMapping,
 )

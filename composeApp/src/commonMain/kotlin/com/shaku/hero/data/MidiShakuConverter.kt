@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.data.notation.ToneMapping
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
@@ -11,6 +12,7 @@ import kotlin.math.round
 class MidiShakuConverter(
   private val midiParser: MidiParser,
   private val length: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  private val toneMapping: ToneMapping = ToneMapping.KINKO,
 ) {
   private val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
@@ -20,7 +22,7 @@ class MidiShakuConverter(
       .filter { it != ShakuhachiNote.REST }
       .flatMap { note ->
         ShakuhachiRegister.allRegisters.map { register ->
-          val interval = round(note.intervalFromRo + note.pitchOffsetCents() / 100.0).toInt() + register.registerShift
+          val interval = round(note.intervalFromRo + pitchOffset(note) / 100.0).toInt() + register.registerShift
           (note to register) to interval
         }
       }.toMap()
@@ -28,6 +30,8 @@ class MidiShakuConverter(
   private val intervalsToNotes: Map<Int, List<Pair<ShakuhachiNote, ShakuhachiRegister>>> =
     shakuhachiIntervals.entries
       .groupBy({ it.value }, { it.key })
+
+  private fun pitchOffset(note: ShakuhachiNote): Int = if (toneMapping == ToneMapping.KINKO) note.pitchOffsetCents() else 0
 
   private fun quantizeNoteDuration(duration16th: Double): Int = validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
 
@@ -211,7 +215,7 @@ class MidiShakuConverter(
     candidate: Pair<ShakuhachiNote, ShakuhachiRegister>,
   ): Int {
     val shakuhachiMidiPosition =
-      roMidi + candidate.first.intervalFromRo + candidate.second.registerShift + candidate.first.pitchOffsetCents() / 100.0
+      roMidi + candidate.first.intervalFromRo + candidate.second.registerShift + pitchOffset(candidate.first) / 100.0
     val midiPosition = midiNote.midiNumber + midiNote.pitchBend
     return (abs(shakuhachiMidiPosition - midiPosition) * 100.0).roundToInt()
   }
@@ -265,8 +269,19 @@ class MidiShakuConverter(
           val instrumentMatch =
             track.instrumentName == null || track.instrumentName !in impossibleInstruments
 
-          val result = convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
-
+          val mappingOrder = listOf(ToneMapping.TOZAN, ToneMapping.KINKO, ToneMapping.CHIKUHO, ToneMapping.MYOAN)
+          val candidateConfigurations =
+            listOf(ShakuhachiLength.L_1_8).flatMap { candidateLength ->
+              mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
+            } + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }.flatMap { candidateLength ->
+              mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
+            }
+          val bestFit =
+            candidateConfigurations.map { configuration ->
+              val candidateConverter = MidiShakuConverter(midiParser, configuration.first, configuration.second)
+              configuration to candidateConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
+            }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
+              .minByOrNull { it.second.fitScore ?: Int.MAX_VALUE }
           val trackId =
             listOfNotNull(
               track.name.takeIf { it.isNotBlank() },
@@ -275,11 +290,21 @@ class MidiShakuConverter(
 
           if (!instrumentMatch) {
             null
-          } else if (result.error == null && result.notes.isNotEmpty()) {
-            TrackInfo(track, result.notes, track.name, track.instrumentName)
           } else {
-            println("Skipping track '$trackId' in $fileName: ${result.error}")
-            null
+            val chosenFit = bestFit
+            if (chosenFit == null) {
+              println("Skipping track '$trackId' in $fileName: no valid fit")
+              null
+            } else {
+              TrackInfo(
+                track,
+                chosenFit.second.notes,
+                track.name,
+                track.instrumentName,
+                chosenFit.first.first,
+                chosenFit.first.second,
+              )
+            }
           }
         }
 
@@ -389,6 +414,8 @@ class MidiShakuConverter(
             notes = trackInfo.notes,
             difficulty = computeSongComplexity(trackInfo.notes),
             timeSignature = trackInfo.track.timeSignature,
+            recommendedLength = trackInfo.recommendedLength,
+            recommendedToneMapping = trackInfo.recommendedToneMapping,
           ),
         )
       }
@@ -516,6 +543,7 @@ class MidiShakuConverter(
     preProcessedNotes.add(current)
 
     var bestScore = Int.MAX_VALUE
+    var bestPitchFit = Int.MAX_VALUE
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
     var lastError: String? = null
 
@@ -639,17 +667,19 @@ class MidiShakuConverter(
         }
       }
 
+      val pitchFit = chosenNotes.indices.sumOf { index -> absolutePitchCost(preProcessedNotes[index], chosenNotes[index]) }
       val optimized = applyRegisterOptimization(candidate)
       val complexity = computeSongComplexity(optimized)
       val cost = endChoiceEntry.value + complexity
       if (cost < bestScore) {
         bestScore = cost
+        bestPitchFit = pitchFit
         bestCandidate = optimized
       }
     }
 
     return if (bestCandidate.isNotEmpty()) {
-      MidiToShakuConversionResult(null, normalizeDurations(bestCandidate))
+      MidiToShakuConversionResult(null, normalizeDurations(bestCandidate), bestPitchFit)
     } else {
       MidiToShakuConversionResult(lastError ?: "No valid conversion found", emptyList())
     }
