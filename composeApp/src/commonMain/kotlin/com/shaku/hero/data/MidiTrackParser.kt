@@ -28,8 +28,10 @@ class MidiTrackParser(
     length: Int,
     fileTempoChanges: List<TempoChange>? = null,
   ): TrackParseResult {
-    reader.setPosition(offset)
+    require(offset >= 0 && length >= 0 && offset.toLong() + length <= reader.size) { "Invalid MIDI track bounds" }
     val endPos = offset + length
+    reader.setLimit(endPos)
+    reader.setPosition(offset)
 
     val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
     var trackName = ""

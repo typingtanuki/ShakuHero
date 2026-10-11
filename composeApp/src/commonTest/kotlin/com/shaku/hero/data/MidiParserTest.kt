@@ -96,6 +96,16 @@ class MidiParserTest {
   }
 
   @Test
+  fun rejectsEventThatWouldReadIntoFollowingTrack() {
+    val truncatedTrack = byteArrayOf(0x00, 0x90.toByte(), 0x3C)
+    val followingTrack = byteArrayOf(0x00, 0x90.toByte(), 0x40, 0x00, 0x80.toByte(), 0x3C, 0x00)
+
+    assertFailsWith<IllegalArgumentException> {
+      parseMidi(truncatedTrack, followingTrack)
+    }
+  }
+
+  @Test
   fun rejectsTrackChunkThatExtendsPastFile() {
     val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
     bytes[21] = 20.toByte()

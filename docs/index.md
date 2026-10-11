@@ -34,8 +34,9 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Time signatures and measures](explanation/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
 - [Current engineering limits](explanation/project-review.md) — known implementation constraints and validation gaps.
 
-## Work tracker
+## Work trackers
 
+- [Project roadmap](tasks/roadmap.md) — remaining MIDI parser robustness and notation fidelity work.
 - [Tone detection roadmap](tasks/tone-detection-roadmap.md) — implemented latency and harmonic-analysis changes, plus measured follow-up work.
 
 ## For contributors

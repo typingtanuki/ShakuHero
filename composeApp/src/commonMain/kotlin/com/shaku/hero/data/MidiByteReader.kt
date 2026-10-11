@@ -9,16 +9,24 @@ class MidiByteReader(
   var pos: Int = 0
     private set
 
+  private var limit: Int = bytes.size
+
   val size: Int get() = bytes.size
+
+  fun setLimit(newLimit: Int) {
+    require(newLimit in 0..bytes.size) { "Invalid MIDI read limit: $newLimit" }
+    limit = newLimit
+  }
 
   fun skip(n: Int) {
     val newPos = pos.toLong() + n
+    require(n >= 0 && newPos <= limit) { "Unexpected end of MIDI data at offset $pos" }
     setPosition(newPos.toInt())
   }
 
   fun setPosition(newPos: Int) {
     pos =
-      if (newPos < 0 || newPos > bytes.size) {
+      if (newPos < 0 || newPos > limit) {
         // Protect against negative positions or skipping way past EOF
         newPos.coerceIn(0, bytes.size)
       } else {
@@ -27,15 +35,12 @@ class MidiByteReader(
   }
 
   fun readByte(): Int {
-    if (pos >= bytes.size) return 0
+    require(pos < limit) { "Unexpected end of MIDI data at offset $pos" }
     return bytes[pos++].toInt() and 0xFF
   }
 
   fun readShort(): Int {
-    if (pos + 1 >= bytes.size) {
-      pos = bytes.size
-      return 0
-    }
+    require(pos + 1 < limit) { "Unexpected end of MIDI data at offset $pos" }
     val value =
       ((bytes[pos].toInt() and 0xFF) shl 8) or
         (bytes[pos + 1].toInt() and 0xFF)
@@ -44,10 +49,7 @@ class MidiByteReader(
   }
 
   fun readInt(): Int {
-    if (pos + 3 >= bytes.size) {
-      pos = bytes.size
-      return 0
-    }
+    require(pos + 3 < limit) { "Unexpected end of MIDI data at offset $pos" }
     val value =
       ((bytes[pos].toInt() and 0xFF) shl 24) or
         ((bytes[pos + 1].toInt() and 0xFF) shl 16) or
@@ -69,7 +71,8 @@ class MidiByteReader(
 
   fun readString(length: Int): String {
     if (length <= 0) return ""
-    val safeLength = length.coerceAtMost(bytes.size - pos)
+    require(length <= limit - pos) { "Unexpected end of MIDI data at offset $pos" }
+    val safeLength = length.coerceAtMost(limit - pos)
     if (safeLength <= 0) return ""
 
     val str = bytes.copyOfRange(pos, pos + safeLength).decodeToString()
@@ -86,7 +89,7 @@ class MidiByteReader(
     return bytes.copyOfRange(safeStart, safeEnd)
   }
 
-  fun hasMore(): Boolean = pos < bytes.size
+  fun hasMore(): Boolean = pos < limit
 
   fun getRemainingInChunk(
     chunkStart: Int,

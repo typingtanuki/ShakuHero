@@ -1,31 +1,23 @@
-# Notation fidelity roadmap
+# Project roadmap
 
-This roadmap groups the open task documents into dependency-aware phases. Complete shared notation-model and rendering work once, then apply it to each school. Preserve existing presets and persisted settings throughout; add focused tests with each change and update reference documentation only to describe verified behavior.
+This page tracks remaining work across notation and MIDI import. It lists known gaps, not promised release dates. Keep implementation and tests as the source of truth, and update user-facing references only after behavior changes.
 
-## 1. Kinko
+## MIDI import robustness
 
-The Kinko-specific fidelity tasks are complete.
+The parser handles common Standard MIDI File events and converts tracks into practice songs, but malformed-file handling needs stronger boundaries.
 
-## 2. Tozan
+- **Done:** Event reads are bounded to the current track chunk; a truncated event or variable-length value is rejected instead of consuming bytes from the next chunk. Regression test: `MidiParserTest.rejectsEventThatWouldReadIntoFollowingTrack`.
+- Reject a zero PPQ division before converting ticks to time. Add a regression test confirming the parser reports an invalid file instead of returning unusable timing.
+- Validate the MIDI header format and track count against supported file structure, with focused tests for invalid or inconsistent headers.
 
-Tozan-ryū notation support is implemented as a selectable, partial practice view with glyph conversion, registers, timing, rests, expression marks, and user-calibrated pitch targets. The reference documents its current limitations; do not treat the preset as a complete score transcription.
+## Notation fidelity
 
-## 3. Chikuho
-
-Use this order to establish note identity and core score structure before adding dependent marks:
-
-Chikuho's core glyphs, registers, duration ticks, measured rests, breath, shading, Atari, Nayashi, and rolling marks are implemented. Its preset remains a partial practice display as described in the reference.
-
-## 4. Myōan Taizan-ha
-
-The selectable Myōan kana and alternate 一–五 presets now share the same note identities, register, and relative timing model. Both remain partial practice views as described in the reference.
-
-## Shared completion checks
-
-Apply these across the phases rather than duplicating them per school:
+Current Kinko, Tozan, Chikuho, and Myōan presets are partial practice views, not complete school-specific score transcription. Preserve existing presets and persisted settings when extending them.
 
 - Keep notation-specific glyphs and meanings isolated; do not change existing Kinko input semantics or other presets unintentionally.
-- Preserve musical identity when changing notation display, and preserve settings compatibility when adding presets.
-- Test conversion/parsing, model distinctions, rendering, and duration/pitch edge cases relevant to each task.
-- Update the relevant notation reference and UI documentation after behavior is implemented; state approximations and school/edition-dependent limits explicitly.
-- Run the focused desktop tests, `./gradlew ktlintCheck`, and `./gradlew assemble` before considering the roadmap complete.
+- Preserve musical identity when changing notation display and test conversion, parsing, rendering, and duration/pitch edge cases relevant to each change.
+- Update the relevant notation reference and UI documentation after behavior is implemented; state approximations and school- or edition-dependent limits explicitly.
+
+## Verification
+
+For changes to parsing, notation, or other critical logic, run focused desktop tests, `./gradlew ktlintCheck`, and `./gradlew assemble`. Test malformed MIDI cases directly; successful imports of ordinary files do not verify parser boundary handling.
