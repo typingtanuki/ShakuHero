@@ -96,6 +96,17 @@ class MidiParserTest {
   }
 
   @Test
+  fun rejectsZeroPpqDivision() {
+    val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
+    bytes[12] = 0
+    bytes[13] = 0
+
+    assertFailsWith<IllegalArgumentException> {
+      midiParser(bytes).parseMidiFile("zero-division.mid")
+    }
+  }
+
+  @Test
   fun rejectsEventThatWouldReadIntoFollowingTrack() {
     val truncatedTrack = byteArrayOf(0x00, 0x90.toByte(), 0x3C)
     val followingTrack = byteArrayOf(0x00, 0x90.toByte(), 0x40, 0x00, 0x80.toByte(), 0x3C, 0x00)

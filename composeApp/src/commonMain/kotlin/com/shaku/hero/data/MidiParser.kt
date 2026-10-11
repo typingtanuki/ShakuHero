@@ -34,6 +34,9 @@ class MidiParser(
     reader.readShort() // format
     val trackCount = reader.readShort()
     val rawDivision = reader.readShort()
+    if (rawDivision == 0) {
+      throw IllegalArgumentException("Invalid MIDI file: zero time division")
+    }
 
     // Skip any extra header bytes beyond the standard 6
     if (headerLength > 6) {

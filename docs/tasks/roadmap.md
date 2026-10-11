@@ -7,7 +7,7 @@ This page tracks remaining work across notation and MIDI import. It lists known 
 The parser handles common Standard MIDI File events and converts tracks into practice songs, but malformed-file handling needs stronger boundaries.
 
 - **Done:** Event reads are bounded to the current track chunk; a truncated event or variable-length value is rejected instead of consuming bytes from the next chunk. Regression test: `MidiParserTest.rejectsEventThatWouldReadIntoFollowingTrack`.
-- Reject a zero PPQ division before converting ticks to time. Add a regression test confirming the parser reports an invalid file instead of returning unusable timing.
+- **Done:** Reject a zero time division before converting ticks to time. Regression test: `MidiParserTest.rejectsZeroPpqDivision`.
 - Validate the MIDI header format and track count against supported file structure, with focused tests for invalid or inconsistent headers.
 
 ## Notation fidelity
