@@ -15,7 +15,7 @@ The frame hop is not the same as note-boundary resolution: voting in BPM-sized b
 
 ### 1. Establish event-level accuracy baselines
 
-- Keep synthetic tests for clean, noisy, low-register, rapid-transition, and repeated-same-pitch sequences. The clean round-trip test also checks each detected event's onset and offset within one analysis frame.
+- Keep synthetic checks for clean/noisy YIN detection, low-register and rapid-transition transcription, and event timing. The clean round-trip test checks each event's onset and offset within one analysis frame. Repeated-same-pitch onset timing still needs a ground-truth fixture because the current transcriber merges adjacent equal pitches.
 - Evaluate note onsets and offsets with timing-tolerant matching, alongside pitch sequence, missed-note, extra-note, and substitution metrics. A pitch sequence that ignores event timing is not enough to validate segmentation.
 - Separate detector accuracy from tempo estimation accuracy; the 0.2 tempo confidence cutoff is provisional and needs evaluation on recordings with known or reviewed pulse annotations.
 

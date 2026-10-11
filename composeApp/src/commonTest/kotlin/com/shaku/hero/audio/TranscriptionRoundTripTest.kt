@@ -48,6 +48,29 @@ class TranscriptionRoundTripTest {
   }
 
   @Test
+  fun transcribesLowRegisterPitchChangesInOrder() {
+    val length = ShakuhachiLength.L_1_8
+    val bpm = 120
+    val sampleRate = 48000
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_DM, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 2),
+      )
+    val samples = renderNotesToSamples(expected, length, bpm, sampleRate)
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        sampleRate,
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
+      )
+
+    assertEquals(simplifySequence(expected), simplifySequence(transcribed))
+  }
+
+  @Test
   fun testNotationToWavToTranscriptionRoundTrip() {
     val notation =
       "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +
