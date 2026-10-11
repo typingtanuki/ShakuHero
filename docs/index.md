@@ -22,6 +22,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Notation conversion](reference/notation-conversion.md) — what the notation displays encode.
 - [Notation fidelity](reference/notation-fidelity.md) — known limits of the Kinko-style, Chikuho-style, and Western views.
 - [Pitch guide](reference/pitch-guide.md) — instrument lengths, registers, and pitch model.
+- [Audio transcription pitch-detection roadmap](reference/roadmap-pitch-detection.md) — current audio-import detection and planned accuracy and short-note work.
 - [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
 - [Atari reference](reference/atari-mechanism.md) — the strike effect used by generated tones.
@@ -35,6 +36,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Work tracker
 
+- [Tone detection roadmap](tasks/tone-detection-roadmap.md) — implemented latency and harmonic-analysis changes, plus measured follow-up work.
 
 ## For contributors
 

@@ -47,7 +47,7 @@ The platform boundary is implemented in `androidMain` and `jvmMain`; Koin combin
 ### Tuner
 
 1. `TunerViewModel` starts the injected `AudioCapture` and receives sample buffers.
-2. `YinPitchDetector` estimates pitch and confidence.
+2. `YinPitchDetector` estimates pitch and confidence over a broad 80–2500 Hz search range; the tuner requests 1024-sample capture blocks and analyzes each block.
 3. `ShakuhachiPitchDatabase` finds a nearby target for the selected length and register.
 4. The ViewModel publishes state through `StateFlow`, which the Compose screen renders.
 
@@ -55,7 +55,7 @@ General tuner targets are theoretical equal-tempered pitches. A separate Tozan c
 
 ### Hero and Challenge practice
 
-`HeroViewModel` and `ChallengeViewModel` own song selection, playback, microphone matching, and progress. `TonePlayer` produces guide tones. The expected-note matcher (`GoertzelNoteDetector`) checks for the current target, separately from the tuner's general-purpose pitch detector. The ViewModels expose screen state as `StateFlow` to shared Compose UI.
+`HeroViewModel` and `ChallengeViewModel` own song selection, playback, microphone matching, and progress. `TonePlayer` produces guide tones. The expected-note matcher (`GoertzelNoteDetector`) checks for the current target, separately from the tuner's general-purpose pitch detector. It uses a 45 ms analysis window, weighted fundamental/harmonic energy, and a YIN pitch guard. The ViewModels expose screen state as `StateFlow` to shared Compose UI.
 
 ### Song inputs
 
@@ -64,7 +64,7 @@ General tuner targets are theoretical equal-tempered pitches. A separate Tozan c
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`.
 - Text input is parsed by `SongNotationParser`.
 
-All paths produce a `ShakuhachiSong` containing shakuhachi notes and durations. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
+Audio imports run `TempoDetector` on a first streaming pass and pass its BPM (or the 80 BPM low-confidence fallback) into `FluteTranscriptionEngine` on a second pass. The CLI's explicit `--bpm` bypasses detection. All paths produce a `ShakuhachiSong` containing shakuhachi notes and durations. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
 
 ### Notation rendering
 

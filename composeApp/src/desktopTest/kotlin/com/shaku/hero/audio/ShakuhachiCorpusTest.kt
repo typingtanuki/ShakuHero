@@ -1,0 +1,545 @@
+package com.shaku.hero.audio
+
+import com.shaku.hero.data.AudioStreamInfo
+import com.shaku.hero.data.JvmAudioFileReader
+import com.shaku.hero.data.JvmMidiResourceReader
+import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.NoteFrequencyConverter
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiPitchWithRegister
+import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import java.io.File
+import javax.sound.sampled.AudioSystem
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.test.Test
+import kotlin.test.assertTrue
+
+class ShakuhachiCorpusTest {
+  private val clips =
+    listOf(
+      "Ro.wav",
+      "RoKari.wav",
+      "Tsu.wav",
+      "TsuChuMeri.wav",
+      "TsuNoMeri.wav",
+      "HaChuMeri.wav",
+      "HaNoMeri.wav",
+    )
+
+  @Test
+  fun allRecordingsRunThroughBothDetectorsAtFullAndShortLengths() {
+    for (fileName in clips) {
+      val recording = readRecording(fileName)
+      val fullYin = analyzeYin(recording.samples, recording.sampleRate)
+      assertTrue(fullYin.isNotEmpty(), "$fileName: YIN found no pitch in the full recording")
+      val measuredMedian = median(fullYin)
+      val target = referenceFrequencies[fileName] ?: measuredMedian
+      if (fileName in referenceFrequencies) {
+        assertTrue(
+          centsDifference(measuredMedian, target) < 100f,
+          "$fileName: YIN median $measuredMedian Hz differs from reference $target Hz",
+        )
+      }
+      val fullExpectedMatch = detectExpectedThroughout(recording, target)
+
+      val shortResults = mutableListOf<String>()
+      for (limit in shortSampleLimits) {
+        val shortSamples = loudestWindow(recording.samples, minOf(limit, recording.samples.size))
+        val yinResult = YinPitchDetector().detectPitch(shortSamples, recording.sampleRate)
+        val shortGoertzel =
+          GoertzelNoteDetector(
+            windowMs = (shortSamples.size * 1000 / recording.sampleRate).coerceAtLeast(1),
+          )
+        val expected = shortGoertzel.detectExpectedNote(shortSamples, recording.sampleRate, target, 0.5f)
+        shortResults.add(
+          "$limit samples: YIN=${yinResult.pitch?.let { "%.1f Hz".format(it) } ?: "none"}, " +
+            "Goertzel=${expected.isExpected}",
+        )
+      }
+
+      println(
+        "$fileName: YIN median=${median(fullYin)} Hz; Goertzel target=$target Hz matched=$fullExpectedMatch; " +
+          shortResults.joinToString(),
+      )
+    }
+  }
+
+  @Test
+  fun compareKojoRecordingTranscriptionWithMidiReference() {
+    val midiParser = MidiParser(JvmMidiResourceReader())
+    val midiData = midiParser.parseMidiFile("kojo_no_tsuki.mid")
+    val referenceTrack = midiData.tracks.firstOrNull { it.instrumentName == "Shakuhachi" }
+    assertTrue(referenceTrack != null, "Kojo no Tsuki MIDI has no Shakuhachi track")
+    println(
+      "Kojo MIDI tracks: " +
+        midiData.tracks.joinToString { track ->
+          "${track.name}/${track.instrumentName} (${track.notes.size} notes, " +
+            "MIDI ${track.notes.minOfOrNull { it.midiNumber }}..${track.notes.maxOfOrNull { it.midiNumber }})"
+        },
+    )
+
+    val samples = mutableListOf<Float>()
+    var sampleRate = 0
+    JvmAudioFileReader().streamAudioFile(
+      "../media/kojo_no_tsuki.mp3",
+      onInfo = { info: AudioStreamInfo -> sampleRate = info.sampleRate },
+      onSamples = { samples.addAll(it.toList()) },
+    )
+    val recording = samples.toFloatArray()
+    val referenceNotes = referenceTrack.notes.sortedBy { it.startTimeMs }
+    for (length in listOf(ShakuhachiLength.L_1_7, ShakuhachiLength.L_1_8, ShakuhachiLength.L_1_9)) {
+      val transcription =
+        FluteTranscriptionEngine().transcribe(
+          recording,
+          sampleRate,
+          FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 80),
+        )
+      assertTrue(transcription.isNotEmpty(), "No notes detected from Kojo no Tsuki recording at $length")
+      val standardPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+      val midiMappings =
+        referenceNotes.mapNotNull { note ->
+          val midiFrequency = NoteFrequencyConverter.midiPositionToFrequency(note.midiNumber + note.pitchBend.toDouble())
+          ShakuhachiPitchDatabase.findClosestPitchWithRegister(midiFrequency, length)?.let { midiFrequency to it }
+        }
+      val mappedMidiNotes =
+        midiMappings.map { mapping ->
+          ShakuhachiNoteWithRegister(
+            note = mapping.second.pitch.note,
+            register = mapping.second.pitch.register,
+            noteDuration = 4,
+          )
+        }
+      val referencePitches = midiMappings.map { it.second.pitch.frequency }.collapseAdjacentPitches()
+      val convertedNotes =
+        MidiShakuConverter(midiParser, length)
+          .processFile("kojo_no_tsuki.mid")
+          .firstOrNull()
+          ?.notes
+          .orEmpty()
+      val convertedPitches =
+        convertedNotes
+          .mapNotNull { note ->
+            standardPitches
+              .firstOrNull { it.note == note.note && it.register == note.register }
+              ?.frequency
+          }.collapseAdjacentPitches()
+      val midiConversionScore = pitchSequenceSimilarity(referencePitches, convertedPitches)
+      val meanMappingError =
+        midiMappings.sumOf { centsDifference(it.first, it.second.pitch.frequency).toDouble() } / midiMappings.size
+      val midiNoteMapping =
+        referenceNotes
+          .map { it.midiNumber }
+          .distinct()
+          .sorted()
+          .joinToString { midiNumber ->
+            val midiFrequency = NoteFrequencyConverter.midiNoteToFrequency(midiNumber)
+            val pitch = ShakuhachiPitchDatabase.findClosestPitchWithRegister(midiFrequency, length)?.pitch
+            "${NoteFrequencyConverter.midiNoteToNote(midiNumber)}→${pitch?.note}/${pitch?.register}"
+          }
+      val detectedPitches =
+        transcription
+          .mapNotNull { note ->
+            standardPitches.firstOrNull { it.note == note.note && it.register == note.register }?.frequency
+          }.collapseAdjacentPitches()
+      val audioNoteEvents = transcription.filter { it.note != ShakuhachiNote.REST }
+      val midiText = SongNotationParser.toNotationString(mappedMidiNotes, null)
+      val audioText = SongNotationParser.toNotationString(audioNoteEvents.map { it.copy(noteDuration = 4) }, null)
+      val sequenceMetrics =
+        noteSequenceEdits(
+          midiMappings.map { it.second.pitch.frequency },
+          audioNoteEvents.mapNotNull { note ->
+            standardPitches.firstOrNull { it.note == note.note && it.register == note.register }?.frequency
+          },
+          mappedMidiNotes.map { "${it.note}/${it.register}" },
+          audioNoteEvents.map { "${it.note}/${it.register}" },
+        )
+      val noteEdits = sequenceMetrics.edits
+      val missingCount = sequenceMetrics.missing
+      val extraCount = sequenceMetrics.extra
+      val substitutionCount = sequenceMetrics.substitutions
+      val octaveErrorCount = sequenceMetrics.octaveErrors
+      val worstMappingIndex =
+        midiMappings.indices.maxBy { index ->
+          centsDifference(midiMappings[index].first, midiMappings[index].second.pitch.frequency)
+        }
+      val worstMappingError = centsDifference(midiMappings[worstMappingIndex].first, midiMappings[worstMappingIndex].second.pitch.frequency)
+      val worstMidiNote = referenceNotes[worstMappingIndex]
+      val midiSpanMs = referenceNotes.maxOf { it.startTimeMs + it.durationMs }
+      val audioDurationMs = recording.size * 1000.0 / sampleRate
+      val transcriptionDurationMs = transcription.sumOf { it.noteDuration } * (60000.0 / 80.0 / 4.0)
+      val medianMidiNoteMs = median(referenceNotes.map { it.durationMs.toFloat() })
+      val framePitchSummary =
+        if (length == ShakuhachiLength.L_1_8) summarizeYinFrames(recording, sampleRate, standardPitches) else null
+      println("Kojo $length notation from MIDI: $midiText")
+      println("Kojo $length notation from audio: $audioText")
+      println("Kojo $length note edits: ${noteEdits.joinToString()}")
+      println(
+        "Kojo $length diagnostics: MIDI tempo=${referenceTrack.tempoBPM} BPM, " +
+          "MIDI events=${referenceNotes.size}, audio events=${audioNoteEvents.size}, " +
+          "MIDI/audio span=${"%.1f".format(midiSpanMs / 1000.0)}/${"%.1f".format(audioDurationMs / 1000.0)} s, " +
+          "median MIDI note=${"%.0f".format(medianMidiNoteMs)} ms, " +
+          "80 BPM quantized transcription span=${"%.1f".format(transcriptionDurationMs / 1000.0)} s, " +
+          "collapsed pitch counts=${referencePitches.size}/${detectedPitches.size}, " +
+          "event edits missing/extra/substitution=$missingCount/$extraCount/$substitutionCount, " +
+          "missed/extra/octave rates=${"%.1f".format(missingCount * 100.0 / referencePitches.size)}/" +
+          "${"%.1f".format(extraCount * 100.0 / detectedPitches.size)}/" +
+          "${"%.1f".format(octaveErrorCount * 100.0 / detectedPitches.size)}%, " +
+          "MIDI pitch-map mean/max=${"%.1f".format(meanMappingError)}/${"%.1f".format(worstMappingError)} cents " +
+          "(worst ${NoteFrequencyConverter.midiNoteToNote(worstMidiNote.midiNumber)}), " +
+          (framePitchSummary ?: ""),
+      )
+      val exactPitchScore = pitchSequenceSimilarity(referencePitches, detectedPitches)
+      val octaveEquivalentScore =
+        pitchSequenceSimilarity(referencePitches, detectedPitches, octaveEquivalent = true)
+      println(
+        "Kojo length=$length: mapped notes=$midiNoteMapping, mean MIDI-to-instrument mapping error=" +
+          "${"%.0f".format(meanMappingError)} cents; reference=${referencePitches.size}, " +
+          "detected=${detectedPitches.size}, real=${"%.2f".format(exactPitchScore)}, " +
+          "MIDI converter=${"%.2f".format(midiConversionScore)}, " +
+          "octave-equivalent=${"%.2f".format(octaveEquivalentScore)}",
+      )
+      if (length == ShakuhachiLength.L_1_8) {
+        val tempoSweep =
+          listOf(60, 70, 80, 90, 100, 110).map { bpm ->
+            val sweepNotes =
+              FluteTranscriptionEngine().transcribe(
+                recording,
+                sampleRate,
+                FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
+              )
+            val sweepPitches =
+              sweepNotes
+                .mapNotNull { note ->
+                  standardPitches.firstOrNull { it.note == note.note && it.register == note.register }?.frequency
+                }.collapseAdjacentPitches()
+            "$bpm BPM: ${"%.2f".format(pitchSequenceSimilarity(referencePitches, sweepPitches))} " +
+              "(${sweepNotes.count { it.note != ShakuhachiNote.REST }} events)"
+          }
+        println("Kojo L_1_8 BPM sweep: ${tempoSweep.joinToString()}")
+      }
+    }
+  }
+
+  @Test
+  fun expectedNoteDetectorRecoversWhenInputChangesFromWrongNoteToTarget() {
+    val wrongNote = readRecording("Tsu.wav")
+    val targetNote = readRecording("Ro.wav")
+    val expectedFrequency = 293.66f
+    val yinDetector = YinPitchDetector()
+    val yinFrameSize = 2048
+    val yinHopSize = 441
+    var yinStart = 0
+    while (yinStart + yinFrameSize <= wrongNote.samples.size) {
+      yinDetector.detectPitch(
+        wrongNote.samples.copyOfRange(yinStart, yinStart + yinFrameSize),
+        wrongNote.sampleRate,
+      )
+      yinStart += yinHopSize
+    }
+
+    var yinRecovered = false
+    yinStart = 0
+    while (yinStart + yinFrameSize <= minOf(targetNote.sampleRate / 2, targetNote.samples.size)) {
+      val result =
+        yinDetector.detectPitch(
+          targetNote.samples.copyOfRange(yinStart, yinStart + yinFrameSize),
+          targetNote.sampleRate,
+        )
+      if (result.pitch != null && centsDifference(result.pitch, expectedFrequency) < 100f) {
+        yinRecovered = true
+        break
+      }
+      yinStart += yinHopSize
+    }
+    assertTrue(yinRecovered, "YIN did not recover the target note within 500ms of switching")
+
+    val detector = GoertzelNoteDetector(windowMs = 110, hopMs = 20, useYinGuard = true)
+    val inputChunkSize = targetNote.sampleRate / 50
+
+    var start = 0
+    while (start + inputChunkSize <= wrongNote.samples.size) {
+      detector.detectExpectedNote(
+        wrongNote.samples.copyOfRange(start, start + inputChunkSize),
+        wrongNote.sampleRate,
+        expectedFrequency,
+        0.8f,
+      )
+      start += inputChunkSize
+    }
+
+    var acceptedAfterSwitch = false
+    start = 0
+    val maxSwitchSamples = targetNote.sampleRate / 2
+    while (start + inputChunkSize <= minOf(maxSwitchSamples, targetNote.samples.size)) {
+      val result =
+        detector.detectExpectedNote(
+          targetNote.samples.copyOfRange(start, start + inputChunkSize),
+          targetNote.sampleRate,
+          expectedFrequency,
+          0.8f,
+        )
+      if (result.isExpected) {
+        acceptedAfterSwitch = true
+        break
+      }
+      start += inputChunkSize
+    }
+
+    assertTrue(acceptedAfterSwitch, "Goertzel did not accept the target note within 500ms of switching")
+  }
+
+  private fun readRecording(fileName: String): Recording {
+    val file = File("../media/shakuhachi-riley-lee/$fileName")
+    assertTrue(file.isFile, "Missing corpus clip: ${file.path}")
+    val stream = AudioSystem.getAudioInputStream(file)
+    val format = stream.format
+    assertTrue(
+      format.channels == 1 && format.sampleSizeInBits == 16,
+      "Unexpected WAV format: $format",
+    )
+    val bytes = stream.use { it.readAllBytes() }
+    val samples =
+      FloatArray(bytes.size / 2) { index ->
+        val low = bytes[index * 2].toInt() and 0xff
+        val high = bytes[index * 2 + 1].toInt()
+        ((high shl 8) or low).toShort() / 32768f
+      }
+    return Recording(samples, format.sampleRate.toInt())
+  }
+
+  private fun detectExpectedThroughout(
+    recording: Recording,
+    expectedFrequency: Float,
+  ): Boolean {
+    val detector = GoertzelNoteDetector()
+    val chunkSize = recording.sampleRate / 50
+    var matched = false
+    var start = 0
+    while (start + chunkSize <= recording.samples.size) {
+      val result =
+        detector.detectExpectedNote(
+          recording.samples.copyOfRange(start, start + chunkSize),
+          recording.sampleRate,
+          expectedFrequency,
+          0.5f,
+        )
+      matched = matched || result.isExpected
+      start += chunkSize
+    }
+    return matched
+  }
+
+  private fun loudestWindow(
+    samples: FloatArray,
+    windowSize: Int,
+  ): FloatArray {
+    if (windowSize >= samples.size) return samples.copyOf()
+    var bestStart = 0
+    var bestEnergy = -1.0
+    val hopSize = 64
+    var start = 0
+    while (start + windowSize <= samples.size) {
+      var energy = 0.0
+      for (i in start until start + windowSize) energy += samples[i] * samples[i]
+      if (energy > bestEnergy) {
+        bestEnergy = energy
+        bestStart = start
+      }
+      start += hopSize
+    }
+    return samples.copyOfRange(bestStart, bestStart + windowSize)
+  }
+
+  private fun analyzeYin(
+    samples: FloatArray,
+    sampleRate: Int,
+  ): List<Float> {
+    val detector = YinPitchDetector()
+    val pitches = mutableListOf<Float>()
+    val frameSize = 2048
+    val hopSize = 441
+    var start = 0
+    while (start + frameSize <= samples.size) {
+      val result = detector.detectPitch(samples.copyOfRange(start, start + frameSize), sampleRate)
+      val pitch = result.pitch
+      if (pitch != null && result.confidence >= 0.35f) pitches.add(pitch)
+      start += hopSize
+    }
+    return pitches
+  }
+
+  private fun summarizeYinFrames(
+    recording: FloatArray,
+    sampleRate: Int,
+    standardPitches: List<ShakuhachiPitchWithRegister>,
+  ): String {
+    val detector = YinPitchDetector()
+    val frameSize = 2048
+    var totalFrames = 0
+    var voicedFrames = 0
+    var confidentFrames = 0
+    val nearestPitchErrors = mutableListOf<Float>()
+    var start = 0
+    while (start + frameSize <= recording.size) {
+      val result = detector.detectPitch(recording.copyOfRange(start, start + frameSize), sampleRate)
+      totalFrames++
+      val pitch = result.pitch
+      if (pitch != null) {
+        voicedFrames++
+        if (result.confidence >= 0.35f) confidentFrames++
+        var nearestError = Float.MAX_VALUE
+        for (candidate in standardPitches) {
+          nearestError = minOf(nearestError, centsDifference(pitch, candidate.frequency))
+        }
+        nearestPitchErrors.add(nearestError)
+      }
+      start += frameSize
+    }
+    val sortedErrors = nearestPitchErrors.sorted()
+    val medianNearestError = if (sortedErrors.isEmpty()) Float.NaN else median(sortedErrors)
+    val p90NearestError =
+      if (sortedErrors.isEmpty()) {
+        Float.NaN
+      } else {
+        sortedErrors[(sortedErrors.size * 0.9).toInt().coerceAtMost(sortedErrors.lastIndex)]
+      }
+    val within80Cents = nearestPitchErrors.count { it <= 80f }
+    val within80Percent = if (nearestPitchErrors.isEmpty()) 0 else within80Cents * 100 / nearestPitchErrors.size
+    return "YIN frames=$totalFrames voiced=$voicedFrames confident=$confidentFrames " +
+      "within80c=$within80Percent%, nearest 1.8 pitch median/p90=" +
+      "${"%.1f".format(medianNearestError)}/${"%.1f".format(p90NearestError)} cents"
+  }
+
+  private fun noteSequenceEdits(
+    expected: List<Float>,
+    actual: List<Float>,
+    expectedLabels: List<String>,
+    actualLabels: List<String>,
+  ): NoteSequenceMetrics {
+    val distance = Array(expected.size + 1) { IntArray(actual.size + 1) }
+    for (i in 0..expected.size) distance[i][0] = i
+    for (j in 0..actual.size) distance[0][j] = j
+    for (i in 1..expected.size) {
+      for (j in 1..actual.size) {
+        val substitution = if (centsDifference(expected[i - 1], actual[j - 1]) <= 80f) 0 else 1
+        distance[i][j] =
+          minOf(
+            distance[i - 1][j] + 1,
+            distance[i][j - 1] + 1,
+            distance[i - 1][j - 1] + substitution,
+          )
+      }
+    }
+
+    val edits = mutableListOf<String>()
+    var missing = 0
+    var extra = 0
+    var substitutions = 0
+    var octaveErrors = 0
+    var i = expected.size
+    var j = actual.size
+    while (i > 0 || j > 0) {
+      if (i > 0 && j > 0) {
+        val substitution = if (centsDifference(expected[i - 1], actual[j - 1]) <= 80f) 0 else 1
+        if (distance[i][j] == distance[i - 1][j - 1] + substitution) {
+          if (substitution != 0) {
+            edits.add("${expectedLabels[i - 1]} -> ${actualLabels[j - 1]}")
+            substitutions++
+            val difference = centsDifference(expected[i - 1], actual[j - 1])
+            if (difference in 1120f..1280f) octaveErrors++
+          }
+          i--
+          j--
+          continue
+        }
+      }
+      if (i > 0 && distance[i][j] == distance[i - 1][j] + 1) {
+        edits.add("missing ${expectedLabels[i - 1]}")
+        missing++
+        i--
+      } else {
+        edits.add("extra ${actualLabels[j - 1]}")
+        extra++
+        j--
+      }
+    }
+    return NoteSequenceMetrics(edits.reversed(), missing, extra, substitutions, octaveErrors)
+  }
+
+  private fun List<Float>.collapseAdjacentPitches(): List<Float> =
+    fold(mutableListOf()) { result, pitch ->
+      if (result.lastOrNull() != pitch) result.add(pitch)
+      result
+    }
+
+  private fun pitchSequenceSimilarity(
+    expected: List<Float>,
+    actual: List<Float>,
+    octaveEquivalent: Boolean = false,
+  ): Float {
+    var previous = IntArray(actual.size + 1) { it }
+    for (expectedIndex in expected.indices) {
+      val current = IntArray(actual.size + 1)
+      current[0] = expectedIndex + 1
+      for (actualIndex in actual.indices) {
+        val centsDifference =
+          if (octaveEquivalent) {
+            centsDifferenceModuloOctave(expected[expectedIndex], actual[actualIndex])
+          } else {
+            centsDifference(expected[expectedIndex], actual[actualIndex])
+          }
+        val substitutionCost = if (centsDifference <= 80f) 0 else 1
+        current[actualIndex + 1] =
+          minOf(
+            previous[actualIndex + 1] + 1,
+            current[actualIndex] + 1,
+            previous[actualIndex] + substitutionCost,
+          )
+      }
+      previous = current
+    }
+    val maxLength = maxOf(expected.size, actual.size).coerceAtLeast(1)
+    return 1f - previous[actual.size].toFloat() / maxLength
+  }
+
+  private fun centsDifferenceModuloOctave(
+    pitch: Float,
+    reference: Float,
+  ): Float {
+    val cents = centsDifference(pitch, reference) % 1200f
+    return minOf(cents, 1200f - cents)
+  }
+
+  private fun centsDifference(
+    pitch: Float,
+    reference: Float,
+  ): Float = abs(1200.0 * ln(pitch / reference) / ln(2.0)).toFloat()
+
+  private fun median(values: List<Float>): Float {
+    val sorted = values.sorted()
+    return sorted[sorted.size / 2]
+  }
+
+  private data class NoteSequenceMetrics(
+    val edits: List<String>,
+    val missing: Int,
+    val extra: Int,
+    val substitutions: Int,
+    val octaveErrors: Int,
+  )
+
+  private data class Recording(
+    val samples: FloatArray,
+    val sampleRate: Int,
+  )
+
+  private companion object {
+    val shortSampleLimits = listOf(256, 512, 1024, 2048)
+    val referenceFrequencies = mapOf("Ro.wav" to 293.66f, "Tsu.wav" to 349.23f)
+  }
+}
