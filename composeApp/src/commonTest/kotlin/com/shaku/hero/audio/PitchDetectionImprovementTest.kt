@@ -3,6 +3,7 @@ package com.shaku.hero.audio
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -71,6 +72,62 @@ class PitchDetectionImprovementTest {
 
     // Should detect a significant change
     assertTrue(abs(detectedFreq2 - detectedFreq1) > 50.0f, "Should detect pitch change")
+  }
+
+  @Test
+  fun yinIgnoresPitchBelowTheShakuhachiSearchRange() {
+    val samples = generateSineWave(50f, sampleRate = 44100, duration = 0.1f)
+
+    val result = YinPitchDetector().detectPitch(samples, 44100)
+
+    assertNull(result.pitch)
+  }
+
+  @Test
+  fun yinRejectsPitchesOutsideInstrumentFrequencyBounds() {
+    val samples = generateSineWave(200f, sampleRate = 44100, duration = 0.1f)
+
+    val result = YinPitchDetector().detectPitch(samples, 44100, 300f, 500f)
+
+    assertNull(result.pitch)
+  }
+
+  @Test
+  fun yinDoesNotSmoothPreviousOutOfRangePitchIntoCurrentRange() {
+    val detector = YinPitchDetector()
+    detector.detectPitch(generateSineWave(400f, 44100, 0.1f), 44100)
+
+    val result = detector.detectPitch(generateSineWave(200f, 44100, 0.1f), 44100, 180f, 220f)
+
+    assertNotNull(result.pitch)
+    assertTrue(result.pitch in 180f..220f)
+  }
+
+  @Test
+  fun yinDetectsPitchAtTheUpperInstrumentFrequencyBound() {
+    val expected = 500f
+    val samples = generateSineWave(expected, sampleRate = 44100, duration = 0.1f)
+
+    val result = YinPitchDetector().detectPitch(samples, 44100, 400f, expected)
+
+    assertNotNull(result.pitch)
+    assertTrue(abs(result.pitch - expected) < 2f)
+  }
+
+  @Test
+  fun smoothingUsesPreviousPitchAfterFirstDetection() {
+    val sampleRate = 44100
+    val firstPitch = 440.0f
+    val changedPitch = 450.0f
+    val detector = YinPitchDetector()
+    detector.detectPitch(generateSineWave(firstPitch, sampleRate, 0.1f), sampleRate)
+
+    val smoothedPitch = detector.detectPitch(generateSineWave(changedPitch, sampleRate, 0.1f), sampleRate).pitch
+    val unsmoothedPitch = YinPitchDetector().detectPitch(generateSineWave(changedPitch, sampleRate, 0.1f), sampleRate).pitch
+
+    assertNotNull(smoothedPitch)
+    assertNotNull(unsmoothedPitch)
+    assertTrue(abs(smoothedPitch - firstPitch) < abs(unsmoothedPitch - firstPitch))
   }
 
   /**

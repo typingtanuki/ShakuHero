@@ -21,6 +21,7 @@ extensions.configure<ApplicationExtension> {
     targetSdk {
       version = release(37)
     }
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = 1
     versionName = "1.0.0"
   }
@@ -50,6 +51,8 @@ dependencies {
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.core.ktx)
   implementation(libs.koin.android)
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation("androidx.test:runner:1.7.0")
 }
 
 tasks.register<Copy>("copyMidiToAndroidAssets") {

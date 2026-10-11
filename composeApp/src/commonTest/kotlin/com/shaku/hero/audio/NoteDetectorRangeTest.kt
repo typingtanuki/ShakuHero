@@ -97,6 +97,43 @@ class NoteDetectorRangeTest {
   }
 
   @Test
+  fun defaultGoertzelWindowDetectsAShortHarmonicRichNote() {
+    val frequency = 293.66f
+    val samples = generateSignal(frequency, harmonicAmplitude = 0.25f, noiseAmplitude = 0.02f, seed = 42, duration = 0.05f)
+    val detector = GoertzelNoteDetector(useYinGuard = true)
+
+    val result = detector.detectExpectedNote(samples, sampleRate, frequency, precision = 0.8f)
+
+    assertTrue(result.isExpected, "A 50ms shakuhachi-like note should fit the default analysis window")
+  }
+
+  @Test
+  fun yinGuardHandlesNarrowAcceptedFrequencyRanges() {
+    val expectedFrequency = 293.66f
+    val tolerance = 10.0 / 1200.0
+    val minimumFrequency = expectedFrequency * 2.0.pow(-tolerance).toFloat()
+    val maximumFrequency = expectedFrequency * 2.0.pow(tolerance).toFloat()
+    val range = minimumFrequency..maximumFrequency
+    val samples = generateSignal(expectedFrequency, harmonicAmplitude = 0.25f, noiseAmplitude = 0.01f, seed = 31)
+    val detector = GoertzelNoteDetector(useYinGuard = true)
+
+    val result = detector.detectExpectedNote(samples, sampleRate, expectedFrequency, 0.8f, range)
+
+    assertTrue(result.isExpected)
+  }
+
+  @Test
+  fun broadbandNoiseDoesNotPassHarmonicConcentrationGate() {
+    val random = Random(91)
+    val noise = FloatArray(sampleRate / 10) { (random.nextFloat() * 2f - 1f) * 0.3f }
+    val detector = GoertzelNoteDetector()
+
+    val result = detector.detectExpectedNote(noise, sampleRate, 293.66f, precision = 0.5f)
+
+    assertFalse(result.isExpected, "Broadband noise should not match an expected note")
+  }
+
+  @Test
   fun testGoertzelDetectsPureSineAcrossC4toC3At100ms() {
     val detector = GoertzelNoteDetector(windowMs = 100, hopMs = 20)
 
@@ -280,8 +317,9 @@ class NoteDetectorRangeTest {
     harmonicAmplitude: Float,
     noiseAmplitude: Float,
     seed: Int,
+    duration: Float = durationSeconds,
   ): FloatArray {
-    val numSamples = (sampleRate * durationSeconds).toInt()
+    val numSamples = (sampleRate * duration).toInt()
     val samples = FloatArray(numSamples)
     val random = Random(seed)
 

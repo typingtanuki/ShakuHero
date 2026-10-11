@@ -91,8 +91,7 @@ object ShakuhachiPitchDatabase {
       current: ShakuhachiPitchWithRegister,
       candidate: ShakuhachiPitchWithRegister,
     ): Boolean =
-      candidate.note == ShakuhachiNote.RO &&
-        current.note == ShakuhachiNote.HI &&
+      candidate.note.intervalFromRo < current.note.intervalFromRo &&
         candidate.register.registerShift > current.register.registerShift
 
     for (pitch in pitches) {

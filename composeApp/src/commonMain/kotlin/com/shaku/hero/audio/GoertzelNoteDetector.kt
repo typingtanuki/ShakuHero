@@ -12,17 +12,16 @@ import kotlin.time.TimeSource
 /**
  * Expected-note detector using a small bank of Goertzel filters.
  *
- * Designed for fast, targeted detection (play-along/challenge):
- * - Center filter at expected frequency
- * - Two adjacent semitone offsets (±1/2 tone)
- * - Two adjacent whole-tone offsets (±1 tone)
+ * Designed for targeted play-along/challenge detection:
+ * - Scores the expected frequency and nearby semitone offsets.
+ * - Combines each candidate's fundamental and first three overtones.
+ * - Rejects candidates whose harmonic salience is weak relative to input RMS.
  *
- * Uses a sliding window (overlapping blocks) to provide stable detection
- * while keeping latency under ~150ms for C3~C7.
+ * Uses a short sliding window; callback size limits the effective analysis hop.
  */
 class GoertzelNoteDetector(
-  private val windowMs: Int = 110,
-  private val hopMs: Int = 20,
+  private val windowMs: Int = 45,
+  private val hopMs: Int = 10,
   private val volumeThreshold: Float = 5.0f, // Value between 0 (accept all) and 100 (reject all)
   private val minCenterToSideRatio: Float = 1.0f,
   private val useYinGuard: Boolean = false,
@@ -172,7 +171,7 @@ class GoertzelNoteDetector(
 
     buildFilterFrequencies(expectedFrequency)
     for (i in filterFrequencies.indices) {
-      magnitudes[i] = goertzelMagnitude(windowedWindow, sampleRate, filterFrequencies[i])
+      magnitudes[i] = harmonicSalience(windowedWindow, sampleRate, filterFrequencies[i])
     }
 
     val centerIndex = 2
@@ -214,6 +213,7 @@ class GoertzelNoteDetector(
     val dominantMag = maxMag
     val dominantToSideRatio = (dominantMag / sideMean).coerceIn(0f, 100f)
     val dominantToSideMaxRatio = (dominantMag / max(sideMax, 1e-6f)).coerceIn(0f, 100f)
+    val harmonicConcentration = dominantMag / max(rms, 1e-6f)
     val minCenterToSide = minCenterToSideRatio
     val passesSpectralGate =
       dominantToSideRatio >= minCenterToSide &&
@@ -229,11 +229,20 @@ class GoertzelNoteDetector(
     val preliminaryPass =
       isAllowedBin &&
         confidence >= minDominantRatio &&
-        passesSpectralGate
+        passesSpectralGate &&
+        harmonicConcentration >= 0.15f
 
+    val maxCents =
+      (yinMaxCentsDeviation + 35f * (1f - normalizedPrecision)).coerceAtLeast(20f)
+    val yinMinFrequency =
+      expectedFrequencyRange?.start?.times(0.98f)
+        ?: (expectedFrequency / 2.0.pow(maxCents / 1200.0)).toFloat()
+    val yinMaxFrequency =
+      expectedFrequencyRange?.endInclusive?.times(1.02f)
+        ?: (expectedFrequency * 2.0.pow(maxCents / 1200.0)).toFloat()
     val yinResult =
       if (useYinGuard || expectedFrequencyRange != null) {
-        yinDetector.detectPitch(windowedWindow, sampleRate)
+        yinDetector.detectPitch(windowedWindow, sampleRate, yinMinFrequency, yinMaxFrequency)
       } else {
         null
       }
@@ -249,8 +258,6 @@ class GoertzelNoteDetector(
         yinPitch == null -> false
         else -> {
           val centsOff = centsDifference(yinPitch, expectedFrequency)
-          val maxCents =
-            (yinMaxCentsDeviation + 35f * (1f - normalizedPrecision)).coerceAtLeast(20f)
           yinResult.confidence >= yinMinConfidence && centsOff <= maxCents
         }
       }
@@ -324,6 +331,22 @@ class GoertzelNoteDetector(
     val ratio = (frequency / reference).toDouble()
     val cents = 1200.0 * (ln(ratio) / ln(2.0))
     return abs(cents).toFloat()
+  }
+
+  private fun harmonicSalience(
+    samples: FloatArray,
+    sampleRate: Int,
+    fundamental: Float,
+  ): Float {
+    var salience = 0f
+    var weight = 1f
+    for (harmonic in 1..4) {
+      val frequency = fundamental * harmonic
+      if (frequency >= sampleRate / 2f) break
+      salience += goertzelMagnitude(samples, sampleRate, frequency) * weight
+      weight *= 0.5f
+    }
+    return salience
   }
 
   /**

@@ -52,6 +52,9 @@ class FluteTranscriptionEngine(
   ) {
     private val safeFrameSize = frameSize.coerceAtLeast(256)
     private val safeHopSize = hopSize.coerceAtLeast(128).coerceAtMost(safeFrameSize)
+    private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length, config.toneMapping)
+    private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
+    private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
     private val msPer16th = 60000.0 / config.bpm.toDouble() / 4.0
     private val blockTallies = mutableListOf<MutableMap<BlockNote, Int>>()
     private var processedSamples: Long = 0L
@@ -90,7 +93,13 @@ class FluteTranscriptionEngine(
           frame[i] = buffer[(head + i) % buffer.size]
         }
 
-        val result = pitchDetector.detectPitch(frame, sampleRate)
+        val result =
+          pitchDetector.detectPitch(
+            frame,
+            sampleRate,
+            minimumPitchFrequency,
+            maximumPitchFrequency,
+          )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
         val blockIndex = (timeMs / msPer16th).toInt()
         ensureBlock(blockIndex)

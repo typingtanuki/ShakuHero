@@ -27,6 +27,13 @@ interface PitchDetector {
     sampleRate: Int,
   ): PitchResult
 
+  fun detectPitch(
+    samples: FloatArray,
+    sampleRate: Int,
+    minFrequencyHz: Float,
+    maxFrequencyHz: Float,
+  ): PitchResult = detectPitch(samples, sampleRate)
+
   /**
    * Reset any internal state
    */

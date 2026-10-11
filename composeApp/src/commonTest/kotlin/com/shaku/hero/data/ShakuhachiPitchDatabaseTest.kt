@@ -79,6 +79,19 @@ class ShakuhachiPitchDatabaseTest {
   }
 
   @Test
+  fun closestPitchPrefersLowerNoteWhenRegistersShareAPitch() {
+    val expected =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(ShakuhachiLength.L_1_8)
+        .single { it.note == ShakuhachiNote.RO_M && it.register == ShakuhachiRegister.KAN }
+
+    val actual = ShakuhachiPitchDatabase.findClosestPitchWithRegister(expected.frequency, ShakuhachiLength.L_1_8)
+
+    assertEquals(ShakuhachiNote.RO_M, actual?.pitch?.note)
+    assertEquals(ShakuhachiRegister.KAN, actual?.pitch?.register)
+  }
+
+  @Test
   fun testPitchesFor1_9Kan() {
     val length = ShakuhachiLength.L_1_9
     val register = ShakuhachiRegister.KAN

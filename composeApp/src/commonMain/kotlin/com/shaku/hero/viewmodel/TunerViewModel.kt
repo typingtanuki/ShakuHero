@@ -96,6 +96,7 @@ class TunerViewModel(
     processingScope.launch {
       preferences.notation.collectLatest { notation ->
         _uiState.value = _uiState.value.copy(notationSettings = notation)
+        updateAvailablePitches()
       }
     }
 
@@ -317,7 +318,14 @@ class TunerViewModel(
 
   private fun processAudioSample(sample: AudioCapture.AudioSample) {
     // Detect pitch from audio sample
-    val pitchResult = pitchDetector.detectPitch(sample.samples, sample.sampleRate)
+    val state = _uiState.value
+    val pitchResult =
+      pitchDetector.detectPitch(
+        sample.samples,
+        sample.sampleRate,
+        state.minimumPitchFrequency,
+        state.maximumPitchFrequency,
+      )
     val rawPitch = pitchResult.pitch
     val rms = calculateRms(sample.samples)
     val now = System.currentTimeMillis()
@@ -556,16 +564,19 @@ class TunerViewModel(
   }
 
   private fun updateAvailablePitches() {
+    val state = _uiState.value
     val pitches =
       ShakuhachiPitchDatabase.getPitches(
-        _uiState.value.selectedLength,
-        _uiState.value.selectedRegister,
-        _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
-        _uiState.value.notationSettings?.toneMapping ?: ToneMapping.KINKO,
+        state.selectedLength,
+        state.selectedRegister,
+        state.customPitchRange.takeIf { state.useCustomRange },
+        state.notationSettings?.toneMapping ?: ToneMapping.KINKO,
       )
     _uiState.value =
-      _uiState.value.copy(
+      state.copy(
         availablePitches = pitches,
+        minimumPitchFrequency = pitches.minOfOrNull { it.frequency } ?: 80f,
+        maximumPitchFrequency = pitches.maxOfOrNull { it.frequency } ?: 2500f,
       )
   }
 
@@ -609,6 +620,8 @@ data class TunerUiState(
   val currentNote: Pitch? = null,
   val lowerNote: Pitch? = null,
   val notationSettings: NotationSettings? = null,
+  val minimumPitchFrequency: Float = 80f,
+  val maximumPitchFrequency: Float = 2500f,
   val clarity: Float = 0.0f,
   val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
   val tozanPitchCaptureActive: Boolean = false,

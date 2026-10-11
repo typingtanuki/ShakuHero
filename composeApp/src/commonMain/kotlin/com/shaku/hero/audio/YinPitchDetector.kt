@@ -1,13 +1,22 @@
 package com.shaku.hero.audio
 
 import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.min
 import kotlin.time.TimeSource
 
 /**
  * YIN-based pitch detector optimized for tuner accuracy and stability.
  * Provides high accuracy and reliable confidence levels for both clean and noisy signals.
  */
-class YinPitchDetector : PitchDetector {
+class YinPitchDetector(
+  private val minFrequencyHz: Float = 80f,
+  private val maxFrequencyHz: Float = 2500f,
+) : PitchDetector {
+  init {
+    require(minFrequencyHz > 0f && maxFrequencyHz > minFrequencyHz)
+  }
+
   private var lastPitch: Float? = null
   private var lastConfidence: Float = 0.0f
   private var pitchVariance: Float = 100.0f
@@ -23,6 +32,13 @@ class YinPitchDetector : PitchDetector {
   override fun detectPitch(
     samples: FloatArray,
     sampleRate: Int,
+  ): PitchDetector.PitchResult = detectPitch(samples, sampleRate, minFrequencyHz, maxFrequencyHz)
+
+  override fun detectPitch(
+    samples: FloatArray,
+    sampleRate: Int,
+    minFrequencyHz: Float,
+    maxFrequencyHz: Float,
   ): PitchDetector.PitchResult {
     val timestamp = startMark.elapsedNow().inWholeMilliseconds
     if (samples.size < 128 || sampleRate <= 0) return PitchDetector.PitchResult(null, 0.0f, timestamp)
@@ -34,10 +50,12 @@ class YinPitchDetector : PitchDetector {
       return PitchDetector.PitchResult(null, 0.0f, timestamp)
     }
 
-    // Step 1: Difference function
-    // Use half the buffer for search to avoid out-of-bounds
-    val maxLag = (samples.size / 2) - 1
-    val minLag = (sampleRate / 2000).coerceAtLeast(2)
+    // Restrict the search to the useful shakuhachi range to avoid spending time on impossible lags.
+    if (minFrequencyHz <= 0f || maxFrequencyHz <= minFrequencyHz) {
+      return PitchDetector.PitchResult(null, 0.0f, timestamp)
+    }
+    val maxLag = min((samples.size / 2) - 1, (sampleRate / minFrequencyHz).toInt())
+    val minLag = ceil(sampleRate / maxFrequencyHz).toInt().coerceAtLeast(2)
 
     if (maxLag <= minLag) return PitchDetector.PitchResult(null, 0.0f, timestamp)
 
@@ -103,12 +121,24 @@ class YinPitchDetector : PitchDetector {
     val preciseLag = bestLag + p
 
     val pitch = sampleRate.toFloat() / preciseLag
+    if (pitch < minFrequencyHz || pitch > maxFrequencyHz) {
+      decayState()
+      return PitchDetector.PitchResult(null, 0.0f, timestamp)
+    }
     // Confidence is high if the minimum difference is low
     val confidence = (1.0f - minCmndf).coerceIn(0f, 1f)
 
     // Accept detection if it has reasonable confidence
     if (confidence > 0.2f) {
-      val smoothedPitch = applyAdaptiveSmoothing(pitch, confidence)
+      val previousPitch = lastPitch
+      val smoothedPitch =
+        if (previousPitch != null && (previousPitch < minFrequencyHz || previousPitch > maxFrequencyHz)) {
+          lastPitch = pitch
+          lastConfidence = confidence
+          pitch
+        } else {
+          applyAdaptiveSmoothing(pitch, confidence)
+        }
       return PitchDetector.PitchResult(smoothedPitch, confidence, timestamp)
     }
 
@@ -141,7 +171,12 @@ class YinPitchDetector : PitchDetector {
     currentPitch: Float,
     currentConfidence: Float,
   ): Float {
-    val lastPitchVal = lastPitch ?: return currentPitch
+    val lastPitchVal = lastPitch
+    if (lastPitchVal == null) {
+      lastPitch = currentPitch
+      lastConfidence = currentConfidence
+      return currentPitch
+    }
     val pitchDiff = abs(currentPitch - lastPitchVal)
 
     // Faster response for high confidence jumps (intentional note changes)
