@@ -15,7 +15,7 @@ The frame hop is not the same as note-boundary resolution: voting in BPM-sized b
 
 ### 1. Establish event-level accuracy baselines
 
-- Keep synthetic tests for clean, noisy, low-register, rapid-transition, and repeated-same-pitch sequences.
+- Keep synthetic tests for clean, noisy, low-register, rapid-transition, and repeated-same-pitch sequences. The clean round-trip test also checks each detected event's onset and offset within one analysis frame.
 - Evaluate note onsets and offsets with timing-tolerant matching, alongside pitch sequence, missed-note, extra-note, and substitution metrics. A pitch sequence that ignores event timing is not enough to validate segmentation.
 - Separate detector accuracy from tempo estimation accuracy; the 0.2 tempo confidence cutoff is provisional and needs evaluation on recordings with known or reviewed pulse annotations.
 
@@ -29,6 +29,7 @@ The frame hop is not the same as note-boundary resolution: voting in BPM-sized b
 
 - Evaluate a coarse-to-fine path: use a short window to locate a possible onset, then confirm its pitch with a window long enough for the low shakuhachi register.
 - Add onset evidence from amplitude or spectral change so two articulated notes at the same pitch can be separated; pitch change alone cannot detect that boundary.
+- Evaluate filtering a one-unit pitch blip between sustained repetitions of the same pitch and register, merging its duration into the sustained note. Treat this only as a candidate Atari/transient heuristic: a genuine short passing note could have the same pattern, and the current sixteenth-note duration model cannot distinguish sub-sixteenth sounds.
 - Measure the minimum reliably detected duration across supported pitches and noise levels. Retain enough waveform cycles for low notes rather than shortening every analysis window uniformly.
 
 ### 4. Keep tempo and playback timing coherent

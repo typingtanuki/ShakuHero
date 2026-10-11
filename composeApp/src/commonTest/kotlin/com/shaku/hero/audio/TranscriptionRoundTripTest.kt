@@ -3,6 +3,7 @@ package com.shaku.hero.audio
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.WavFileParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -73,11 +74,29 @@ class TranscriptionRoundTripTest {
 
     val expectedSeq = simplifySequence(parsedNotes)
     val actualSeq = simplifySequence(transcribed)
+    val expectedEvents = timedEvents(parsedNotes, bpm)
+    val actualEvents = timedEvents(transcribed, bpm)
 
     assertEquals(
       expectedSeq.size,
       actualSeq.size,
       "Expected ${expectedSeq.size} notes, but got ${actualSeq.size}.\nExpected=$expectedSeq\nActual=$actualSeq",
+    )
+
+    var maxOnsetErrorMs = 0.0
+    var maxOffsetErrorMs = 0.0
+    for (index in expectedEvents.indices) {
+      val expectedEvent = expectedEvents[index]
+      val actualEvent = actualEvents[index]
+      assertEquals(expectedEvent.note, actualEvent.note)
+      assertEquals(expectedEvent.register, actualEvent.register)
+      maxOnsetErrorMs = maxOf(maxOnsetErrorMs, abs(expectedEvent.startMs - actualEvent.startMs))
+      maxOffsetErrorMs = maxOf(maxOffsetErrorMs, abs(expectedEvent.endMs - actualEvent.endMs))
+    }
+    val oneFrameMs = 2048 * 1000.0 / sampleRate
+    assertTrue(
+      maxOnsetErrorMs <= oneFrameMs && maxOffsetErrorMs <= oneFrameMs,
+      "Event timing error exceeded one analysis frame: onset=$maxOnsetErrorMs ms, offset=$maxOffsetErrorMs ms",
     )
 
     val mismatchReport = buildMismatchReport(expectedSeq, actualSeq)
@@ -150,9 +169,16 @@ class TranscriptionRoundTripTest {
     return out.toFloatArray()
   }
 
+  private data class TimedNoteEvent(
+    val note: ShakuhachiNote,
+    val register: ShakuhachiRegister,
+    val startMs: Double,
+    val endMs: Double,
+  )
+
   private data class NoteSnapshot(
     val note: ShakuhachiNote,
-    val register: com.shaku.hero.data.ShakuhachiRegister,
+    val register: ShakuhachiRegister,
     val duration: Int,
   )
 
@@ -160,6 +186,23 @@ class TranscriptionRoundTripTest {
     notes
       .filter { it.note != ShakuhachiNote.PHRASE_END }
       .map { NoteSnapshot(it.note, it.register, it.noteDuration) }
+
+  private fun timedEvents(
+    notes: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+  ): List<TimedNoteEvent> {
+    val events = ArrayList<TimedNoteEvent>(notes.size)
+    val msPer16th = 60000.0 / bpm / 4.0
+    var currentTimeMs = 0.0
+    for (note in notes) {
+      val endTimeMs = currentTimeMs + note.noteDuration * msPer16th
+      if (note.note != ShakuhachiNote.PHRASE_END) {
+        events.add(TimedNoteEvent(note.note, note.register, currentTimeMs, endTimeMs))
+      }
+      currentTimeMs = endTimeMs
+    }
+    return events
+  }
 
   private fun buildMismatchReport(
     expected: List<NoteSnapshot>,
