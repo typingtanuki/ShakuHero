@@ -31,9 +31,12 @@ class MidiParser(
     if (headerLength < 6 || headerLength.toLong() > reader.size - reader.pos) {
       throw Exception("Invalid MIDI file: invalid header length $headerLength")
     }
-    reader.readShort() // format
+    val format = reader.readShort()
     val trackCount = reader.readShort()
     val rawDivision = reader.readShort()
+    if (format !in 0..2 || trackCount == 0 || (format == 0 && trackCount != 1)) {
+      throw IllegalArgumentException("Invalid MIDI file: unsupported format or track count")
+    }
     if (rawDivision == 0) {
       throw IllegalArgumentException("Invalid MIDI file: zero time division")
     }
@@ -72,6 +75,9 @@ class MidiParser(
         trackChunks.add(MidiTrackChunk(chunkDataPos, chunkSize.toInt()))
       }
       reader.setPosition((chunkDataPos + chunkSize).toInt())
+    }
+    if (trackChunks.size != trackCount) {
+      throw IllegalArgumentException("Invalid MIDI file: expected $trackCount track chunks, found ${trackChunks.size}")
     }
 
     val trackParser = MidiTrackParser(reader, division)

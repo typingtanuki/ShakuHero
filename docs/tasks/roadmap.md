@@ -8,7 +8,7 @@ The parser handles common Standard MIDI File events and converts tracks into pra
 
 - **Done:** Event reads are bounded to the current track chunk; a truncated event or variable-length value is rejected instead of consuming bytes from the next chunk. Regression test: `MidiParserTest.rejectsEventThatWouldReadIntoFollowingTrack`.
 - **Done:** Reject a zero time division before converting ticks to time. Regression test: `MidiParserTest.rejectsZeroPpqDivision`.
-- Validate the MIDI header format and track count against supported file structure, with focused tests for invalid or inconsistent headers.
+- **Done:** Validate supported MIDI formats, require format 0 to declare exactly one track, and require the declared number of tracks to match actual `MTrk` chunks.
 
 ## Notation fidelity
 

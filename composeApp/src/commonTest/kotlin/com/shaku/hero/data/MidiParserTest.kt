@@ -96,6 +96,22 @@ class MidiParserTest {
   }
 
   @Test
+  fun rejectsUnsupportedFormatAndInvalidFormatZeroTrackCount() {
+    val unsupportedFormat = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
+    unsupportedFormat[9] = 3
+    assertFailsWith<IllegalArgumentException> {
+      midiParser(unsupportedFormat).parseMidiFile("unsupported-format.mid")
+    }
+
+    val invalidFormatZero = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
+    invalidFormatZero[9] = 0
+    invalidFormatZero[11] = 2
+    assertFailsWith<IllegalArgumentException> {
+      midiParser(invalidFormatZero).parseMidiFile("format-zero.mid")
+    }
+  }
+
+  @Test
   fun rejectsZeroPpqDivision() {
     val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
     bytes[12] = 0
