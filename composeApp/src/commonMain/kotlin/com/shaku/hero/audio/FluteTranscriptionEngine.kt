@@ -84,7 +84,7 @@ class FluteTranscriptionEngine(
       if (blockTallies.isEmpty()) return emptyList()
       val blocks = buildBlockSequence(blockTallies.toTypedArray())
       val merged = mergeBlocks(blocks)
-      return trimRests(merged)
+      return trimRests(mergeBriefPitchExcursions(merged))
     }
 
     private fun processFrames() {

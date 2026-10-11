@@ -29,7 +29,7 @@ The frame hop is not the same as note-boundary resolution: voting in BPM-sized b
 
 - Evaluate a coarse-to-fine path: use a short window to locate a possible onset, then confirm its pitch with a window long enough for the low shakuhachi register.
 - Add onset evidence from amplitude or spectral change so two articulated notes at the same pitch can be separated; pitch change alone cannot detect that boundary.
-- Evaluate filtering a one-unit pitch blip between sustained repetitions of the same pitch and register, merging its duration into the sustained note. Treat this only as a candidate Atari/transient heuristic: a genuine short passing note could have the same pattern, and the current sixteenth-note duration model cannot distinguish sub-sixteenth sounds.
+- Implemented a narrow heuristic that merges a one-unit pitch blip between sustained repetitions of the same pitch and register. It is only a candidate Atari/transient heuristic: a genuine short passing note could have the same pattern, and the current sixteenth-note duration model cannot distinguish sub-sixteenth sounds.
 - Measure the minimum reliably detected duration across supported pitches and noise levels. Retain enough waveform cycles for low notes rather than shortening every analysis window uniformly.
 
 ### 4. Keep tempo and playback timing coherent
