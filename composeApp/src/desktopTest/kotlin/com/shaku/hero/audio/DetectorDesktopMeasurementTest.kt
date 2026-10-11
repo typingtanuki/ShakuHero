@@ -29,6 +29,56 @@ class DetectorDesktopMeasurementTest {
   }
 
   @Test
+  fun reportsMinimumReliableSyntheticTranscriptionDuration() {
+    val length = ShakuhachiLength.L_1_8
+    val sampleRates = listOf(22050, 44100)
+    val durationsMs = listOf(20, 40, 60, 80, 100, 125, 160, 200, 250, 300)
+    val noiseLevels = listOf(0.0, 0.05)
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length).sortedBy { it.frequency }
+    val representativePitches = listOf(pitches.first(), pitches[pitches.size / 2], pitches.last())
+
+    for (sampleRate in sampleRates) {
+      for (noiseLevel in noiseLevels) {
+        var detectedPitchCount = 0
+        for (pitch in representativePitches) {
+          val expectedPitch =
+            ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch.frequency, length)?.pitch
+              ?: error("No registered pitch for ${pitch.frequency}Hz")
+          val transcriptions =
+            durationsMs.map { durationMs ->
+              val samples = toneWithTrailingSilence(pitch.frequency, sampleRate, durationMs, noiseLevel)
+              FluteTranscriptionEngine().transcribe(
+                samples,
+                sampleRate,
+                FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 120),
+              )
+            }
+          val detected =
+            transcriptions.map { notes ->
+              notes.any { it.note == expectedPitch.note && it.register == expectedPitch.register }
+            }
+          val minimumReliableIndex =
+            detected.indices.firstOrNull { index ->
+              (index until detected.size).all { detected[it] }
+            }
+          println(
+            "Synthetic minimum ${pitch.note}/${pitch.register} maps to " +
+              "${expectedPitch.note}/${expectedPitch.register} at ${sampleRate}Hz noise=$noiseLevel: " +
+              "${minimumReliableIndex?.let { durationsMs[it] } ?: "not reliable by ${durationsMs.last()}ms"}, " +
+              "frequency=${pitch.frequency}, detected=${durationsMs.zip(detected)}, " +
+              "at300ms=${transcriptions.last().joinToString { "${it.note}/${it.register}" }}",
+          )
+          if (detected.last()) detectedPitchCount++
+        }
+        assertTrue(
+          detectedPitchCount >= 2,
+          "At least two representative pitches should be detected at 300ms for ${sampleRate}Hz noise=$noiseLevel",
+        )
+      }
+    }
+  }
+
+  @Test
   fun reportsExpectedNoteProcessingCost() {
     val sampleRate = 44100
     val callbackSize = 1024
@@ -103,6 +153,23 @@ class DetectorDesktopMeasurementTest {
         "$transcriptionP95Ms ms " +
         "(${transcriptionP95Ms / (transcriptionHopBudgetNanos / 1_000_000.0) * 100.0}% hop budget)",
     )
+  }
+
+  private fun toneWithTrailingSilence(
+    frequency: Float,
+    sampleRate: Int,
+    durationMs: Int,
+    noiseLevel: Double,
+  ): FloatArray {
+    val toneSamples = durationMs * sampleRate / 1000
+    val samples = FloatArray(toneSamples + sampleRate / 5)
+    for (sample in 0 until toneSamples) {
+      val phase = 2.0 * PI * frequency * sample / sampleRate
+      val baseTone = 0.35 * sin(phase) + 0.12 * sin(phase * 2.0)
+      val noiseValue = (((sample * 1103515245L + 12345L) shr 16) and 0x7fffL) / 16383.5 - 1.0
+      samples[sample] = (baseTone + noiseLevel * noiseValue).toFloat()
+    }
+    return samples
   }
 
   private fun signalBlock(
