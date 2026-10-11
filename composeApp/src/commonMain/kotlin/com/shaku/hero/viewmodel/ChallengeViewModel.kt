@@ -5,6 +5,7 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
@@ -801,11 +802,16 @@ class ChallengeViewModel(
             _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
           }
         } else if (extension == "wav" || extension == "mp3") {
-          // Implement audio transcription logic
           val transcriptionEngine = FluteTranscriptionEngine()
-          var session: FluteTranscriptionEngine.TranscriptionSession? = null
-          var processedSamples = 0L
+          var tempoSession: TempoDetector.Session? = null
+          audioFileReader.streamAudioFile(
+            path = filePath,
+            onInfo = { info -> tempoSession = TempoDetector.newSession(info.sampleRate) },
+            onSamples = { chunk -> tempoSession?.addSamples(chunk) },
+          )
+          val detectedBpm = TempoDetector.bpmOrDefault(tempoSession?.finish())
 
+          var session: FluteTranscriptionEngine.TranscriptionSession? = null
           audioFileReader.streamAudioFile(
             path = filePath,
             onInfo = { info ->
@@ -814,18 +820,14 @@ class ChallengeViewModel(
                   config =
                     FluteTranscriptionEngine.TranscriptionConfig(
                       length = _uiState.value.selectedLength,
-                      bpm = _uiState.value.bpm,
+                      bpm = detectedBpm,
                       toneMapping = _uiState.value.notation.toneMapping,
                     ),
                   sampleRate = info.sampleRate,
                   totalDurationMs = info.durationMs,
                 )
             },
-            onSamples = { chunk ->
-              val currentSession = session ?: return@streamAudioFile
-              currentSession.addSamples(chunk)
-              processedSamples += chunk.size.toLong()
-            },
+            onSamples = { chunk -> session?.addSamples(chunk) },
           )
 
           val finalSession =

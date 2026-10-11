@@ -3,6 +3,7 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
@@ -19,11 +20,22 @@ object TranscribeCli {
     val rawPath = parsed.path ?: printUsageAndExit("Missing audio file path.")
     val path = rawPath.replaceFirst("~", System.getProperty("user.home"))
     val engine = FluteTranscriptionEngine()
+    val audioFileReader = JvmAudioFileReader()
     var streamInfo: AudioStreamInfo? = null
     var session: FluteTranscriptionEngine.TranscriptionSession? = null
 
     try {
-      JvmAudioFileReader().streamAudioFile(
+      val bpm =
+        parsed.bpm ?: run {
+          var tempoSession: TempoDetector.Session? = null
+          audioFileReader.streamAudioFile(
+            path = path,
+            onInfo = { info -> tempoSession = TempoDetector.newSession(info.sampleRate) },
+            onSamples = { chunk -> tempoSession?.addSamples(chunk) },
+          )
+          TempoDetector.bpmOrDefault(tempoSession?.finish())
+        }
+      audioFileReader.streamAudioFile(
         path = path,
         onInfo = { info: AudioStreamInfo ->
           streamInfo = info
@@ -32,15 +44,13 @@ object TranscribeCli {
               config =
                 FluteTranscriptionEngine.TranscriptionConfig(
                   length = parsed.length,
-                  bpm = parsed.bpm,
+                  bpm = bpm,
                 ),
               sampleRate = info.sampleRate,
               totalDurationMs = info.durationMs,
             )
         },
-        onSamples = { chunk: FloatArray ->
-          session?.addSamples(chunk)
-        },
+        onSamples = { chunk: FloatArray -> session?.addSamples(chunk) },
       )
     } catch (e: Exception) {
       System.err.println("Failed to decode audio: ${e.message}")
@@ -64,7 +74,7 @@ object TranscribeCli {
   }
 
   private fun parseArgs(args: Array<String>): ParsedArgs {
-    var bpm = 80
+    var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
     var path: String? = null
 
@@ -118,6 +128,7 @@ object TranscribeCli {
         transcribe some/file.wav --bpm 90 --length L_1_8
 
       Notes:
+        - BPM is detected automatically unless --bpm is supplied; low-confidence detection falls back to 80 BPM
         - Supported formats on JVM: WAV, MP3
         - ShakuhachiLength values: ${ShakuhachiLength.entries.joinToString(", ") { it.name }}
       """.trimIndent(),
@@ -127,7 +138,7 @@ object TranscribeCli {
 
   private data class ParsedArgs(
     val path: String?,
-    val bpm: Int,
+    val bpm: Int?,
     val length: ShakuhachiLength,
   )
 }

@@ -1,0 +1,109 @@
+package com.shaku.hero.audio
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+
+data class TempoEstimate(
+  val bpm: Int,
+  val confidence: Float,
+)
+
+object TempoDetector {
+  private const val MIN_BPM = 40
+  private const val MAX_BPM = 240
+  private const val MIN_CONFIDENCE = 0.2f
+  private const val DEFAULT_BPM = 80
+  private const val ENVELOPE_HOP_MILLIS = 10
+
+  fun newSession(sampleRate: Int): Session {
+    require(sampleRate > 0)
+    return Session(sampleRate)
+  }
+
+  fun detect(
+    samples: FloatArray,
+    sampleRate: Int,
+  ): TempoEstimate? {
+    if (samples.isEmpty() || sampleRate <= 0) return null
+    val session = newSession(sampleRate)
+    session.addSamples(samples)
+    return session.finish()
+  }
+
+  fun bpmOrDefault(estimate: TempoEstimate?): Int = estimate?.takeIf { it.confidence >= MIN_CONFIDENCE }?.bpm ?: DEFAULT_BPM
+
+  class Session internal constructor(
+    private val sampleRate: Int,
+  ) {
+    private val hopSamples = max(1, sampleRate / (1000 / ENVELOPE_HOP_MILLIS))
+    private var onsetStrength = FloatArray(128)
+    private var onsetCount = 0
+    private var frameSamples = 0
+    private var sumSquares = 0.0
+    private var previousRms = 0.0
+    private var totalOnsetEnergy = 0.0
+    private var finished = false
+    private var estimate: TempoEstimate? = null
+
+    fun addSamples(samples: FloatArray) {
+      check(!finished) { "Cannot add samples after tempo detection is finished" }
+      for (sample in samples) {
+        val value = sample.toDouble()
+        sumSquares += value * value
+        frameSamples++
+        if (frameSamples == hopSamples) {
+          appendRmsFrame()
+        }
+      }
+    }
+
+    fun finish(): TempoEstimate? {
+      if (finished) return estimate
+      finished = true
+      estimate = estimateTempo()
+      return estimate
+    }
+
+    private fun appendRmsFrame() {
+      val rms = sqrt(sumSquares / hopSamples)
+      val onset = max(0.0, rms - previousRms)
+      if (onsetCount == onsetStrength.size) onsetStrength = onsetStrength.copyOf(onsetStrength.size * 2)
+      onsetStrength[onsetCount++] = onset.toFloat()
+      totalOnsetEnergy += onset * onset
+      previousRms = rms
+      sumSquares = 0.0
+      frameSamples = 0
+    }
+
+    private fun estimateTempo(): TempoEstimate? {
+      if (onsetCount < 3 || totalOnsetEnergy == 0.0) return null
+
+      val hopMillis = hopSamples * 1000.0 / sampleRate
+      val minLag = max(1, (60_000.0 / (MAX_BPM * hopMillis)).roundToInt())
+      val maxLag = min((60_000.0 / (MIN_BPM * hopMillis)).roundToInt(), onsetCount / 2)
+      if (minLag > maxLag) return null
+
+      var bestLag = 0
+      var bestScore = 0.0
+      for (lag in minLag..maxLag) {
+        var correlation = 0.0
+        for (index in lag until onsetCount) {
+          correlation += onsetStrength[index] * onsetStrength[index - lag]
+        }
+        val score = correlation / totalOnsetEnergy
+        if (score > bestScore) {
+          bestScore = score
+          bestLag = lag
+        }
+      }
+      if (bestLag == 0) return null
+
+      return TempoEstimate(
+        bpm = (60_000.0 / (bestLag * hopMillis)).roundToInt(),
+        confidence = bestScore.toFloat(),
+      )
+    }
+  }
+}
