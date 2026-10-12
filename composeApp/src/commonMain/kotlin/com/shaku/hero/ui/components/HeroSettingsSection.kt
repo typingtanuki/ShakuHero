@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -135,43 +136,49 @@ fun HeroSettingsSection(
           }
         }
       } else {
-        // Expanded layout
-        Row(
-          verticalAlignment = Alignment.CenterVertically,
-          modifier = Modifier.fillMaxWidth(),
-        ) {
-          HeroDropdown(
-            label = "Length",
-            options = ShakuhachiPitchDatabase.getAllLengths(),
-            selected = selectedLength,
-            onSelected = onLengthChanged,
-            optionToText = { "${it.value} shaku" },
-            modifier = Modifier.weight(1f),
-          )
-
-          Spacer(modifier = Modifier.width(16.dp))
-
-          HeroDropdown(
-            label = "Tempo",
-            options = listOf(40, 50, 60, 72, 80, 90, 100, 120),
-            selected = bpm,
-            onSelected = onBpmChanged,
-            optionToText = { "$it BPM" },
-            modifier = Modifier.weight(1f),
-          )
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            HeroDropdown(
+              label = "Length",
+              options = ShakuhachiPitchDatabase.getAllLengths(),
+              selected = selectedLength,
+              onSelected = onLengthChanged,
+              optionToText = { "${it.value} shaku" },
+              modifier = Modifier.weight(1f),
+            )
+            HeroDropdown(
+              label = "Tempo",
+              options = listOf(40, 50, 60, 72, 80, 90, 100, 120),
+              selected = bpm,
+              onSelected = onBpmChanged,
+              optionToText = { "$it BPM" },
+              modifier = Modifier.weight(1f),
+            )
+          }
 
           if (showNotationSelector) {
-            Spacer(modifier = Modifier.width(16.dp))
             NotationStyleDropdown(
               notation = notation,
               onNotationChanged = onNotationChanged,
-              modifier = Modifier.weight(1.2f),
+              modifier = Modifier.fillMaxWidth(),
             )
           }
 
           if (selectedSong != null && showTimeSignatureMarker) {
-            Spacer(modifier = Modifier.width(16.dp))
-            TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              TimeSignatureMarker(timeSignature = selectedSong.timeSignature)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text(
+                selectedSong.title,
+                style = MaterialTheme.typography.body2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
           }
         }
       }

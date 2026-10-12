@@ -92,6 +92,15 @@ fun HeroScreen(
           "Play Along",
           style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
         )
+        Spacer(modifier = Modifier.weight(1f))
+        HeroSettingsPopup(
+          uiState = uiState,
+          showNotationSelector = true,
+          onLengthChanged = viewModel::setLength,
+          onBpmChanged = viewModel::setBpm,
+          onNotationChanged = viewModel::setNotation,
+          onUseCustomRange = viewModel::useCustomRange,
+        )
       }
     }
 

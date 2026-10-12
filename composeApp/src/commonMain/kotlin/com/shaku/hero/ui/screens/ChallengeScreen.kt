@@ -96,6 +96,16 @@ fun ChallengeScreen(
           "Challenge Mode",
           style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
         )
+        Spacer(modifier = Modifier.weight(1f))
+        HeroSettingsPopup(
+          uiState = uiState,
+          showNotationSelector = false,
+          onLengthChanged = viewModel::setLength,
+          onBpmChanged = viewModel::setBpm,
+          onNotationChanged = viewModel::setNotation,
+          onUseCustomRange = viewModel::useCustomRange,
+          showTimeSignatureMarker = uiState.showTimeSignatures,
+        )
       }
     }
 

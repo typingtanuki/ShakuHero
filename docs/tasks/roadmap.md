@@ -18,10 +18,6 @@ Current Kinko, Tozan, Chikuho, and Myōan presets are partial practice views, no
 - Preserve musical identity when changing notation display and test conversion, parsing, rendering, and duration/pitch edge cases relevant to each change.
 - Update the relevant notation reference and UI documentation after behavior is implemented; state approximations and school- or edition-dependent limits explicitly.
 
-## UI settings access
-
-- **Reduce persistent settings footprint:** Replace the always-visible notation, shakuhachi length, and tone-generator controls with a cog button that opens a settings popup. Keep commonly used song and practice content prominent, make all existing settings easy to discover and accessible in the popup, and verify the layout on supported screen sizes.
-
 ## Tone generation
 
 The existing tone generator is intentionally concise and focused on playback; keep it unchanged for that use. Add a separate, richer generator for listening to converted MIDI and exploring a song's phrasing when a suitable recording is hard to find. Treat both parts below as goals to investigate and validate, not claims of a physically exact instrument model.
