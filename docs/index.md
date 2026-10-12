@@ -2,6 +2,10 @@
 
 ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. These documents are grouped using [Diátaxis](https://diataxis.fr/): tutorials teach by doing, how-to guides help complete a task, reference pages describe implemented behavior, and explanations discuss how or why the system works.
 
+## Release notes
+
+- [Release notes](release-notes.md) — user-facing changes in the latest development history.
+
 ## Tutorials
 
 - [Get started](tutorials/getting-started.md) — tune a flute and practice a song for the first time.
