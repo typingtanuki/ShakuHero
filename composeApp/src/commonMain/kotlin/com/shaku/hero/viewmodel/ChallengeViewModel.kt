@@ -7,10 +7,10 @@ import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
-import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -18,7 +18,6 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
-import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
@@ -50,6 +49,7 @@ data class ChallengeUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
+  override val midiLoadProgress: Triple<String, Int, Int>? = null,
   override val selectedSong: ShakuhachiSong? = null,
   override val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   override val currentNoteIndex: Int = 0,
@@ -192,6 +192,11 @@ class ChallengeViewModel(
   }
 
   private suspend fun loadSongs() {
+    val songs =
+      songDatabase.getAllSongs { file, current, total ->
+        _uiState.value = _uiState.value.copy(midiLoadProgress = Triple(file, current, total))
+      }
+    _uiState.value = _uiState.value.copy(availableSongs = songs, midiLoadProgress = null)
     reloadSongsWithFilters()
   }
 
@@ -250,8 +255,11 @@ class ChallengeViewModel(
       processingScope.launch {
         val song = _uiState.value.selectedSong ?: return@launch
         val notes = song.notes
+        val noteStartPositions = DoubleArray(notes.size)
+        for (index in 1 until notes.size) {
+          noteStartPositions[index] = noteStartPositions[index - 1] + notes[index - 1].noteDuration
+        }
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
-
         // Countdown for Challenge Mode
         if (_uiState.value.playbackNoteIndex == -1) {
           val countdownMs = 5000L
@@ -289,7 +297,12 @@ class ChallengeViewModel(
           currentNoteIndex = noteIndex
 
           val noteDurationMs =
-            (msPer16th * noteWithRegister.noteDuration).toLong().coerceAtLeast(1L)
+            song
+              .durationMsAt(
+                noteStartPositions[noteIndex],
+                noteWithRegister.noteDuration.toDouble(),
+                _uiState.value.bpm.toFloat(),
+              ).coerceAtLeast(1L)
 
           if (!isRest) {
             val state = _uiState.value
@@ -303,21 +316,15 @@ class ChallengeViewModel(
               )
 
             if (pitch != null && tonePlayer != null) {
-              tonePlayer.playTone(
+              tonePlayer.playNoteWithExpressionCurve(
                 frequency = pitch.frequency,
-                durationMs = (noteDurationMs * (1f - startNoteProgress)).toLong(),
-                volume = 1.0f,
                 atariFrequency = pitch.atariFrequency,
-                attackStrength = noteWithRegister.attackStrength,
-                releaseStrength = noteWithRegister.releaseStrength,
-                vibrato = noteWithRegister.vibrato,
-                tremoloAmplitude = noteWithRegister.tremoloAmplitude,
-                pitchBend = noteWithRegister.pitchBend,
-                decay = noteWithRegister.decay,
-                expression = noteWithRegister.expression,
-                brightness = noteWithRegister.brightness,
-                aftertouch = noteWithRegister.aftertouch,
-                portamento = noteWithRegister.portamento,
+                note = noteWithRegister,
+                song = song,
+                noteStartInSixteenths = noteStartPositions[noteIndex],
+                bpm = _uiState.value.bpm,
+                durationMs = noteDurationMs,
+                startProgress = startNoteProgress,
               )
             } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
@@ -767,21 +774,7 @@ class ChallengeViewModel(
     val input = _uiState.value.songStringInput
     if (input.isBlank()) return
     try {
-      val parseResult = SongNotationParser.parseNotation(input)
-      val notes = parseResult.second
-      if (notes.isEmpty()) {
-        showError("Parse Error", "No valid notes found in the input string.")
-        return
-      }
-      val song =
-        ShakuhachiSong(
-          id = "imported_${System.currentTimeMillis()}",
-          title = parseResult.first ?: "Imported Song",
-          notes = notes,
-          difficulty = MidiShakuConverter.computeSongComplexity(notes),
-          timeSignature = TimeSignature.COMMON_TIME,
-        )
-      selectSong(song)
+      selectSong(SongNotationParser.parseSongText(input))
     } catch (e: Exception) {
       showError("Parse Error", e.message ?: "Failed to parse song string.")
     }
@@ -867,7 +860,7 @@ class ChallengeViewModel(
 
   fun getSongNotationString(): String {
     val song = _uiState.value.selectedSong ?: return ""
-    return SongNotationParser.toNotationString(song.notes, song.title)
+    return SongNotationParser.toSongText(song)
   }
 
   private fun calculateRmsInternal(samples: FloatArray): Float {

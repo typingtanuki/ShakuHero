@@ -78,6 +78,58 @@ class MidiTrackParserTest {
   }
 
   @Test
+  fun sustainPedalExtendsNoteUntilReleased() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x0A,
+        0xB0.toByte(),
+        0x40,
+        127,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+        0x14,
+        0xB0.toByte(),
+        0x40,
+        0,
+      )
+
+    val result = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size)
+
+    assertEquals(1, result.notesByChannel[0]?.size)
+    assertEquals(1.0 / 3.0, result.notesByChannel[0]?.single()?.durationInSixteenths)
+  }
+
+  @Test
+  fun expressionChangesAreRecordedAtTheirNotePositions() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x0A,
+        0xB0.toByte(),
+        0x01,
+        127,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertEquals(1.0f, note?.expressionCurve?.last()?.vibrato)
+    assertEquals(1.0 / 6.0, note?.expressionCurve?.last()?.positionInSixteenths)
+  }
+
+  @Test
   fun testParseControllers() {
     val bytes =
       byteArrayOf(

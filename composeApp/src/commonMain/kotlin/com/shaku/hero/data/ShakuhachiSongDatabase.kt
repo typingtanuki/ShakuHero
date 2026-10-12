@@ -143,7 +143,7 @@ class ShakuhachiSongDatabase(
   /**
    * Get all available songs (including MIDI songs)
    */
-  fun getAllSongs(): List<ShakuhachiSong> {
+  fun getAllSongs(onMidiLoadProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
     val allSongs = mutableListOf<ShakuhachiSong>()
 
     // Add sample songs first
@@ -151,7 +151,7 @@ class ShakuhachiSongDatabase(
 
     // Load MIDI songs lazily and add them at the end (bottom of list)
     if (midiSongs == null) {
-      midiSongs = midiShakuConverter.loadMidiSongs()
+      midiSongs = midiShakuConverter.loadMidiSongs(onMidiLoadProgress)
     }
 
     if (midiSongs != null) {

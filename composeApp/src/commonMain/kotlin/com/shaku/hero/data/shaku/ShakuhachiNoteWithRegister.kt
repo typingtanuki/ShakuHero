@@ -1,11 +1,14 @@
 package com.shaku.hero.data.shaku
 
+import com.shaku.hero.data.NoteExpressionPoint
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import kotlinx.serialization.Serializable
 
 /**
  * Data class representing a Shakuhachi note with its register and expression.
  */
+@Serializable
 data class ShakuhachiNoteWithRegister(
   val note: ShakuhachiNote,
   val register: ShakuhachiRegister,
@@ -33,4 +36,5 @@ data class ShakuhachiNoteWithRegister(
   val yuri: Boolean = false,
   val dynamicSwell: Boolean = false,
   val oshimeri: Boolean = false,
+  val expressionCurve: List<NoteExpressionPoint> = emptyList(),
 )

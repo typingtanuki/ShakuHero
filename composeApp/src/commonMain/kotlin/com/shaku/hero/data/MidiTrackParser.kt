@@ -21,12 +21,14 @@ class MidiTrackParser(
     var brightness: Float = 0.5f,
     var aftertouch: Float = 0f,
     var portamento: Boolean = false,
+    val expressionCurve: MutableList<NoteExpressionPoint> = mutableListOf(),
   )
 
   fun parse(
     offset: Int,
     length: Int,
     fileTempoChanges: List<TempoChange>? = null,
+    fileTimeSignatureChanges: List<MidiMeterChange>? = null,
   ): TrackParseResult {
     require(offset >= 0 && length >= 0 && offset.toLong() + length <= reader.size) { "Invalid MIDI track bounds" }
     val endPos = offset + length
@@ -38,9 +40,10 @@ class MidiTrackParser(
     val instrumentNames = mutableMapOf<Int, String?>()
     var tempoBPM: Float? = null
     var timeSignature: TimeSignature = TimeSignature.COMMON_TIME
-
     var absoluteTime = 0L
     val heldNotesByChannel = mutableMapOf<Int, MutableMap<Int, MutableList<ActiveNote>>>()
+    val sustainDown = mutableMapOf<Int, Boolean>()
+    val sustainedNotes = mutableMapOf<Int, MutableList<Pair<ActiveNote, Int>>>()
 
     val currentPitchBend = mutableMapOf<Int, Float>()
     val currentVibrato = mutableMapOf<Int, Float>()
@@ -51,6 +54,33 @@ class MidiTrackParser(
     val currentPortamento = mutableMapOf<Int, Boolean>()
 
     val tempoChanges = mutableListOf<TempoChange>()
+    val localTimeSignatureChanges = mutableListOf<MidiMeterChange>()
+
+    fun recordExpression(
+      active: ActiveNote,
+      pitchBend: Float? = null,
+      vibrato: Float? = null,
+      tremoloAmplitude: Float? = null,
+      decay: Float? = null,
+      expression: Float? = null,
+      brightness: Float? = null,
+      aftertouch: Float? = null,
+      portamento: Boolean? = null,
+    ) {
+      active.expressionCurve.add(
+        NoteExpressionPoint(
+          positionInSixteenths = (absoluteTime - active.startTime) * 4.0 / division,
+          pitchBend = pitchBend,
+          vibrato = vibrato,
+          tremoloAmplitude = tremoloAmplitude,
+          decay = decay,
+          expression = expression,
+          brightness = brightness,
+          aftertouch = aftertouch,
+          portamento = portamento,
+        ),
+      )
+    }
 
     var lastStatusByte = 0
 
@@ -85,6 +115,7 @@ class MidiTrackParser(
           portamento = active.portamento,
           startTimeInSixteenths = active.startTime * 4.0 / division,
           durationInSixteenths = durationTicks * 4.0 / division,
+          expressionCurve = active.expressionCurve.sortedBy { it.positionInSixteenths },
         )
       notesByChannel.getOrPut(channel) { mutableListOf() }.add(note)
     }
@@ -99,7 +130,7 @@ class MidiTrackParser(
       if (eventType < 0x80) {
         if (lastStatusByte in 0x80..0xEF) {
           eventType = lastStatusByte
-          reader.skip(-1) // Step back as we reused status
+          reader.setPosition(reader.pos - 1)
         } else {
           continue
         }
@@ -142,7 +173,11 @@ class MidiTrackParser(
           if (type == 0x80 || velocity == 0) {
             if (heldList.isNotEmpty()) {
               val active = heldList.removeAt(heldList.size - 1)
-              finalizeNote(channel, active, absoluteTime, velocity)
+              if (sustainDown[channel] == true) {
+                sustainedNotes.getOrPut(channel) { mutableListOf() }.add(active to velocity)
+              } else {
+                finalizeNote(channel, active, absoluteTime, velocity)
+              }
               if (heldList.isEmpty()) {
                 heldChannel.remove(noteNumber)
               }
@@ -161,6 +196,19 @@ class MidiTrackParser(
                 brightness = currentBrightness[channel] ?: 0.5f,
                 portamento = currentPortamento[channel] ?: false,
               )
+            newActive.expressionCurve.add(
+              NoteExpressionPoint(
+                positionInSixteenths = 0.0,
+                pitchBend = newActive.pitchBend,
+                vibrato = newActive.vibrato,
+                tremoloAmplitude = newActive.tremoloAmplitude,
+                decay = newActive.decay,
+                expression = newActive.expression,
+                brightness = newActive.brightness,
+                aftertouch = newActive.aftertouch,
+                portamento = newActive.portamento,
+              ),
+            )
             heldList.add(newActive)
           }
         }
@@ -225,6 +273,7 @@ class MidiTrackParser(
                   reader.readByte()
                   reader.skip(metaLength - 3)
                   timeSignature = TimeSignature.fromMidiBytes(nn, dd)
+                  localTimeSignatureChanges.add(MidiMeterChange(absoluteTime, timeSignature))
                 } else {
                   reader.skip(metaLength)
                 }
@@ -252,33 +301,61 @@ class MidiTrackParser(
           when (controller) {
             0x01 -> { // Modulation (Vibrato)
               currentVibrato[channel] = floatVal
-              forEachActive(channel) { it.vibrato = floatVal }
+              forEachActive(channel) {
+                it.vibrato = floatVal
+                recordExpression(it, vibrato = floatVal)
+              }
             }
 
             0x07, 0x0B -> { // Volume or Expression
               currentExpression[channel] = floatVal
-              forEachActive(channel) { it.expression = floatVal }
+              forEachActive(channel) {
+                it.expression = floatVal
+                recordExpression(it, expression = floatVal)
+              }
             }
 
             0x41 -> { // Portamento On/Off
               val on = value >= 0x40
               currentPortamento[channel] = on
-              forEachActive(channel) { it.portamento = on }
+              forEachActive(channel) {
+                it.portamento = on
+                recordExpression(it, portamento = on)
+              }
             }
 
             0x4A -> { // Brightness
               currentBrightness[channel] = floatVal
-              forEachActive(channel) { it.brightness = floatVal }
+              forEachActive(channel) {
+                it.brightness = floatVal
+                recordExpression(it, brightness = floatVal)
+              }
             }
 
             0x4B -> { // Decay Time
               currentDecay[channel] = floatVal
-              forEachActive(channel) { it.decay = floatVal }
+              forEachActive(channel) {
+                it.decay = floatVal
+                recordExpression(it, decay = floatVal)
+              }
             }
 
             0x5C -> { // Tremolo Level
               currentTremoloAmplitude[channel] = floatVal
-              forEachActive(channel) { it.tremoloAmplitude = floatVal }
+              forEachActive(channel) {
+                it.tremoloAmplitude = floatVal
+                recordExpression(it, tremoloAmplitude = floatVal)
+              }
+            }
+            0x40 -> {
+              val wasDown = sustainDown[channel] == true
+              val isDown = value >= 0x40
+              sustainDown[channel] = isDown
+              if (wasDown && !isDown) {
+                sustainedNotes.remove(channel)?.forEach { (active, releaseVelocity) ->
+                  finalizeNote(channel, active, absoluteTime, releaseVelocity)
+                }
+              }
             }
           }
         }
@@ -289,19 +366,29 @@ class MidiTrackParser(
           val bendValue = (msb shl 7) or lsb
           val semitones = ((bendValue - 8192) / 8192f) * 2f
           currentPitchBend[channel] = semitones
-          forEachActive(channel) { it.pitchBend = semitones }
+          forEachActive(channel) {
+            it.pitchBend = semitones
+            recordExpression(it, pitchBend = semitones)
+          }
         }
 
         0xA0 -> {
           val noteNumber = reader.readByte()
           val pressure = reader.readByte()
-          forEachActiveNoteNumber(channel, noteNumber) { it.aftertouch = pressure.toFloat() / 127f }
+          val aftertouch = pressure.toFloat() / 127f
+          forEachActiveNoteNumber(channel, noteNumber) {
+            it.aftertouch = aftertouch
+            recordExpression(it, aftertouch = aftertouch)
+          }
         }
 
         0xD0 -> {
           val pressure = reader.readByte()
           val floatPress = pressure.toFloat() / 127f
-          forEachActive(channel) { it.aftertouch = floatPress }
+          forEachActive(channel) {
+            it.aftertouch = floatPress
+            recordExpression(it, aftertouch = floatPress)
+          }
         }
       }
     }
@@ -313,6 +400,9 @@ class MidiTrackParser(
         }
       }
     }
+    sustainedNotes.forEach { (channel, notes) ->
+      notes.forEach { (active, releaseVelocity) -> finalizeNote(channel, active, absoluteTime, releaseVelocity) }
+    }
 
     return TrackParseResult(
       notesByChannel,
@@ -321,8 +411,11 @@ class MidiTrackParser(
       tempoBPM ?: fileTempoChanges?.lastOrNull()?.let {
         60_000_000.0f / it.microsecondsPerQuarter.toFloat()
       } ?: 120.0f,
-      timeSignature,
-      tempoChanges,
+      (fileTimeSignatureChanges ?: localTimeSignatureChanges)
+        .firstOrNull { it.tick == 0L }
+        ?.timeSignature ?: TimeSignature.COMMON_TIME,
+      fileTempoChanges ?: tempoChanges,
+      fileTimeSignatureChanges ?: localTimeSignatureChanges,
     )
   }
 

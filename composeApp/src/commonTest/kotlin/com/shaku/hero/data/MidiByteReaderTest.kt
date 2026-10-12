@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -11,7 +12,7 @@ class MidiByteReaderTest {
     val reader = MidiByteReader(byteArrayOf(0x01, 0xFF.toByte()))
     assertEquals(0x01, reader.readByte())
     assertEquals(0xFF, reader.readByte())
-    assertEquals(0, reader.readByte()) // EOF
+    assertFailsWith<IllegalArgumentException> { reader.readByte() }
   }
 
   @Test
@@ -40,7 +41,7 @@ class MidiByteReaderTest {
   fun testReadString() {
     val reader = MidiByteReader("MThd".encodeToByteArray())
     assertEquals("MThd", reader.readString(4))
-    assertEquals("", reader.readString(1))
+    assertFailsWith<IllegalArgumentException> { reader.readString(1) }
   }
 
   @Test
@@ -54,25 +55,24 @@ class MidiByteReaderTest {
   }
 
   @Test
-  fun testReadShortAtEndReturnsZeroAndMovesToEnd() {
+  fun testReadShortAtEndThrowsWithoutAdvancing() {
     val reader = MidiByteReader(byteArrayOf(0x12))
-    assertEquals(0, reader.readShort())
-    assertEquals(reader.size, reader.pos)
+    assertFailsWith<IllegalArgumentException> { reader.readShort() }
+    assertEquals(0, reader.pos)
   }
 
   @Test
-  fun testReadIntAtEndReturnsZeroAndMovesToEnd() {
+  fun testReadIntAtEndThrowsWithoutAdvancing() {
     val reader = MidiByteReader(byteArrayOf(0x12, 0x34, 0x56))
-    assertEquals(0, reader.readInt())
-    assertEquals(reader.size, reader.pos)
+    assertFailsWith<IllegalArgumentException> { reader.readInt() }
+    assertEquals(0, reader.pos)
   }
 
   @Test
-  fun testReadStringClampsToRemaining() {
+  fun testReadStringPastEndThrowsWithoutAdvancing() {
     val reader = MidiByteReader("ABC".encodeToByteArray())
-    assertEquals("ABC", reader.readString(10))
-    assertEquals(reader.size, reader.pos)
-    assertEquals("", reader.readString(1))
+    assertFailsWith<IllegalArgumentException> { reader.readString(10) }
+    assertEquals(0, reader.pos)
   }
 
   @Test

@@ -10,4 +10,5 @@ data class TrackParseResult(
   val tempoBPM: Float?,
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
   val tempoChanges: List<TempoChange> = emptyList(),
+  val timeSignatureChanges: List<MidiMeterChange> = emptyList(),
 )

@@ -15,4 +15,7 @@ data class MidiTrack(
   val instrumentName: String? = null,
   val tempoBPM: Float = 120.0f,
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
+  val tempoChanges: List<TempoChange> = emptyList(),
+  val timeSignatureChanges: List<MidiMeterChange> = emptyList(),
+  val ticksPerQuarterNote: Int = 480,
 )

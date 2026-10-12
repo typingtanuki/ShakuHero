@@ -1,6 +1,7 @@
 package com.shaku.hero.audio
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ToneGeneratorTest {
@@ -25,20 +26,26 @@ class ToneGeneratorTest {
   }
 
   @Test
-  fun testAtariTrigger() {
-    generator.targetFrequency = 440f
-    generator.targetVolume = 1.0f
-    generator.isNoteActive = true
+  fun testAtariUsesReducedSmoothPitchTransition() {
+    val generator = ToneGenerator(sampleRate)
+    val reference = ToneGenerator(sampleRate)
+    for (tone in listOf(generator, reference)) {
+      tone.targetFrequency = 440f
+      tone.targetVolume = 1.0f
+      tone.isNoteActive = true
+      repeat(2000) { tone.nextSample() }
+    }
 
-    // Let it stabilize a bit
-    repeat(2000) { generator.nextSample() }
+    generator.triggerAtari(880f)
+    assertEquals(reference.nextSample(), generator.nextSample())
+    assertTrue(findCurrentPitchFactor(generator) == 1f)
 
-    val atariFreq = 880f // Octave up for easy detection
-    generator.triggerAtari(atariFreq)
+    repeat((sampleRate * 0.005f).toInt()) { generator.nextSample() }
+    val peakPitchFactor = findCurrentPitchFactor(generator)
+    assertTrue(peakPitchFactor in 1.2f..1.31f, "Atari excursion should be reduced: $peakPitchFactor")
 
-    // Immediately after trigger, pitch factor should be atariFreq / targetFreq = 2.0
-    val samplePitchFactor = findCurrentPitchFactor(generator)
-    assertTrue(samplePitchFactor > 1.5, "Pitch should have jumped for atari. Current factor: $samplePitchFactor")
+    repeat((sampleRate * 0.03f).toInt()) { generator.nextSample() }
+    assertTrue(findCurrentPitchFactor(generator) == 1f, "Atari should return to the note pitch")
   }
 
   @Test
@@ -60,7 +67,7 @@ class ToneGeneratorTest {
     generator.isNoteActive = true
 
     var atariDetected = false
-    repeat(100) {
+    repeat(250) {
       if (findCurrentPitchFactor(generator) > 1.01f) atariDetected = true
       generator.nextSample()
     }

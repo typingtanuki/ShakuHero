@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.Serializable
 
 /**
  * Data class representing a Shakuhachi song.
@@ -11,6 +12,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
  * @property difficulty Song difficulty on a 1-5 scale.
  * @property timeSignature The time signature defining the musical meter (default: 4/4).
  */
+@Serializable
 data class ShakuhachiSong(
   val id: String,
   val title: String,
@@ -20,4 +22,32 @@ data class ShakuhachiSong(
   val practiceTip: String? = null,
   val recommendedLength: ShakuhachiLength? = null,
   val recommendedToneMapping: com.shaku.hero.data.notation.ToneMapping? = null,
-)
+  val tempoChanges: List<SongTempoChange> = emptyList(),
+  val timeSignatureChanges: List<SongTimeSignatureChange> = emptyList(),
+  val initialTempoBpm: Float? = null,
+) {
+  fun noteStartInSixteenths(index: Int): Double = notes.take(index).sumOf { it.noteDuration.toDouble() }
+
+  fun durationMsAt(
+    startInSixteenths: Double,
+    durationInSixteenths: Double,
+    fallbackBpm: Float,
+  ): Long {
+    val end = startInSixteenths + durationInSixteenths
+    var position = startInSixteenths
+    var elapsedMs = 0.0
+    while (position < end) {
+      val bpm =
+        tempoChanges.lastOrNull { it.positionInSixteenths <= position }?.beatsPerMinute
+          ?: initialTempoBpm ?: fallbackBpm
+      val nextChange = tempoChanges.firstOrNull { it.positionInSixteenths > position }?.positionInSixteenths ?: end
+      val segmentEnd = minOf(end, nextChange)
+      elapsedMs += (segmentEnd - position) * 15_000.0 / bpm
+      position = segmentEnd
+    }
+    return elapsedMs.toLong()
+  }
+
+  fun timeSignatureAt(positionInSixteenths: Double): TimeSignature =
+    timeSignatureChanges.lastOrNull { it.positionInSixteenths <= positionInSixteenths }?.timeSignature ?: timeSignature
+}

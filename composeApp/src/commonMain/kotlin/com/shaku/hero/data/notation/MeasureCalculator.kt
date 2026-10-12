@@ -1,7 +1,9 @@
 package com.shaku.hero.data.notation
 
+import com.shaku.hero.data.SongTimeSignatureChange
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.roundToInt
 
 /**
  * Provides utility functions for calculating musical measure boundaries and rendering information.
@@ -30,19 +32,25 @@ object MeasureCalculator {
   fun getRenderInfo(
     notes: List<ShakuhachiNoteWithRegister>,
     timeSignature: TimeSignature,
+  ): List<RenderInfo> = getRenderInfo(notes, timeSignature, emptyList())
+
+  fun getRenderInfo(
+    notes: List<ShakuhachiNoteWithRegister>,
+    timeSignature: TimeSignature,
+    changes: List<SongTimeSignatureChange>,
   ): List<RenderInfo> {
     if (notes.isEmpty()) return emptyList()
 
     val result = mutableListOf<RenderInfo>()
     var cumulativeDuration = 0
-    val sixteenthsPerMeasure = timeSignature.sixteenthNotesPerMeasure
+    val measureBoundaries = getMeasureBoundaries(notes, timeSignature, changes)
     var elementIndex = 0
 
     notes.forEachIndexed { noteIndex, note ->
       val noteDuration = note.noteDuration
 
       cumulativeDuration += noteDuration
-      val barAfterNote = cumulativeDuration > 0 && cumulativeDuration % sixteenthsPerMeasure == 0
+      val barAfterNote = measureBoundaries.any { it == cumulativeDuration }
 
       result.add(
         RenderInfo(
@@ -89,41 +97,37 @@ object MeasureCalculator {
   fun getTiedNoteSegments(
     notes: List<ShakuhachiNoteWithRegister>,
     timeSignature: TimeSignature,
+  ): Map<Int, List<TiedNoteSegment>> = getTiedNoteSegments(notes, timeSignature, emptyList())
+
+  fun getTiedNoteSegments(
+    notes: List<ShakuhachiNoteWithRegister>,
+    timeSignature: TimeSignature,
+    changes: List<SongTimeSignatureChange>,
   ): Map<Int, List<TiedNoteSegment>> {
     if (notes.isEmpty()) return emptyMap()
 
     val result = mutableMapOf<Int, MutableList<TiedNoteSegment>>()
     var cumulativeDuration = 0
-    val sixteenthsPerMeasure = timeSignature.sixteenthNotesPerMeasure
+    val measureBoundaries = getMeasureBoundaries(notes, timeSignature, changes)
 
     notes.forEachIndexed { index, note ->
       val noteTotal = note.noteDuration
-      val noteStartInMeasure = cumulativeDuration % sixteenthsPerMeasure
-      val noteEndInMeasure = noteStartInMeasure + noteTotal
+      val noteEnd = cumulativeDuration + noteTotal
+      val splitPoints = measureBoundaries.filter { it > cumulativeDuration && it < noteEnd }
 
-      if (noteEndInMeasure > sixteenthsPerMeasure && noteTotal > 0) {
+      if (splitPoints.isNotEmpty() && noteTotal > 0) {
         val segments = mutableListOf<TiedNoteSegment>()
-        var remainingDuration = noteTotal
-        var positionInNote = 0
-
-        while (positionInNote < noteTotal) {
-          val positionInMeasure = (noteStartInMeasure + positionInNote) % sixteenthsPerMeasure
-          val spaceInCurrentMeasure = sixteenthsPerMeasure - positionInMeasure
-          val segmentDuration = minOf(remainingDuration, spaceInCurrentMeasure)
-          val isFirst = positionInNote == 0
-          val isLast = positionInNote + segmentDuration >= noteTotal
-
+        var segmentStart = cumulativeDuration
+        (splitPoints + noteEnd).forEachIndexed { splitIndex, segmentEnd ->
           segments.add(
             TiedNoteSegment(
               originalNoteIndex = index,
-              noteDuration = segmentDuration,
-              isFirst = isFirst,
-              isLast = isLast,
+              noteDuration = segmentEnd - segmentStart,
+              isFirst = splitIndex == 0,
+              isLast = splitIndex == splitPoints.size,
             ),
           )
-
-          positionInNote += segmentDuration
-          remainingDuration -= segmentDuration
+          segmentStart = segmentEnd
         }
 
         if (segments.size > 1) {
@@ -135,5 +139,43 @@ object MeasureCalculator {
     }
 
     return result
+  }
+
+  fun getMeasureBoundaries(
+    notes: List<ShakuhachiNoteWithRegister>,
+    initialTimeSignature: TimeSignature,
+    changes: List<SongTimeSignatureChange>,
+  ): List<Int> {
+    val totalDuration = notes.sumOf { it.noteDuration }
+    if (totalDuration <= 0) return emptyList()
+    val orderedChanges = changes.sortedBy { it.positionInSixteenths }
+    val boundaries = mutableListOf<Int>()
+    var signature = initialTimeSignature
+    var changeIndex = 0
+    var position = 0
+
+    while (changeIndex < orderedChanges.size && orderedChanges[changeIndex].positionInSixteenths <= 0.0) {
+      signature = orderedChanges[changeIndex].timeSignature
+      changeIndex++
+    }
+    while (position < totalDuration) {
+      val nextChange = orderedChanges.getOrNull(changeIndex)
+      val nextMeasure = position + signature.sixteenthNotesPerMeasure
+      if (nextChange != null && nextChange.positionInSixteenths.roundToInt() <= nextMeasure) {
+        val changePosition = nextChange.positionInSixteenths.roundToInt().coerceAtLeast(position)
+        if (changePosition > position) boundaries.add(changePosition)
+        position = changePosition
+        signature = nextChange.timeSignature
+        changeIndex++
+        while (changeIndex < orderedChanges.size && orderedChanges[changeIndex].positionInSixteenths.roundToInt() <= position) {
+          signature = orderedChanges[changeIndex].timeSignature
+          changeIndex++
+        }
+      } else {
+        position = nextMeasure
+        if (position <= totalDuration) boundaries.add(position)
+      }
+    }
+    return boundaries
   }
 }

@@ -15,6 +15,7 @@ import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Tab
@@ -92,6 +93,14 @@ fun songSelectionSection(
     }
 
     Spacer(modifier = Modifier.height(8.dp))
+
+    uiState.midiLoadProgress?.let { progress ->
+      Text("Loading ${progress.first} (${progress.second}/${progress.third})")
+      LinearProgressIndicator(
+        progress = progress.second.toFloat() / progress.third.coerceAtLeast(1),
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
 
     when (uiState.selectedTab) {
       SongSelectionTab.LIST -> {

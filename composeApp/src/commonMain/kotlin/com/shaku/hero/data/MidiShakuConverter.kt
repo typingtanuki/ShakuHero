@@ -2,6 +2,8 @@ package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.round
@@ -420,6 +422,19 @@ class MidiShakuConverter(
             timeSignature = trackInfo.track.timeSignature,
             recommendedLength = trackInfo.recommendedLength,
             recommendedToneMapping = trackInfo.recommendedToneMapping,
+            tempoChanges =
+              trackInfo.track.tempoChanges.map { change ->
+                SongTempoChange(change.tick * 4.0 / trackInfo.track.ticksPerQuarterNote, 60_000_000f / change.microsecondsPerQuarter)
+              },
+            timeSignatureChanges =
+              trackInfo.track.timeSignatureChanges.map { change ->
+                SongTimeSignatureChange(change.tick * 4.0 / trackInfo.track.ticksPerQuarterNote, change.timeSignature)
+              },
+            initialTempoBpm =
+              trackInfo.track.tempoChanges
+                .firstOrNull { it.tick == 0L }
+                ?.let { 60_000_000f / it.microsecondsPerQuarter }
+                ?: 120f,
           ),
         )
       }
@@ -429,9 +444,23 @@ class MidiShakuConverter(
     return songs
   }
 
-  fun loadMidiSongs(): List<ShakuhachiSong> {
+  fun loadMidiSongs(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
+    if (midiParser.getMidiFilesFromResources().isEmpty()) return emptyList()
+    val songs =
+      Json.decodeFromString<List<ShakuhachiSong>>(
+        midiParser.readResourceBytes(BUNDLED_SONGS_RESOURCE).decodeToString(),
+      )
+    onProgress("Bundled songs", 1, 1)
+    return songs
+  }
+
+  fun loadMidiSongsFromMidi(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
     val midiFiles: List<String> = midiParser.getMidiFilesFromResources()
-    val allSongs = midiFiles.flatMap { processFile("$it.mid") }
+    val allSongs =
+      midiFiles.flatMapIndexed { index, file ->
+        onProgress(file, index + 1, midiFiles.size)
+        processFile("$file.mid")
+      }
 
     val result = mutableListOf<ShakuhachiSong>()
     allSongs.groupBy { it.title }.forEach { (_, songsWithTitle) ->
@@ -615,6 +644,7 @@ class MidiShakuConverter(
       for (i in preProcessedNotes.indices) {
         val currentMidi = preProcessedNotes[i]
         val (nextNote, nextRegister) = chosenNotes[i]
+        val initialExpression = currentMidi.expressionCurve.firstOrNull()
 
         val noteDuration16th =
           quantizeNoteDuration(currentMidi.durationInSixteenths ?: currentMidi.durationMs / msPer16th)
@@ -624,16 +654,17 @@ class MidiShakuConverter(
             note = nextNote,
             register = nextRegister,
             noteDuration = noteDuration16th,
-            vibrato = currentMidi.vibrato,
-            tremoloAmplitude = currentMidi.tremoloAmplitude,
+            vibrato = initialExpression?.vibrato ?: currentMidi.vibrato,
+            tremoloAmplitude = initialExpression?.tremoloAmplitude ?: currentMidi.tremoloAmplitude,
             attackStrength = currentMidi.velocity,
             releaseStrength = currentMidi.releaseVelocity,
-            decay = currentMidi.decay,
-            pitchBend = currentMidi.pitchBend,
-            expression = currentMidi.expression,
-            brightness = currentMidi.brightness,
-            aftertouch = currentMidi.aftertouch,
-            portamento = currentMidi.portamento,
+            decay = initialExpression?.decay ?: currentMidi.decay,
+            pitchBend = initialExpression?.pitchBend ?: currentMidi.pitchBend,
+            expression = initialExpression?.expression ?: currentMidi.expression,
+            brightness = initialExpression?.brightness ?: currentMidi.brightness,
+            aftertouch = initialExpression?.aftertouch ?: currentMidi.aftertouch,
+            portamento = initialExpression?.portamento ?: currentMidi.portamento,
+            expressionCurve = currentMidi.expressionCurve,
           ),
         )
 
@@ -692,6 +723,8 @@ class MidiShakuConverter(
   private fun Double.roundToInt(): Int = round(this).toInt()
 
   companion object {
+    const val BUNDLED_SONGS_RESOURCE = "bundled-songs.json"
+
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
       if (notes.isEmpty()) return 0
       var complexity = 0

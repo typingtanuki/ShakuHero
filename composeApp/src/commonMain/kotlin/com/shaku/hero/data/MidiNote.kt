@@ -20,4 +20,5 @@ data class MidiNote(
   val portamento: Boolean = false,
   val startTimeInSixteenths: Double? = null,
   val durationInSixteenths: Double? = null,
+  val expressionCurve: List<NoteExpressionPoint> = emptyList(),
 )

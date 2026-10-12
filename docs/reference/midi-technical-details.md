@@ -30,4 +30,4 @@ MIDI time-signature metadata is stored with the imported song and shown in the s
 
 ## Built-in MIDI resources
 
-The app also loads MIDI resources bundled with the application into its built-in song library. User-selected file imports are separate from those bundled resources and do not require copying a file into a special folder.
+Bundled MIDI files are converted into a serialized `ShakuhachiSong` catalog by the `generateBundledSongs` Gradle task. Android and desktop load this catalog at runtime instead of parsing each bundled MIDI file during startup. User-selected MIDI imports still use the runtime parser and converter; they do not require copying a file into a special folder.

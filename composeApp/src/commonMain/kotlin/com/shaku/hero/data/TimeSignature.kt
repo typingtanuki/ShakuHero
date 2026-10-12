@@ -56,7 +56,11 @@ data class TimeSignature(
     ): TimeSignature {
       val denominator = 1 shl dd
       val sixteenthNotesPerMeasure = nn * (16 / denominator)
-      return TimeSignature(nn, denominator, sixteenthNotesPerMeasure)
+      return if (nn > 0 && sixteenthNotesPerMeasure > 0) {
+        TimeSignature(nn, denominator, sixteenthNotesPerMeasure)
+      } else {
+        COMMON_TIME
+      }
     }
   }
 }

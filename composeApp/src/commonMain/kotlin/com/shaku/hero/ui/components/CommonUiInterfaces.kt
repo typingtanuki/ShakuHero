@@ -16,6 +16,7 @@ interface SongSelectionUiState {
   val useCustomRange: Boolean
   val selectedTab: SongSelectionTab
   val availableSongs: List<ShakuhachiSong>
+  val midiLoadProgress: Triple<String, Int, Int>?
   val selectedSong: ShakuhachiSong?
   val filters: DifficultyFilters
   val searchQuery: String

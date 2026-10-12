@@ -30,6 +30,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
 - [Atari reference](reference/atari-mechanism.md) — the strike effect used by generated tones.
+- [Shakuhachi sound-model prototype](reference/shakuhachi-sound-model.md) — behavior and validation limits of the experimental shared sample generator.
 
 ## Explanation
 
@@ -40,7 +41,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Work trackers
 
-- [Project roadmap](tasks/roadmap.md) — remaining MIDI parser robustness and notation fidelity work.
+- [Release notes](release-notes.md) — shipped changes to the app.
+- [Project roadmap](tasks/roadmap.md) — remaining MIDI import, notation fidelity, and tone-generation work.
 - [Tone detection roadmap](tasks/tone-detection-roadmap.md) — implemented latency and harmonic-analysis changes, plus measured follow-up work.
 
 ## For contributors

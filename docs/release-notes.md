@@ -8,3 +8,6 @@
 - Improved audio transcription tempo use and pitch detection, reducing false candidates and isolated pitch excursions while adding measured timing, duration, and transient-filter tests.
 - Hardened MIDI parsing by rejecting malformed track-boundary events, zero time division, unsupported formats, invalid format-0 track counts, and mismatches between declared and actual tracks.
 - Reduced persistent playback-settings clutter by moving controls into a settings popup.
+- Bundled MIDI songs are converted into a serialized catalog at build time and loaded without runtime MIDI conversion. User-selected MIDI files continue to use the runtime import path.
+- Atari guide-tone re-articulation now uses a reduced, eased pitch excursion without an artificial amplitude boost; this has automated signal tests but has not been compared by listening against reference performances.
+- Added a standalone shared shakuhachi sound-model prototype with harmonic shaping, breath envelope, and smooth pitch transitions. It is not wired into playback or validated against recordings.

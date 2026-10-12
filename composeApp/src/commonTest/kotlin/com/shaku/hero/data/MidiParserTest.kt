@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class MidiParserTest {
   @Test
@@ -96,6 +97,177 @@ class MidiParserTest {
   }
 
   @Test
+  fun parsesRunningStatusEventsWithoutRewindingPastTheTrackLimit() {
+    val track =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x81.toByte(),
+        0x70,
+        0x3E,
+        0x64,
+        0x81.toByte(),
+        0x70,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x81.toByte(),
+        0x70,
+        0x3E,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val notes = parseMidi(track).tracks.single().notes
+
+    assertEquals(2, notes.size)
+    assertEquals(listOf(60, 62), notes.map { it.midiNumber })
+    assertEquals(listOf(500, 500), notes.map { it.durationMs })
+  }
+
+  @Test
+  fun sustainPedalExtendsANoteUntilPedalRelease() {
+    val track =
+      byteArrayOf(
+        0x00,
+        0xB0.toByte(),
+        0x40,
+        0x7F,
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x81.toByte(),
+        0x70,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x81.toByte(),
+        0x70,
+        0xB0.toByte(),
+        0x40,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val note =
+      parseMidi(track)
+        .tracks
+        .single()
+        .notes
+        .single()
+
+    assertEquals(500, note.durationMs)
+    assertEquals(4.0, note.durationInSixteenths)
+  }
+
+  @Test
+  fun conductorTrackMeterAndTempoChangesApplyToNoteTracks() {
+    val conductorTrack =
+      byteArrayOf(
+        0x00,
+        0xFF.toByte(),
+        0x58,
+        0x04,
+        0x03,
+        0x02,
+        0x18,
+        0x08,
+        0x00,
+        0xFF.toByte(),
+        0x51,
+        0x03,
+        0x07,
+        0xA1.toByte(),
+        0x20,
+        0x81.toByte(),
+        0x70,
+        0xFF.toByte(),
+        0x51,
+        0x03,
+        0x0F,
+        0x42,
+        0x40,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+    val noteTrack =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x83.toByte(),
+        0x60,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val track = parseMidi(conductorTrack, noteTrack).tracks.single()
+
+    assertEquals(750, track.notes.single().durationMs)
+    assertEquals(TimeSignature(3, 4), track.timeSignature)
+    assertEquals(2, track.tempoChanges.size)
+    assertEquals(1, track.timeSignatureChanges.size)
+  }
+
+  @Test
+  fun recordsWithinNoteExpressionEvents() {
+    val track =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x81.toByte(),
+        0x70,
+        0xE0.toByte(),
+        0x7F,
+        0x7F,
+        0x00,
+        0xB0.toByte(),
+        0x01,
+        0x7F,
+        0x81.toByte(),
+        0x70,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val note =
+      parseMidi(track)
+        .tracks
+        .single()
+        .notes
+        .single()
+
+    assertEquals(0.0, note.expressionCurve.first().positionInSixteenths)
+    assertEquals(2.0, note.expressionCurve[1].positionInSixteenths)
+    assertTrue(note.expressionCurve.any { it.pitchBend != null })
+    assertTrue(note.expressionCurve.any { it.vibrato == 1f })
+  }
+
+  @Test
   fun rejectsUnsupportedFormatAndInvalidFormatZeroTrackCount() {
     val unsupportedFormat = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
     unsupportedFormat[9] = 3
@@ -109,6 +281,44 @@ class MidiParserTest {
     assertFailsWith<IllegalArgumentException> {
       midiParser(invalidFormatZero).parseMidiFile("format-zero.mid")
     }
+  }
+
+  @Test
+  fun ignoresInvalidMidiTimeSignatureAndStillLoadsNotes() {
+    val track =
+      byteArrayOf(
+        0x00,
+        0xFF.toByte(),
+        0x58,
+        0x04,
+        0x01,
+        0x07,
+        0x18,
+        0x08,
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x83.toByte(),
+        0x60,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val parsed = parseMidi(track)
+
+    assertEquals(TimeSignature.COMMON_TIME, parsed.tracks.single().timeSignature)
+    assertEquals(
+      1,
+      parsed.tracks
+        .single()
+        .notes.size,
+    )
   }
 
   @Test

@@ -6,11 +6,37 @@ import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.notation.isMyoan
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 /**
  * Utility for parsing song notation
  */
 object SongNotationParser {
+  private const val LOSSLESS_TEXT_HEADER = "@ShakuHeroSong/1"
+  private val losslessJson = Json { encodeDefaults = true }
+
+  fun toSongText(
+    song: ShakuhachiSong,
+    glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
+  ): String = "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(song)}\n${toNotationString(song.notes, song.title, glyphSet)}"
+
+  fun parseSongText(text: String): ShakuhachiSong {
+    if (text.startsWith("$LOSSLESS_TEXT_HEADER\n")) {
+      val json = text.substringAfter('\n').substringBefore('\n')
+      return losslessJson.decodeFromString(json)
+    }
+    val parsed = parseNotation(text)
+    require(parsed.second.isNotEmpty()) { "No valid notes found in the input string." }
+    return ShakuhachiSong(
+      id = "imported_${System.currentTimeMillis()}",
+      title = parsed.first ?: "Imported Song",
+      notes = parsed.second,
+      difficulty = MidiShakuConverter.computeSongComplexity(parsed.second),
+    )
+  }
+
   /**
    * Parse song notation into individual notes
    * Handles register changes using 乙(otsu), 甲(kan), 大甲(daikan) characters as stateful prefixes.

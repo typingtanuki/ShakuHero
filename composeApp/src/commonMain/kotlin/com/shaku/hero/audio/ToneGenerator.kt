@@ -79,30 +79,20 @@ class ToneGenerator(
   private var f4: Double = 0.0
 
   private var atariRemainingSamples: Int = 0
-  private val atariDurationSamples = (sampleRate * 0.03f).toInt()
+  private val atariDurationSamples = (sampleRate * 0.03f).toInt().coerceAtLeast(1)
   internal var currentFreqFactor: Float = 1.0f
   private var targetAtariFreqFactor: Float = 1.0f
 
   fun triggerAtari(atariFrequency: Float? = null) {
     atariRemainingSamples = atariDurationSamples
-
-    // If an explicit atari frequency is provided, calculate the factor
-    // otherwise use the default 0.94f
-    targetAtariFreqFactor =
+    val rawFrequencyFactor =
       if (atariFrequency != null && targetFrequency > 0) {
         atariFrequency / targetFrequency
       } else {
         0.94f
       }
-
-    currentFreqFactor = targetAtariFreqFactor
-
-    // Reset sustain decay to make the atari audible even if the note was decaying
-    sustainDecayFactor = 1f
-    // Ensure envelope is high enough to be heard clearly during re-articulation
-    if (envelopeValue < 0.5f) {
-      envelopeValue = 0.5f
-    }
+    targetAtariFreqFactor = 1f + (rawFrequencyFactor - 1f) * 0.3f
+    currentFreqFactor = 1f
   }
 
   fun nextSample(): Double {
@@ -206,9 +196,17 @@ class ToneGenerator(
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
 
-    val targetFreqF = if (atariRemainingSamples > 0) targetAtariFreqFactor else 1.0f
-    currentFreqFactor += (targetFreqF - currentFreqFactor) * 0.1f
-    if (atariRemainingSamples > 0) atariRemainingSamples--
+    if (atariRemainingSamples > 0) {
+      val progress = (atariDurationSamples - atariRemainingSamples).toFloat() / atariDurationSamples
+      val strikeProgress = if (progress < 0.15f) progress / 0.15f else (progress - 0.15f) / 0.85f
+      val easedProgress = strikeProgress.coerceIn(0f, 1f)
+      val strikeShape = easedProgress * easedProgress * (3f - 2f * easedProgress)
+      val strength = if (progress < 0.15f) strikeShape else 1f - strikeShape
+      currentFreqFactor = 1f + (targetAtariFreqFactor - 1f) * strength
+      atariRemainingSamples--
+    } else {
+      currentFreqFactor = 1f
+    }
 
     return sample
   }

@@ -56,7 +56,9 @@ dependencies {
 }
 
 tasks.register<Copy>("copyMidiToAndroidAssets") {
+  dependsOn(":composeApp:generateBundledSongs")
   from("../composeApp/src/commonMain/resources/midi")
+  from(project(":composeApp").layout.buildDirectory.file("generated/bundled-songs/midi/bundled-songs.json"))
   into("src/main/assets/midi")
 }
 

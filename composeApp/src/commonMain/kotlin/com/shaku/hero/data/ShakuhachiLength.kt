@@ -1,8 +1,11 @@
 package com.shaku.hero.data
 
+import kotlinx.serialization.Serializable
+
 /**
  * Enum representing standard shakuhachi lengths (in shaku units)
  */
+@Serializable
 enum class ShakuhachiLength(
   val value: Float,
 ) {

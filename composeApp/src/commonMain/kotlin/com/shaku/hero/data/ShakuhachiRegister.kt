@@ -1,5 +1,8 @@
 package com.shaku.hero.data
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class ShakuhachiRegister(
   val registerShift: Int,
 ) {

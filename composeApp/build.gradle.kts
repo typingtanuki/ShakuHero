@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.Copy
+import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -128,6 +129,31 @@ compose.desktop {
       }
     }
   }
+}
+
+val generatedBundledSongs = layout.buildDirectory.dir("generated/bundled-songs")
+
+tasks.register<JavaExec>("generateBundledSongs") {
+  group = "build"
+  description = "Convert bundled MIDI resources into the runtime song catalog"
+  dependsOn("compileKotlinDesktop")
+  inputs.dir(layout.projectDirectory.dir("src/commonMain/resources/midi"))
+  val desktopCompilation = kotlin.targets["desktop"].compilations["main"]
+  classpath =
+    files(
+      desktopCompilation.runtimeDependencyFiles,
+      layout.buildDirectory.dir("classes/kotlin/desktop/main"),
+      layout.projectDirectory.dir("src/commonMain/resources"),
+    )
+  mainClass.set("com.shaku.hero.cli.GenerateBundledSongsCli")
+  val outputFile = generatedBundledSongs.get().file("midi/bundled-songs.json").asFile
+  args(outputFile.absolutePath)
+  outputs.file(outputFile)
+}
+
+tasks.named<ProcessResources>("desktopProcessResources") {
+  dependsOn("generateBundledSongs")
+  from(generatedBundledSongs)
 }
 
 tasks.register<JavaExec>("transcribe") {

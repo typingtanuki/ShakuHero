@@ -70,17 +70,23 @@ fun WesternNoteSheet(
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val selectedLength = uiState.selectedLength
-  val timeSignature = uiState.selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
+  val selectedSong = uiState.selectedSong
+  val timeSignature = selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
+  val timeSignatureChanges = selectedSong?.timeSignatureChanges.orEmpty()
+  val measureBoundaries =
+    remember(songNotes, timeSignature, timeSignatureChanges) {
+      MeasureCalculator.getMeasureBoundaries(songNotes, timeSignature, timeSignatureChanges)
+    }
   val tiedNoteSegments =
-    remember(songNotes, timeSignature) {
-      MeasureCalculator.getTiedNoteSegments(songNotes, timeSignature)
+    remember(songNotes, timeSignature, timeSignatureChanges) {
+      MeasureCalculator.getTiedNoteSegments(songNotes, timeSignature, timeSignatureChanges)
     }
   val unitWidth = 20.dp
   val minSymbolWidth = 40.dp
   val symbolWidth = 40.dp
 
   val elements =
-    remember(songNotes, timeSignature, tiedNoteSegments) {
+    remember(songNotes, timeSignature, timeSignatureChanges, tiedNoteSegments) {
       val list = mutableListOf<WesternElementInfo>()
       var cumulativeDuration = 0
       songNotes.forEachIndexed { i, note ->
@@ -103,8 +109,7 @@ fun WesternNoteSheet(
               note = segmentNote,
               isPause = note.note == ShakuhachiNote.REST,
               width = width,
-              barAfterThis =
-                cumulativeDuration > 0 && cumulativeDuration % timeSignature.sixteenthNotesPerMeasure == 0,
+              barAfterThis = cumulativeDuration in measureBoundaries,
               isLastSegment = segment.isLast,
             ),
           )

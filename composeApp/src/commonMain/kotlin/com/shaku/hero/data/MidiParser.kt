@@ -82,12 +82,20 @@ class MidiParser(
 
     val trackParser = MidiTrackParser(reader, division)
     val trackMetadata = trackChunks.map { trackChunk -> trackParser.parse(trackChunk.offset, trackChunk.length) }
-    val fileTempoChanges = trackMetadata.flatMap { it.tempoChanges }.sortedBy { it.tick }
+    val fileTempoChanges = if (format == 2) emptyList() else trackMetadata.flatMap { it.tempoChanges }.sortedBy { it.tick }
+    val fileTimeSignatureChanges =
+      if (format == 2) emptyList() else trackMetadata.flatMap { it.timeSignatureChanges }.sortedBy { it.tick }
     val tracks = mutableListOf<MidiTrack>()
 
     for (index in trackChunks.indices) {
       val trackChunk = trackChunks[index]
-      val trackParseResult = trackParser.parse(trackChunk.offset, trackChunk.length, fileTempoChanges)
+      val trackParseResult =
+        trackParser.parse(
+          trackChunk.offset,
+          trackChunk.length,
+          fileTempoChanges.ifEmpty { null },
+          fileTimeSignatureChanges.ifEmpty { null },
+        )
       if (trackParseResult.notesByChannel.isEmpty()) continue
 
       trackParseResult.notesByChannel.forEach { (channel, notes) ->
@@ -99,6 +107,9 @@ class MidiParser(
             instrumentName,
             trackParseResult.tempoBPM ?: 120.0f,
             trackParseResult.timeSignature,
+            trackParseResult.tempoChanges,
+            trackParseResult.timeSignatureChanges,
+            division,
           ),
         )
       }
@@ -116,4 +127,6 @@ class MidiParser(
   }
 
   fun getMidiFilesFromResources(): List<String> = midiResourceReader.getMidiFilesFromResources()
+
+  fun readResourceBytes(filePath: String): ByteArray = midiResourceReader.readFileAsBytes(filePath)
 }

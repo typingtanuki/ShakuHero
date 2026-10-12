@@ -1,5 +1,7 @@
 package com.shaku.hero.data
 
+import kotlinx.serialization.Serializable
+
 fun holeStatesFromString(pattern: String): List<HoleState> =
   pattern.map {
     when (it) {
@@ -10,12 +12,14 @@ fun holeStatesFromString(pattern: String): List<HoleState> =
     }
   }
 
+@Serializable
 enum class MeriLevel {
   NONE,
   MERI,
   DAI_MERI,
 }
 
+@Serializable
 enum class ShakuhachiNote(
   val intervalFromRo: Int,
   val holeStates: List<HoleState>,

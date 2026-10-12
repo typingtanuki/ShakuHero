@@ -59,8 +59,8 @@ General tuner targets are theoretical equal-tempered pitches. A separate Tozan c
 
 ### Song inputs
 
-- Bundled MIDI resources are loaded by `ShakuhachiSongDatabase` and converted by `MidiShakuConverter`.
-- A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter`.
+- Bundled MIDI resources are converted by the `generateBundledSongs` build task into a serialized song catalog; `ShakuhachiSongDatabase` loads the catalog at runtime.
+- A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter` at runtime.
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`.
 - Text input is parsed by `SongNotationParser`.
 
