@@ -28,7 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.ui.BackHandler
-import com.shaku.hero.ui.components.HeroSettingsSection
+import com.shaku.hero.ui.components.HeroSettingsPopup
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
 import com.shaku.hero.ui.components.permissionDialog
@@ -96,22 +96,19 @@ fun HeroScreen(
     }
 
     if (!uiState.showSongSelection) {
-      // TOP ROW: User Settings - Only show when NOT in selection
-      HeroSettingsSection(
-        uiState = uiState,
-        showNotationSelector = true,
-        isCompact = true,
-        onLengthChanged = { length ->
-          viewModel.setLength(length)
-        },
-        onBpmChanged = { bpm ->
-          viewModel.setBpm(bpm)
-        },
-        onNotationChanged = { notation ->
-          viewModel.setNotation(notation)
-        },
-        onUseCustomRange = viewModel::useCustomRange,
-      )
+      Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        HeroSettingsPopup(
+          uiState = uiState,
+          showNotationSelector = true,
+          onLengthChanged = viewModel::setLength,
+          onBpmChanged = viewModel::setBpm,
+          onNotationChanged = viewModel::setNotation,
+          onUseCustomRange = viewModel::useCustomRange,
+        )
+      }
     }
 
     Box(

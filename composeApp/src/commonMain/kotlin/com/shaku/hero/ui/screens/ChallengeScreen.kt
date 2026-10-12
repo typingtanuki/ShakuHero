@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.ChallengeProgressBar
-import com.shaku.hero.ui.components.HeroSettingsSection
+import com.shaku.hero.ui.components.HeroSettingsPopup
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
 import com.shaku.hero.ui.components.permissionDialog
@@ -100,16 +100,20 @@ fun ChallengeScreen(
     }
 
     if (!uiState.showSongSelection) {
-      HeroSettingsSection(
-        uiState = uiState,
-        showNotationSelector = false, // Always Dynamic in Challenge
-        isCompact = true,
-        onLengthChanged = { viewModel.setLength(it) },
-        onBpmChanged = { viewModel.setBpm(it) },
-        onNotationChanged = { viewModel.setNotation(it) },
-        onUseCustomRange = viewModel::useCustomRange,
-        showTimeSignatureMarker = uiState.showTimeSignatures,
-      )
+      Row(
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        modifier = Modifier.fillMaxWidth(),
+      ) {
+        HeroSettingsPopup(
+          uiState = uiState,
+          showNotationSelector = false,
+          onLengthChanged = viewModel::setLength,
+          onBpmChanged = viewModel::setBpm,
+          onNotationChanged = viewModel::setNotation,
+          onUseCustomRange = viewModel::useCustomRange,
+          showTimeSignatureMarker = uiState.showTimeSignatures,
+        )
+      }
     }
 
     Box(
