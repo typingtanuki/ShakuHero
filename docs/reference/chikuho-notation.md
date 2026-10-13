@@ -24,7 +24,7 @@ In modern printed Chikuho scores, the primary notes use hiragana. Alternate kanj
 
 ## Meri, dai-meri, and kari
 
-*Meri* lowers pitch through head angle and partial finger coverage. Its pitch changes are microtonal and context-dependent, ranging from quarter tones to a minor or major second depending on shallow *chu-meri* versus deep *dai-meri*. Do not treat meri as a uniform semitone alteration. Fine pitch offsets should be adjustable rather than hardcoded as universal values.
+*Meri* lowers pitch through head angle and partial finger coverage. Real pitch changes are microtonal and context-dependent. In ShakuHero's practice model, meri is one equal-tempered semitone below its base note and dai-meri is two semitones below; this same simplified mapping is used by every notation preset and is not a claim about universal Chikuho intonation.
 
 - A meri may be marked by a small メ adjacent to the note or by a shading indicator such as ◓, representing partial finger coverage.
 - A slash `/` is primarily an editorial separator or handwritten shorthand, not a standalone structural token.

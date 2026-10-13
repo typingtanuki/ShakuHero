@@ -106,7 +106,7 @@ Return all supported registers.
 ## Explanation (Concepts)
 
 ### Pitches and registers
-Pitches are computed from the RO MIDI note for the given length plus each note’s interval and register shift.
+Pitches are computed from the RO MIDI note for the given length plus each note’s interval and register shift. Meri variants are one semitone below their base notes and dai-meri variants are two semitones below. This model is shared by all notation presets; instrument-specific Tozan calibration can override modified-note targets during practice.
 
 ### Atari notes
 Each pitch includes an `atariFrequency`, which defaults to one semitone above the main pitch when not specified.

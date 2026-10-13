@@ -15,6 +15,8 @@
 - Corrected Kinko meri playback to use the note's length-relative interval and gave uncalibrated Tozan meri notes an interval-based playback fallback.
 - Added a selectable KSK preset that retains its identity while reusing Kinko notation and pitch behavior.
 - Restored the Android launcher icon using the ShakuHero mark for adaptive and legacy launcher sizes.
+- Unified meri and dai-meri pitch intervals across notation presets: one and two equal-tempered semitones below their base notes. Tozan calibrations remain optional overrides for meri/dai-meri and are still required for kari.
+- Simplified MIDI import to fit lengths using shared pitch intervals instead of scoring equivalent school tone mappings.
 - Updated GitHub Actions to use JDK 25, matching the Android Java compilation target.
 - Release Android microphone capture resources when startup fails, preventing a failed `AudioRecord` from being held until a later retry.
 - Stop the Android tone player's audio thread and release its track when the app closes; lazily restart it on the next playback request.

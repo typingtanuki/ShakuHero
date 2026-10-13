@@ -17,7 +17,7 @@ For each candidate track, the converter:
 1. Resolves overlapping notes into a monophonic line, favoring active notes by velocity, then duration and proximity to the previous pitch.
 2. Merges touching repeated pitches and limits overlaps where necessary.
 3. Rejects lines with fewer than ten converted events or only one repeated pitch.
-4. Maps MIDI semitone intervals onto the app's Ro-to-Hi notes and Otsu/Kan/Dai-kan register model. For note selection, the Kinko Tsu-meri reference pitch (25 cents below equal-tempered E-flat) is rounded to its nearest MIDI semitone; the resulting practice note uses the app's Tsu-meri pitch target. It scores fingering changes, partial-hole use, meri variants, and register changes to choose a low-cost mapping.
+4. Maps MIDI semitone intervals onto the app's Ro-to-Hi notes and Otsu/Kan/Dai-kan register model. Meri and dai-meri use the same one- and two-semitone intervals as other app notation views. The converter scores fingering changes, partial-hole use, meri variants, and register changes to choose a low-cost mapping, and tests instrument lengths using those shared intervals; it does not infer a school-specific tone mapping.
 5. Quantizes note durations to the nearest supported sixteenth-unit duration: 1, 2, 3, 4, 6, 8, 12, 16, or 24. Gaps can become rests.
 
 When instrument names are present, track candidates are prioritized in this order: Shakuhachi; Japanese instruments such as Shamisen or Koto; wind instruments; synths; then other eligible tracks. If a higher-priority group is present, lower-priority groups are not offered. Imported results are listed for the user to select.

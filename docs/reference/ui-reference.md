@@ -11,7 +11,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 - **Length** selects a theoretical shakuhachi pitch table.
 - **Register** selects Otsu, Kan, or Dai-kan targets.
 - **Start/Stop** controls microphone capture.
-- **Calibrate Tozan Meri / Kari** records a pitch center and observed range for a selected base note, modifier, and register; Tozan modified notes require a saved calibration for synthesis and matching.
+- **Calibrate Tozan Meri / Kari** records an optional pitch center and observed range for a selected base note, modifier, and register. It overrides the shared one-semitone meri/two-semitone dai-meri defaults; kari still requires calibration.
 - The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, the flute, room, and microphone.
 
 ## Play Along (Hero)
@@ -27,7 +27,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 - The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
 - **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
 - **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. Choosing a preset also selects its default tone mapping.
-- **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan pitch-target behavior; it is saved with the notation settings and can be changed without changing the displayed glyphs. For mapping limits, see [notation fidelity](notation-fidelity.md).
+- **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan; it is saved with the notation settings and can be changed without changing displayed glyphs. Meri/dai-meri use the same one-/two-semitone targets for every mapping; Tozan calibrations can override those targets. For limits, see [notation fidelity](notation-fidelity.md).
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location.

@@ -1,6 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.ToneMapping
 import kotlin.math.abs
 
 /**
@@ -28,12 +27,6 @@ data class PitchDetectionResultWithRegister(
 /**
  * Shakuhachi pitch database based on the pitch guide
  */
-fun ToneMapping.mapNote(note: ShakuhachiNote): ShakuhachiNote =
-  when (this) {
-    ToneMapping.KINKO, ToneMapping.CHIKUHO -> note
-    ToneMapping.TOZAN, ToneMapping.MYOAN -> note.unmodifiedBaseNote()
-  }
-
 object ShakuhachiPitchDatabase {
   /**
    * Get all pitches for a given Shakuhachi length and register
@@ -42,24 +35,20 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): List<ShakuhachiPitch> {
-    if (customRange == null) return computePitches(length.value.toDouble(), register, toneMapping)
+    if (customRange == null) return computePitches(length.value.toDouble(), register)
     val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)
     return registers.flatMap { pitchRegister ->
-      computePitches(length.value.toDouble(), pitchRegister, toneMapping).map { pitch ->
+      computePitches(length.value.toDouble(), pitchRegister).map { pitch ->
         pitch.copy(
-          frequency = customRange.frequency(pitch.note, pitchRegister, toneMapping),
-          atariFrequency = customRange.frequency(pitch.note.atariNote(), pitchRegister, toneMapping),
+          frequency = customRange.frequency(pitch.note, pitchRegister),
+          atariFrequency = customRange.frequency(pitch.note.atariNote(), pitchRegister),
         )
       }
     }
   }
 
-  fun getPitchesWithRegister(
-    length: ShakuhachiLength,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
-  ): List<ShakuhachiPitchWithRegister> {
+  fun getPitchesWithRegister(length: ShakuhachiLength): List<ShakuhachiPitchWithRegister> {
     val roMidi =
       ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
 
@@ -67,9 +56,7 @@ object ShakuhachiPitchDatabase {
       ShakuhachiNote.entries
         .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
         .map { note ->
-          val interval = note.intervalFromRo + register.registerShift
-          val midi = roMidi + interval
-          val freq = pitchFrequency(roMidi, note, register, toneMapping)
+          val freq = pitchFrequency(roMidi, note, register)
           ShakuhachiPitchWithRegister(note, register, freq)
         }
     }
@@ -78,9 +65,8 @@ object ShakuhachiPitchDatabase {
   fun findClosestPitchWithRegister(
     frequency: Float,
     length: ShakuhachiLength,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): PitchDetectionResultWithRegister? {
-    val pitches = getPitchesWithRegister(length, toneMapping)
+    val pitches = getPitchesWithRegister(length)
     if (pitches.isEmpty()) return null
 
     var minDifference = Float.MAX_VALUE
@@ -117,7 +103,6 @@ object ShakuhachiPitchDatabase {
   fun computePitches(
     lengthShaku: Double,
     register: ShakuhachiRegister?,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): List<ShakuhachiPitch> {
     val roMidi =
       ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(lengthShaku.toFloat()))
@@ -131,12 +116,11 @@ object ShakuhachiPitchDatabase {
           ShakuhachiNote.entries
             .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
             .map { note ->
-              val mappedNote = toneMapping.mapNote(note)
-              val interval = mappedNote.intervalFromRo + reg.registerShift
+              val interval = note.intervalFromRo + reg.registerShift
               val midi = roMidi + interval
-              val freq = pitchFrequency(roMidi, mappedNote, reg, toneMapping)
+              val freq = pitchFrequency(roMidi, note, reg)
 
-              val atariNote = mappedNote.atariNote()
+              val atariNote = note.atariNote()
               val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
               val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
@@ -163,12 +147,11 @@ object ShakuhachiPitchDatabase {
       return ShakuhachiNote.entries
         .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
         .map { note ->
-          val mappedNote = toneMapping.mapNote(note)
-          val interval = mappedNote.intervalFromRo + register.registerShift
+          val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval
-          val freq = pitchFrequency(roMidi, mappedNote, register, toneMapping)
+          val freq = pitchFrequency(roMidi, note, register)
 
-          val atariNote = mappedNote.atariNote()
+          val atariNote = note.atariNote()
           val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
           val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
 
@@ -186,9 +169,8 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): PitchDetectionResult? {
-    val pitches = getPitches(length, register, customRange, toneMapping)
+    val pitches = getPitches(length, register, customRange)
 
     if (pitches.isEmpty()) return null
 
@@ -238,9 +220,8 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister,
     customRange: CustomPitchRange? = null,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): SurroundingPitches? {
-    val pitches = getPitches(length, register, customRange, toneMapping)
+    val pitches = getPitches(length, register, customRange)
     if (pitches.isEmpty()) return null
 
     // Sort pitches by frequency to find surrounding notes
@@ -311,13 +292,9 @@ object ShakuhachiPitchDatabase {
     roMidi: Int,
     note: ShakuhachiNote,
     register: ShakuhachiRegister,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): Float =
     NoteFrequencyConverter.midiPositionToFrequency(
-      roMidi +
-        note.intervalFromRo +
-        register.registerShift +
-        if (toneMapping == ToneMapping.KINKO) note.pitchOffsetCents() / 100.0 else 0.0,
+      (roMidi + note.intervalFromRo + register.registerShift).toDouble(),
     )
 
   /**

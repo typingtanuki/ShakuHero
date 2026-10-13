@@ -159,7 +159,7 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   val tozan = notation.toneMapping == ToneMapping.TOZAN
   val pitchNote = if (tozan) note.note.unmodifiedBaseNote() else note.note
   val pitch =
-    getPitches(length, note.register, customRange, notation.toneMapping)
+    getPitches(length, note.register, customRange)
       .find { it.note == pitchNote } ?: return null
   if (!tozan) return NotePitchTarget(pitch.frequency, pitch.atariFrequency, null)
 

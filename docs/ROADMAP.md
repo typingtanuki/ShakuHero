@@ -5,4 +5,3 @@ Future work is listed alphabetically by task title. Each item links to its scope
 - [Add richer song tone generation](tasks/richer-tone-generation.md) — investigate a separate expressive sound path for song exploration without changing focused guide-tone playback.
 - [Improve audio transcription pitch detection](reference/roadmap-pitch-detection.md) — establish event-level accuracy and improve boundaries, short-note handling, tempo coherence, and measured performance.
 - [Improve microphone pitch detection](tasks/tone-detection-roadmap.md) — validate tuning and expected-note detection across supported devices and recordings.
-- [Improve notation fidelity](tasks/notation-fidelity.md) — extend school-specific notation without breaking existing preset semantics; document approximations.

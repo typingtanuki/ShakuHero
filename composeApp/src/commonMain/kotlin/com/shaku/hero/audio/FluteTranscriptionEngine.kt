@@ -4,7 +4,6 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.ln
@@ -24,7 +23,6 @@ class FluteTranscriptionEngine(
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
     val bpm: Int,
-    val toneMapping: ToneMapping = ToneMapping.KINKO,
   )
 
   fun transcribe(
@@ -54,7 +52,7 @@ class FluteTranscriptionEngine(
   ) {
     private val safeFrameSize = frameSize.coerceAtLeast(256)
     private val safeHopSize = hopSize.coerceAtLeast(128).coerceAtMost(safeFrameSize)
-    private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length, config.toneMapping)
+    private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length)
     private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
     private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
     private val msPer16th = 60000.0 / config.bpm.toDouble() / 4.0
@@ -100,7 +98,7 @@ class FluteTranscriptionEngine(
             maximumPitchFrequency,
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
-        val blockNote = classifyPitch(result.pitch, result.confidence, config.length, config.toneMapping)
+        val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
         observations.add(Observation(timeMs, blockNote))
 
         head = (head + safeHopSize) % buffer.size
@@ -180,14 +178,13 @@ class FluteTranscriptionEngine(
     pitch: Float?,
     confidence: Float,
     length: ShakuhachiLength,
-    toneMapping: ToneMapping,
   ): BlockNote {
     if (pitch == null || confidence < minConfidence) {
       return BlockNote(ShakuhachiNote.REST, null)
     }
 
     val closest =
-      ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length, toneMapping)
+      ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length)
         ?: return BlockNote(ShakuhachiNote.REST, null)
     val cents = 1200.0 * log2(pitch / closest.pitch.frequency)
     return if (abs(cents) > maxCentsDeviation) {

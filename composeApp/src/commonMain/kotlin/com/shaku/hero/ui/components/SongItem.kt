@@ -49,9 +49,9 @@ fun songItem(
           song.title,
           style = MaterialTheme.typography.body1,
         )
-        if (song.recommendedLength != null && song.recommendedToneMapping != null) {
+        if (song.recommendedLength != null) {
           Text(
-            "Best fit: ${song.recommendedLength.value} shaku / ${song.recommendedToneMapping.name.lowercase()}",
+            "Best fit length: ${song.recommendedLength.value} shaku",
             style = MaterialTheme.typography.caption,
             color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
           )

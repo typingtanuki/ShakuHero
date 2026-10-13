@@ -51,7 +51,7 @@ The platform boundary is implemented in `androidMain` and `jvmMain`; Koin combin
 3. `ShakuhachiPitchDatabase` finds a nearby target for the selected length and register.
 4. The ViewModel publishes state through `StateFlow`, which the Compose screen renders.
 
-General tuner targets are theoretical equal-tempered pitches. A separate Tozan calibration profile stores measured pitch centers and observed ranges by base note, modifier, and register; Hero and Challenge use those targets for Tozan synthesis and expected-note matching. Profiles are persisted through the platform preference adapters, and modified Tozan notes remain unavailable for matching/playback until calibrated.
+General tuner targets are theoretical equal-tempered pitches. Meri and dai-meri use shared one- and two-semitone shifts across notation presets. A separate Tozan calibration profile stores optional measured pitch centers and observed ranges by base note, modifier, and register; Hero and Challenge use saved targets to override those defaults. Kari still requires a Tozan calibration. Profiles are persisted through the platform preference adapters.
 
 ### Hero and Challenge practice
 
@@ -60,7 +60,7 @@ General tuner targets are theoretical equal-tempered pitches. A separate Tozan c
 ### Song inputs
 
 - Bundled MIDI resources are converted by the `generateBundledSongs` build task into a serialized song catalog; `ShakuhachiSongDatabase` loads the catalog at runtime.
-- A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter` at runtime.
+- A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter` at runtime. Conversion searches instrument lengths using the shared note intervals; pitch fit no longer selects a notation-specific tone mapping.
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`.
 - Text input is parsed by `SongNotationParser`.
 

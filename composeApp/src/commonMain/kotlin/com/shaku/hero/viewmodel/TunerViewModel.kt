@@ -16,7 +16,6 @@ import com.shaku.hero.data.TozanPitchModifier
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
-import com.shaku.hero.data.notation.ToneMapping
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -405,7 +404,6 @@ class TunerViewModel(
           _uiState.value.selectedLength,
           _uiState.value.selectedRegister,
           _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
-          _uiState.value.notationSettings?.toneMapping ?: ToneMapping.KINKO,
         )
 
       if (closestResult != null) {
@@ -416,7 +414,6 @@ class TunerViewModel(
             _uiState.value.selectedLength,
             _uiState.value.selectedRegister,
             _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
-            _uiState.value.notationSettings?.toneMapping ?: ToneMapping.KINKO,
           )
 
         val glyphSet = _uiState.value.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
@@ -527,7 +524,6 @@ class TunerViewModel(
           state.selectedLength,
           key.register,
           state.customPitchRange.takeIf { state.useCustomRange },
-          ToneMapping.TOZAN,
         ).find { it.note == key.baseNote }
         ?.frequency
     if (baseFrequency == null) {
@@ -570,7 +566,6 @@ class TunerViewModel(
         state.selectedLength,
         state.selectedRegister,
         state.customPitchRange.takeIf { state.useCustomRange },
-        state.notationSettings?.toneMapping ?: ToneMapping.KINKO,
       )
     _uiState.value =
       state.copy(

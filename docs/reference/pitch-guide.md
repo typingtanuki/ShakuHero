@@ -18,7 +18,7 @@ The internal register shifts are:
 | Kan (甲) | +12 semitones |
 | Dai-kan (大甲) | +19 semitones |
 
-These are the app's pitch-model values, not claims that every register is exactly an octave apart. Note-specific intervals include selected meri and dai-meri variants. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md).
+These are the app's pitch-model values, not claims that every register is exactly an octave apart. Note-specific intervals include selected meri and dai-meri variants. Across all notation presets, a meri variant is one semitone below its base note and a dai-meri variant is two semitones below it. This shared equal-tempered model is a practice approximation, not a claim that real meri intonation is fixed. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md).
 
 ## Frequency conversion
 

@@ -1,5 +1,6 @@
 package com.shaku.hero.data
 
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -11,6 +12,7 @@ class CustomPitchRangeTest {
     val range = CustomPitchRange(100f, 200f, 200f, 400f)
 
     assertEquals(100f, range.frequency(ShakuhachiNote.RO, ShakuhachiRegister.OTSU))
+    assertEquals(100f / 2.0.pow(1.0 / 12.0).toFloat(), range.frequency(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU), 0.01f)
     assertEquals(200f, range.frequency(ShakuhachiNote.HI, ShakuhachiRegister.OTSU))
     assertEquals(200f, range.frequency(ShakuhachiNote.RO, ShakuhachiRegister.KAN))
     assertEquals(400f, range.frequency(ShakuhachiNote.HI, ShakuhachiRegister.KAN))

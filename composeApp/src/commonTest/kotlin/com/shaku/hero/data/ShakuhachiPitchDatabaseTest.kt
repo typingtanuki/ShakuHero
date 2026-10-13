@@ -1,6 +1,6 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.ToneMapping
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -38,41 +38,24 @@ class ShakuhachiPitchDatabaseTest {
         .getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
         .single { it.note == ShakuhachiNote.TSU_M }
     assertEquals("E4", pitch.westernNote)
-    assertEquals(0, ShakuhachiNote.TSU_M.pitchOffsetCents())
     kotlin.test.assertEquals(NoteFrequencyConverter.noteToFrequency("E4"), pitch.frequency, 0.02f)
   }
 
   @Test
-  fun toneMappingsApplySchoolSpecificMeris() {
-    fun pitch(
-      mapping: ToneMapping,
-      note: ShakuhachiNote,
-    ): Float =
-      ShakuhachiPitchDatabase
-        .getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU, toneMapping = mapping)
-        .single { it.note == note }
-        .frequency
+  fun meriVariantsUseSemitoneAndWholeToneIntervals() {
+    val pitches = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
+    val tsu = pitches.single { it.note == ShakuhachiNote.TSU }.frequency
+    val tsuMeri = pitches.single { it.note == ShakuhachiNote.TSU_M }.frequency
+    val tsuDaiMeri = pitches.single { it.note == ShakuhachiNote.TSU_DM }.frequency
 
-    val kinkoTsuMeri = pitch(ToneMapping.KINKO, ShakuhachiNote.TSU_M)
-    val chikuhoTsuMeri = pitch(ToneMapping.CHIKUHO, ShakuhachiNote.TSU_M)
-    val myoanTsuMeri = pitch(ToneMapping.MYOAN, ShakuhachiNote.TSU_M)
-    val tozanTsuMeri = pitch(ToneMapping.TOZAN, ShakuhachiNote.TSU_M)
+    assertEquals(tsu / 2.0.pow(1.0 / 12.0).toFloat(), tsuMeri, 1f)
+    assertEquals(tsu / 2.0.pow(2.0 / 12.0).toFloat(), tsuDaiMeri, 1f)
 
-    assertEquals(
-      chikuhoTsuMeri,
-      kinkoTsuMeri,
-      0.02f,
-    )
-    assertEquals(
-      pitch(ToneMapping.MYOAN, ShakuhachiNote.TSU),
-      myoanTsuMeri,
-      0.001f,
-    )
-    assertEquals(
-      pitch(ToneMapping.TOZAN, ShakuhachiNote.TSU),
-      tozanTsuMeri,
-      0.001f,
-    )
+    val registeredPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val registeredTsu = registeredPitches.single { it.note == ShakuhachiNote.TSU && it.register == ShakuhachiRegister.OTSU }
+    val registeredTsuMeri = registeredPitches.single { it.note == ShakuhachiNote.TSU_M && it.register == ShakuhachiRegister.OTSU }
+
+    assertEquals(registeredTsu.frequency / 2.0.pow(1.0 / 12.0).toFloat(), registeredTsuMeri.frequency, 1f)
   }
 
   @Test

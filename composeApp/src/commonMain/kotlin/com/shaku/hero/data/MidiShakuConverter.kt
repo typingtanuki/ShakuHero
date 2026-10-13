@@ -14,7 +14,6 @@ import kotlin.math.round
 class MidiShakuConverter(
   private val midiParser: MidiParser,
   private val length: ShakuhachiLength = ShakuhachiLength.L_1_8,
-  private val toneMapping: ToneMapping = ToneMapping.KINKO,
 ) {
   private val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
@@ -24,7 +23,7 @@ class MidiShakuConverter(
       .filter { it != ShakuhachiNote.REST }
       .flatMap { note ->
         ShakuhachiRegister.allRegisters.map { register ->
-          val interval = round(note.intervalFromRo + pitchOffset(note) / 100.0).toInt() + register.registerShift
+          val interval = note.intervalFromRo + register.registerShift
           (note to register) to interval
         }
       }.toMap()
@@ -32,8 +31,6 @@ class MidiShakuConverter(
   private val intervalsToNotes: Map<Int, List<Pair<ShakuhachiNote, ShakuhachiRegister>>> =
     shakuhachiIntervals.entries
       .groupBy({ it.value }, { it.key })
-
-  private fun pitchOffset(note: ShakuhachiNote): Int = if (toneMapping == ToneMapping.KINKO) note.pitchOffsetCents() else 0
 
   private fun quantizeNoteDuration(duration16th: Double): Int = validNoteDurations.minByOrNull { abs(it - duration16th) } ?: 1
 
@@ -217,7 +214,7 @@ class MidiShakuConverter(
     candidate: Pair<ShakuhachiNote, ShakuhachiRegister>,
   ): Int {
     val shakuhachiMidiPosition =
-      roMidi + candidate.first.intervalFromRo + candidate.second.registerShift + pitchOffset(candidate.first) / 100.0
+      roMidi + candidate.first.intervalFromRo + candidate.second.registerShift
     val midiPosition = midiNote.midiNumber + midiNote.pitchBend
     return (abs(shakuhachiMidiPosition - midiPosition) * 100.0).roundToInt()
   }
@@ -271,21 +268,13 @@ class MidiShakuConverter(
           val instrumentMatch =
             track.instrumentName == null || track.instrumentName !in impossibleInstruments
 
-          val mappingOrder = listOf(ToneMapping.TOZAN, ToneMapping.KINKO, ToneMapping.CHIKUHO, ToneMapping.MYOAN)
-          val candidateConfigurations =
-            listOf(ShakuhachiLength.L_1_8).flatMap { candidateLength ->
-              mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
-            } +
-              ShakuhachiLength.allLengths
-                .filter { it != ShakuhachiLength.L_1_8 }
-                .flatMap { candidateLength ->
-                  mappingOrder.map { candidateMapping -> candidateLength to candidateMapping }
-                }
+          val candidateLengths = listOf(ShakuhachiLength.L_1_8) + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }
           val bestFit =
-            candidateConfigurations
-              .map { configuration ->
-                val candidateConverter = MidiShakuConverter(midiParser, configuration.first, configuration.second)
-                configuration to candidateConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
+            candidateLengths
+              .map { candidateLength ->
+                candidateLength to
+                  MidiShakuConverter(midiParser, candidateLength)
+                    .convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
               }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
               .minByOrNull { it.second.fitScore ?: Int.MAX_VALUE }
           val trackId =
@@ -307,8 +296,8 @@ class MidiShakuConverter(
                 chosenFit.second.notes,
                 track.name,
                 track.instrumentName,
-                chosenFit.first.first,
-                chosenFit.first.second,
+                chosenFit.first,
+                ToneMapping.KINKO,
               )
             }
           }

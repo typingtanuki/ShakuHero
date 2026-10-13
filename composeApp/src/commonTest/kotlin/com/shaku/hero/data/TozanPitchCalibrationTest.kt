@@ -30,31 +30,26 @@ class TozanPitchCalibrationTest {
   }
 
   @Test
-  fun myoanMeriUsesTheBaseReferenceWithoutKinkoOffset() {
+  fun allNotationMappingsUseTheSameMeriInterval() {
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
-    val target =
-      ShakuhachiPitchDatabase.resolvePitchTarget(
-        note,
-        NotationPreset.Myoan.toSettings(),
-        ShakuhachiLength.L_1_8,
-        null,
-        TozanPitchCalibration(),
-      )
+    val expectedMeriFrequency = (baseFrequency / 2.0.pow(1.0 / 12.0)).toFloat()
 
-    assertNotNull(target)
-    assertEquals(baseFrequency, target.frequency)
-    assertNull(target.acceptedFrequencyRange)
-    val numberTarget =
-      ShakuhachiPitchDatabase.resolvePitchTarget(
-        note,
-        NotationPreset.MyoanNumbers.toSettings(),
-        ShakuhachiLength.L_1_8,
-        null,
-        TozanPitchCalibration(),
-      )
-    assertNotNull(numberTarget)
-    assertEquals(target.frequency, numberTarget.frequency)
+    ToneMapping.entries.forEach { mapping ->
+      val settings = NotationPreset.Kinko.toSettings().copy(toneMapping = mapping)
+      val target =
+        ShakuhachiPitchDatabase.resolvePitchTarget(
+          note,
+          settings,
+          ShakuhachiLength.L_1_8,
+          null,
+          TozanPitchCalibration(),
+        )
+
+      assertNotNull(target)
+      assertEquals(expectedMeriFrequency, target.frequency, 1f, "$mapping meri pitch")
+      assertNull(target.acceptedFrequencyRange)
+    }
   }
 
   @Test

@@ -774,7 +774,6 @@ class HeroViewModel(
                     state.selectedLength,
                     null,
                     state.customPitchRange.takeIf { state.useCustomRange },
-                    state.notation.toneMapping,
                   )
                 val detectedLabel =
                   closestDetected?.let {
@@ -878,7 +877,6 @@ class HeroViewModel(
                     FluteTranscriptionEngine.TranscriptionConfig(
                       length = _uiState.value.selectedLength,
                       bpm = detectedBpm,
-                      toneMapping = _uiState.value.notation.toneMapping,
                     ),
                   sampleRate = info.sampleRate,
                   totalDurationMs = info.durationMs,

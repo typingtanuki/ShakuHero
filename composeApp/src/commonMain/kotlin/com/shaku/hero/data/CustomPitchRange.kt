@@ -1,6 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.ToneMapping
 import kotlinx.serialization.Serializable
 import kotlin.math.pow
 
@@ -15,7 +14,6 @@ data class CustomPitchRange(
   fun frequency(
     note: ShakuhachiNote,
     register: ShakuhachiRegister,
-    toneMapping: ToneMapping = ToneMapping.KINKO,
   ): Float {
     val low: Float
     val high: Float
@@ -26,9 +24,7 @@ data class CustomPitchRange(
       low = otsuLow
       high = otsuHigh
     }
-    val mappedNote = toneMapping.mapNote(note)
-    val pitchOffset = if (toneMapping == ToneMapping.KINKO) mappedNote.pitchOffsetCents() / 100f else 0f
-    val normalized = ((mappedNote.intervalFromRo + pitchOffset) / 12f).coerceIn(0f, 1f)
+    val normalized = note.intervalFromRo / 12f
     return low * (high / low).pow(normalized)
   }
 

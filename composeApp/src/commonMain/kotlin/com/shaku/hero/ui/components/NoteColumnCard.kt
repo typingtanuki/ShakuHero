@@ -235,7 +235,7 @@ fun NoteColumnCard(
         alignment = Alignment.TopEnd,
         offset = IntOffset(x = (-40).dp.value.toInt(), y = 0),
       ) {
-        NoteInfoTooltip(note, length, notation.toneMapping())
+        NoteInfoTooltip(note, length)
       }
     }
   }
