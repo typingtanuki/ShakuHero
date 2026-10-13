@@ -1,6 +1,6 @@
 # UI reference
 
-This page describes the user-facing screens and controls currently present in ShakuHero. Names may vary slightly between Android and desktop layouts.
+This page describes the user-facing screens and controls currently present in ShakuHero. Names may vary slightly between Android and desktop layouts. App content respects the Android status-bar inset so it does not overlap the clock or system icons.
 
 ## Main menu
 
@@ -24,7 +24,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 ### Playback
 
-- The **Song settings** cog is available from both song selection and playback, and opens a scrollable popup for settings that are changed less often.
+- The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
 - **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
 - **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. Choosing a preset also selects its default tone mapping.
 - **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan pitch-target behavior; it is saved with the notation settings and can be changed without changing the displayed glyphs. For mapping limits, see [notation fidelity](notation-fidelity.md).
@@ -35,7 +35,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 ## Challenge Mode
 
-Challenge uses the dynamic practice layout and the same song selection and import tabs. Its playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog is available from song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
+Challenge uses the dynamic practice layout and the same song selection and import tabs. Its playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
 
 ## Settings
 

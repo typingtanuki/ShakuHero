@@ -109,23 +109,6 @@ fun ChallengeScreen(
       }
     }
 
-    if (!uiState.showSongSelection) {
-      Row(
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        HeroSettingsPopup(
-          uiState = uiState,
-          showNotationSelector = false,
-          onLengthChanged = viewModel::setLength,
-          onBpmChanged = viewModel::setBpm,
-          onNotationChanged = viewModel::setNotation,
-          onUseCustomRange = viewModel::useCustomRange,
-          showTimeSignatureMarker = uiState.showTimeSignatures,
-        )
-      }
-    }
-
     Box(
       modifier = Modifier.weight(1f),
     ) {
@@ -166,6 +149,17 @@ fun ChallengeScreen(
             onStop = { viewModel.stopPlaying() },
             onToggleMicrophone = { viewModel.toggleMicrophone() },
             onNoteClick = { viewModel.onNoteClicked(it) },
+            settingsContent = {
+              HeroSettingsPopup(
+                uiState = uiState,
+                showNotationSelector = false,
+                onLengthChanged = viewModel::setLength,
+                onBpmChanged = viewModel::setBpm,
+                onNotationChanged = viewModel::setNotation,
+                onUseCustomRange = viewModel::useCustomRange,
+                showTimeSignatureMarker = uiState.showTimeSignatures,
+              )
+            },
             onCopySong = {
               val songString = viewModel.getSongNotationString()
               scope.launch {

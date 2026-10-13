@@ -47,4 +47,4 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## For contributors
 
-See the repository [README](../README.md) for build prerequisites and commands. Keep documentation aligned with the implementation; contributor guidance is in [AGENTS.md](../AGENTS.md).
+See the repository [README](../README.md) for build prerequisites and commands. Keep documentation aligned with the implementation; contributor guidance is in [AGENTS.md](../AGENTS.md). Agent workflows are available for [Diátaxis documentation](../.agents/skills/diataxis-documentation/SKILL.md) and [roadmap execution](../.agents/skills/roadmap-execution/SKILL.md).

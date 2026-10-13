@@ -67,6 +67,11 @@
 * Omit comments for self-explanatory code (e.g., standard getters/setters).
 * NEVER use comments to communicate with users or describe trivial changes.
 
+## Project agent skills
+
+- For documentation creation or restructuring, load `.agents/skills/diataxis-documentation/SKILL.md`.
+- When asked to execute roadmap items, load `.agents/skills/roadmap-execution/SKILL.md` and follow the listed order. Repository instructions here take precedence, including the rule not to commit unless the user asks.
+
 ## Documentation
 
 ### Diátaxis and maintenance

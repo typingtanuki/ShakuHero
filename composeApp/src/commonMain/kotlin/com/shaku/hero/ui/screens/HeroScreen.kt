@@ -104,22 +104,6 @@ fun HeroScreen(
       }
     }
 
-    if (!uiState.showSongSelection) {
-      Row(
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        HeroSettingsPopup(
-          uiState = uiState,
-          showNotationSelector = true,
-          onLengthChanged = viewModel::setLength,
-          onBpmChanged = viewModel::setBpm,
-          onNotationChanged = viewModel::setNotation,
-          onUseCustomRange = viewModel::useCustomRange,
-        )
-      }
-    }
-
     Box(
       modifier = Modifier.weight(1f),
     ) {
@@ -169,6 +153,16 @@ fun HeroScreen(
             },
             onNoteClick = { index: Int ->
               viewModel.onNoteClicked(index)
+            },
+            settingsContent = {
+              HeroSettingsPopup(
+                uiState = uiState,
+                showNotationSelector = true,
+                onLengthChanged = viewModel::setLength,
+                onBpmChanged = viewModel::setBpm,
+                onNotationChanged = viewModel::setNotation,
+                onUseCustomRange = viewModel::useCustomRange,
+              )
             },
             onCopySong = {
               val songString = viewModel.getSongNotationString()

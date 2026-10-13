@@ -49,6 +49,7 @@ fun SongPlaybackSection(
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
   onCopySong: () -> Unit,
+  settingsContent: @Composable () -> Unit = {},
 ) {
   Column(
     modifier = Modifier.fillMaxWidth(),
@@ -82,6 +83,8 @@ fun SongPlaybackSection(
         horizontalArrangement = Arrangement.End,
         verticalAlignment = Alignment.CenterVertically,
       ) {
+        settingsContent()
+
         // Copy song string button
         IconButton(onClick = onCopySong) {
           Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")

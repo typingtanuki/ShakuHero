@@ -2,12 +2,13 @@
 
 ## Unreleased
 
+- Added project-local documentation and roadmap-execution skills and linked them from contributor guidance.
 - Added Tozan notation support, including text conversion, register markers, duration and measure rendering, breath/ornament marks, and persisted notation settings.
 - Expanded Chikuho notation rendering with core glyphs, register markers, proportional duration branches, measured rests, and breath/ornament marks; added a Myōan Taizan-ha preset and alternate number display.
 - Improved MIDI-to-shakuhachi pitch mapping and added selectable school-specific tone mapping and fit recommendations.
 - Improved audio transcription tempo use and pitch detection, reducing false candidates and isolated pitch excursions while adding measured timing, duration, and transient-filter tests.
 - Hardened MIDI parsing by rejecting malformed track-boundary events, zero time division, unsupported formats, invalid format-0 track counts, and mismatches between declared and actual tracks.
-- Reduced persistent playback-settings clutter by moving controls into a scrollable settings popup available during both song selection and playback.
+- Put song settings in the page toolbar during selection and playback, made the popup scrollable, and applied the Android status-bar inset so app content stays clear of system icons.
 - Bundled MIDI songs are converted into a serialized catalog at build time and loaded without runtime MIDI conversion. User-selected MIDI files continue to use the runtime import path.
 - Atari guide-tone re-articulation now uses a reduced, eased pitch excursion without an artificial amplitude boost; this has automated signal tests but has not been compared by listening against reference performances.
 - Added a standalone shared shakuhachi sound-model prototype with harmonic shaping, breath envelope, and smooth pitch transitions. It is not wired into playback or validated against recordings.
