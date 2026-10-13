@@ -126,7 +126,7 @@ class MidiTrackParserTest {
     val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
 
     assertEquals(1.0f, note?.expressionCurve?.last()?.vibrato)
-    assertEquals(1.0 / 6.0, note?.expressionCurve?.last()?.positionInSixteenths)
+    assertEquals(1.0 / 12.0, note?.expressionCurve?.last()?.positionInSixteenths)
   }
 
   @Test

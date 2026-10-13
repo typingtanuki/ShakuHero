@@ -70,14 +70,27 @@ class MidiTrackPlaybackTest {
     viewModel.setLength(recommendedLength)
     viewModel.setNotation(recommendedMapping.toPreset().toSettings())
     viewModel.setBpm(bpm)
-    waitUntil {
+    waitUntil(
+      "preferences",
+      { "length=${viewModel.uiState.value.selectedLength}, notation=${viewModel.uiState.value.notation.toneMapping}" },
+    ) {
       viewModel.uiState.value.selectedLength == recommendedLength &&
         viewModel.uiState.value.notation.toneMapping == recommendedMapping
     }
     viewModel.selectSong(song)
-    waitUntil { viewModel.uiState.value.selectedSong == song }
+    waitUntil("song selection", { "selected=${viewModel.uiState.value.selectedSong == song}" }) {
+      viewModel.uiState.value.selectedSong == song
+    }
     viewModel.playSongByMachine()
-    waitUntil { viewModel.uiState.value.statusMessage == "Playback finished" }
+    waitUntil(
+      "playback",
+      {
+        val state = viewModel.uiState.value
+        "status=${state.statusMessage}, playing=${state.isPlaying}, " +
+          "note=${state.playbackNoteIndex}/${state.totalNotes}, " +
+          "current=${state.songNotes.getOrNull(state.playbackNoteIndex)}"
+      },
+    ) { viewModel.uiState.value.statusMessage == "Playback finished" }
     assertTrue(!viewModel.uiState.value.isPlaying)
 
     val notation = viewModel.uiState.value.notation
@@ -105,12 +118,19 @@ class MidiTrackPlaybackTest {
     }
   }
 
-  private suspend fun waitUntil(condition: () -> Boolean) {
+  private suspend fun waitUntil(
+    stage: String,
+    details: () -> String,
+    condition: () -> Boolean,
+  ) {
     repeat(900) {
       if (condition()) return
       delay(100)
     }
-    assertTrue(condition(), "MIDI playback did not finish before timeout")
+    assertTrue(
+      condition(),
+      "Timed out waiting for $stage: ${details()}",
+    )
   }
 
   private fun isPlayable(note: ShakuhachiNoteWithRegister) = note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END

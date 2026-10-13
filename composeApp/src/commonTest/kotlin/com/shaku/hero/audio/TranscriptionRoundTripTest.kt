@@ -109,6 +109,29 @@ class TranscriptionRoundTripTest {
   }
 
   @Test
+  fun pitchSequenceIsIndependentOfTranscriptionBpm() {
+    val length = ShakuhachiLength.L_1_8
+    val notes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO_M, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 3),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_DM, ShakuhachiRegister.OTSU, 4),
+      )
+    val samples = renderNotesToSamples(notes, length, bpm = 120, sampleRate = 48000)
+    val sequences =
+      listOf(60, 80, 120).map { bpm ->
+        FluteTranscriptionEngine()
+          .transcribe(
+            samples,
+            48000,
+            FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
+          ).map { "${it.note}/${it.register}" }
+      }
+
+    assertTrue(sequences.all { it == sequences.first() }, "Pitch sequence changed with BPM: $sequences")
+  }
+
+  @Test
   fun testNotationToWavToTranscriptionRoundTrip() {
     val notation =
       "リ||チ~~~/ レ||リ||レ~~~/ ロ||レ||ロ~~~/" +

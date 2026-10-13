@@ -6,10 +6,10 @@ This document tracks work to improve pitch and note detection for imported WAV/M
 
 1. `AudioFileReader` streams an audio file once through `TempoDetector`. The detector analyzes a 10 ms RMS-onset envelope and autocorrelation over 40–240 BPM. Estimates with confidence below 0.2 use 80 BPM. The CLI's explicit `--bpm` skips tempo detection.
 2. The file is streamed again through `FluteTranscriptionEngine`. YIN analyzes 2048-sample windows with a 512-sample hop. At 44.1 kHz, that is about 46 ms per window and 11.6 ms between frames. The selected shakuhachi length and tone mapping constrain the search range; the default classifier requires YIN confidence of at least 0.35 and a detected pitch within 80 cents of a supported pitch.
-3. Each accepted frame votes in the sixteenth-note time block containing its center. The most frequent pitch label wins each block; adjacent equal labels are merged. The resulting `noteDuration` values are integer sixteenth-note units.
-4. The detected BPM is used to assign transcription durations. Playback still uses the app's selected BPM, rather than a tempo stored on each imported song.
+3. Pitch labels are grouped by sample-time observations. A transition is accepted after eight consecutive frames agree, and its boundary is placed at the first frame in that stable run. Durations are then rounded to integer sixteenth-note units using the selected BPM.
+4. BPM controls sixteenth-note duration quantization; the transient filter also sees those quantized durations, so BPM-independence is covered by synthetic and Kojo regression fixtures rather than guaranteed for every input. Playback still uses the app's selected BPM, rather than a tempo stored on each imported song.
 
-The frame hop is not the same as note-boundary resolution: voting in BPM-sized blocks can hide a brief pitch transition even when several frames observe it. At 80 BPM, one sixteenth-note block is 187.5 ms. The output model also cannot express a duration shorter than one sixteenth-note unit.
+At 44.1 kHz, the eight-frame confirmation spans about 81 ms and reduces isolated pitch changes, but can suppress genuine events shorter than that. Frame centers and overlap still limit boundary precision, and the output model cannot express durations shorter than one sixteenth-note unit. Re-articulated notes at the same pitch are not separated by pitch transitions alone.
 
 ## Roadmap
 
@@ -19,11 +19,11 @@ The frame hop is not the same as note-boundary resolution: voting in BPM-sized b
 - Evaluate note onsets and offsets with timing-tolerant matching, alongside pitch sequence, missed-note, extra-note, and substitution metrics. A pitch sequence that ignores event timing is not enough to validate segmentation.
 - Separate detector accuracy from tempo estimation accuracy; the 0.2 tempo confidence cutoff is provisional and needs evaluation on recordings with known or reviewed pulse annotations.
 
-### 2. Decouple note boundaries from the beat grid
+### 2. Decouple note boundaries from the beat grid — partially implemented
 
-- Detect stable pitch transitions in sample time rather than assigning frames directly to sixteenth-note blocks.
-- Preserve measured event durations until the notation or playback layer chooses a quantization. Consider a duration representation that can retain sub-sixteenth timing without changing the existing notation conventions.
-- Use brief transition confirmation or hysteresis to suppress isolated pitch errors, but measure its effect on real short notes. A naive frame-by-frame transition rule produced too many events in an earlier Kojo diagnostic, so do not treat less smoothing as automatically more accurate.
+- Pitch transitions are now confirmed from eight consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing remains covered within one analysis frame, and the Kojo real-recording sequence score remains at 0.82 for the tested 1.8 length.
+- Event durations are still rounded to integer sixteenth-note units immediately; preserving measured sample-time duration through to notation/playback needs a compatible duration representation.
+- The eight-frame confirmation suppresses unstable transitions but can miss real short notes. Evaluate shorter confirmation with onset evidence and timing-tolerant real-recording metrics before changing this threshold; do not treat less smoothing as automatically more accurate.
 
 ### 3. Improve short-note and re-articulation detection
 

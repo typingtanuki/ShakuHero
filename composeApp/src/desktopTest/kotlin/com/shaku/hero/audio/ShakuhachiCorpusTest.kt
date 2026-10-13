@@ -46,6 +46,7 @@ class ShakuhachiCorpusTest {
         )
       }
       val fullExpectedMatch = detectExpectedThroughout(recording, target)
+      assertTrue(fullExpectedMatch, "$fileName: expected-note detector did not match $target Hz in the recording")
 
       val shortResults = mutableListOf<String>()
       for (limit in shortSampleLimits) {
@@ -56,6 +57,7 @@ class ShakuhachiCorpusTest {
             windowMs = (shortSamples.size * 1000 / recording.sampleRate).coerceAtLeast(1),
           )
         val expected = shortGoertzel.detectExpectedNote(shortSamples, recording.sampleRate, target, 0.5f)
+        assertTrue(expected.isExpected, "$fileName: expected-note detector failed with $limit samples")
         shortResults.add(
           "$limit samples: YIN=${yinResult.pitch?.let { "%.1f Hz".format(it) } ?: "none"}, " +
             "Goertzel=${expected.isExpected}",
@@ -194,6 +196,12 @@ class ShakuhachiCorpusTest {
           (framePitchSummary ?: ""),
       )
       val exactPitchScore = pitchSequenceSimilarity(referencePitches, detectedPitches)
+      if (length == ShakuhachiLength.L_1_8) {
+        assertTrue(
+          exactPitchScore >= 0.8f,
+          "Kojo L_1_8 pitch sequence fell below its real-recording regression floor: $exactPitchScore",
+        )
+      }
       val octaveEquivalentScore =
         pitchSequenceSimilarity(referencePitches, detectedPitches, octaveEquivalent = true)
       println(

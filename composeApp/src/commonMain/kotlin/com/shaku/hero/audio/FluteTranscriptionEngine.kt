@@ -7,10 +7,9 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.ln
-import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 class FluteTranscriptionEngine(
   private val pitchDetector: PitchDetector = YinPitchDetector(),
@@ -19,6 +18,9 @@ class FluteTranscriptionEngine(
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
 ) {
+  // shortcut: this confirmation can drop real pitch events shorter than about 80 ms; upgrade with onset evidence.
+  private val minimumStableFrames = 8
+
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
     val bpm: Int,
@@ -48,7 +50,7 @@ class FluteTranscriptionEngine(
   inner class TranscriptionSession(
     private val config: TranscriptionConfig,
     private val sampleRate: Int,
-    totalDurationMs: Long?,
+    private val totalDurationMs: Long?,
   ) {
     private val safeFrameSize = frameSize.coerceAtLeast(256)
     private val safeHopSize = hopSize.coerceAtLeast(128).coerceAtMost(safeFrameSize)
@@ -56,7 +58,8 @@ class FluteTranscriptionEngine(
     private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
     private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
     private val msPer16th = 60000.0 / config.bpm.toDouble() / 4.0
-    private val blockTallies = mutableListOf<MutableMap<BlockNote, Int>>()
+    private val observations = mutableListOf<Observation>()
+    private var totalSamples: Long = 0L
     private var processedSamples: Long = 0L
 
     private var buffer = FloatArray(safeFrameSize * 2)
@@ -66,14 +69,11 @@ class FluteTranscriptionEngine(
 
     init {
       pitchDetector.reset()
-      if (totalDurationMs != null) {
-        val totalBlocks = max(1, ceil(totalDurationMs / msPer16th).toInt())
-        repeat(totalBlocks) { blockTallies.add(mutableMapOf()) }
-      }
     }
 
     fun addSamples(samples: FloatArray) {
       if (samples.isEmpty()) return
+      totalSamples += samples.size
       ensureCapacity(count + samples.size)
       appendSamples(samples)
       processFrames()
@@ -81,9 +81,8 @@ class FluteTranscriptionEngine(
 
     fun finish(): List<ShakuhachiNoteWithRegister> {
       processFrames()
-      if (blockTallies.isEmpty()) return emptyList()
-      val blocks = buildBlockSequence(blockTallies.toTypedArray())
-      val merged = mergeBlocks(blocks)
+      if (observations.isEmpty()) return emptyList()
+      val merged = mergeObservations(totalDurationMs ?: totalSamples * 1000L / sampleRate)
       return trimRests(mergeBriefPitchExcursions(merged))
     }
 
@@ -101,12 +100,8 @@ class FluteTranscriptionEngine(
             maximumPitchFrequency,
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
-        val blockIndex = (timeMs / msPer16th).toInt()
-        ensureBlock(blockIndex)
-
         val blockNote = classifyPitch(result.pitch, result.confidence, config.length, config.toneMapping)
-        val tally = blockTallies[blockIndex]
-        tally[blockNote] = (tally[blockNote] ?: 0) + 1
+        observations.add(Observation(timeMs, blockNote))
 
         head = (head + safeHopSize) % buffer.size
         count -= safeHopSize
@@ -114,11 +109,43 @@ class FluteTranscriptionEngine(
       }
     }
 
-    private fun ensureBlock(index: Int) {
-      while (blockTallies.size <= index) {
-        blockTallies.add(mutableMapOf())
+    private fun mergeObservations(totalDurationMs: Long): List<ShakuhachiNoteWithRegister> {
+      val merged = mutableListOf<ShakuhachiNoteWithRegister>()
+      var current = observations.first().note
+      var segmentStartMs = 0.0
+      var index = 1
+
+      while (index < observations.size) {
+        val candidate = observations[index].note
+        if (candidate == current) {
+          index++
+          continue
+        }
+
+        var runEnd = index + 1
+        while (runEnd < observations.size && observations[runEnd].note == candidate) runEnd++
+        if (runEnd - index >= minimumStableFrames) {
+          val boundaryMs = observations[index].timeMs
+          merged.add(toNote(current, boundaryMs - segmentStartMs))
+          current = candidate
+          segmentStartMs = boundaryMs
+        }
+        index = runEnd
       }
+
+      merged.add(toNote(current, totalDurationMs - segmentStartMs))
+      return merged
     }
+
+    private fun toNote(
+      note: BlockNote,
+      durationMs: Double,
+    ): ShakuhachiNoteWithRegister =
+      ShakuhachiNoteWithRegister(
+        note = note.note,
+        register = note.register ?: ShakuhachiRegister.OTSU,
+        noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
+      )
 
     private fun ensureCapacity(required: Int) {
       if (required <= buffer.size) return
@@ -170,64 +197,6 @@ class FluteTranscriptionEngine(
     }
   }
 
-  private fun buildBlockSequence(blockTallies: Array<MutableMap<BlockNote, Int>>): List<BlockNote> =
-    blockTallies.map { tally ->
-      if (tally.isEmpty()) {
-        BlockNote(ShakuhachiNote.REST, null)
-      } else {
-        tally.entries
-          .sortedWith(
-            compareByDescending<Map.Entry<BlockNote, Int>> { it.value }
-              .thenBy { if (it.key.note == ShakuhachiNote.REST) 1 else 0 },
-          ).first()
-          .key
-      }
-    }
-
-  private fun mergeBlocks(blocks: List<BlockNote>): List<ShakuhachiNoteWithRegister> {
-    if (blocks.isEmpty()) return emptyList()
-
-    val merged = mutableListOf<ShakuhachiNoteWithRegister>()
-    var lastRegister: ShakuhachiRegister? = null
-
-    var current = normalizeBlock(blocks.first(), null)
-    if (current.note != ShakuhachiNote.REST) {
-      lastRegister = current.register
-    }
-    var duration = 1
-
-    for (i in 1 until blocks.size) {
-      val normalized = normalizeBlock(blocks[i], lastRegister)
-      if (normalized.note != ShakuhachiNote.REST) {
-        lastRegister = normalized.register
-      }
-
-      if (normalized == current) {
-        duration += 1
-      } else {
-        merged.add(
-          ShakuhachiNoteWithRegister(
-            note = current.note,
-            register = current.register ?: ShakuhachiRegister.OTSU,
-            noteDuration = duration,
-          ),
-        )
-        current = normalized
-        duration = 1
-      }
-    }
-
-    merged.add(
-      ShakuhachiNoteWithRegister(
-        note = current.note,
-        register = current.register ?: ShakuhachiRegister.OTSU,
-        noteDuration = duration,
-      ),
-    )
-
-    return merged
-  }
-
   private fun trimRests(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
     val firstNonRest = notes.indexOfFirst { it.note != ShakuhachiNote.REST }
     if (firstNonRest == -1) return emptyList()
@@ -235,15 +204,12 @@ class FluteTranscriptionEngine(
     return notes.subList(firstNonRest, lastNonRest + 1)
   }
 
-  private fun normalizeBlock(
-    block: BlockNote,
-    lastRegister: ShakuhachiRegister?,
-  ): BlockNote {
-    if (block.note != ShakuhachiNote.REST) return block
-    return BlockNote(ShakuhachiNote.REST, lastRegister ?: ShakuhachiRegister.OTSU)
-  }
-
   private fun log2(value: Float): Double = ln(value.toDouble()) / ln(2.0)
+
+  private data class Observation(
+    val timeMs: Double,
+    val note: BlockNote,
+  )
 
   private data class BlockNote(
     val note: ShakuhachiNote,
