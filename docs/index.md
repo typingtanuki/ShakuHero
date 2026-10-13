@@ -44,7 +44,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Work trackers
 
 - [Project roadmap](ROADMAP.md) — alphabetized future work, linked to detailed task scopes.
-- [KSK preset implementation record](tasks/ksk-notation.md) — the KSK preset’s Kinko behavior and implementation limits.
 - [Release notes](RELEASE_NOTES.md) — shipped changes to the app.
 - [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
 - [Audio transcription pitch-detection task](reference/roadmap-pitch-detection.md) — current behavior and planned accuracy work.
