@@ -85,6 +85,7 @@ class AndroidAudioCapture(
           )
 
         if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+          releaseAudioRecord()
           _captureState.value = AudioCapture.CaptureState.ERROR
           return@withContext false
         }
@@ -95,6 +96,7 @@ class AndroidAudioCapture(
         audioRecord?.startRecording()
 
         if (audioRecord?.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+          releaseAudioRecord()
           _captureState.value = AudioCapture.CaptureState.ERROR
           return@withContext false
         }
@@ -110,6 +112,7 @@ class AndroidAudioCapture(
 
         true
       } catch (e: Exception) {
+        releaseAudioRecord()
         _captureState.value = AudioCapture.CaptureState.ERROR
         e.printStackTrace()
         false
@@ -129,24 +132,29 @@ class AndroidAudioCapture(
       captureJob = null
 
       try {
-        audioRecord?.let { record ->
-          if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
-            try {
-              record.stop()
-            } catch (_: Exception) {
-            }
-          }
-          try {
-            record.release()
-          } catch (_: Exception) {
-          }
-        }
+        releaseAudioRecord()
       } finally {
         audioRecord = null
         captureScope = null
         _captureState.value = AudioCapture.CaptureState.IDLE
       }
     }
+  }
+
+  private fun releaseAudioRecord() {
+    audioRecord?.let { record ->
+      if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+        try {
+          record.stop()
+        } catch (_: Exception) {
+        }
+      }
+      try {
+        record.release()
+      } catch (_: Exception) {
+      }
+    }
+    audioRecord = null
   }
 
   override suspend fun hasMicrophonePermission(): Boolean =

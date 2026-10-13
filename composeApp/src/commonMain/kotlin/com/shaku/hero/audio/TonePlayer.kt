@@ -46,6 +46,9 @@ interface TonePlayer {
    */
   fun stopTone()
 
+  /** Releases any persistent platform playback resources. */
+  fun release() {}
+
   /**
    * Prepare the tone player for playback. This can be used to warm up audio resources
    * to reduce lag when the first note is played.

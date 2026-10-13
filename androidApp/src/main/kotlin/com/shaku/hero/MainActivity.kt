@@ -7,12 +7,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.ui.Modifier
+import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.di.initKoin
 import com.shaku.hero.ui.AndroidShakuHeroApp
+import org.koin.android.ext.android.inject
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 
 class MainActivity : ComponentActivity() {
+  private val tonePlayer: TonePlayer by inject()
+
+  override fun onDestroy() {
+    if (isFinishing) tonePlayer.release()
+    super.onDestroy()
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 

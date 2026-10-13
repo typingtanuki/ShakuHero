@@ -26,10 +26,14 @@ class TonePlayerAndroid : TonePlayer {
   private var lastStopTime: Long = 0
 
   @Volatile
-  private var isRunning = true
+  private var isRunning = false
+
+  @Volatile
+  private var audioThread: Thread? = null
 
   private var audioTrack: AudioTrack? = null
   private val audioTrackLock = Any()
+  private val audioThreadLock = Any()
 
   // Track the current note instance to prevent older stop-timers from killing new notes
   private val currentNoteId = AtomicLong(0)
@@ -97,60 +101,74 @@ class TonePlayerAndroid : TonePlayer {
     }
   }
 
-  private val audioThread =
-    Thread {
-      Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
-      val buffer = ShortArray(chunkSize)
+  private fun startAudioThread() {
+    synchronized(audioThreadLock) {
+      if (audioThread?.isAlive == true) return
+      isRunning = true
+      audioThread =
+        Thread {
+          Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+          val buffer = ShortArray(chunkSize)
 
-      while (isRunning) {
-        val track = ensureAudioTrack()
-        if (track == null) {
           try {
-            Thread.sleep(recreateBackoffMs)
-          } catch (e: Exception) {
-          }
-          continue
-        }
+            while (isRunning) {
+              val track = ensureAudioTrack()
+              if (track == null) {
+                try {
+                  Thread.sleep(recreateBackoffMs)
+                } catch (_: InterruptedException) {
+                }
+                continue
+              }
 
-        if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-          try {
-            track.play()
-          } catch (e: Exception) {
+              if (track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                try {
+                  track.play()
+                } catch (_: Exception) {
+                  synchronized(audioTrackLock) {
+                    audioTrack = null
+                  }
+                  continue
+                }
+              }
+
+              for (i in 0 until chunkSize) {
+                buffer[i] = (generator.nextSample() * Short.MAX_VALUE).toInt().toShort()
+              }
+
+              val written = track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
+              if (written < 0) {
+                synchronized(audioTrackLock) {
+                  audioTrack = null
+                }
+              }
+            }
+          } finally {
             synchronized(audioTrackLock) {
+              audioTrack?.let { track ->
+                try {
+                  track.stop()
+                } catch (_: Exception) {
+                }
+                try {
+                  track.release()
+                } catch (_: Exception) {
+                }
+              }
               audioTrack = null
             }
-            continue
+            audioThread = null
           }
+        }.apply {
+          name = "TonePlayerAndroidThread"
+          priority = Thread.MAX_PRIORITY
+          start()
         }
-
-        for (i in 0 until chunkSize) {
-          buffer[i] = (generator.nextSample() * Short.MAX_VALUE).toInt().toShort()
-        }
-
-        val written = track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
-        if (written < 0) {
-          synchronized(audioTrackLock) {
-            audioTrack = null
-          }
-        }
-      }
-
-      synchronized(audioTrackLock) {
-        try {
-          audioTrack?.stop()
-          audioTrack?.release()
-        } catch (e: Exception) {
-        } finally {
-          audioTrack = null
-        }
-      }
-    }.apply {
-      name = "TonePlayerAndroidThread"
-      priority = Thread.MAX_PRIORITY
-      start()
     }
+  }
 
   override fun prepare() {
+    startAudioThread()
     val track = ensureAudioTrack()
     if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
       try {
@@ -176,6 +194,7 @@ class TonePlayerAndroid : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
   ) {
+    startAudioThread()
     val track = ensureAudioTrack()
     if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
       try {
@@ -228,6 +247,12 @@ class TonePlayerAndroid : TonePlayer {
       lastStopTime = System.currentTimeMillis()
       generator.isNoteActive = false
     }
+  }
+
+  override fun release() {
+    stopTone()
+    isRunning = false
+    audioThread?.interrupt()
   }
 
   override fun getLatencyMs(): Long {
