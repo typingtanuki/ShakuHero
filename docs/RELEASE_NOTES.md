@@ -14,3 +14,4 @@
 - Added a standalone shared shakuhachi sound-model prototype with harmonic shaping, breath envelope, and smooth pitch transitions. It is not wired into playback or validated against recordings.
 - Corrected Kinko meri playback to use the note's length-relative interval and gave uncalibrated Tozan meri notes an interval-based playback fallback.
 - Added a selectable KSK preset that retains its identity while reusing Kinko notation and pitch behavior.
+- Restored the Android launcher icon using the ShakuHero mark for adaptive and legacy launcher sizes.
