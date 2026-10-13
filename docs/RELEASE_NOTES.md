@@ -12,4 +12,5 @@
 - Bundled MIDI songs are converted into a serialized catalog at build time and loaded without runtime MIDI conversion. User-selected MIDI files continue to use the runtime import path.
 - Atari guide-tone re-articulation now uses a reduced, eased pitch excursion without an artificial amplitude boost; this has automated signal tests but has not been compared by listening against reference performances.
 - Added a standalone shared shakuhachi sound-model prototype with harmonic shaping, breath envelope, and smooth pitch transitions. It is not wired into playback or validated against recordings.
+- Corrected Kinko meri playback to use the note's length-relative interval and gave uncalibrated Tozan meri notes an interval-based playback fallback.
 - Added a selectable KSK preset that retains its identity while reusing Kinko notation and pitch behavior.

@@ -1,7 +1,6 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.ToneMapping
-import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -33,16 +32,14 @@ class ShakuhachiPitchDatabaseTest {
   }
 
   @Test
-  fun tsuMeriUsesKinkoReferenceBelowEqualTemperedEb() {
+  fun tsuMeriUsesLengthRelativeSemitoneInterval() {
     val pitch =
       ShakuhachiPitchDatabase
         .getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
         .single { it.note == ShakuhachiNote.TSU_M }
-    val equalTemperedEb = NoteFrequencyConverter.noteToFrequency("Eb4")
-
-    assertEquals("D#4", pitch.westernNote)
-    assertEquals(-125, ShakuhachiNote.TSU_M.pitchOffsetCents())
-    kotlin.test.assertTrue(pitch.frequency < equalTemperedEb)
+    assertEquals("E4", pitch.westernNote)
+    assertEquals(0, ShakuhachiNote.TSU_M.pitchOffsetCents())
+    kotlin.test.assertEquals(NoteFrequencyConverter.noteToFrequency("E4"), pitch.frequency, 0.02f)
   }
 
   @Test
@@ -63,7 +60,7 @@ class ShakuhachiPitchDatabaseTest {
 
     assertEquals(
       chikuhoTsuMeri,
-      kinkoTsuMeri * 2.0.pow(125.0 / 1200.0).toFloat(),
+      kinkoTsuMeri,
       0.02f,
     )
     assertEquals(

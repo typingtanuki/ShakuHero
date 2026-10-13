@@ -58,22 +58,24 @@ class TozanPitchCalibrationTest {
   }
 
   @Test
-  fun tozanToneMappingRequiresCalibrationEvenWithKinkoGlyphs() {
+  fun tozanToneMappingUsesIntervalFallbackUntilCalibrated() {
     val settings = NotationPreset.Kinko.toSettings().copy(toneMapping = ToneMapping.TOZAN)
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val key = TozanPitchCalibrationKey(ShakuhachiNote.TSU, TozanPitchModifier.MERI, ShakuhachiRegister.OTSU)
     val entry = TozanPitchCalibration.capture(key, baseFrequency, listOf(baseFrequency * 0.94f, baseFrequency * 0.95f))
 
-    assertNull(
+    val fallback =
       ShakuhachiPitchDatabase.resolvePitchTarget(
         note,
         settings,
         ShakuhachiLength.L_1_8,
         null,
         TozanPitchCalibration(),
-      ),
-    )
+      )
+    assertNotNull(fallback)
+    assertTrue(fallback.frequency < baseFrequency)
+    assertNull(fallback.acceptedFrequencyRange)
     assertNotNull(
       ShakuhachiPitchDatabase.resolvePitchTarget(
         note,
@@ -97,7 +99,7 @@ class TozanPitchCalibrationTest {
     val meriNote = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val kariNote = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, kari = true)
 
-    assertNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, settings, ShakuhachiLength.L_1_8, null, TozanPitchCalibration()))
+    assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, settings, ShakuhachiLength.L_1_8, null, TozanPitchCalibration()))
     assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, settings, ShakuhachiLength.L_1_8, null, calibration))
     val kariTarget = ShakuhachiPitchDatabase.resolvePitchTarget(kariNote, settings, ShakuhachiLength.L_1_8, null, calibration)
     assertNotNull(kariTarget)

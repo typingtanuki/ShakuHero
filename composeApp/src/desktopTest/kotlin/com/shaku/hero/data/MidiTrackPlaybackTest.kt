@@ -72,7 +72,11 @@ class MidiTrackPlaybackTest {
     viewModel.setBpm(bpm)
     waitUntil(
       "preferences",
-      { "length=${viewModel.uiState.value.selectedLength}, notation=${viewModel.uiState.value.notation.toneMapping}" },
+      {
+        "expected length=$recommendedLength, notation=$recommendedMapping; " +
+          "actual length=${viewModel.uiState.value.selectedLength}, " +
+          "notation=${viewModel.uiState.value.notation.toneMapping}"
+      },
     ) {
       viewModel.uiState.value.selectedLength == recommendedLength &&
         viewModel.uiState.value.notation.toneMapping == recommendedMapping
@@ -96,25 +100,32 @@ class MidiTrackPlaybackTest {
     val notation = viewModel.uiState.value.notation
     val length = viewModel.uiState.value.selectedLength
     val calibration = viewModel.uiState.value.tozanPitchCalibration
-    val expectedNotes =
-      song.notes.mapIndexedNotNull { noteIndex, note ->
-        if (!isPlayable(note)) return@mapIndexedNotNull null
+    val expectedSegments = mutableListOf<RequestedTone>()
+    var noteStartInSixteenths = 0.0
+    song.notes.forEach { note ->
+      val durationMs = song.durationMsAt(noteStartInSixteenths, note.noteDuration.toDouble(), bpm.toFloat())
+      if (isPlayable(note)) {
         val pitch = ShakuhachiPitchDatabase.resolvePitchTarget(note, notation, length, null, calibration)
-        pitch?.let { Triple(noteIndex, note, it) }
+        if (pitch != null) {
+          var elapsedMs = 0L
+          for (point in note.expressionCurve.drop(1)) {
+            val eventTimeMs = song.durationMsAt(noteStartInSixteenths, point.positionInSixteenths, bpm.toFloat())
+            if (eventTimeMs <= elapsedMs) continue
+            val segmentDurationMs = (eventTimeMs - elapsedMs).coerceAtMost(durationMs - elapsedMs)
+            if (segmentDurationMs > 0L) expectedSegments.add(RequestedTone(pitch.frequency, segmentDurationMs))
+            elapsedMs += segmentDurationMs
+          }
+          val finalSegmentDurationMs = durationMs - elapsedMs
+          if (finalSegmentDurationMs > 0L) expectedSegments.add(RequestedTone(pitch.frequency, finalSegmentDurationMs))
+        }
       }
-    assertEquals(expectedNotes.size, recorder.tones.size, "$fileName requested a different number of pitched notes")
-    expectedNotes.zip(recorder.tones).forEach { entry ->
-      val expected = entry.first
-      val requested = entry.second
-      assertEquals(expected.third.frequency, requested.frequency, 0.01f)
-      assertEquals(
-        song.durationMsAt(
-          song.noteStartInSixteenths(expected.first),
-          expected.second.noteDuration.toDouble(),
-          bpm.toFloat(),
-        ),
-        requested.durationMs,
-      )
+      noteStartInSixteenths += note.noteDuration
+    }
+
+    assertEquals(expectedSegments.size, recorder.tones.size, "$fileName requested a different number of tone segments")
+    expectedSegments.zip(recorder.tones).forEach { entry ->
+      assertEquals(entry.first.frequency, entry.second.frequency, 0.01f)
+      assertEquals(entry.first.durationMs, entry.second.durationMs)
     }
   }
 

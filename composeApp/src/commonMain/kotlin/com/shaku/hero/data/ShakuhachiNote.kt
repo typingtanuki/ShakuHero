@@ -132,7 +132,7 @@ enum class ShakuhachiNote(
 
   fun isMeri(): Boolean = meriLevel == MeriLevel.MERI || meriLevel == MeriLevel.DAI_MERI
 
-  fun pitchOffsetCents(): Int = if (this == TSU_M) -125 else 0
+  fun pitchOffsetCents(): Int = 0
 
   /**
    * Returns the note that would be used for an 'atari' (grace note/strike) for this note.

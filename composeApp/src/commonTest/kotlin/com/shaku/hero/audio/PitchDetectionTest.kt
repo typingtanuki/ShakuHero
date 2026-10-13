@@ -200,9 +200,9 @@ class PitchDetectionTest {
     assertNotNull(result.current, "Should have current note")
     assertEquals(ShakuhachiNote.RO, result.current.note, "Current note should be RO")
 
-    // Kinko's Tsu-meri target is the nearest pitch above 300 Hz.
+    // Tsu-dai-meri is the nearest pitch above 300 Hz.
     assertNotNull(result.upper, "Should have upper note")
-    assertEquals(ShakuhachiNote.TSU_M, result.upper.note, "Upper note should be TSU_M")
+    assertEquals(ShakuhachiNote.TSU_DM, result.upper.note, "Upper note should be TSU_DM")
   }
 
   /**

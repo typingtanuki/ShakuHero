@@ -69,7 +69,7 @@ object ShakuhachiPitchDatabase {
         .map { note ->
           val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval
-          val freq = pitchFrequency(roMidi, toneMapping.mapNote(note), register, toneMapping)
+          val freq = pitchFrequency(roMidi, note, register, toneMapping)
           ShakuhachiPitchWithRegister(note, register, freq)
         }
     }
