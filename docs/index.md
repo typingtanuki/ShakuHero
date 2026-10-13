@@ -23,6 +23,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Chikuho-ryū notation](reference/chikuho-notation.md) — core note vocabulary, register, timing, and edition-dependent marks.
 - [Tozan-ryū notation](reference/tozan-notation.md) — core notes, registers, timing, rests, and articulation marks.
 - [Myōan Taizan-ha notation](reference/ryouan-notation.md) — note vocabulary, registers, spatial timing, pauses, and honkyoku articulations.
+- [KSK score materials](reference/ksk-notation.md) — evidence review and guidance to use existing Kinko support unless a cited edition demonstrates distinct behavior.
+- [KSK notation questions](reference/ksk-notation-questions.md) — remaining edition-specific source questions; these do not change the KSK preset’s Kinko-based behavior.
 - [Notation conversion](reference/notation-conversion.md) — what the notation displays encode.
 - [Notation fidelity](reference/notation-fidelity.md) — known limits of the Kinko-style, Chikuho-style, and Western views.
 - [Pitch guide](reference/pitch-guide.md) — instrument lengths, registers, and pitch model.
@@ -42,6 +44,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Work trackers
 
 - [Project roadmap](ROADMAP.md) — alphabetized future work, linked to detailed task scopes.
+- [KSK preset implementation record](tasks/ksk-notation.md) — the KSK preset’s Kinko behavior and implementation limits.
 - [Release notes](RELEASE_NOTES.md) — shipped changes to the app.
 - [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
 - [Audio transcription pitch-detection task](reference/roadmap-pitch-detection.md) — current behavior and planned accuracy work.

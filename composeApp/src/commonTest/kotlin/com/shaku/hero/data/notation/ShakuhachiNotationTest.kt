@@ -171,8 +171,21 @@ class ShakuhachiNotationTest {
   }
 
   @Test
+  fun kskPresetSelectsKinkoBehaviorAndKeepsItsIdentity() {
+    val kinko = NotationPreset.Kinko.toSettings()
+    val ksk = NotationPreset.Ksk.toSettings()
+
+    assertEquals(kinko.copy(presetId = NotationPresetId.KSK), ksk)
+    assertEquals(true, NotationPreset.Ksk.isSame(ksk))
+    assertEquals(false, NotationPreset.Kinko.isSame(ksk))
+    assertEquals(false, NotationPreset.Ksk.isSame(kinko))
+    assertEquals(ksk, Json.decodeFromString<NotationSettings>(Json.encodeToString(ksk)))
+  }
+
+  @Test
   fun notationPresetsSelectTheirDefaultToneMappingsAndAllowOverrides() {
     assertEquals(ToneMapping.KINKO, NotationPreset.Kinko.toSettings().toneMapping)
+    assertEquals(ToneMapping.KINKO, NotationPreset.Ksk.toSettings().toneMapping)
     assertEquals(ToneMapping.CHIKUHO, NotationPreset.Chikuho.toSettings().toneMapping)
     assertEquals(ToneMapping.TOZAN, NotationPreset.Tozan.toSettings().toneMapping)
     assertEquals(ToneMapping.MYOAN, NotationPreset.Myoan.toSettings().toneMapping)

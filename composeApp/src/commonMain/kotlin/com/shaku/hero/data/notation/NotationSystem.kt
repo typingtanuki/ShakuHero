@@ -59,6 +59,12 @@ enum class TimingNotation {
 }
 
 @Serializable
+enum class NotationPresetId {
+  KINKO,
+  KSK,
+}
+
+@Serializable
 data class NotationSettings(
   val noteGlyphSet: NoteGlyphSet,
   val registerGlyphSet: RegisterGlyphSet,
@@ -66,6 +72,7 @@ data class NotationSettings(
   val timingNotation: TimingNotation,
   val layout: NoteLayout,
   val toneMapping: ToneMapping = ToneMapping.KINKO,
+  val presetId: NotationPresetId? = null,
 )
 
 private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =
@@ -82,6 +89,9 @@ private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =
 sealed class NotationPreset {
   @Serializable
   data object Kinko : NotationPreset()
+
+  @Serializable
+  data object Ksk : NotationPreset()
 
   @Serializable
   data object Chikuho : NotationPreset()
@@ -108,7 +118,8 @@ sealed class NotationPreset {
 
   fun isSame(other: NotationSettings): Boolean {
     val current = toSettings()
-    return other.noteGlyphSet == current.noteGlyphSet &&
+    return (other.presetId == null || current.presetId == null || other.presetId == current.presetId) &&
+      other.noteGlyphSet == current.noteGlyphSet &&
       other.registerGlyphSet == current.registerGlyphSet &&
       other.cardSize == current.cardSize &&
       other.timingNotation == current.timingNotation &&
@@ -117,7 +128,7 @@ sealed class NotationPreset {
 
   fun toSettings(): NotationSettings =
     when (this) {
-      is Kinko ->
+      is Kinko, is Ksk ->
         NotationSettings(
           noteGlyphSet = NoteGlyphSet.KINKO_KANA,
           registerGlyphSet = RegisterGlyphSet.KANJI,
@@ -125,6 +136,7 @@ sealed class NotationPreset {
           timingNotation = TimingNotation.KINKO_DOTS,
           layout = NoteLayout.CARD,
           toneMapping = ToneMapping.KINKO,
+          presetId = if (this is Ksk) NotationPresetId.KSK else NotationPresetId.KINKO,
         )
 
       is Chikuho ->

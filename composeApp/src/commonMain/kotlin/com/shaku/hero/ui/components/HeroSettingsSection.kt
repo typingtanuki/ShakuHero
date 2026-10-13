@@ -214,6 +214,7 @@ private fun NotationStyleDropdown(
   val presets =
     listOf(
       NotationPreset.Kinko,
+      NotationPreset.Ksk,
       NotationPreset.Chikuho,
       NotationPreset.Tozan,
       NotationPreset.Myoan,
@@ -234,6 +235,7 @@ private fun NotationStyleDropdown(
       optionToText = { preset ->
         when (preset) {
           NotationPreset.Kinko -> "Kinko"
+          NotationPreset.Ksk -> "KSK"
           NotationPreset.Chikuho -> "Chikuho"
           NotationPreset.Tozan -> "Tozan"
           NotationPreset.Myoan -> "Myōan"
