@@ -4,7 +4,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Release notes
 
-- [Release notes](release-notes.md) — user-facing changes in the latest development history.
+- [Release notes](RELEASE_NOTES.md) — user-facing changes in the latest development history.
 
 ## Tutorials
 
@@ -41,9 +41,10 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Work trackers
 
-- [Release notes](release-notes.md) — shipped changes to the app.
-- [Project roadmap](tasks/roadmap.md) — remaining MIDI import, notation fidelity, and tone-generation work.
-- [Tone detection roadmap](tasks/tone-detection-roadmap.md) — implemented latency and harmonic-analysis changes, plus measured follow-up work.
+- [Project roadmap](ROADMAP.md) — alphabetized future work, linked to detailed task scopes.
+- [Release notes](RELEASE_NOTES.md) — shipped changes to the app.
+- [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
+- [Audio transcription pitch-detection task](reference/roadmap-pitch-detection.md) — current behavior and planned accuracy work.
 
 ## For contributors
 

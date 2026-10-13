@@ -4,7 +4,7 @@ ShakuHero is a Kotlin Multiplatform shakuhachi tuner and practice app for Androi
 
 ## Documentation
 
-Documentation follows the [Diátaxis](https://diataxis.fr/) framework. Start at the [documentation index](docs/index.md) for tutorials, how-to guides, references, and explanations.
+Documentation follows the [Diátaxis](https://diataxis.fr/) framework. Start at the [documentation index](docs/index.md) for tutorials, how-to guides, references, and explanations. See the [project roadmap](docs/ROADMAP.md) for tracked future work and [release notes](docs/RELEASE_NOTES.md) for shipped changes.
 
 ## Build and run
 
