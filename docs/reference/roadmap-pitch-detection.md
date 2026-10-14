@@ -6,39 +6,41 @@ This document tracks work to improve pitch and note detection for imported WAV/M
 
 1. `AudioFileReader` streams an audio file once through `TempoDetector`. The detector analyzes a 10 ms RMS-onset envelope and autocorrelation over 40–240 BPM. Estimates with confidence below 0.2 use 80 BPM. The CLI's explicit `--bpm` skips tempo detection.
 2. The file is streamed again through `FluteTranscriptionEngine`. YIN analyzes 2048-sample windows with a 512-sample hop. At 44.1 kHz, that is about 46 ms per window and 11.6 ms between frames. The selected shakuhachi length and tone mapping constrain the search range; the default classifier requires YIN confidence of at least 0.35 and a detected pitch within 80 cents of a supported pitch.
-3. Pitch labels are grouped by sample-time observations. A transition is accepted after eight consecutive frames agree, and its boundary is placed at the first frame in that stable run. Durations are then rounded to integer sixteenth-note units using the selected BPM.
-4. BPM controls sixteenth-note duration quantization; the transient filter also sees those quantized durations, so BPM-independence is covered by synthetic and Kojo regression fixtures rather than guaranteed for every input. Playback still uses the app's selected BPM, rather than a tempo stored on each imported song.
+3. Pitch labels are grouped by sample-time observations. A transition is accepted after eight consecutive frames agree, and its boundary is placed at the first frame in that stable run. Measured note durations are retained in milliseconds; the integer sixteenth-note duration remains a notation approximation.
+4. The transient filter uses measured duration when available, merging pitch excursions up to 200 ms only when bracketed by the same sustained pitch. For audio-derived notes, playback scales measured durations from the detected source tempo using the user's tempo control. Other songs retain their sixteenth-note timing behavior.
 
-At 44.1 kHz, the eight-frame confirmation spans about 81 ms and reduces isolated pitch changes, but can suppress genuine events shorter than that. Frame centers and overlap still limit boundary precision, and the output model cannot express durations shorter than one sixteenth-note unit. Re-articulated notes at the same pitch are not separated by pitch transitions alone.
+At 44.1 kHz, the eight-frame confirmation spans about 81 ms and reduces isolated pitch changes, but can suppress genuine pitch transitions shorter than that. Frame centers and overlap still limit pitch-change boundary precision, and notation cannot express durations shorter than one sixteenth-note unit. The short-hop onset cue separates repeated same-pitch notes only when an amplitude dip and rebound are clear; attacks without that envelope change remain unresolved.
 
 ## Roadmap
 
 ### 1. Establish event-level accuracy baselines
 
-- Keep synthetic checks for clean/noisy YIN detection, low-register and rapid-transition transcription, and event timing. The clean round-trip test checks each event's onset and offset within one analysis frame. Repeated-same-pitch onset timing still needs a ground-truth fixture because the current transcriber merges adjacent equal pitches.
-- Evaluate note onsets and offsets with timing-tolerant matching, alongside pitch sequence, missed-note, extra-note, and substitution metrics. A pitch sequence that ignores event timing is not enough to validate segmentation.
-- Separate detector accuracy from tempo estimation accuracy; the 0.2 tempo confidence cutoff is provisional and needs evaluation on recordings with known or reviewed pulse annotations.
+- Keep synthetic checks for clean/noisy YIN detection, low-register and rapid-transition transcription, and event timing. The clean round-trip and repeated-pitch-with-rest fixtures check event onsets and offsets within one analysis frame and report missed, extra, and substitution counts. Adjacent same-pitch re-articulation without silence remains undetectable because the current transcriber merges equal-pitch frames.
+- The Kojo desktop diagnostic now reports event-level pitch edits and timing errors with a 500 ms tolerance after linear normalization of MIDI and transcription spans. This is explicitly provisional: it provides a comparable summary, not validated audio/MIDI synchronization or human-reviewed event ground truth.
+- Tempo estimation is reported separately from pitch detection. The Kojo diagnostic compares the audio estimate to the MIDI tempo only as a proxy; this does not validate the 0.2 confidence cutoff, which still needs recordings with known or reviewed pulse annotations.
 
 ### 2. Decouple note boundaries from the beat grid — partially implemented
 
-- Pitch transitions are now confirmed from eight consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing remains covered within one analysis frame, and the Kojo real-recording sequence score remains at 0.82 for the tested 1.8 length.
-- Event durations are still rounded to integer sixteenth-note units immediately; preserving measured sample-time duration through to notation/playback needs a compatible duration representation.
-- The eight-frame confirmation suppresses unstable transitions but can miss real short notes. Evaluate shorter confirmation with onset evidence and timing-tolerant real-recording metrics before changing this threshold; do not treat less smoothing as automatically more accurate.
+- Pitch transitions are confirmed from eight consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing is checked within one analysis frame; the Kojo pitch-sequence score remains at least 0.8 for the tested 1.8 length.
+- Transcribed notes retain measured milliseconds in an optional serialized field and playback uses those durations, scaled by detected source tempo and the user's tempo control. The sixteenth-note value remains the notation approximation, so notation still cannot show sub-sixteenth timing.
+- The transient filter now uses measured durations and synthetic checks show the same pitch sequence at 40, 80, and 120 BPM. The 200 ms artifact cutoff remains heuristic.
+- The eight-frame confirmation suppresses unstable transitions but can miss real short notes. Evaluate shorter confirmation with onset evidence before changing this threshold; do not treat less smoothing as automatically more accurate.
 
-### 3. Improve short-note and re-articulation detection
+### 3. Improve short-note and re-articulation detection — partially implemented
 
-- Evaluate a coarse-to-fine path: use a short window to locate a possible onset, then confirm its pitch with a window long enough for the low shakuhachi register.
-- Add onset evidence from amplitude or spectral change so two articulated notes at the same pitch can be separated; pitch change alone cannot detect that boundary.
-- Implemented a narrow heuristic that merges a one-unit pitch blip between sustained repetitions of the same pitch and register. Rendered-audio tests verify that it merges a one-unit excursion but preserves a two-unit passing pitch. It is only a candidate Atari/transient heuristic: a genuine one-unit passing note could have the same pattern, and the current sixteenth-note duration model cannot distinguish sub-sixteenth sounds.
+- Each 512-sample hop checks a short RMS envelope for two quiet hops followed by an amplitude rebound; the 2048-sample YIN frame still confirms the pitch. A rendered test verifies that two same-pitch notes separated by a 30 ms dip are split with accurate measured durations.
+- This onset cue only detects re-articulation when the amplitude dip is clear. Onset-less legato repeats and other short notes still require real-recording evaluation before changing the eight-frame pitch-transition threshold.
+- A narrow heuristic merges pitch excursions up to 200 ms between sustained repetitions of the same pitch and register. Rendered-audio tests verify that it merges a one-unit excursion but preserves a two-unit passing pitch. A genuine short passing note can have the same pattern, so this remains a transient heuristic, not an instrument-independent rule.
 - A desktop synthetic diagnostic sweeps minimum, middle, and maximum 1.8 frequencies at 22.05/44.1 kHz with 0%/5% deterministic noise. In this fixture, the low and middle pitches become consistently detectable at 40 ms and 60 ms respectively; the 1760 Hz maximum fails at 44.1 kHz with 5% noise even at 300 ms. These limited fixtures are not a general reliability guarantee. Retain enough waveform cycles for low notes rather than shortening every analysis window uniformly.
 
-### 4. Keep tempo and playback timing coherent
+### 4. Keep tempo and playback timing coherent — partially implemented
 
-- Validate the tempo estimate against human-reviewed beat timing on more than one recording, including legato passages and half-/double-tempo ambiguities.
-- Decide how imported tempo should affect playback. Currently the engine uses detected BPM to encode sixteenth-note durations, while playback uses the global selected BPM; storing tempo with an imported song or explicitly applying the detected value would avoid an implicit mismatch.
+- Audio-derived songs now retain the detected source BPM and measured note durations. Playback uses those durations, scaled relative to the user's selected BPM, instead of re-quantizing measured event durations onto the BPM grid.
+- Validate tempo estimates against human-reviewed beat timing on more than one recording, including legato passages and half-/double-tempo ambiguities. The Kojo MIDI tempo comparison remains an unreviewed proxy, not tempo ground truth.
 
-### 5. Profile before optimizing the hot path
+### 5. Profile before optimizing the hot path — partially implemented
 
+- A desktop streaming benchmark measures 512-sample transcription chunks on Linux/amd64 at 44.1 kHz: p50 0.144 ms and p95 0.584 ms (5.0% of the 11.6 ms hop budget). Android profiling was skipped for this commit at the user's request, so this workstream remains open.
 - Measure detection latency and CPU use on representative Android devices as well as desktop.
 - The YIN difference calculation scales with frame size and searched lag count. Consider a faster autocorrelation approach only if profiling shows it is a bottleneck and pitch accuracy remains acceptable.
 - Avoid rebuilding the pitch target list for every analyzed frame; cache targets per transcription session if allocation profiling confirms the repeated lookup is costly.

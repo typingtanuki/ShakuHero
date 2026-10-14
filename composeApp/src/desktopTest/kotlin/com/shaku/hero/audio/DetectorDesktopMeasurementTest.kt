@@ -155,6 +155,44 @@ class DetectorDesktopMeasurementTest {
     )
   }
 
+  @Test
+  fun reportsFullTranscriptionSessionChunkCost() {
+    val sampleRate = 44100
+    val chunkSize = 512
+    val chunkCount = 256
+    val frequency = 400.0
+    val samples =
+      FloatArray(chunkSize * chunkCount) { index ->
+        val phase = 2.0 * PI * frequency * index / sampleRate
+        (0.35 * sin(phase) + 0.12 * sin(2.0 * phase)).toFloat()
+      }
+    val session =
+      FluteTranscriptionEngine().createSession(
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 80),
+        sampleRate,
+        samples.size * 1000L / sampleRate,
+      )
+    val chunk = FloatArray(chunkSize)
+    val elapsed = LongArray(chunkCount)
+    for (blockIndex in 0 until chunkCount) {
+      samples.copyInto(chunk, 0, blockIndex * chunkSize, (blockIndex + 1) * chunkSize)
+      val start = System.nanoTime()
+      session.addSamples(chunk)
+      elapsed[blockIndex] = System.nanoTime() - start
+    }
+    elapsed.sort()
+    assertTrue(session.finish().isNotEmpty(), "Synthetic transcription produced no notes")
+
+    val p50Ms = percentile(elapsed, 0.5) / 1_000_000.0
+    val p95Ms = percentile(elapsed, 0.95) / 1_000_000.0
+    val hopBudgetMs = chunkSize * 1000.0 / sampleRate
+    println(
+      "Transcription session desktop=${System.getProperty("os.name")}/${System.getProperty("os.arch")}, " +
+        "512-sample addSamples p50/p95=${"%.3f".format(p50Ms)}/${"%.3f".format(p95Ms)} ms " +
+        "(${"%.1f".format(p95Ms / hopBudgetMs * 100.0)}% hop budget)",
+    )
+  }
+
   private fun toneWithTrailingSilence(
     frequency: Float,
     sampleRate: Int,

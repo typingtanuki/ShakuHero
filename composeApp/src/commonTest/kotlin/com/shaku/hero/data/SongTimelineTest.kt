@@ -6,6 +6,14 @@ import kotlin.test.assertEquals
 
 class SongTimelineTest {
   @Test
+  fun measuredAudioDurationIsPreservedAndStillRespondsToTempoControl() {
+    val song = ShakuhachiSong(id = "audio", title = "Audio", notes = emptyList(), initialTempoBpm = 80f)
+
+    assertEquals(1000L, song.durationMsAt(0.0, 4.0, 80f, measuredDurationMs = 1000L))
+    assertEquals(500L, song.durationMsAt(0.0, 4.0, 160f, measuredDurationMs = 1000L))
+  }
+
+  @Test
   fun testCreateSongTimeline() {
     // Create a simple sequence of notes with separate rests
     val notes =

@@ -65,7 +65,7 @@ General tuner targets are theoretical equal-tempered pitches. Meri and dai-meri 
 - Manual string entry is parsed by `SongNotationParser` into preview notes on each edit; loading valid text sends the resulting song through the normal selection/playback path.
 - MIDI imports remain directly selectable after conversion, and text entered on the String tab can still load directly through `SongNotationParser`.
 
-Audio imports run `TempoDetector` on a first streaming pass and pass its BPM (or the 80 BPM low-confidence fallback) into `FluteTranscriptionEngine` on a second pass. The CLI's explicit `--bpm` bypasses detection. All paths produce a `ShakuhachiSong` containing shakuhachi notes and durations. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
+Audio imports run `TempoDetector` on a first streaming pass and pass its BPM (or the 80 BPM low-confidence fallback) into `FluteTranscriptionEngine` on a second pass. The CLI's explicit `--bpm` bypasses detection. Transcribed notes retain measured durations for playback, while notation uses sixteenth-note approximations; playback scales measured timing from the detected source BPM with the user's tempo control. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
 
 ### Notation rendering
 

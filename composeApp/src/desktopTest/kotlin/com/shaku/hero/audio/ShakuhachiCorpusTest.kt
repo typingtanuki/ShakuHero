@@ -94,6 +94,14 @@ class ShakuhachiCorpusTest {
     )
     val recording = samples.toFloatArray()
     val referenceNotes = referenceTrack.notes.sortedBy { it.startTimeMs }
+    val midiSpanMs =
+      referenceNotes.maxOf { note ->
+        note.startTimeMs + note.durationMs
+      }
+    println(
+      "Kojo tempo proxy: MIDI=${referenceTrack.tempoBPM} BPM, audio=${TempoDetector.detect(recording, sampleRate)}; " +
+        "audio duration=${recording.size * 1000.0 / sampleRate} ms, MIDI span=$midiSpanMs ms",
+    )
     for (length in listOf(ShakuhachiLength.L_1_7, ShakuhachiLength.L_1_8, ShakuhachiLength.L_1_9)) {
       val transcription =
         FluteTranscriptionEngine().transcribe(
@@ -171,10 +179,57 @@ class ShakuhachiCorpusTest {
         }
       val worstMappingError = centsDifference(midiMappings[worstMappingIndex].first, midiMappings[worstMappingIndex].second.pitch.frequency)
       val worstMidiNote = referenceNotes[worstMappingIndex]
-      val midiSpanMs = referenceNotes.maxOf { it.startTimeMs + it.durationMs }
       val audioDurationMs = recording.size * 1000.0 / sampleRate
       val transcriptionDurationMs = transcription.sumOf { it.noteDuration } * (60000.0 / 80.0 / 4.0)
       val medianMidiNoteMs = median(referenceNotes.map { it.durationMs.toFloat() })
+      if (length == ShakuhachiLength.L_1_8) {
+        val expectedEvents =
+          referenceNotes.mapNotNull { note ->
+            val frequency = NoteFrequencyConverter.midiPositionToFrequency(note.midiNumber + note.pitchBend.toDouble())
+            val mappedPitch =
+              ShakuhachiPitchDatabase.findClosestPitchWithRegister(frequency, length)?.pitch
+                ?: return@mapNotNull null
+            TimedPitchEvent(
+              pitch = mappedPitch.frequency,
+              startMs = note.startTimeMs.toDouble(),
+              endMs = (note.startTimeMs + note.durationMs).toDouble(),
+            )
+          }
+        var audioCursorMs = 0.0
+        val actualEvents =
+          transcription.mapNotNull { note ->
+            val startMs = audioCursorMs
+            val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * (60000.0 / 80.0 / 4.0)
+            audioCursorMs += durationMs
+            if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) {
+              null
+            } else {
+              val pitch = standardPitches.first { it.note == note.note && it.register == note.register }
+              TimedPitchEvent(
+                pitch = pitch.frequency,
+                startMs = startMs,
+                endMs = audioCursorMs,
+              )
+            }
+          }
+        val expectedTimeScale = audioDurationMs / midiSpanMs
+        val actualTimeScale = audioDurationMs / audioCursorMs
+        val eventTiming =
+          timingTolerantMetrics(
+            expectedEvents.map { it.scaleTime(expectedTimeScale) },
+            actualEvents.map { it.scaleTime(actualTimeScale) },
+            toleranceMs = 500.0,
+          )
+        println(
+          "Kojo provisional timing (linear span normalization, 500ms tolerance): " +
+            "matched=${eventTiming.matched}, within tolerance=${eventTiming.withinTolerance}, " +
+            "missed=${eventTiming.missing}, extra=${eventTiming.extra}, substitutions=${eventTiming.substitutions}, " +
+            "max onset/offset error=${"%.0f".format(eventTiming.maxOnsetErrorMs)}/" +
+            "${"%.0f".format(eventTiming.maxOffsetErrorMs)} ms",
+        )
+        assertTrue(eventTiming.matched >= 30, "Kojo pitch event matches fell below the provisional baseline")
+        assertTrue(eventTiming.withinTolerance >= 25, "Kojo timed event matches fell below the provisional baseline")
+      }
       val framePitchSummary =
         if (length == ShakuhachiLength.L_1_8) summarizeYinFrames(recording, sampleRate, standardPitches) else null
       println("Kojo $length notation from MIDI: $midiText")
@@ -423,6 +478,101 @@ class ShakuhachiCorpusTest {
       "${"%.1f".format(medianNearestError)}/${"%.1f".format(p90NearestError)} cents"
   }
 
+  private fun timingTolerantMetrics(
+    expected: List<TimedPitchEvent>,
+    actual: List<TimedPitchEvent>,
+    toleranceMs: Double,
+  ): TimedEventMetrics {
+    val costs = Array(expected.size + 1) { DoubleArray(actual.size + 1) }
+    val operations = Array(expected.size + 1) { ByteArray(actual.size + 1) }
+    for (i in 1..expected.size) {
+      costs[i][0] = i.toDouble()
+      operations[i][0] = DELETE
+    }
+    for (j in 1..actual.size) {
+      costs[0][j] = j.toDouble()
+      operations[0][j] = INSERT
+    }
+
+    for (i in 1..expected.size) {
+      for (j in 1..actual.size) {
+        val expectedEvent = expected[i - 1]
+        val actualEvent = actual[j - 1]
+        val samePitch = centsDifference(expectedEvent.pitch, actualEvent.pitch) <= 80f
+        val onsetErrorMs = abs(expectedEvent.startMs - actualEvent.startMs)
+        val offsetErrorMs = abs(expectedEvent.endMs - actualEvent.endMs)
+        val timingPenalty =
+          if (samePitch) {
+            (maxOf(onsetErrorMs, offsetErrorMs) / toleranceMs).coerceAtMost(1.0) * 0.25
+          } else {
+            0.0
+          }
+        val matchCost = costs[i - 1][j - 1] + (if (samePitch) 0.0 else 1.0) + timingPenalty
+        val deleteCost = costs[i - 1][j] + 1.0
+        val insertCost = costs[i][j - 1] + 1.0
+        when {
+          matchCost <= deleteCost && matchCost <= insertCost -> {
+            costs[i][j] = matchCost
+            operations[i][j] = MATCH
+          }
+
+          deleteCost <= insertCost -> {
+            costs[i][j] = deleteCost
+            operations[i][j] = DELETE
+          }
+
+          else -> {
+            costs[i][j] = insertCost
+            operations[i][j] = INSERT
+          }
+        }
+      }
+    }
+
+    var matched = 0
+    var withinTolerance = 0
+    var missing = 0
+    var extra = 0
+    var substitutions = 0
+    var maxOnsetErrorMs = 0.0
+    var maxOffsetErrorMs = 0.0
+    var i = expected.size
+    var j = actual.size
+    while (i > 0 || j > 0) {
+      when (operations[i][j]) {
+        MATCH -> {
+          val expectedEvent = expected[i - 1]
+          val actualEvent = actual[j - 1]
+          if (centsDifference(expectedEvent.pitch, actualEvent.pitch) <= 80f) {
+            matched++
+            val onsetErrorMs = abs(expectedEvent.startMs - actualEvent.startMs)
+            val offsetErrorMs = abs(expectedEvent.endMs - actualEvent.endMs)
+            if (onsetErrorMs <= toleranceMs && offsetErrorMs <= toleranceMs) withinTolerance++
+            maxOnsetErrorMs = maxOf(maxOnsetErrorMs, onsetErrorMs)
+            maxOffsetErrorMs = maxOf(maxOffsetErrorMs, offsetErrorMs)
+          } else {
+            substitutions++
+          }
+          i--
+          j--
+        }
+
+        DELETE -> {
+          missing++
+          i--
+        }
+
+        INSERT -> {
+          extra++
+          j--
+        }
+
+        else -> error("Invalid timed-event alignment at $i,$j")
+      }
+    }
+    return TimedEventMetrics(matched, withinTolerance, missing, extra, substitutions, maxOnsetErrorMs, maxOffsetErrorMs)
+  }
+
   private fun noteSequenceEdits(
     expected: List<Float>,
     actual: List<Float>,
@@ -533,6 +683,24 @@ class ShakuhachiCorpusTest {
     return sorted[sorted.size / 2]
   }
 
+  private data class TimedPitchEvent(
+    val pitch: Float,
+    val startMs: Double,
+    val endMs: Double,
+  ) {
+    fun scaleTime(scale: Double) = copy(startMs = startMs * scale, endMs = endMs * scale)
+  }
+
+  private data class TimedEventMetrics(
+    val matched: Int,
+    val withinTolerance: Int,
+    val missing: Int,
+    val extra: Int,
+    val substitutions: Int,
+    val maxOnsetErrorMs: Double,
+    val maxOffsetErrorMs: Double,
+  )
+
   private data class NoteSequenceMetrics(
     val edits: List<String>,
     val missing: Int,
@@ -547,6 +715,9 @@ class ShakuhachiCorpusTest {
   )
 
   private companion object {
+    const val MATCH: Byte = 1
+    const val DELETE: Byte = 2
+    const val INSERT: Byte = 3
     val shortSampleLimits = listOf(256, 512, 1024, 2048)
     val referenceFrequencies = mapOf("Ro.wav" to 293.66f, "Tsu.wav" to 349.23f)
   }

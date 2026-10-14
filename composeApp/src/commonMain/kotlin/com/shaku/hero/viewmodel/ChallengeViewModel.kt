@@ -26,6 +26,7 @@ import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.requiresTozanCalibration
 import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.data.shaku.restoreMeasuredDurationsIfUnchanged
 import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
@@ -314,6 +315,7 @@ class ChallengeViewModel(
                 noteStartPositions[noteIndex],
                 noteWithRegister.noteDuration.toDouble(),
                 _uiState.value.bpm.toFloat(),
+                noteWithRegister.measuredDurationMs,
               ).coerceAtLeast(1L)
 
           var toneJob: Job? = null
@@ -811,7 +813,8 @@ class ChallengeViewModel(
         return
       }
     val sourceSong = _uiState.value.selectedSong
-    selectSong(sourceSong?.copy(title = editedSong.title, notes = editedSong.notes) ?: editedSong)
+    val notes = restoreMeasuredDurationsIfUnchanged(sourceSong?.notes.orEmpty(), editedSong.notes)
+    selectSong(sourceSong?.copy(title = editedSong.title, notes = notes) ?: editedSong.copy(notes = notes))
   }
 
   fun importSongString() {
@@ -885,6 +888,7 @@ class ChallengeViewModel(
               id = "transcribed_${System.currentTimeMillis()}",
               title = "Transcribed Audio",
               notes = notes,
+              initialTempoBpm = detectedBpm.toFloat(),
             )
           openNotationEditor(song)
         } else {

@@ -9,6 +9,7 @@ import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 class FluteTranscriptionEngine(
   private val pitchDetector: PitchDetector = YinPitchDetector(),
@@ -68,6 +69,9 @@ class FluteTranscriptionEngine(
     private val observations = mutableListOf<Observation>()
     private var totalSamples: Long = 0L
     private var processedSamples: Long = 0L
+    private var recentPeakRms = 0f
+    private var quietHopCount = 0
+    private var onsetPending = false
 
     private var buffer = FloatArray(safeFrameSize * 2)
     private val frame = FloatArray(safeFrameSize)
@@ -89,7 +93,7 @@ class FluteTranscriptionEngine(
     fun finish(): List<ShakuhachiNoteWithRegister> {
       processFrames()
       if (observations.isEmpty()) return emptyList()
-      val merged = mergeObservations(totalDurationMs ?: totalSamples * 1000L / sampleRate)
+      val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
       return trimRests(mergeBriefPitchExcursions(merged))
     }
 
@@ -98,6 +102,16 @@ class FluteTranscriptionEngine(
         for (i in 0 until safeFrameSize) {
           frame[i] = buffer[(head + i) % buffer.size]
         }
+
+        val shortRms = calculateRms(frame, safeHopSize)
+        val quietThreshold = maxOf(0.005f, recentPeakRms * 0.2f)
+        if (shortRms < quietThreshold) {
+          quietHopCount++
+        } else {
+          if (quietHopCount >= 2) onsetPending = true
+          quietHopCount = 0
+        }
+        recentPeakRms = maxOf(shortRms, recentPeakRms * 0.98f)
 
         val result =
           pitchDetector.detectPitch(
@@ -108,7 +122,14 @@ class FluteTranscriptionEngine(
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
         val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
-        observations.add(Observation(timeMs, blockNote))
+        val onsetTimeMs =
+          if (onsetPending && blockNote.note != ShakuhachiNote.REST) {
+            onsetPending = false
+            processedSamples * 1000.0 / sampleRate.toDouble()
+          } else {
+            null
+          }
+        observations.add(Observation(timeMs, blockNote, onsetTimeMs))
 
         head = (head + safeHopSize) % buffer.size
         count -= safeHopSize
@@ -116,7 +137,7 @@ class FluteTranscriptionEngine(
       }
     }
 
-    private fun mergeObservations(totalDurationMs: Long): List<ShakuhachiNoteWithRegister> {
+    private fun mergeObservations(totalDurationMs: Double): List<ShakuhachiNoteWithRegister> {
       val merged = mutableListOf<ShakuhachiNoteWithRegister>()
       var current = observations.first().note
       var segmentStartMs = 0.0
@@ -125,6 +146,11 @@ class FluteTranscriptionEngine(
       while (index < observations.size) {
         val candidate = observations[index].note
         if (candidate == current) {
+          val onsetTimeMs = observations[index].onsetTimeMs
+          if (onsetTimeMs != null && onsetTimeMs > segmentStartMs) {
+            merged.add(toNote(current, onsetTimeMs - segmentStartMs))
+            segmentStartMs = onsetTimeMs
+          }
           index++
           continue
         }
@@ -132,7 +158,7 @@ class FluteTranscriptionEngine(
         var runEnd = index + 1
         while (runEnd < observations.size && observations[runEnd].note == candidate) runEnd++
         if (runEnd - index >= minimumStableFrames) {
-          val boundaryMs = observations[index].timeMs
+          val boundaryMs = observations[index].onsetTimeMs ?: observations[index].timeMs
           merged.add(toNote(current, boundaryMs - segmentStartMs))
           current = candidate
           segmentStartMs = boundaryMs
@@ -152,7 +178,19 @@ class FluteTranscriptionEngine(
         note = note.note,
         register = note.register ?: ShakuhachiRegister.OTSU,
         noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
+        measuredDurationMs = durationMs.roundToLong().coerceAtLeast(1L),
       )
+
+    private fun calculateRms(
+      samples: FloatArray,
+      count: Int,
+    ): Float {
+      var sum = 0.0f
+      for (index in 0 until count) {
+        sum += samples[index] * samples[index]
+      }
+      return kotlin.math.sqrt(sum / count)
+    }
 
     private fun ensureCapacity(required: Int) {
       if (required <= buffer.size) return
@@ -215,6 +253,7 @@ class FluteTranscriptionEngine(
   private data class Observation(
     val timeMs: Double,
     val note: BlockNote,
+    val onsetTimeMs: Double?,
   )
 
   private data class BlockNote(

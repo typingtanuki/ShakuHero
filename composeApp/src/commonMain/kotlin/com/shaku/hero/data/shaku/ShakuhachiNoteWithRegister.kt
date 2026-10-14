@@ -7,6 +7,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Data class representing a Shakuhachi note with its register and expression.
+ * [measuredDurationMs] retains audio timing when the sixteenth-note duration is only an approximation.
  */
 @Serializable
 data class ShakuhachiNoteWithRegister(
@@ -37,4 +38,15 @@ data class ShakuhachiNoteWithRegister(
   val dynamicSwell: Boolean = false,
   val oshimeri: Boolean = false,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
+  val measuredDurationMs: Long? = null,
 )
+
+internal fun restoreMeasuredDurationsIfUnchanged(
+  source: List<ShakuhachiNoteWithRegister>,
+  edited: List<ShakuhachiNoteWithRegister>,
+): List<ShakuhachiNoteWithRegister> =
+  if (source.map { it.copy(measuredDurationMs = null) } == edited) {
+    edited.mapIndexed { index, note -> note.copy(measuredDurationMs = source[index].measuredDurationMs) }
+  } else {
+    edited
+  }
