@@ -1,6 +1,6 @@
 # Import a file or notation string
 
-Hero and Challenge modes can load a song from a file or from ShakuHero's notation text. Imported songs are available for the current session; this guide does not require copying files into an application folder.
+Hero and Challenge modes can load a song from a file or from ShakuHero's notation text. Imports are temporary until saved; saved songs are kept in app-local storage and remain available after restarting the app.
 
 ## Import MIDI, WAV, or MP3
 
@@ -9,6 +9,7 @@ Hero and Challenge modes can load a song from a file or from ShakuHero's notatio
 3. Select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker.
 4. For MIDI, choose one of the imported tracks. For audio, select the shakuhachi length before import so the transcription engine can map detected pitches; the result opens in the notation review editor.
 5. For MIDI, select the track you want to practice. For audio, review the notation and select **Use notation** to continue.
+6. In playback, choose **Save song**, enter a title, and confirm to keep a MIDI or audio-derived song.
 
 MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available; see the [MIDI reference](../reference/midi-technical-details.md).
 
@@ -21,6 +22,8 @@ The review editor shows editable Kinko-style string notation in the upper third 
 1. In song selection, open the **String** tab.
 2. Paste or type a notation string (syntax is documented in [Shakuhachi notation](../reference/shakuhachi-notation.md)); the notation preview updates as you enter valid notation.
 3. Choose **Load Song**. A valid string opens as a song for practice.
+4. In playback, choose **Save song**, enter a title, and confirm to keep it.
+5. Open **Songs** to find saved songs. Use **Show** to display all songs, bundled songs, or user-created songs. Use the delete button on a saved-song row and confirm to remove it from this device.
 
 Notation text uses the app's Kinko-kana input vocabulary, even if another display style is selected later. Text-imported songs use 4/4 by default.
 

@@ -1,6 +1,6 @@
 # ShakuHero architecture
 
-ShakuHero is a Kotlin Multiplatform application targeting Android and JVM desktop. Compose screens, ViewModels, song models, notation conversion, pitch models, and most analysis logic are shared. Platform source sets supply audio, file, resource, and preference integrations.
+ShakuHero is a Kotlin Multiplatform application targeting Android and JVM desktop. Compose screens, ViewModels, song models, notation conversion, pitch models, and most analysis logic are shared. Platform source sets supply audio, file, resource, preference, and saved-song storage integrations.
 
 ## System context
 
@@ -30,13 +30,13 @@ C4Container
     Container(platform, "Platform adapters", "Android and JVM", "Microphone capture, tone output, file/resource readers, and preferences")
   }
   System_Ext(microphone, "Device microphone", "Audio input")
-  System_Ext(localFiles, "Local files and bundled MIDI", "Selected imports and built-in songs")
+  System_Ext(localFiles, "Local files and app storage", "Selected imports, built-in MIDI, and saved songs")
   Rel(player, ui, "Interacts with")
   Rel(ui, vm, "Sends actions and observes StateFlow")
   Rel(vm, shared, "Uses")
   Rel(vm, platform, "Uses injected interfaces")
   Rel(platform, microphone, "Captures samples")
-  Rel(platform, localFiles, "Reads files and resources")
+  Rel(platform, localFiles, "Reads imports/resources and stores saved songs")
   Rel(shared, platform, "Depends on shared interfaces")
 ```
 
@@ -64,6 +64,7 @@ General tuner targets are theoretical equal-tempered pitches. Meri and dai-meri 
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`; results enter the notation editor before playback.
 - Manual string entry is parsed by `SongNotationParser` into preview notes on each edit; loading valid text sends the resulting song through the normal selection/playback path.
 - MIDI imports remain directly selectable after conversion, and text entered on the String tab can still load directly through `SongNotationParser`.
+- In Hero and Challenge playback, saving a song stores its model under a user-entered title through `SavedSongStorage`; Android and desktop adapters persist individual song files. Saved songs load into the Songs list and can be deleted there.
 
 Audio imports run `TempoDetector` on a first streaming pass and pass its BPM (or the 80 BPM low-confidence fallback) into `FluteTranscriptionEngine` on a second pass. The CLI's explicit `--bpm` bypasses detection. Transcribed notes retain measured durations for playback, while notation uses sixteenth-note approximations; playback scales measured timing from the detected source BPM with the user's tempo control. MIDI conversion and audio transcription are approximations, not preservation of an arbitrary source score or arrangement.
 

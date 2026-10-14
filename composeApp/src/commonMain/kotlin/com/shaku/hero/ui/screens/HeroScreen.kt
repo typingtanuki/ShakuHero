@@ -141,6 +141,7 @@ fun HeroScreen(
             onSongSelected = { song ->
               viewModel.selectSong(song)
             },
+            onDeleteSavedSong = viewModel::deleteSavedSong,
             onFiltersChanged = { filters ->
               viewModel.setMeriFilter(filters.enableMeriFilter)
               viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
@@ -199,6 +200,8 @@ fun HeroScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
+            onSaveSong = viewModel::saveSelectedSong,
+            onClearError = viewModel::clearError,
           )
 
           if (uiState.countdownSeconds > 0) {

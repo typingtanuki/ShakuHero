@@ -10,13 +10,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
@@ -24,8 +27,13 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -49,8 +57,13 @@ fun SongPlaybackSection(
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
   onCopySong: () -> Unit,
+  onSaveSong: (String) -> Unit,
+  onClearError: () -> Unit,
   settingsContent: @Composable () -> Unit = {},
 ) {
+  var showSaveDialog by remember { mutableStateOf(false) }
+  var saveTitle by remember(uiState.selectedSong?.id) { mutableStateOf(uiState.selectedSong?.title.orEmpty()) }
+
   Column(
     modifier = Modifier.fillMaxWidth(),
   ) {
@@ -88,6 +101,9 @@ fun SongPlaybackSection(
         // Copy song string button
         IconButton(onClick = onCopySong) {
           Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
+        }
+        IconButton(onClick = { showSaveDialog = true }) {
+          Icon(Icons.Default.Save, contentDescription = "Save song")
         }
         Spacer(modifier = Modifier.width(8.dp))
 
@@ -137,6 +153,50 @@ fun SongPlaybackSection(
       uiState = uiState,
       onNoteClick = onNoteClick,
       modifier = Modifier.weight(1f).fillMaxWidth(),
+    )
+  }
+
+  if (showSaveDialog) {
+    AlertDialog(
+      onDismissRequest = { showSaveDialog = false },
+      title = { Text("Save song") },
+      text = {
+        OutlinedTextField(
+          value = saveTitle,
+          onValueChange = { saveTitle = it },
+          label = { Text("Title") },
+          singleLine = true,
+        )
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            onSaveSong(saveTitle.trim())
+            showSaveDialog = false
+          },
+          enabled = saveTitle.isNotBlank(),
+        ) {
+          Text("Save")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showSaveDialog = false }) {
+          Text("Cancel")
+        }
+      },
+    )
+  }
+
+  if (uiState.errorTitle != null && uiState.errorMessage != null) {
+    AlertDialog(
+      onDismissRequest = onClearError,
+      title = { Text(uiState.errorTitle!!) },
+      text = { Text(uiState.errorMessage!!) },
+      confirmButton = {
+        TextButton(onClick = onClearError) {
+          Text("OK")
+        }
+      },
     )
   }
 }

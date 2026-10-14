@@ -18,9 +18,9 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 ### Song selection
 
-- **Songs** lists built-in songs, with search and filters for meri/dai-meri and Kan/dai-Kan.
+- **Songs** lists built-in and manually saved songs. The **Show** filter selects all songs, bundled songs, or user-created songs. Search covers both groups; meri/dai-meri and Kan/dai-Kan filters narrow bundled results. Saved-song rows include a delete control with confirmation.
 - **String** has an editable notation field with a live notation preview below it; **Load Song** opens valid notation for practice.
-- **File** imports MIDI or audio files through the system picker.
+- **File** imports MIDI or audio files through the system picker. After selecting an imported song for practice, **Save song** in the playback toolbar lets you enter its saved title.
 
 ### Notation review
 
@@ -33,6 +33,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. Choosing a preset also selects its default tone mapping.
 - **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan; it is saved with the notation settings and can be changed without changing displayed glyphs. Meri/dai-meri use the same one-/two-semitone targets for every mapping; Tozan calibrations can override those targets. For limits, see [notation fidelity](notation-fidelity.md).
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
+- **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location.
 - The meter is displayed for the selected song. Western notation shows staff rows and measure bars; traditional-style views use app-specific cards and timing marks.

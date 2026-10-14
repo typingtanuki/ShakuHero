@@ -48,6 +48,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
 - [Playback synchronization task](tasks/playback-synchronization.md) — high-priority work to align visual progress, tones, and rhythm.
 - [Audio transcription pitch-detection task](reference/roadmap-pitch-detection.md) — current behavior and planned accuracy work.
+- [Save and share imported tracks task](tasks/save-and-share-imported-tracks.md) — local save management and the remaining sharing scope.
 
 ## For contributors
 

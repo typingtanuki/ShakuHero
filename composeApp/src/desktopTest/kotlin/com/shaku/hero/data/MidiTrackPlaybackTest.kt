@@ -55,6 +55,7 @@ class MidiTrackPlaybackTest {
             initialLength = recommendedLength,
           ),
         songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(emptyMidiParser)),
+        savedSongStorage = InMemorySavedSongStorage(),
         audioFileReader =
           object : AudioFileReader {
             override fun streamAudioFile(
@@ -127,6 +128,7 @@ class MidiTrackPlaybackTest {
       assertEquals(entry.first.frequency, entry.second.frequency, 0.01f)
       assertEquals(entry.first.durationMs, entry.second.durationMs)
     }
+    viewModel.cleanup()
   }
 
   private suspend fun waitUntil(

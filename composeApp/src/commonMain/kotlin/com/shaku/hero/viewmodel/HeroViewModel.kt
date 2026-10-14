@@ -11,6 +11,7 @@ import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.SavedSongStorage
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -19,6 +20,7 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.TozanPitchCalibration
+import com.shaku.hero.data.newSavedSongId
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
@@ -64,6 +66,7 @@ data class HeroUiState(
   val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   val notationEditorError: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
+  override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val midiLoadProgress: Triple<String, Int, Int>? = null,
   override val selectedSong: ShakuhachiSong? = null,
   override val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
@@ -123,6 +126,7 @@ class HeroViewModel(
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
   private val audioFileReader: AudioFileReader,
+  private val savedSongStorage: SavedSongStorage,
   private val tonePlayer: TonePlayer? = null,
   private val playbackWaitScale: Float = 1f,
 ) : ViewModel() {
@@ -243,8 +247,47 @@ class HeroViewModel(
       songDatabase.getAllSongs { file, current, total ->
         _uiState.value = _uiState.value.copy(midiLoadProgress = Triple(file, current, total))
       }
-    _uiState.value = _uiState.value.copy(availableSongs = songs, midiLoadProgress = null)
+    val savedSongs =
+      runCatching { savedSongStorage.load() }
+        .getOrElse {
+          showError("Saved Songs Error", it.message ?: "Could not load saved songs.")
+          emptyList()
+        }
+    _uiState.value = _uiState.value.copy(availableSongs = songs, savedSongs = savedSongs, midiLoadProgress = null)
     reloadSongsWithFilters()
+  }
+
+  fun saveSelectedSong(title: String) {
+    val song = _uiState.value.selectedSong ?: return
+    val normalizedTitle = title.trim()
+    if (normalizedTitle.isBlank()) {
+      showError("Save Failed", "Enter a title for the song.")
+      return
+    }
+    val savedSong = song.copy(id = newSavedSongId(), title = normalizedTitle)
+    processingScope.launch {
+      try {
+        savedSongStorage.save(savedSong)
+        _uiState.value =
+          _uiState.value.copy(
+            selectedSong = savedSong,
+            savedSongs = (_uiState.value.savedSongs + savedSong).sortedBy { it.title.lowercase() },
+          )
+      } catch (e: Exception) {
+        showError("Save Failed", e.message ?: "Could not save the song.")
+      }
+    }
+  }
+
+  fun deleteSavedSong(songId: String) {
+    processingScope.launch {
+      try {
+        savedSongStorage.delete(songId)
+        _uiState.value = _uiState.value.copy(savedSongs = _uiState.value.savedSongs.filterNot { it.id == songId })
+      } catch (e: Exception) {
+        showError("Delete Failed", e.message ?: "Could not delete the saved song.")
+      }
+    }
   }
 
   fun selectSong(song: ShakuhachiSong) {

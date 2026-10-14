@@ -42,6 +42,16 @@ import com.shaku.hero.viewmodel.SongSelectionTab
 import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.core.PickerType
 
+private enum class SongSourceFilter(
+  val label: String,
+  val includesBundled: Boolean,
+  val includesUserCreated: Boolean,
+) {
+  ALL("All songs", includesBundled = true, includesUserCreated = true),
+  BUNDLED("Bundled", includesBundled = true, includesUserCreated = false),
+  USER_CREATED("User-created", includesBundled = false, includesUserCreated = true),
+}
+
 /**
  * Song selection section
  */
@@ -49,6 +59,7 @@ import io.github.vinceglb.filekit.core.PickerType
 fun songSelectionSection(
   uiState: SongSelectionUiState,
   onSongSelected: (ShakuhachiSong) -> Unit,
+  onDeleteSavedSong: (String) -> Unit,
   onFiltersChanged: (DifficultyFilters) -> Unit,
   onSearchQueryChanged: (String) -> Unit,
   onTabSelected: (SongSelectionTab) -> Unit,
@@ -63,6 +74,8 @@ fun songSelectionSection(
   onClearError: () -> Unit,
 ) {
   var showFilters by remember { mutableStateOf(false) }
+  var songSourceFilter by remember { mutableStateOf(SongSourceFilter.ALL) }
+  var songToDelete by remember { mutableStateOf<ShakuhachiSong?>(null) }
 
   val launcher =
     rememberFilePickerLauncher(
@@ -108,8 +121,12 @@ fun songSelectionSection(
       SongSelectionTab.LIST -> {
         songListTab(
           songs = uiState.availableSongs,
+          savedSongs = uiState.savedSongs,
+          sourceFilter = songSourceFilter,
+          onSourceFilterChanged = { songSourceFilter = it },
           selectedSong = uiState.selectedSong,
           onSongSelected = onSongSelected,
+          onDeleteSavedSong = { songToDelete = it },
           filters = uiState.filters,
           onFiltersChanged = onFiltersChanged,
           searchQuery = uiState.searchQuery,
@@ -151,6 +168,29 @@ fun songSelectionSection(
     }
   }
 
+  songToDelete?.let { song ->
+    AlertDialog(
+      onDismissRequest = { songToDelete = null },
+      title = { Text("Delete saved song?") },
+      text = { Text("${song.title} will be removed from this device.") },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            onDeleteSavedSong(song.id)
+            songToDelete = null
+          },
+        ) {
+          Text("Delete")
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { songToDelete = null }) {
+          Text("Cancel")
+        }
+      },
+    )
+  }
+
   if (uiState.errorTitle != null && uiState.errorMessage != null) {
     AlertDialog(
       onDismissRequest = onClearError,
@@ -168,8 +208,12 @@ fun songSelectionSection(
 @Composable
 private fun songListTab(
   songs: List<ShakuhachiSong>,
+  savedSongs: List<ShakuhachiSong>,
+  sourceFilter: SongSourceFilter,
+  onSourceFilterChanged: (SongSourceFilter) -> Unit,
   selectedSong: ShakuhachiSong?,
   onSongSelected: (ShakuhachiSong) -> Unit,
+  onDeleteSavedSong: (ShakuhachiSong) -> Unit,
   filters: DifficultyFilters,
   onFiltersChanged: (DifficultyFilters) -> Unit,
   searchQuery: String,
@@ -212,6 +256,15 @@ private fun songListTab(
       }
     }
 
+    HeroDropdown(
+      label = "Show",
+      options = SongSourceFilter.entries,
+      selected = sourceFilter,
+      onSelected = onSourceFilterChanged,
+      modifier = Modifier.fillMaxWidth(),
+      optionToText = { it.label },
+    )
+
     OutlinedTextField(
       value = searchQuery,
       onValueChange = onSearchQueryChanged,
@@ -223,6 +276,13 @@ private fun songListTab(
 
     Spacer(modifier = Modifier.height(8.dp))
 
+    val visibleSavedSongs =
+      if (sourceFilter.includesUserCreated) {
+        savedSongs.filter { searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) }
+      } else {
+        emptyList()
+      }
+    val visibleBundledSongs = if (sourceFilter.includesBundled) songs else emptyList()
     LazyColumn(
       modifier =
         Modifier
@@ -230,7 +290,24 @@ private fun songListTab(
           .weight(1f)
           .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
     ) {
-      items(songs) { song ->
+      if (visibleSavedSongs.isNotEmpty()) {
+        item {
+          Text(
+            "Saved songs",
+            style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+          )
+        }
+        items(visibleSavedSongs) { song ->
+          songItem(
+            song = song,
+            isSelected = song == selectedSong,
+            onClick = { onSongSelected(song) },
+            onDelete = { onDeleteSavedSong(song) },
+          )
+        }
+      }
+      items(visibleBundledSongs) { song ->
         songItem(
           song = song,
           isSelected = song == selectedSong,

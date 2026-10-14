@@ -144,6 +144,7 @@ fun ChallengeScreen(
           songSelectionSection(
             uiState = uiState,
             onSongSelected = { viewModel.selectSong(it) },
+            onDeleteSavedSong = viewModel::deleteSavedSong,
             onFiltersChanged = { filters ->
               viewModel.setMeriFilter(filters.enableMeriFilter)
               viewModel.setDaiMeriFilter(filters.enableDaiMeriFilter)
@@ -195,6 +196,8 @@ fun ChallengeScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
+            onSaveSong = viewModel::saveSelectedSong,
+            onClearError = viewModel::clearError,
           )
 
           if (uiState.countdownSeconds > 0) {

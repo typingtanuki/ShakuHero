@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +27,7 @@ fun songItem(
   song: ShakuhachiSong,
   isSelected: Boolean,
   onClick: () -> Unit,
+  onDelete: (() -> Unit)? = null,
 ) {
   val displayedDifficulty = song.difficulty.coerceAtMost(5)
 
@@ -61,6 +66,12 @@ fun songItem(
           style = MaterialTheme.typography.caption,
           color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
         )
+      }
+
+      if (onDelete != null) {
+        IconButton(onClick = onDelete) {
+          Icon(Icons.Default.Delete, contentDescription = "Delete ${song.title}")
+        }
       }
 
       Text(
