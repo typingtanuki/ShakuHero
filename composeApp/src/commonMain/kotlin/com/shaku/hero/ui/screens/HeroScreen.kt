@@ -128,6 +128,14 @@ fun HeroScreen(
         }
 
         uiState.showSongSelection -> {
+          val previewState =
+            uiState.copy(
+              songNotes = uiState.notationPreviewNotes,
+              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes),
+              currentNoteIndex = 0,
+              playbackNoteIndex = 0,
+              totalNotes = uiState.notationPreviewNotes.size,
+            )
           songSelectionSection(
             uiState = uiState,
             onSongSelected = { song ->
@@ -143,7 +151,8 @@ fun HeroScreen(
             onTabSelected = { viewModel.setSongSelectionTab(it) },
             onSongStringInputChanged = { viewModel.setSongStringInput(it) },
             onImportSongString = { viewModel.importSongString() },
-            onOpenNotationEditor = viewModel::openNotationEditor,
+            notationPreviewState = previewState,
+            notationPreviewError = uiState.notationEditorError,
             onImportFile = { path, name -> viewModel.importFile(path, name) },
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },

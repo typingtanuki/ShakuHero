@@ -131,12 +131,7 @@ class HeroViewModelTest {
   }
 
   @Test
-  fun notationEditorCanBeOpenedEmptyAndUpdatesPreviewAsNotationChanges() {
-    viewModel.openNotationEditor()
-
-    assertEquals(true, viewModel.uiState.value.showNotationEditor)
-    assertEquals(0, viewModel.uiState.value.notationPreviewNotes.size)
-
+  fun stringInputUpdatesNotationPreviewAsNotationChanges() {
     viewModel.setSongStringInput("乙ロ")
     assertEquals(1, viewModel.uiState.value.notationPreviewNotes.size)
     assertEquals(null, viewModel.uiState.value.notationEditorError)

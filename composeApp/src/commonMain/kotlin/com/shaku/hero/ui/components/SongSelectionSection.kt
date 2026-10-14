@@ -17,7 +17,6 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Tab
 import androidx.compose.material.TabRow
@@ -55,7 +54,8 @@ fun songSelectionSection(
   onTabSelected: (SongSelectionTab) -> Unit,
   onSongStringInputChanged: (String) -> Unit,
   onImportSongString: () -> Unit,
-  onOpenNotationEditor: () -> Unit,
+  notationPreviewState: SongPlaybackUiState,
+  notationPreviewError: String?,
   onImportFile: (String, String) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
@@ -131,7 +131,8 @@ fun songSelectionSection(
           input = uiState.songStringInput,
           onInputChanged = onSongStringInputChanged,
           onImport = onImportSongString,
-          onOpenEditor = onOpenNotationEditor,
+          previewState = notationPreviewState,
+          previewError = notationPreviewError,
         )
       }
 
@@ -276,7 +277,8 @@ private fun importStringTab(
   input: String,
   onInputChanged: (String) -> Unit,
   onImport: () -> Unit,
-  onOpenEditor: () -> Unit,
+  previewState: SongPlaybackUiState,
+  previewError: String?,
 ) {
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -288,22 +290,28 @@ private fun importStringTab(
       modifier = Modifier.fillMaxWidth().weight(1f),
       label = { Text("Song String") },
       placeholder = { Text("Enter notation string...") },
+      isError = previewError != null,
     )
-    Spacer(modifier = Modifier.height(16.dp))
-    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(
-        onClick = onImport,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-      ) {
-        Text("Load Song")
-      }
-      OutlinedButton(
-        onClick = onOpenEditor,
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-      ) {
-        Text("Edit and preview notation")
-      }
+    if (previewError != null) {
+      Text(
+        previewError,
+        color = MaterialTheme.colors.error,
+        style = MaterialTheme.typography.caption,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+      )
     }
+    Button(
+      onClick = onImport,
+      modifier = Modifier.fillMaxWidth().height(48.dp),
+      enabled = previewState.songNotes.isNotEmpty() && previewError == null,
+    ) {
+      Text("Load Song")
+    }
+    SongNotationDisplay(
+      uiState = previewState,
+      onNoteClick = {},
+      modifier = Modifier.fillMaxWidth().weight(2f),
+    )
   }
 }
 

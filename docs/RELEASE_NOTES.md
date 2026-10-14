@@ -26,3 +26,4 @@
 - Stop the Android tone player's audio thread and release its track when the app closes; lazily restart it on the next playback request.
 - Add a live notation-review editor for audio transcriptions and manual notation entry, and track a separate roadmap task for local song saving and sharing.
 - Enforce the supported 40–120 BPM range for audio transcription config and CLI input; clamp automatically detected tempo estimates to that range.
+- Show a live notation preview directly in the String input tab while preserving one-step song loading.

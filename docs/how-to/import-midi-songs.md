@@ -14,12 +14,12 @@ MIDI tracks are converted to a monophonic shakuhachi line. The converter favors 
 
 WAV and MP3 files are transcribed from their audio. Results depend on clear, mostly monophonic shakuhachi audio and the selected shakuhachi length; this is an estimate, not a source-separation tool. The app estimates tempo (falling back to 80 BPM when confidence is low) and clamps it to 40–120 BPM, matching the tempo controls. The desktop `transcribe` CLI accepts `--bpm` only in that range and clamps automatic tempo estimates to it. File decoding support can vary by platform.
 
-The review editor shows editable Kinko-style string notation in the upper third and its notation display in the lower two-thirds. Edit the string to update the preview, then select **Use notation** to practice the resulting song. To compose manually, open the **String** tab and select **Edit and preview notation** without importing a file.
+The review editor shows editable Kinko-style string notation in the upper third and its notation display in the lower two-thirds. Edit the string to update the preview, then select **Use notation** to practice the resulting song. To compose manually, open the **String** tab, enter notation, and use its live preview before selecting **Load Song**.
 
 ## Load notation text
 
 1. In song selection, open the **String** tab.
-2. Paste or type a notation string (syntax is documented in [Shakuhachi notation](../reference/shakuhachi-notation.md)).
+2. Paste or type a notation string (syntax is documented in [Shakuhachi notation](../reference/shakuhachi-notation.md)); the notation preview updates as you enter valid notation.
 3. Choose **Load Song**. A valid string opens as a song for practice.
 
 Notation text uses the app's Kinko-kana input vocabulary, even if another display style is selected later. Text-imported songs use 4/4 by default.

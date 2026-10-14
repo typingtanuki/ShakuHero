@@ -838,22 +838,6 @@ class HeroViewModel(
       )
   }
 
-  fun openNotationEditor() {
-    val input = _uiState.value.songStringInput
-    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it) } }
-    val song = parsed?.getOrNull()
-    _uiState.value =
-      _uiState.value.copy(
-        showSongSelection = false,
-        showSongPlayback = false,
-        showNotationEditor = true,
-        selectedSong = song,
-        songStringInput = song?.let { SongNotationParser.toNotationString(it.notes, it.title) } ?: input,
-        notationPreviewNotes = song?.notes.orEmpty(),
-        notationEditorError = parsed?.exceptionOrNull()?.message,
-      )
-  }
-
   private fun openNotationEditor(song: ShakuhachiSong) {
     _uiState.value =
       _uiState.value.copy(

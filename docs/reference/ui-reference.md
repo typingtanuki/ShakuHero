@@ -19,12 +19,12 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 ### Song selection
 
 - **Songs** lists built-in songs, with search and filters for meri/dai-meri and Kan/dai-Kan.
-- **String** accepts the app's notation text; **Edit and preview notation** opens the notation editor for manual entry without importing a file.
+- **String** has an editable notation field with a live notation preview below it; **Load Song** opens valid notation for practice.
 - **File** imports MIDI or audio files through the system picker.
 
 ### Notation review
 
-After importing WAV/MP3 audio or opening the editor from **String**, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice.
+After importing WAV/MP3 audio, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice. The **String** tab provides the same live preview while entering notation and loads valid input directly into practice.
 
 ### Playback
 
