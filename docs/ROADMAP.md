@@ -4,7 +4,6 @@ Items are ordered by priority: P1 correctness and lifecycle work, P2 input valid
 
 ## P1 — Correctness and reliability
 
-- [Make ViewModel audio cleanup reliable](tasks/viewmodel-audio-cleanup.md) — stop playback and capture resources reliably during shutdown and navigation.
 
 ## P2 — Input correctness
 

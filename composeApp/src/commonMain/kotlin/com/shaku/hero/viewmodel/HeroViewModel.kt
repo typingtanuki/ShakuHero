@@ -397,16 +397,17 @@ class HeroViewModel(
   }
 
   fun stopPlaying() {
-    processingScope.launch {
-      playJob?.cancel()
-      playJob = null
-      audioProcessingJob?.cancel()
-      audioProcessingJob = null
-      isPaused = false
-      audioCapture.stopCapture()
-      expectedNoteDetector.reset()
-      lastExpectedFrequency = null
+    playJob?.cancel()
+    playJob = null
+    audioProcessingJob?.cancel()
+    audioProcessingJob = null
+    isPaused = false
+    tonePlayer?.stopTone()
+    expectedNoteDetector.reset()
+    lastExpectedFrequency = null
 
+    processingScope.launch {
+      audioCapture.stopCapture()
       _uiState.value =
         _uiState.value.copy(
           isPlaying = false,
@@ -618,11 +619,12 @@ class HeroViewModel(
   }
 
   fun cleanup() {
-    stopPlaying()
-    // Do not cancel processingScope here as it might be shared or lead to issues if re-entering
-    // Instead, just cancel the specific jobs
     playJob?.cancel()
+    playJob = null
     audioProcessingJob?.cancel()
+    audioProcessingJob = null
+    tonePlayer?.stopTone()
+    audioCapture.release()
   }
 
   private fun setupAudioCaptureMonitoring() {

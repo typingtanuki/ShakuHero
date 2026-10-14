@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
@@ -19,6 +20,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FakeAudioCapture : AudioCapture {
+  var releaseCount = 0
   override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
   override val audioSamples = MutableStateFlow(AudioCapture.AudioSample(FloatArray(0), 44100, 0L))
 
@@ -33,7 +35,34 @@ class FakeAudioCapture : AudioCapture {
 
   override suspend fun requestMicrophonePermission() = true
 
-  override fun release() {}
+  override fun release() {
+    releaseCount++
+  }
+}
+
+class FakeTonePlayer : TonePlayer {
+  var stopCount = 0
+
+  override fun playTone(
+    frequency: Float,
+    durationMs: Long,
+    volume: Float,
+    atariFrequency: Float?,
+    attackStrength: Float,
+    releaseStrength: Float,
+    vibrato: Float,
+    tremoloAmplitude: Float,
+    pitchBend: Float,
+    decay: Float,
+    expression: Float,
+    brightness: Float,
+    aftertouch: Float,
+    portamento: Boolean,
+  ) {}
+
+  override fun stopTone() {
+    stopCount++
+  }
 }
 
 class FakeAudioFileReader : AudioFileReader {
@@ -49,6 +78,8 @@ class FakeAudioFileReader : AudioFileReader {
 
 class HeroViewModelTest {
   private lateinit var viewModel: HeroViewModel
+  private lateinit var audioCapture: FakeAudioCapture
+  private lateinit var tonePlayer: FakeTonePlayer
 
   @BeforeTest
   fun setup() {
@@ -62,13 +93,16 @@ class HeroViewModelTest {
     val midiShakuConverter = MidiShakuConverter(midiParser)
     val songDatabase = ShakuhachiSongDatabase(midiShakuConverter)
 
+    audioCapture = FakeAudioCapture()
+    tonePlayer = FakeTonePlayer()
     viewModel =
       HeroViewModel(
-        FakeAudioCapture(),
+        audioCapture,
         GoertzelNoteDetector(),
         InMemoryAppPreferences(),
         songDatabase,
         audioFileReader = FakeAudioFileReader(),
+        tonePlayer = tonePlayer,
       )
   }
 
@@ -94,6 +128,14 @@ class HeroViewModelTest {
 
     viewModel.setBpm(240)
     assertEquals(120, viewModel.uiState.value.bpm)
+  }
+
+  @Test
+  fun cleanupStopsToneAndReleasesCapture() {
+    viewModel.cleanup()
+
+    assertEquals(1, tonePlayer.stopCount)
+    assertEquals(1, audioCapture.releaseCount)
   }
 
   @Test

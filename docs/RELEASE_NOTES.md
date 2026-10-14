@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stop Hero playback immediately on stop/navigation and release microphone resources directly during cleanup before cancelling the processing scope.
 - Added multi-track MIDI regression coverage for independent note parsing across differently sized track chunks; existing bounds checks reject malformed cross-track events.
 - Run tone generation alongside playback progress timing so note boundaries and visual progress advance together, including output latency.
 - Reject MIDI files with SMPTE time division rather than silently interpreting their ticks as PPQ.
