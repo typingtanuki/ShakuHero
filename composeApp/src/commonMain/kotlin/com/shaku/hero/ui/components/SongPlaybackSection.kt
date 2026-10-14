@@ -133,95 +133,78 @@ fun SongPlaybackSection(
       }
     }
 
-    // Horizontal note list and target fingering charts
-    Row(
-      modifier =
-        Modifier
-          .weight(1f)
-          .fillMaxWidth(),
+    SongNotationDisplay(
+      uiState = uiState,
+      onNoteClick = onNoteClick,
+      modifier = Modifier.weight(1f).fillMaxWidth(),
+    )
+  }
+}
+
+@Composable
+fun SongNotationDisplay(
+  uiState: SongPlaybackUiState,
+  onNoteClick: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Row(modifier = modifier) {
+    Box(modifier = Modifier.weight(1f)) {
+      when (uiState.notation.layout) {
+        NoteLayout.DYNAMIC -> DynamicNoteColumn(uiState = uiState, onNoteClick = onNoteClick)
+        NoteLayout.WESTERN -> WesternNoteSheet(uiState = uiState, onNoteClick = onNoteClick)
+        NoteLayout.CARD -> NoteColumnsRightToLeft(uiState = uiState, onNoteClick = onNoteClick)
+      }
+    }
+
+    val targetNoteIndex =
+      if (uiState.isListening && !uiState.isDynamic) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
+    val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
+    val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
+    val notationSettings = ShakuhachiNotation(uiState.notation)
+
+    Column(
+      modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-      Box(
-        modifier = Modifier.weight(1f),
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
       ) {
-        when (uiState.notation.layout) {
-          NoteLayout.DYNAMIC ->
-            DynamicNoteColumn(
-              uiState = uiState,
-              onNoteClick = onNoteClick,
-            )
-
-          NoteLayout.WESTERN ->
-            WesternNoteSheet(
-              uiState = uiState,
-              onNoteClick = onNoteClick,
-            )
-
-          NoteLayout.CARD,
-          -> {
-            NoteColumnsRightToLeft(
-              uiState = uiState,
-              onNoteClick = onNoteClick,
+        if (targetNote != null) {
+          Column(
+            modifier = Modifier.width(60.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            FingeringChart(note = targetNote, notation = notationSettings)
+            Text(
+              notationSettings.getNoteLabel(targetNote),
+              style = MaterialTheme.typography.caption,
+              color = MaterialTheme.colors.primary,
             )
           }
+        } else {
+          Spacer(modifier = Modifier.width(60.dp))
+        }
+
+        if (nextNote != null) {
+          Column(
+            modifier = Modifier.width(60.dp).alpha(0.4f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            FingeringChart(note = nextNote, notation = notationSettings)
+            Text(
+              notationSettings.getNoteLabel(nextNote),
+              style = MaterialTheme.typography.caption,
+              color = MaterialTheme.colors.onSurface,
+            )
+          }
+        } else {
+          Spacer(modifier = Modifier.width(60.dp))
         }
       }
 
-      // Fingering chart column for target and next notes
-      val targetNoteIndex =
-        if (uiState.isListening && !uiState.isDynamic) uiState.playAlongNoteIndex else uiState.playbackNoteIndex
-      val targetNote = uiState.songNotes.getOrNull(targetNoteIndex)?.note
-      val nextNote = uiState.songNotes.getOrNull(targetNoteIndex + 1)?.note
-      val notationSettings = ShakuhachiNotation(uiState.notation)
-
-      Column(
-        modifier = Modifier.padding(horizontal = 8.dp).padding(vertical = 16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.Top,
-        ) {
-          if (targetNote != null) {
-            Column(
-              modifier = Modifier.width(60.dp),
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              FingeringChart(note = targetNote, notation = notationSettings)
-              Text(
-                notationSettings.getNoteLabel(targetNote),
-                style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.primary,
-              )
-            }
-          } else {
-            Spacer(modifier = Modifier.width(60.dp))
-          }
-
-          if (nextNote != null) {
-            Column(
-              modifier =
-                Modifier
-                  .width(60.dp)
-                  .alpha(0.4f),
-              horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-              FingeringChart(note = nextNote, notation = notationSettings)
-              Text(
-                notationSettings.getNoteLabel(nextNote),
-                style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.onSurface,
-              )
-            }
-          } else {
-            Spacer(modifier = Modifier.width(60.dp))
-          }
-        }
-
-        Spacer(modifier = Modifier.height(16.dp))
-
-        // Relocated pitch feedback to span under both charts
-        PitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
-      }
+      Spacer(modifier = Modifier.height(16.dp))
+      PitchDetectionMiniFeedback(uiState, modifier = Modifier.width(128.dp))
     }
   }
 }

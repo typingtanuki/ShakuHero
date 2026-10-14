@@ -63,10 +63,10 @@ fun HeroScreen(
 
   // Handle back gesture specifically for Hero screen internal state
   BackHandler(enabled = true) {
-    if (uiState.showSongPlayback) {
-      viewModel.backToSelection()
-    } else {
-      onBack()
+    when {
+      uiState.showNotationEditor -> viewModel.closeNotationEditor()
+      uiState.showSongPlayback -> viewModel.backToSelection()
+      else -> onBack()
     }
   }
 
@@ -108,6 +108,25 @@ fun HeroScreen(
       modifier = Modifier.weight(1f),
     ) {
       when {
+        uiState.showNotationEditor -> {
+          val previewState =
+            uiState.copy(
+              songNotes = uiState.notationPreviewNotes,
+              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes),
+              currentNoteIndex = 0,
+              playbackNoteIndex = 0,
+              totalNotes = uiState.notationPreviewNotes.size,
+            )
+          NotationEditorScreen(
+            uiState = previewState,
+            notationText = uiState.songStringInput,
+            errorMessage = uiState.notationEditorError,
+            onNotationTextChanged = viewModel::setSongStringInput,
+            onBack = viewModel::closeNotationEditor,
+            onUseNotation = viewModel::useNotationEditorSong,
+          )
+        }
+
         uiState.showSongSelection -> {
           songSelectionSection(
             uiState = uiState,
@@ -124,6 +143,7 @@ fun HeroScreen(
             onTabSelected = { viewModel.setSongSelectionTab(it) },
             onSongStringInputChanged = { viewModel.setSongStringInput(it) },
             onImportSongString = { viewModel.importSongString() },
+            onOpenNotationEditor = viewModel::openNotationEditor,
             onImportFile = { path, name -> viewModel.importFile(path, name) },
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },

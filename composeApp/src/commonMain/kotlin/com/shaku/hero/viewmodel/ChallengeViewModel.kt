@@ -49,6 +49,9 @@ import kotlin.math.sqrt
 data class ChallengeUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
+  val showNotationEditor: Boolean = false,
+  val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
+  val notationEditorError: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val midiLoadProgress: Triple<String, Int, Int>? = null,
   override val selectedSong: ShakuhachiSong? = null,
@@ -216,6 +219,7 @@ class ChallengeViewModel(
           selectedSong = song,
           showSongSelection = false,
           showSongPlayback = true,
+          showNotationEditor = false,
           isPlaying = false,
           songNotes = song.notes,
           currentNoteIndex = 0,
@@ -765,7 +769,65 @@ class ChallengeViewModel(
   }
 
   fun setSongStringInput(input: String) {
-    _uiState.value = _uiState.value.copy(songStringInput = input)
+    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it) } }
+    _uiState.value =
+      _uiState.value.copy(
+        songStringInput = input,
+        notationPreviewNotes = parsed?.getOrNull()?.notes.orEmpty(),
+        notationEditorError = parsed?.exceptionOrNull()?.message,
+      )
+  }
+
+  fun openNotationEditor() {
+    val input = _uiState.value.songStringInput
+    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it) } }
+    val song = parsed?.getOrNull()
+    _uiState.value =
+      _uiState.value.copy(
+        showSongSelection = false,
+        showSongPlayback = false,
+        showNotationEditor = true,
+        selectedSong = song,
+        songStringInput = song?.let { SongNotationParser.toNotationString(it.notes, it.title) } ?: input,
+        notationPreviewNotes = song?.notes.orEmpty(),
+        notationEditorError = parsed?.exceptionOrNull()?.message,
+      )
+  }
+
+  private fun openNotationEditor(song: ShakuhachiSong) {
+    _uiState.value =
+      _uiState.value.copy(
+        showSongSelection = false,
+        showSongPlayback = false,
+        showNotationEditor = true,
+        selectedSong = song,
+        songStringInput = SongNotationParser.toNotationString(song.notes, song.title),
+        notationPreviewNotes = song.notes,
+        notationEditorError = null,
+      )
+  }
+
+  fun closeNotationEditor() {
+    _uiState.value =
+      _uiState.value.copy(
+        showSongSelection = true,
+        showSongPlayback = false,
+        showNotationEditor = false,
+        selectedSong = null,
+        notationPreviewNotes = emptyList(),
+        notationEditorError = null,
+      )
+  }
+
+  fun useNotationEditorSong() {
+    val parsed = runCatching { SongNotationParser.parseSongText(_uiState.value.songStringInput) }
+    val editedSong =
+      parsed.getOrElse {
+        _uiState.value = _uiState.value.copy(notationEditorError = it.message ?: "Invalid notation.")
+        return
+      }
+    val sourceSong = _uiState.value.selectedSong
+    selectSong(sourceSong?.copy(title = editedSong.title, notes = editedSong.notes) ?: editedSong)
   }
 
   fun importSongString() {
@@ -840,7 +902,7 @@ class ChallengeViewModel(
               title = "Transcribed Audio",
               notes = notes,
             )
-          selectSong(song)
+          openNotationEditor(song)
         } else {
           showError("Import Error", "Unsupported file format.")
         }

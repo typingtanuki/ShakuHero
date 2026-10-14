@@ -19,8 +19,12 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 ### Song selection
 
 - **Songs** lists built-in songs, with search and filters for meri/dai-meri and Kan/dai-Kan.
-- **String** accepts the app's notation text.
+- **String** accepts the app's notation text; **Edit and preview notation** opens the notation editor for manual entry without importing a file.
 - **File** imports MIDI or audio files through the system picker.
+
+### Notation review
+
+After importing WAV/MP3 audio or opening the editor from **String**, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice.
 
 ### Playback
 
@@ -35,7 +39,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 ## Challenge Mode
 
-Challenge uses the dynamic practice layout and the same song selection and import tabs. Its playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
+Challenge uses the dynamic practice layout and the same song selection, notation editor, and import tabs. Audio transcription opens in the review editor before practice. Its playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
 
 ## Settings
 

@@ -17,6 +17,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Tab
 import androidx.compose.material.TabRow
@@ -54,6 +55,7 @@ fun songSelectionSection(
   onTabSelected: (SongSelectionTab) -> Unit,
   onSongStringInputChanged: (String) -> Unit,
   onImportSongString: () -> Unit,
+  onOpenNotationEditor: () -> Unit,
   onImportFile: (String, String) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
@@ -129,6 +131,7 @@ fun songSelectionSection(
           input = uiState.songStringInput,
           onInputChanged = onSongStringInputChanged,
           onImport = onImportSongString,
+          onOpenEditor = onOpenNotationEditor,
         )
       }
 
@@ -273,6 +276,7 @@ private fun importStringTab(
   input: String,
   onInputChanged: (String) -> Unit,
   onImport: () -> Unit,
+  onOpenEditor: () -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -286,11 +290,19 @@ private fun importStringTab(
       placeholder = { Text("Enter notation string...") },
     )
     Spacer(modifier = Modifier.height(16.dp))
-    Button(
-      onClick = onImport,
-      modifier = Modifier.fillMaxWidth().height(48.dp),
-    ) {
-      Text("Load Song")
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Button(
+        onClick = onImport,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+      ) {
+        Text("Load Song")
+      }
+      OutlinedButton(
+        onClick = onOpenEditor,
+        modifier = Modifier.fillMaxWidth().height(48.dp),
+      ) {
+        Text("Edit and preview notation")
+      }
     }
   }
 }

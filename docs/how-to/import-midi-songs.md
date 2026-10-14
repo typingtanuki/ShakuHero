@@ -7,12 +7,14 @@ Hero and Challenge modes can load a song from a file or from ShakuHero's notatio
 1. Open **Play Along** or **Challenge Mode** from the main menu.
 2. In song selection, open the **File** tab and choose **Import File**.
 3. Select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker.
-4. For MIDI, choose one of the imported tracks. For audio, select the shakuhachi length before import so the transcription engine can map detected pitches; the transcribed song opens when processing finishes.
-5. Select the MIDI track you want to practice.
+4. For MIDI, choose one of the imported tracks. For audio, select the shakuhachi length before import so the transcription engine can map detected pitches; the result opens in the notation review editor.
+5. For MIDI, select the track you want to practice. For audio, review the notation and select **Use notation** to continue.
 
 MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available; see the [MIDI reference](../reference/midi-technical-details.md).
 
 WAV and MP3 files are transcribed from their audio. Results depend on clear, mostly monophonic shakuhachi audio and the selected shakuhachi length; this is an estimate, not a source-separation tool. The app estimates tempo (falling back to 80 BPM when confidence is low) and clamps it to 40–120 BPM, matching the tempo controls. The desktop `transcribe` CLI accepts `--bpm` only in that range and clamps automatic tempo estimates to it. File decoding support can vary by platform.
+
+The review editor shows editable Kinko-style string notation in the upper third and its notation display in the lower two-thirds. Edit the string to update the preview, then select **Use notation** to practice the resulting song. To compose manually, open the **String** tab and select **Edit and preview notation** without importing a file.
 
 ## Load notation text
 
