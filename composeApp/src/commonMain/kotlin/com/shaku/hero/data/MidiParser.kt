@@ -46,16 +46,10 @@ class MidiParser(
       reader.skip(headerLength - 6)
     }
 
-    val division =
-      if (rawDivision and 0x8000 != 0) {
-        val fpsByte = (rawDivision shr 8) and 0xFF
-        val fpsSigned = if (fpsByte and 0x80 != 0) fpsByte - 0x100 else fpsByte
-        val ticksPerFrame = rawDivision and 0xFF
-        println("SMPTE time division detected ($fpsSigned fps, $ticksPerFrame ticks/frame). Using default PPQ for safety.")
-        480
-      } else {
-        rawDivision
-      }
+    if (rawDivision and 0x8000 != 0) {
+      throw IllegalArgumentException("Unsupported MIDI file: SMPTE time division")
+    }
+    val division = rawDivision
 
     val trackChunks = mutableListOf<MidiTrackChunk>()
     for (i in 0 until trackCount) {

@@ -322,6 +322,19 @@ class MidiParserTest {
   }
 
   @Test
+  fun rejectsSmpteDivisionInsteadOfAssumingPpq() {
+    val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
+    bytes[12] = 0xE7.toByte() // -25 frames per second
+    bytes[13] = 40
+
+    val exception =
+      assertFailsWith<IllegalArgumentException> {
+        midiParser(bytes).parseMidiFile("smpte.mid")
+      }
+    assertTrue(exception.message.orEmpty().contains("SMPTE time division"))
+  }
+
+  @Test
   fun rejectsZeroPpqDivision() {
     val bytes = buildMidi(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00))
     bytes[12] = 0

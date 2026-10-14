@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reject MIDI files with SMPTE time division rather than silently interpreting their ticks as PPQ.
 - Added project-local documentation and roadmap-execution skills and linked them from contributor guidance.
 - Added Tozan notation support, including text conversion, register markers, duration and measure rendering, breath/ornament marks, and persisted notation settings.
 - Expanded Chikuho notation rendering with core glyphs, register markers, proportional duration branches, measured rests, and breath/ornament marks; added a Myōan Taizan-ha preset and alternate number display.

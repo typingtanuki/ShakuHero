@@ -4,7 +4,6 @@ Items are ordered by priority: P1 correctness and lifecycle work, P2 input valid
 
 ## P1 — Correctness and reliability
 
-- [Handle SMPTE MIDI timing](tasks/smpte-midi-timing.md) — implement timing conversion or reject unsupported SMPTE division clearly.
 - [Synchronize playback visual progress, sound, and rhythm](tasks/playback-synchronization.md) — align note progress with generated tones and song rhythm.
 - [Verify MIDI track-boundary handling](tasks/midi-track-boundaries.md) — reproduce or rule out the suspected multi-track boundary issue and add regression coverage.
 - [Make ViewModel audio cleanup reliable](tasks/viewmodel-audio-cleanup.md) — stop playback and capture resources reliably during shutdown and navigation.
