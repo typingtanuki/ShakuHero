@@ -346,6 +346,47 @@ class MidiParserTest {
   }
 
   @Test
+  fun parsesNotesIndependentlyAcrossTracksWithDifferentChunkLengths() {
+    val firstTrack =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        0x3C,
+        0x64,
+        0x81.toByte(),
+        0x70,
+        0x80.toByte(),
+        0x3C,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+    val secondTrack =
+      byteArrayOf(
+        0x00,
+        0x91.toByte(),
+        0x40,
+        0x64,
+        0x83.toByte(),
+        0x60,
+        0x80.toByte(),
+        0x40,
+        0x00,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0x00,
+      )
+
+    val tracks = parseMidi(firstTrack, secondTrack).tracks
+
+    assertEquals(listOf(60, 64), tracks.map { it.notes.single().midiNumber })
+    assertEquals(2, tracks.size)
+  }
+
+  @Test
   fun rejectsEventThatWouldReadIntoFollowingTrack() {
     val truncatedTrack = byteArrayOf(0x00, 0x90.toByte(), 0x3C)
     val followingTrack = byteArrayOf(0x00, 0x90.toByte(), 0x40, 0x00, 0x80.toByte(), 0x3C, 0x00)

@@ -4,7 +4,6 @@ Items are ordered by priority: P1 correctness and lifecycle work, P2 input valid
 
 ## P1 — Correctness and reliability
 
-- [Verify MIDI track-boundary handling](tasks/midi-track-boundaries.md) — reproduce or rule out the suspected multi-track boundary issue and add regression coverage.
 - [Make ViewModel audio cleanup reliable](tasks/viewmodel-audio-cleanup.md) — stop playback and capture resources reliably during shutdown and navigation.
 
 ## P2 — Input correctness
