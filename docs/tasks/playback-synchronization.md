@@ -1,18 +1,11 @@
 # Synchronize playback visual progress, sound, and rhythm
 
-**Priority:** High
+**Priority: P1 — playback correctness**
 
-## Problem
+Make note progress advance at a constant rate and align it with generated tones and song rhythm. Use a single playback timing source for note boundaries and UI progress.
 
-During song playback, the progress indicator behind the current note does not move at a constant speed within the note and can fall out of sync with both the tone generator and the song rhythm.
+## Acceptance
 
-## Scope
-
-Investigate and correct the shared playback timing so note visualization, generated tones, and rhythmic timing use a consistent timeline. Preserve the intended note durations and rests across tempo and time-signature settings.
-
-## Acceptance criteria
-
-- The progress indicator advances uniformly over each note's duration.
-- Visual note transitions, tone changes, and rhythmic boundaries occur in sync.
-- Timing remains consistent across different note lengths, tempo settings, and rests.
-- Add regression tests for playback timing and progress calculations.
+- Progress follows elapsed playback time across notes, rests, pauses, and resumes.
+- Generated tone start/stop timing stays aligned with displayed note progress.
+- Add deterministic tests for timing transitions without relying on wall-clock sleeps where possible.
