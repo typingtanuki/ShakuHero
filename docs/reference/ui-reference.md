@@ -34,6 +34,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan; it is saved with the notation settings and can be changed without changing displayed glyphs. Meri/dai-meri use the same one-/two-semitone targets for every mapping; Tozan calibrations can override those targets. For limits, see [notation fidelity](notation-fidelity.md).
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
+- **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location.
 - The meter is displayed for the selected song. Western notation shows staff rows and measure bars; traditional-style views use app-specific cards and timing marks.

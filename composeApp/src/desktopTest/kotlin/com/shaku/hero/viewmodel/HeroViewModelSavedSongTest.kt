@@ -3,6 +3,7 @@ package com.shaku.hero.viewmodel
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.data.InMemoryAppPreferences
 import com.shaku.hero.data.InMemorySavedSongStorage
+import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
@@ -10,12 +11,14 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 
 class HeroViewModelSavedSongTest {
   @Test
@@ -28,6 +31,7 @@ class HeroViewModelSavedSongTest {
           override fun readFileAsBytes(filePath: String): ByteArray = ByteArray(0)
         }
       val storage = InMemorySavedSongStorage()
+      val shareService = InMemorySongShareService()
       val viewModel =
         HeroViewModel(
           audioCapture = FakeAudioCapture(),
@@ -36,6 +40,7 @@ class HeroViewModelSavedSongTest {
           songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
           audioFileReader = FakeAudioFileReader(),
           savedSongStorage = storage,
+          songShareService = shareService,
         )
 
       try {
@@ -60,6 +65,10 @@ class HeroViewModelSavedSongTest {
         assertEquals("My title", savedSong.title)
         assertEquals(importedSong.notes, savedSong.notes)
         assertEquals(savedSong, viewModel.uiState.value.selectedSong)
+
+        viewModel.shareSelectedSong()
+        assertEquals(savedSong.title, shareService.sharedTitle)
+        assertEquals(savedSong, SongNotationParser.parseSongText(assertNotNull(shareService.sharedText)))
 
         viewModel.deleteSavedSong(savedSong.id)
         withTimeout(3000) { viewModel.uiState.first { it.savedSongs.isEmpty() } }

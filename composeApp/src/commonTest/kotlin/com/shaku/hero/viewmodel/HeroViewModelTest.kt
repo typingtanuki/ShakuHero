@@ -7,6 +7,7 @@ import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
 import com.shaku.hero.data.InMemorySavedSongStorage
+import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
@@ -104,6 +105,7 @@ class HeroViewModelTest {
         songDatabase,
         audioFileReader = FakeAudioFileReader(),
         savedSongStorage = InMemorySavedSongStorage(),
+        songShareService = InMemorySongShareService(),
         tonePlayer = tonePlayer,
       )
   }

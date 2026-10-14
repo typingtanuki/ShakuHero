@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,6 +58,7 @@ fun SongPlaybackSection(
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
   onCopySong: () -> Unit,
+  onShareSong: () -> Unit,
   onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
   settingsContent: @Composable () -> Unit = {},
@@ -101,6 +103,9 @@ fun SongPlaybackSection(
         // Copy song string button
         IconButton(onClick = onCopySong) {
           Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
+        }
+        IconButton(onClick = onShareSong) {
+          Icon(Icons.Default.Share, contentDescription = "Share song")
         }
         IconButton(onClick = { showSaveDialog = true }) {
           Icon(Icons.Default.Save, contentDescription = "Save song")

@@ -200,6 +200,7 @@ fun HeroScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
+            onShareSong = viewModel::shareSelectedSong,
             onSaveSong = viewModel::saveSelectedSong,
             onClearError = viewModel::clearError,
           )

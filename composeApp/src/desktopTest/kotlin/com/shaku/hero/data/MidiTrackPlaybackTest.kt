@@ -56,6 +56,7 @@ class MidiTrackPlaybackTest {
           ),
         songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(emptyMidiParser)),
         savedSongStorage = InMemorySavedSongStorage(),
+        songShareService = InMemorySongShareService(),
         audioFileReader =
           object : AudioFileReader {
             override fun streamAudioFile(

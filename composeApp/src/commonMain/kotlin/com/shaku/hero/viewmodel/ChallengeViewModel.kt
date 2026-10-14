@@ -19,6 +19,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.newSavedSongId
 import com.shaku.hero.data.notation.NotationPreset
@@ -111,6 +112,7 @@ class ChallengeViewModel(
   private val songDatabase: ShakuhachiSongDatabase,
   private val audioFileReader: AudioFileReader,
   private val savedSongStorage: SavedSongStorage,
+  private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ChallengeUiState())
@@ -241,6 +243,15 @@ class ChallengeViewModel(
       } catch (e: Exception) {
         showError("Save Failed", e.message ?: "Could not save the song.")
       }
+    }
+  }
+
+  fun shareSelectedSong() {
+    val song = _uiState.value.selectedSong ?: return
+    try {
+      songShareService.share(song.title, SongNotationParser.toSongText(song))
+    } catch (e: Exception) {
+      showError("Share Failed", e.message ?: "Could not share the song.")
     }
   }
 

@@ -11,9 +11,11 @@ import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.JvmNotationSettingsRepository
 import com.shaku.hero.data.JvmSavedSongStorage
+import com.shaku.hero.data.JvmSongShareService
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationSettingsRepository
 import com.shaku.hero.data.SavedSongStorage
+import com.shaku.hero.data.SongShareService
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -22,6 +24,7 @@ actual fun platformModule(): Module =
     single<AppPreferences> { JvmAppPreferences() }
     single<NotationSettingsRepository> { JvmNotationSettingsRepository() }
     single<SavedSongStorage> { JvmSavedSongStorage() }
+    single<SongShareService> { JvmSongShareService() }
     single<MidiResourceReader> { JvmMidiResourceReader() }
     single<AudioCapture> { DesktopAudioCapture() }
     single<TonePlayer> { TonePlayerJvm() }

@@ -28,3 +28,4 @@
 - Enforce the supported 40–120 BPM range for audio transcription config and CLI input; clamp automatically detected tempo estimates to that range.
 - Show a live notation preview directly in the String input tab while preserving one-step song loading.
 - Save MIDI- and notation-string imports under a user-entered title, filter the Songs list by bundled or user-created source, and delete manually saved songs.
+- Share selected songs as lossless notation text with Android's native share chooser and desktop clipboard export.
