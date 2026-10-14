@@ -114,12 +114,16 @@ class TonePlayerJvm : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
+    atariOnAttack: Boolean,
   ) {
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
     val isRecent = (now - lastStopTime) < 300
 
-    if (isSameNote && (generator.isNoteActive || isRecent)) {
+    if (atariOnAttack) {
+      generator.targetFrequency = frequency
+      generator.triggerAtari(atariFrequency)
+    } else if (isSameNote && (generator.isNoteActive || isRecent)) {
       generator.triggerAtari(atariFrequency)
     }
 

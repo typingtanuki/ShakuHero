@@ -180,6 +180,7 @@ class MidiTrackPlaybackTest {
       brightness: Float,
       aftertouch: Float,
       portamento: Boolean,
+      atariOnAttack: Boolean,
     ) {
       tones.add(RequestedTone(frequency, durationMs))
     }

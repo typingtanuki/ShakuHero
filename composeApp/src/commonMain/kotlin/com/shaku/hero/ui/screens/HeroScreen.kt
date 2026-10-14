@@ -201,6 +201,7 @@ fun HeroScreen(
               }
             },
             onShareSong = viewModel::shareSelectedSong,
+            onSongToneStyleChanged = viewModel::setSongToneStyle,
             onSaveSong = viewModel::saveSelectedSong,
             onClearError = viewModel::clearError,
           )

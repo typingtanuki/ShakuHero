@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.NoteExpressionPoint
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.delay
@@ -14,6 +15,7 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   durationMs: Long,
   startProgress: Float,
   waitScale: Float = 1f,
+  style: SongToneStyle = SongToneStyle.NEUTRAL,
 ) {
   var expression = note.expression
   var pitchBend = note.pitchBend
@@ -24,6 +26,23 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   var aftertouch = note.aftertouch
   var portamento = note.portamento
   var elapsedMs = (durationMs * startProgress).toLong()
+  var firstSegment = true
+  val generatedExpression =
+    if (style == SongToneStyle.INTERPRETIVE && note.noteDuration >= 8) {
+      buildList {
+        if (note.vibrato == 0f && note.expressionCurve.none { it.vibrato != null }) {
+          add(NoteExpressionPoint(note.noteDuration * 0.55, vibrato = 0.14f))
+        }
+        if (note.pitchBend == 0f && note.expressionCurve.none { it.pitchBend != null }) {
+          add(NoteExpressionPoint(note.noteDuration * 0.68, pitchBend = 0.08f))
+          add(NoteExpressionPoint(note.noteDuration * 0.8, pitchBend = -0.05f))
+          add(NoteExpressionPoint(note.noteDuration * 0.94, pitchBend = 0f))
+        }
+      }
+    } else {
+      emptyList()
+    }
+  val expressionCurve = (note.expressionCurve.drop(1) + generatedExpression).sortedBy { it.positionInSixteenths }
 
   fun playSegment(segmentDurationMs: Long) {
     if (segmentDurationMs <= 0L) return
@@ -42,12 +61,18 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
       brightness = brightness,
       aftertouch = aftertouch,
       portamento = portamento,
+      atariOnAttack = firstSegment && elapsedMs == 0L && style == SongToneStyle.INTERPRETIVE,
     )
+    firstSegment = false
   }
 
-  for (point in note.expressionCurve.drop(1)) {
+  for (point in expressionCurve) {
     val eventTimeMs =
-      song.durationMsAt(noteStartInSixteenths, point.positionInSixteenths, bpm.toFloat())
+      if (point in generatedExpression && note.measuredDurationMs != null && note.noteDuration > 0) {
+        (durationMs * point.positionInSixteenths / note.noteDuration).toLong()
+      } else {
+        song.durationMsAt(noteStartInSixteenths, point.positionInSixteenths, bpm.toFloat())
+      }
     if (eventTimeMs <= elapsedMs) continue
     val segmentDuration = (eventTimeMs - elapsedMs).coerceAtMost(durationMs - elapsedMs)
     playSegment(segmentDuration)

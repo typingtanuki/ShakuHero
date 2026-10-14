@@ -39,6 +39,7 @@ interface TonePlayer {
     brightness: Float = 0.5f,
     aftertouch: Float = 0f,
     portamento: Boolean = false,
+    atariOnAttack: Boolean = false,
   )
 
   /**

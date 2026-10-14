@@ -1,5 +1,6 @@
 package com.shaku.hero.ui.components
 
+import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
@@ -32,6 +33,7 @@ interface SongSelectionUiState {
  */
 interface SongPlaybackUiState {
   val selectedSong: ShakuhachiSong?
+  val songToneStyle: SongToneStyle
   val errorTitle: String?
   val errorMessage: String?
   val songNotes: List<ShakuhachiNoteWithRegister>

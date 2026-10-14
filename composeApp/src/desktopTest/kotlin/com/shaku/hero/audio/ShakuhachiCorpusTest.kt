@@ -32,6 +32,25 @@ class ShakuhachiCorpusTest {
     )
 
   @Test
+  fun compareSoundModelHarmonicsWithSustainedRecordings() {
+    val frameSize = 4096
+    for (fileName in listOf("Ro.wav", "Tsu.wav")) {
+      val recording = readRecording(fileName)
+      val frequency = referenceFrequencies.getValue(fileName)
+      val start = recording.sampleRate / 5
+      val reference = recording.samples.copyOfRange(start, start + frameSize)
+      val model = ShakuhachiSoundModel(recording.sampleRate.toFloat())
+      val rendered = FloatArray(frameSize) { model.nextSample(frequency, 0.8f, 0.5f) }
+      val referenceRatios = harmonicRatios(reference, recording.sampleRate, frequency)
+      val renderedRatios = harmonicRatios(rendered, recording.sampleRate, frequency)
+
+      assertTrue(referenceRatios.all { it.isFinite() } && renderedRatios.all { it.isFinite() })
+      assertTrue(kotlin.math.abs(referenceRatios[2] - renderedRatios[2]) > 0.3f)
+      println("$fileName normalized harmonics H1..H5: recording=$referenceRatios prototype=$renderedRatios")
+    }
+  }
+
+  @Test
   fun allRecordingsRunThroughBothDetectorsAtFullAndShortLengths() {
     for (fileName in clips) {
       val recording = readRecording(fileName)
@@ -373,6 +392,27 @@ class ShakuhachiCorpusTest {
         ((high shl 8) or low).toShort() / 32768f
       }
     return Recording(samples, format.sampleRate.toInt())
+  }
+
+  private fun harmonicRatios(
+    samples: FloatArray,
+    sampleRate: Int,
+    fundamental: Float,
+  ): List<Float> {
+    val amplitudes =
+      (1..5).map { harmonic ->
+        var real = 0.0
+        var imaginary = 0.0
+        for (index in samples.indices) {
+          val window = 0.5 - 0.5 * kotlin.math.cos(2.0 * Math.PI * index / (samples.size - 1))
+          val phase = 2.0 * Math.PI * fundamental * harmonic * index / sampleRate
+          val sample = samples[index] * window
+          real += sample * kotlin.math.cos(phase)
+          imaginary -= sample * kotlin.math.sin(phase)
+        }
+        kotlin.math.sqrt(real * real + imaginary * imaginary)
+      }
+    return amplitudes.map { (it / amplitudes.first()).toFloat() }
   }
 
   private fun detectExpectedThroughout(

@@ -6,6 +6,10 @@ Hero and Challenge share song selection, tempo, instrument-length selection, and
 
 On a song's playback screen, use **BPM** to select a tempo (40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. Tempo changes take effect on the next playback; they do not retime a song already in progress. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
 
+## Compare song rendering styles
+
+On a song's playback screen, use **Song rendering** to choose **Neutral** or **Interpretive (experimental)**. Neutral is the unchanged default. Interpretive adds generic atari attacks and restrained pitch/vibrato flourishes to sustained notes without source expression. These gestures are app-created interpretations, not authoritative school-specific readings.
+
 ## Choose a notation view
 
 In Hero mode, the **Notation** selector offers Kinko, Chikuho, and Western views. Challenge mode uses the dynamic layout. These are practice representations, not a promise of a complete school-specific score; see [Notation fidelity](../reference/notation-fidelity.md).

@@ -5,6 +5,7 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.playNoteWithExpressionCurve
@@ -70,6 +71,7 @@ data class HeroUiState(
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val midiLoadProgress: Triple<String, Int, Int>? = null,
   override val selectedSong: ShakuhachiSong? = null,
+  override val songToneStyle: SongToneStyle = SongToneStyle.NEUTRAL,
   override val songNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   override val currentNoteIndex: Int = 0,
   override val playbackNoteIndex: Int = -1,
@@ -221,6 +223,10 @@ class HeroViewModel(
             FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
           ),
       )
+  }
+
+  fun setSongToneStyle(style: SongToneStyle) {
+    _uiState.value = _uiState.value.copy(songToneStyle = style)
   }
 
   fun setNotation(notation: NotationSettings?) {
@@ -412,6 +418,7 @@ class HeroViewModel(
                     durationMs = noteDurationMs,
                     startProgress = startNoteProgress,
                     waitScale = playbackWaitScale,
+                    style = state.songToneStyle,
                   )
                 }
             } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {

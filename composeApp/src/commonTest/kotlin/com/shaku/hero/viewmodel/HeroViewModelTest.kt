@@ -60,6 +60,7 @@ class FakeTonePlayer : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
+    atariOnAttack: Boolean,
   ) {}
 
   override fun stopTone() {

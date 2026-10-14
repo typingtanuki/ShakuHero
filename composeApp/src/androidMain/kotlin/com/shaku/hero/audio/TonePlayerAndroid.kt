@@ -193,6 +193,7 @@ class TonePlayerAndroid : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
+    atariOnAttack: Boolean,
   ) {
     startAudioThread()
     val track = ensureAudioTrack()
@@ -212,7 +213,10 @@ class TonePlayerAndroid : TonePlayer {
 
     val myNoteId = currentNoteId.incrementAndGet()
 
-    if (isSameNote && (generator.isNoteActive || isRecent)) {
+    if (atariOnAttack) {
+      generator.targetFrequency = frequency
+      generator.triggerAtari(atariFrequency)
+    } else if (isSameNote && (generator.isNoteActive || isRecent)) {
       generator.triggerAtari(atariFrequency)
     }
 
