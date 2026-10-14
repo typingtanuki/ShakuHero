@@ -2,13 +2,6 @@
 
 Items are ordered by priority: P1 correctness and lifecycle work, P2 input validation, then P3 maintenance and product exploration. Each item links to its scope and acceptance considerations; implementation and tests remain the source of truth. Completed MIDI parser hardening is recorded in [release notes](RELEASE_NOTES.md), not as future work.
 
-## P1 — Correctness and reliability
-
-
-## P2 — Input correctness
-
-- [Validate transcription BPM inputs](tasks/transcription-bpm-validation.md) — enforce valid tempo at the transcription boundary.
-
 ## P3 — Maintenance and product exploration
 
 - [Clarify pitch detector state and timestamps](tasks/pitch-detector-maintenance.md) — remove dead state and define timestamp behavior; optimize only when measured.

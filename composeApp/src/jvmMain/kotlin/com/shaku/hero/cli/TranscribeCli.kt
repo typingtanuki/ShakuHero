@@ -33,7 +33,10 @@ object TranscribeCli {
             onInfo = { info -> tempoSession = TempoDetector.newSession(info.sampleRate) },
             onSamples = { chunk -> tempoSession?.addSamples(chunk) },
           )
-          TempoDetector.bpmOrDefault(tempoSession?.finish())
+          TempoDetector.bpmOrDefault(tempoSession?.finish()).coerceIn(
+            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
+            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
+          )
         }
       audioFileReader.streamAudioFile(
         path = path,
@@ -83,7 +86,15 @@ object TranscribeCli {
       when (val arg = args[i]) {
         "--bpm" -> {
           val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --bpm")
-          bpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")
+          val parsedBpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")
+          val supportedBpm =
+            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM
+          if (parsedBpm !in supportedBpm) {
+            printUsageAndExit(
+              "BPM must be between ${FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM} and ${FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM}",
+            )
+          }
+          bpm = parsedBpm
           i += 2
         }
 
@@ -128,7 +139,7 @@ object TranscribeCli {
         transcribe some/file.wav --bpm 90 --length L_1_8
 
       Notes:
-        - BPM is detected automatically unless --bpm is supplied; low-confidence detection falls back to 80 BPM
+        - BPM is detected automatically unless --bpm is supplied; values are limited to 40..120 BPM and low-confidence detection falls back to 80 BPM
         - Supported formats on JVM: WAV, MP3
         - ShakuhachiLength values: ${ShakuhachiLength.entries.joinToString(", ") { it.name }}
       """.trimIndent(),

@@ -203,7 +203,14 @@ class HeroViewModel(
   }
 
   fun setBpm(newBpm: Int) {
-    _uiState.value = _uiState.value.copy(bpm = newBpm.coerceIn(40, 120))
+    _uiState.value =
+      _uiState.value.copy(
+        bpm =
+          newBpm.coerceIn(
+            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
+            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
+          ),
+      )
   }
 
   fun setNotation(notation: NotationSettings?) {
@@ -854,7 +861,13 @@ class HeroViewModel(
             onInfo = { info -> tempoSession = TempoDetector.newSession(info.sampleRate) },
             onSamples = { chunk -> tempoSession?.addSamples(chunk) },
           )
-          val detectedBpm = TempoDetector.bpmOrDefault(tempoSession?.finish())
+          val detectedBpm =
+            TempoDetector
+              .bpmOrDefault(tempoSession?.finish())
+              .coerceIn(
+                FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
+                FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
+              )
 
           var session: FluteTranscriptionEngine.TranscriptionSession? = null
           audioFileReader.streamAudioFile(

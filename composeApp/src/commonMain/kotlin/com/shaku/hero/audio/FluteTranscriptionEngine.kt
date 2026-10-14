@@ -23,7 +23,16 @@ class FluteTranscriptionEngine(
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
     val bpm: Int,
-  )
+  ) {
+    init {
+      require(bpm in MIN_BPM..MAX_BPM) { "BPM must be between $MIN_BPM and $MAX_BPM" }
+    }
+
+    companion object {
+      const val MIN_BPM = 40
+      const val MAX_BPM = 120
+    }
+  }
 
   fun transcribe(
     samples: FloatArray,

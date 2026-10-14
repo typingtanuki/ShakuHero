@@ -11,9 +11,25 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class TranscriptionRoundTripTest {
+  @Test
+  fun transcriptionConfigAcceptsOnlySupportedBpmRange() {
+    val length = ShakuhachiLength.L_1_8
+    val minBpm = FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM
+    val maxBpm = FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM
+
+    assertEquals(minBpm, FluteTranscriptionEngine.TranscriptionConfig(length, minBpm).bpm)
+    assertEquals(maxBpm, FluteTranscriptionEngine.TranscriptionConfig(length, maxBpm).bpm)
+    for (bpm in listOf(-1, 0, minBpm - 1, maxBpm + 1)) {
+      assertFailsWith<IllegalArgumentException> {
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm)
+      }
+    }
+  }
+
   @Test
   fun wavReaderStreamsSamplesInBoundedChunks() {
     val source = FloatArray(20_000) { index -> if (index % 2 == 0) 0.25f else -0.5f }

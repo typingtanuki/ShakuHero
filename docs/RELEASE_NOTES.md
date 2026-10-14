@@ -24,3 +24,4 @@
 - Updated GitHub Actions to use JDK 25, matching the Android Java compilation target.
 - Release Android microphone capture resources when startup fails, preventing a failed `AudioRecord` from being held until a later retry.
 - Stop the Android tone player's audio thread and release its track when the app closes; lazily restart it on the next playback request.
+- Enforce the supported 40–120 BPM range for audio transcription config and CLI input; clamp automatically detected tempo estimates to that range.
