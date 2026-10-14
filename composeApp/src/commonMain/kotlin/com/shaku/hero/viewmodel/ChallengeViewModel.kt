@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.sqrt
 
@@ -304,6 +305,7 @@ class ChallengeViewModel(
                 _uiState.value.bpm.toFloat(),
               ).coerceAtLeast(1L)
 
+          var toneJob: Job? = null
           if (!isRest) {
             val state = _uiState.value
             val pitch =
@@ -316,62 +318,52 @@ class ChallengeViewModel(
               )
 
             if (pitch != null && tonePlayer != null) {
-              tonePlayer.playNoteWithExpressionCurve(
-                frequency = pitch.frequency,
-                atariFrequency = pitch.atariFrequency,
-                note = noteWithRegister,
-                song = song,
-                noteStartInSixteenths = noteStartPositions[noteIndex],
-                bpm = _uiState.value.bpm,
-                durationMs = noteDurationMs,
-                startProgress = startNoteProgress,
-              )
+              toneJob =
+                launch {
+                  tonePlayer.playNoteWithExpressionCurve(
+                    frequency = pitch.frequency,
+                    atariFrequency = pitch.atariFrequency,
+                    note = noteWithRegister,
+                    song = song,
+                    noteStartInSixteenths = noteStartPositions[noteIndex],
+                    bpm = _uiState.value.bpm,
+                    durationMs = noteDurationMs,
+                    startProgress = startNoteProgress,
+                  )
+                }
             } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }
 
-          // Progress update for note or rest (latency-compensated UI only)
+          yield()
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-          val rawLatencyMs = tonePlayer?.getLatencyMs() ?: 0L
-          val latencyMs = rawLatencyMs.coerceAtLeast(0L)
           val playbackStartTime = System.currentTimeMillis()
-          val playbackEndTime = playbackStartTime + remainingMs
-
-          processingScope.launch {
-            if (latencyMs > 0) {
-              delay(latencyMs)
-            }
-            if (!_uiState.value.isPlaying) {
-              return@launch
-            }
-            val uiStartTime = System.currentTimeMillis()
-            _uiState.value =
-              _uiState.value.copy(
-                currentNoteIndex = noteIndex,
-                playbackNoteIndex = noteIndex,
-                isPlaybackInPause = isRest,
-                playbackProgress = startNoteProgress,
-              )
-            while (_uiState.value.isPlaying) {
-              if (_uiState.value.playbackNoteIndex != noteIndex) {
-                return@launch
-              }
-              val now = System.currentTimeMillis()
-              val elapsed = (now - uiStartTime).coerceAtLeast(0L)
-              val progress =
-                (startNoteProgress + elapsed.toFloat() / noteDurationMs).coerceAtMost(1f)
-              _uiState.value = _uiState.value.copy(playbackProgress = progress)
-              if (progress >= 1f) {
-                return@launch
-              }
-              delay(16)
-            }
-          }
+          val expectedAudioStartTime = playbackStartTime + (tonePlayer?.getLatencyMs() ?: 0L).coerceAtLeast(0L)
+          val playbackEndTime = expectedAudioStartTime + remainingMs
+          _uiState.value =
+            _uiState.value.copy(
+              currentNoteIndex = noteIndex,
+              playbackNoteIndex = noteIndex,
+              isPlaybackInPause = isRest,
+              playbackProgress = startNoteProgress,
+            )
 
           while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
+            if (_uiState.value.playbackNoteIndex != noteIndex) {
+              break
+            }
+            val now = System.currentTimeMillis()
+            val progress =
+              if (now < expectedAudioStartTime) {
+                startNoteProgress
+              } else {
+                (startNoteProgress + (now - expectedAudioStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+              }
+            _uiState.value = _uiState.value.copy(playbackProgress = progress)
             delay(16)
           }
+          toneJob?.cancel()
           if (noteWithRegister.note != ShakuhachiNote.PHRASE_END) {
             val state = _uiState.value
             _uiState.value =

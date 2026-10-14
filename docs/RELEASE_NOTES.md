@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run tone generation alongside playback progress timing so note boundaries and visual progress advance together, including output latency.
 - Reject MIDI files with SMPTE time division rather than silently interpreting their ticks as PPQ.
 - Added project-local documentation and roadmap-execution skills and linked them from contributor guidance.
 - Added Tozan notation support, including text conversion, register markers, duration and measure rendering, breath/ornament marks, and persisted notation settings.
