@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.notation.NotationSettings
 
@@ -32,6 +33,8 @@ fun HeroSettingsPopup(
   onNotationChanged: (NotationSettings?) -> Unit,
   onUseCustomRange: (Boolean) -> Unit = {},
   showTimeSignatureMarker: Boolean = true,
+  showSongToneStyle: Boolean = false,
+  onSongToneStyleChanged: (SongToneStyle) -> Unit = {},
 ) {
   var showSettings by remember { mutableStateOf(false) }
 
@@ -56,6 +59,8 @@ fun HeroSettingsPopup(
             onNotationChanged = onNotationChanged,
             onUseCustomRange = onUseCustomRange,
             showTimeSignatureMarker = showTimeSignatureMarker,
+            showSongToneStyle = showSongToneStyle,
+            onSongToneStyleChanged = onSongToneStyleChanged,
           )
         }
       },

@@ -188,6 +188,8 @@ fun ChallengeScreen(
                 onNotationChanged = viewModel::setNotation,
                 onUseCustomRange = viewModel::useCustomRange,
                 showTimeSignatureMarker = uiState.showTimeSignatures,
+                showSongToneStyle = true,
+                onSongToneStyleChanged = viewModel::setSongToneStyle,
               )
             },
             onCopySong = {
@@ -197,7 +199,6 @@ fun ChallengeScreen(
               }
             },
             onShareSong = viewModel::shareSelectedSong,
-            onSongToneStyleChanged = viewModel::setSongToneStyle,
             onSaveSong = viewModel::saveSelectedSong,
             onClearError = viewModel::clearError,
           )

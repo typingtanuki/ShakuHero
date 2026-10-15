@@ -43,7 +43,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
 
@@ -60,7 +59,6 @@ fun SongPlaybackSection(
   onNoteClick: (Int) -> Unit,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
-  onSongToneStyleChanged: (SongToneStyle) -> Unit,
   onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
   settingsContent: @Composable () -> Unit = {},
@@ -140,22 +138,6 @@ fun SongPlaybackSection(
           Icon(Icons.Default.Stop, contentDescription = "Stop")
         }
       }
-    }
-
-    HeroDropdown(
-      label = "Song rendering",
-      options = SongToneStyle.entries,
-      selected = uiState.songToneStyle,
-      onSelected = onSongToneStyleChanged,
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-      optionToText = { if (it == SongToneStyle.NEUTRAL) "Neutral" else "Interpretive (experimental)" },
-    )
-    if (uiState.songToneStyle == SongToneStyle.INTERPRETIVE) {
-      Text(
-        "Adds generic atari and pitch flourishes; not a school-specific interpretation.",
-        style = MaterialTheme.typography.caption,
-        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-      )
     }
 
     uiState.selectedSong?.practiceTip?.let { practiceTip ->

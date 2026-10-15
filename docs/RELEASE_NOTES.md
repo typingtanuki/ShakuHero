@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Move playback tone-generator selection into the Song settings popup.
 - Added Neutral and experimental Interpretive song rendering; the song-only expressive layer preserves focused playback, while corpus comparison keeps the unvalidated sound-model prototype out of playback.
 - Stop Hero playback immediately on stop/navigation and release microphone resources directly during cleanup before cancelling the processing scope.
 - Added multi-track MIDI regression coverage for independent note parsing across differently sized track chunks; existing bounds checks reject malformed cross-track events.

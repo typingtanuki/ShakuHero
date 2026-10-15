@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
@@ -38,6 +39,8 @@ fun HeroSettingsSection(
   onNotationChanged: (NotationSettings?) -> Unit,
   onUseCustomRange: (Boolean) -> Unit = {},
   showTimeSignatureMarker: Boolean = true,
+  showSongToneStyle: Boolean = false,
+  onSongToneStyleChanged: (SongToneStyle) -> Unit = {},
 ) {
   val selectedLength = uiState.selectedLength
   val bpm = uiState.bpm
@@ -166,6 +169,22 @@ fun HeroSettingsSection(
               onNotationChanged = onNotationChanged,
               modifier = Modifier.fillMaxWidth(),
             )
+          }
+
+          if (showSongToneStyle) {
+            HeroDropdown(
+              label = "Tone generator",
+              options = SongToneStyle.entries,
+              selected = uiState.songToneStyle,
+              onSelected = onSongToneStyleChanged,
+              optionToText = { if (it == SongToneStyle.NEUTRAL) "Neutral" else "Interpretive (experimental)" },
+            )
+            if (uiState.songToneStyle == SongToneStyle.INTERPRETIVE) {
+              Text(
+                "Adds generic atari and pitch flourishes; not a school-specific interpretation.",
+                style = MaterialTheme.typography.caption,
+              )
+            }
           }
 
           if (selectedSong != null && showTimeSignatureMarker) {

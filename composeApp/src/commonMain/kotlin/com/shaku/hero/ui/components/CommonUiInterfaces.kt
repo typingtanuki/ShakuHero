@@ -33,7 +33,6 @@ interface SongSelectionUiState {
  */
 interface SongPlaybackUiState {
   val selectedSong: ShakuhachiSong?
-  val songToneStyle: SongToneStyle
   val errorTitle: String?
   val errorMessage: String?
   val songNotes: List<ShakuhachiNoteWithRegister>
@@ -62,6 +61,7 @@ interface SongPlaybackUiState {
  * Interface for components that need song settings state
  */
 interface HeroSettingsUiState {
+  val songToneStyle: SongToneStyle
   val selectedLength: ShakuhachiLength
   val customPitchRange: CustomPitchRange?
   val useCustomRange: Boolean

@@ -30,7 +30,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 
 - The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
 - **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
-- **Song rendering** selects **Neutral** or **Interpretive (experimental)**. Interpretive playback adds generic atari attacks and restrained vibrato/pitch flourishes on sustained notes without source expression; these are not school-specific readings. Neutral remains the default for comparison.
+- In the playback **Song settings** popup, **Tone generator** selects **Neutral** or **Interpretive (experimental)**. Interpretive playback adds generic atari attacks and restrained vibrato/pitch flourishes on sustained notes without source expression; these are not school-specific readings. Neutral remains the default for comparison.
 - **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. Choosing a preset also selects its default tone mapping.
 - **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan; it is saved with the notation settings and can be changed without changing displayed glyphs. Meri/dai-meri use the same one-/two-semitone targets for every mapping; Tozan calibrations can override those targets. For limits, see [notation fidelity](notation-fidelity.md).
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
