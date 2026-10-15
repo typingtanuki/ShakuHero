@@ -4,7 +4,6 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.notation.NotationPreset
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.delay
@@ -36,7 +35,7 @@ class MidiTrackPlaybackTest {
     val bpm = sourceTrack.tempoBPM.toInt().coerceIn(40, 120)
     val recorder = RecordingTonePlayer()
     val recommendedLength = song.recommendedLength ?: ShakuhachiLength.L_1_8
-    val recommendedMapping = song.recommendedToneMapping ?: ToneMapping.KINKO
+    val initialNotation = NotationPreset.Kinko.toSettings()
     val emptyMidiParser =
       MidiParser(
         object : MidiResourceReader {
@@ -51,7 +50,7 @@ class MidiTrackPlaybackTest {
         expectedNoteDetector = GoertzelNoteDetector(),
         preferences =
           InMemoryAppPreferences(
-            initialNotation = recommendedMapping.toPreset().toSettings(),
+            initialNotation = initialNotation,
             initialLength = recommendedLength,
           ),
         songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(emptyMidiParser)),
@@ -70,18 +69,16 @@ class MidiTrackPlaybackTest {
       )
 
     viewModel.setLength(recommendedLength)
-    viewModel.setNotation(recommendedMapping.toPreset().toSettings())
+    viewModel.setNotation(initialNotation)
     viewModel.setBpm(bpm)
     waitUntil(
       "preferences",
       {
-        "expected length=$recommendedLength, notation=$recommendedMapping; " +
-          "actual length=${viewModel.uiState.value.selectedLength}, " +
-          "notation=${viewModel.uiState.value.notation.toneMapping}"
+        "expected length=$recommendedLength; " +
+          "actual length=${viewModel.uiState.value.selectedLength}"
       },
     ) {
-      viewModel.uiState.value.selectedLength == recommendedLength &&
-        viewModel.uiState.value.notation.toneMapping == recommendedMapping
+      viewModel.uiState.value.selectedLength == recommendedLength
     }
     viewModel.selectSong(song)
     waitUntil("song selection", { "selected=${viewModel.uiState.value.selectedSong == song}" }) {
@@ -148,14 +145,6 @@ class MidiTrackPlaybackTest {
   }
 
   private fun isPlayable(note: ShakuhachiNoteWithRegister) = note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
-
-  private fun ToneMapping.toPreset() =
-    when (this) {
-      ToneMapping.KINKO -> NotationPreset.Kinko
-      ToneMapping.CHIKUHO -> NotationPreset.Chikuho
-      ToneMapping.TOZAN -> NotationPreset.Tozan
-      ToneMapping.MYOAN -> NotationPreset.Myoan
-    }
 
   private data class RequestedTone(
     val frequency: Float,

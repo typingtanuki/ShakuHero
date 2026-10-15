@@ -31,8 +31,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
 - **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
 - In the playback **Song settings** popup, **Tone generator** selects **Neutral** or **Interpretive (experimental)**. Interpretive playback adds generic atari attacks and restrained vibrato/pitch flourishes on sustained notes without source expression; these are not school-specific readings. Neutral remains the default for comparison.
-- **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. Choosing a preset also selects its default tone mapping.
-- **Tone mapping** independently selects Kinko, Chikuho, Tozan, or Myōan; it is saved with the notation settings and can be changed without changing displayed glyphs. Meri/dai-meri use the same one-/two-semitone targets for every mapping; Tozan calibrations can override those targets. For limits, see [notation fidelity](notation-fidelity.md).
+- **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. All presets use the same fixed pitch mapping; notation selection changes the displayed glyphs and layout, not pitch targets.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
 - **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.
@@ -46,6 +45,6 @@ Challenge uses the dynamic practice layout and the same song selection, notation
 
 ## Settings
 
-The **Notation Settings** screen lets you preview and configure note glyph style, register glyph style, card size, timing marks, and tone mapping. Its audio section exposes a volume-threshold control for listening features.
+The **Notation Settings** screen lets you preview and configure note glyph style, register glyph style, card size, and timing marks. Its audio section exposes a volume-threshold control for listening features.
 
 For behavior and limitations beyond the screen controls, see [notation fidelity](notation-fidelity.md), [time signatures](time-signatures.md), and [MIDI import](midi-technical-details.md).

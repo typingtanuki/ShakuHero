@@ -1,6 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -297,7 +296,6 @@ class MidiShakuConverter(
                 track.name,
                 track.instrumentName,
                 chosenFit.first,
-                ToneMapping.KINKO,
               )
             }
           }
@@ -410,7 +408,6 @@ class MidiShakuConverter(
             difficulty = computeSongComplexity(trackInfo.notes),
             timeSignature = trackInfo.track.timeSignature,
             recommendedLength = trackInfo.recommendedLength,
-            recommendedToneMapping = trackInfo.recommendedToneMapping,
             tempoChanges =
               trackInfo.track.tempoChanges.map { change ->
                 SongTempoChange(change.tick * 4.0 / trackInfo.track.ticksPerQuarterNote, 60_000_000f / change.microsecondsPerQuarter)

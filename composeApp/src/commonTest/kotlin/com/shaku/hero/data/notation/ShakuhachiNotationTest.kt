@@ -183,22 +183,11 @@ class ShakuhachiNotationTest {
   }
 
   @Test
-  fun notationPresetsSelectTheirDefaultToneMappingsAndAllowOverrides() {
-    assertEquals(ToneMapping.KINKO, NotationPreset.Kinko.toSettings().toneMapping)
-    assertEquals(ToneMapping.KINKO, NotationPreset.Ksk.toSettings().toneMapping)
-    assertEquals(ToneMapping.CHIKUHO, NotationPreset.Chikuho.toSettings().toneMapping)
-    assertEquals(ToneMapping.TOZAN, NotationPreset.Tozan.toSettings().toneMapping)
-    assertEquals(ToneMapping.MYOAN, NotationPreset.Myoan.toSettings().toneMapping)
-    assertEquals(ToneMapping.MYOAN, NotationPreset.MyoanNumbers.toSettings().toneMapping)
-    assertEquals(ToneMapping.KINKO, NotationPreset.Dynamic.toSettings().toneMapping)
-    assertEquals(ToneMapping.KINKO, NotationPreset.Western.toSettings().toneMapping)
-
-    val customized = NotationPreset.Kinko.toSettings().copy(toneMapping = ToneMapping.MYOAN)
-    assertEquals(true, NotationPreset.Kinko.isSame(customized))
-    assertEquals(customized, Json.decodeFromString<NotationSettings>(Json.encodeToString(customized)))
+  fun legacySettingsIgnoreRemovedToneMappingField() {
     val legacyJson =
-      """{"noteGlyphSet":"KINKO_KANA","registerGlyphSet":"KANJI","cardSize":"SEMI_PROPORTIONAL","timingNotation":"KINKO_DOTS","layout":"CARD"}"""
-    assertEquals(ToneMapping.KINKO, Json.decodeFromString<NotationSettings>(legacyJson).toneMapping)
+      """{"noteGlyphSet":"KINKO_KANA","registerGlyphSet":"KANJI","cardSize":"SEMI_PROPORTIONAL","timingNotation":"KINKO_DOTS","layout":"CARD","toneMapping":"TOZAN"}"""
+
+    assertEquals(NotationPreset.Kinko.toSettings().copy(presetId = null), Json.decodeFromString<NotationSettings>(legacyJson))
   }
 
   @Test

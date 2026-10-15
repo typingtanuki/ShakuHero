@@ -8,7 +8,6 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
-import com.shaku.hero.data.notation.ToneMapping
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -65,10 +64,6 @@ class SettingsViewModel(
 
   fun updateTimingNotation(value: TimingNotation) {
     updateSettings(customNotation.value.copy(timingNotation = value))
-  }
-
-  fun updateToneMapping(value: ToneMapping) {
-    updateSettings(customNotation.value.copy(toneMapping = value))
   }
 
   fun updatePitchMatchPrecision(value: Float) {

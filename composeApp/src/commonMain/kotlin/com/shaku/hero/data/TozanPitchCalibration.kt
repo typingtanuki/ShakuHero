@@ -1,7 +1,6 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationSettings
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.Serializable
 import kotlin.math.ln
@@ -156,13 +155,10 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   customRange: CustomPitchRange?,
   calibration: TozanPitchCalibration,
 ): NotePitchTarget? {
-  val tozan = notation.toneMapping == ToneMapping.TOZAN
-  val pitchNote = if (tozan) note.note.unmodifiedBaseNote() else note.note
+  val pitchNote = note.note.unmodifiedBaseNote()
   val pitch =
     getPitches(length, note.register, customRange)
       .find { it.note == pitchNote } ?: return null
-  if (!tozan) return NotePitchTarget(pitch.frequency, pitch.atariFrequency, null)
-
   val target = calibration.targetFor(note, pitch.frequency)
   if (target != null) return NotePitchTarget(target.centerFrequency, pitch.atariFrequency, target.frequencyRange())
   if (note.kari) return null
@@ -184,8 +180,7 @@ fun ShakuhachiNote.unmodifiedBaseNote(): ShakuhachiNote =
   }
 
 fun ShakuhachiNoteWithRegister.requiresTozanCalibration(notation: NotationSettings): Boolean =
-  notation.toneMapping == ToneMapping.TOZAN &&
-    note != ShakuhachiNote.REST &&
+  note != ShakuhachiNote.REST &&
     note != ShakuhachiNote.PHRASE_END &&
     tozanPitchModifier() != TozanPitchModifier.STANDARD
 

@@ -24,7 +24,6 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
-import com.shaku.hero.data.notation.ToneMapping
 
 /**
  * Hero mode settings section
@@ -264,13 +263,6 @@ private fun NotationStyleDropdown(
           else -> "Unknown"
         }
       },
-    )
-    HeroDropdown(
-      label = "Tone mapping",
-      options = ToneMapping.entries,
-      selected = notation.toneMapping,
-      onSelected = { toneMapping -> onNotationChanged(notation.copy(toneMapping = toneMapping)) },
-      optionToText = { it.name.replace('_', ' ') },
     )
   }
 }

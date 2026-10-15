@@ -48,8 +48,6 @@ class ShakuhachiNotation(
 
   fun noteGlyphSet(): NoteGlyphSet = settings.noteGlyphSet
 
-  fun toneMapping(): ToneMapping = settings.toneMapping
-
   fun useDurationCard(): Boolean =
     settings.timingNotation === TimingNotation.KINKO_DOTS || settings.timingNotation === TimingNotation.TOZAN_TICKS
 

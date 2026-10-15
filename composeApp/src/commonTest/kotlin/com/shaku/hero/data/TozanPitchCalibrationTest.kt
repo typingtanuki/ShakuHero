@@ -1,7 +1,6 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationPreset
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -35,26 +34,23 @@ class TozanPitchCalibrationTest {
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val expectedMeriFrequency = (baseFrequency / 2.0.pow(1.0 / 12.0)).toFloat()
 
-    ToneMapping.entries.forEach { mapping ->
-      val settings = NotationPreset.Kinko.toSettings().copy(toneMapping = mapping)
-      val target =
-        ShakuhachiPitchDatabase.resolvePitchTarget(
-          note,
-          settings,
-          ShakuhachiLength.L_1_8,
-          null,
-          TozanPitchCalibration(),
-        )
+    val target =
+      ShakuhachiPitchDatabase.resolvePitchTarget(
+        note,
+        NotationPreset.Kinko.toSettings(),
+        ShakuhachiLength.L_1_8,
+        null,
+        TozanPitchCalibration(),
+      )
 
-      assertNotNull(target)
-      assertEquals(expectedMeriFrequency, target.frequency, 1f, "$mapping meri pitch")
-      assertNull(target.acceptedFrequencyRange)
-    }
+    assertNotNull(target)
+    assertEquals(expectedMeriFrequency, target.frequency, 1f)
+    assertNull(target.acceptedFrequencyRange)
   }
 
   @Test
-  fun tozanToneMappingUsesIntervalFallbackUntilCalibrated() {
-    val settings = NotationPreset.Kinko.toSettings().copy(toneMapping = ToneMapping.TOZAN)
+  fun meriUsesIntervalFallbackUntilCalibrated() {
+    val settings = NotationPreset.Kinko.toSettings()
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val key = TozanPitchCalibrationKey(ShakuhachiNote.TSU, TozanPitchModifier.MERI, ShakuhachiRegister.OTSU)

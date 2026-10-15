@@ -1,7 +1,9 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
 /**
  * Data class representing a Shakuhachi song.
@@ -12,7 +14,9 @@ import kotlinx.serialization.Serializable
  * @property difficulty Song difficulty on a 1-5 scale.
  * @property timeSignature The time signature defining the musical meter (default: 4/4).
  */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
+@JsonIgnoreUnknownKeys
 data class ShakuhachiSong(
   val id: String,
   val title: String,
@@ -21,7 +25,6 @@ data class ShakuhachiSong(
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
   val practiceTip: String? = null,
   val recommendedLength: ShakuhachiLength? = null,
-  val recommendedToneMapping: com.shaku.hero.data.notation.ToneMapping? = null,
   val tempoChanges: List<SongTempoChange> = emptyList(),
   val timeSignatureChanges: List<SongTimeSignatureChange> = emptyList(),
   val initialTempoBpm: Float? = null,

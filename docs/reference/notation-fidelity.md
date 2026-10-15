@@ -15,9 +15,9 @@ ShakuHero provides notation-inspired practice views. Its Kinko, Chikuho, Tozan, 
 
 For the Kinko preset, ヒ denotes the app's fixed high-end HI note one octave above Ro. It is not an implementation of every source-specific 五のヒ or alternate ハ / 比 fingering. The glyph definitions are in `data/notation/NoteGlyphConverters.kt`; presets are in `data/notation/NotationSystem.kt`; the note and fingering subset is in `data/ShakuhachiNote.kt`. The Western pitch conversion and drawing are in `ui/components/WesternNoteSheet.kt` and `data/ShakuhachiPitchDatabase.kt`.
 
-### Tone mapping setting
+### Shared pitch mapping
 
-Notation presets share the same pitch intervals for meri: one semitone below the base note, and two semitones below for dai-meri. These are equal-tempered practice approximations, not school-specific intonation claims. A saved Tozan calibration can override the default for its note, modifier, and register; kari still requires calibration. MIDI import maps semitone intervals to notes and no longer infers a school-specific tone mapping from pitch fit.
+All notation presets use the same pitch intervals: meri is one semitone below the base note and dai-meri is two semitones below. These are equal-tempered practice approximations, not school-specific intonation claims. Optional saved pitch calibration can override targets for a note, modifier, and register; kari requires calibration. MIDI import maps semitone intervals to notes and does not infer a school-specific pitch mapping from fit.
 
 ## Where the model is a useful approximation
 

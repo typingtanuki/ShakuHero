@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed selectable tone mapping because all notation presets use the same pitch targets; saved notation settings now use the shared mapping.
 - Experimental Interpretive playback now gently tapers sustained notes, reaching a one-third reduction at four whole notes while leaving whole-note-length sounds at full volume.
 - All playback styles add a half-note phrase-end breath after more than three whole notes of net note duration; shorter rests subtract from the count and rests longer than a half note reset it. These pauses are included in guide and play-along timing and shown as thicker dotted lines.
 - Move playback tone-generator selection into the Song settings popup.

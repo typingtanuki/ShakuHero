@@ -36,7 +36,6 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
 import com.shaku.hero.ui.components.HeroDropdown
@@ -114,14 +113,6 @@ fun SettingsScreen(
           options = TimingNotation.entries,
           selected = customNotation.timingNotation,
           onSelected = viewModel::updateTimingNotation,
-          optionToText = { it.name.replace("_", " ") },
-        )
-
-        HeroDropdown(
-          label = "Tone Mapping",
-          options = ToneMapping.entries,
-          selected = customNotation.toneMapping,
-          onSelected = viewModel::updateToneMapping,
           optionToText = { it.name.replace("_", " ") },
         )
 

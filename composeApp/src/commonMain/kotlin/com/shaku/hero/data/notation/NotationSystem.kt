@@ -1,14 +1,8 @@
 package com.shaku.hero.data.notation
 
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
-
-@Serializable
-enum class ToneMapping {
-  KINKO,
-  CHIKUHO,
-  TOZAN,
-  MYOAN,
-}
+import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
 @Serializable
 enum class NoteGlyphSet {
@@ -64,14 +58,15 @@ enum class NotationPresetId {
   KSK,
 }
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
+@JsonIgnoreUnknownKeys
 data class NotationSettings(
   val noteGlyphSet: NoteGlyphSet,
   val registerGlyphSet: RegisterGlyphSet,
   val cardSize: CardSize,
   val timingNotation: TimingNotation,
   val layout: NoteLayout,
-  val toneMapping: ToneMapping = ToneMapping.KINKO,
   val presetId: NotationPresetId? = null,
 )
 
@@ -82,7 +77,6 @@ private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =
     cardSize = CardSize.PROPORTIONAL,
     timingNotation = TimingNotation.MYOAN_SPATIAL,
     layout = NoteLayout.CARD,
-    toneMapping = ToneMapping.MYOAN,
   )
 
 @Serializable
@@ -135,7 +129,6 @@ sealed class NotationPreset {
           cardSize = CardSize.SEMI_PROPORTIONAL,
           timingNotation = TimingNotation.KINKO_DOTS,
           layout = NoteLayout.CARD,
-          toneMapping = ToneMapping.KINKO,
           presetId = if (this is Ksk) NotationPresetId.KSK else NotationPresetId.KINKO,
         )
 
@@ -146,7 +139,6 @@ sealed class NotationPreset {
           cardSize = CardSize.FIXED,
           timingNotation = TimingNotation.CHIKUHO_TICKS,
           layout = NoteLayout.CARD,
-          toneMapping = ToneMapping.CHIKUHO,
         )
 
       is Tozan ->
@@ -156,7 +148,6 @@ sealed class NotationPreset {
           cardSize = CardSize.SEMI_PROPORTIONAL,
           timingNotation = TimingNotation.TOZAN_TICKS,
           layout = NoteLayout.CARD,
-          toneMapping = ToneMapping.TOZAN,
         )
 
       is Myoan -> myoanSettings(NoteGlyphSet.MYOAN_KANA)

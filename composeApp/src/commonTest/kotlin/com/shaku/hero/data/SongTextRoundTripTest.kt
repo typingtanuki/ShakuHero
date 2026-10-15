@@ -1,6 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.ToneMapping
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -28,7 +27,6 @@ class SongTextRoundTripTest {
             ),
           ),
         timeSignature = TimeSignature.COMMON_TIME,
-        recommendedToneMapping = ToneMapping.KINKO,
         initialTempoBpm = 120f,
         tempoChanges = listOf(SongTempoChange(8.0, 72f)),
         timeSignatureChanges = listOf(SongTimeSignatureChange(16.0, TimeSignature.SIX_EIGHT)),
