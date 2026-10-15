@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Keep song playback controls visible on narrow screens by separating them from the title toolbar.
+
 - Move playback tone-generator selection into the Song settings popup.
 - Added Neutral and experimental Interpretive song rendering; the song-only expressive layer preserves focused playback, while corpus comparison keeps the unvalidated sound-model prototype out of playback.
 - Stop Hero playback immediately on stop/navigation and release microphone resources directly during cleanup before cancelling the processing scope.

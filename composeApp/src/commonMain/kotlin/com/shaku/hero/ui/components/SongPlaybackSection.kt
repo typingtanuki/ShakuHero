@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.notation.NoteLayout
@@ -83,8 +84,13 @@ fun SongPlaybackSection(
 
       Spacer(modifier = Modifier.width(8.dp))
 
-      Column {
-        Text(uiState.selectedSong?.title.orEmpty(), style = MaterialTheme.typography.subtitle2)
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          uiState.selectedSong?.title.orEmpty(),
+          style = MaterialTheme.typography.subtitle2,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
         Text(
           "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
           style = MaterialTheme.typography.caption,
@@ -92,50 +98,39 @@ fun SongPlaybackSection(
         )
       }
 
-      Spacer(modifier = Modifier.weight(1f))
+      settingsContent()
+    }
 
-      Row(
-        horizontalArrangement = Arrangement.End,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        settingsContent()
-
-        // Copy song string button
-        IconButton(onClick = onCopySong) {
-          Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
-        }
-        IconButton(onClick = onShareSong) {
-          Icon(Icons.Default.Share, contentDescription = "Share song")
-        }
-        IconButton(onClick = { showSaveDialog = true }) {
-          Icon(Icons.Default.Save, contentDescription = "Save song")
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Microphone toggle button - Hidden in dynamic mode as it's automatic
-        if (!uiState.isDynamic) {
-          IconButton(onClick = onToggleMicrophone) {
-            Icon(
-              if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-              contentDescription = "Toggle microphone",
-              tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
-            )
-          }
-          Spacer(modifier = Modifier.width(8.dp))
-        }
-
-        // Play/Pause button - show correct icon based on playing state
-        IconButton(onClick = onPlayPause) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceEvenly,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      IconButton(onClick = onPlayPause) {
+        Icon(
+          if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+          contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+        )
+      }
+      IconButton(onClick = onStop) {
+        Icon(Icons.Default.Stop, contentDescription = "Stop")
+      }
+      IconButton(onClick = onCopySong) {
+        Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
+      }
+      IconButton(onClick = onShareSong) {
+        Icon(Icons.Default.Share, contentDescription = "Share song")
+      }
+      IconButton(onClick = { showSaveDialog = true }) {
+        Icon(Icons.Default.Save, contentDescription = "Save song")
+      }
+      if (!uiState.isDynamic) {
+        IconButton(onClick = onToggleMicrophone) {
           Icon(
-            if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+            contentDescription = "Toggle microphone",
+            tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
           )
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Stop button
-        IconButton(onClick = onStop) {
-          Icon(Icons.Default.Stop, contentDescription = "Stop")
         }
       }
     }
