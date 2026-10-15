@@ -194,6 +194,7 @@ class TonePlayerAndroid : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
     atariOnAttack: Boolean,
+    endVolume: Float,
   ) {
     startAudioThread()
     val track = ensureAudioTrack()
@@ -221,7 +222,7 @@ class TonePlayerAndroid : TonePlayer {
     }
 
     generator.targetFrequency = frequency
-    generator.targetVolume = volume
+    generator.setVolumeRamp(volume, endVolume, durationMs)
     generator.attackStrength = attackStrength
     generator.releaseStrength = releaseStrength
     generator.vibratoDepth = vibrato

@@ -75,6 +75,49 @@ class TonePlayerExpressionTest {
       assertFalse(resumedPlayer.calls.first().atariOnAttack)
     }
 
+  @Test
+  fun interpretiveSustainedNotesTaperByOneThirdAcrossFourWholeNotes() =
+    runBlocking {
+      val player = RecordingTonePlayer()
+      val note =
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.RO,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = 64,
+          measuredDurationMs = 1000L,
+        )
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        atariFrequency = null,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 1000,
+        startProgress = 0f,
+        waitScale = 0f,
+        style = SongToneStyle.INTERPRETIVE,
+      )
+      assertEquals(1f, player.calls.first().startVolume)
+      assertEquals(2f / 3f, player.calls.last().endVolume, 0.001f)
+
+      val wholeNote = note.copy(noteDuration = 16)
+      val wholeNotePlayer = RecordingTonePlayer()
+      wholeNotePlayer.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        atariFrequency = null,
+        note = wholeNote,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(wholeNote)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 1000,
+        startProgress = 0f,
+        waitScale = 0f,
+        style = SongToneStyle.INTERPRETIVE,
+      )
+      assertTrue(wholeNotePlayer.calls.all { it.startVolume == 1f && it.endVolume == 1f })
+    }
+
   private class RecordingTonePlayer : TonePlayer {
     val calls = mutableListOf<ToneCall>()
 
@@ -94,8 +137,9 @@ class TonePlayerExpressionTest {
       aftertouch: Float,
       portamento: Boolean,
       atariOnAttack: Boolean,
+      endVolume: Float,
     ) {
-      calls.add(ToneCall(durationMs, vibrato, pitchBend, atariOnAttack))
+      calls.add(ToneCall(durationMs, vibrato, pitchBend, atariOnAttack, volume, endVolume))
     }
 
     override fun stopTone() = Unit
@@ -106,5 +150,7 @@ class TonePlayerExpressionTest {
     val vibrato: Float,
     val pitchBend: Float,
     val atariOnAttack: Boolean,
+    val startVolume: Float,
+    val endVolume: Float,
   )
 }

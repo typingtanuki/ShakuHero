@@ -181,6 +181,7 @@ class MidiTrackPlaybackTest {
       aftertouch: Float,
       portamento: Boolean,
       atariOnAttack: Boolean,
+      endVolume: Float,
     ) {
       tones.add(RequestedTone(frequency, durationMs))
     }

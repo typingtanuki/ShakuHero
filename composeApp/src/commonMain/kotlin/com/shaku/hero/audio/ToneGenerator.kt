@@ -19,9 +19,30 @@ class ToneGenerator(
   var targetVolume: Float = 0f
 
   @Volatile
+  var endVolume: Float = 0f
+
+  @Volatile
+  var volumeRampSamples: Long = 0L
+
+  @Volatile
+  private var volumeRampPosition: Long = 0L
+
+  fun setVolumeRamp(
+    start: Float,
+    end: Float,
+    durationMs: Long,
+  ) {
+    targetVolume = start
+    endVolume = end
+    volumeRampSamples = (durationMs * sampleRate / 1000f).toLong().coerceAtLeast(1L)
+    volumeRampPosition = 0L
+  }
+
+  @Volatile
   var isNoteActive: Boolean = false
     set(value) {
       if (value && !field) {
+        volumeRampPosition = 0L
         sustainDecayFactor = 1f
         lfoPhase = 0.0
         tremoloPhase = 0.0
@@ -191,7 +212,15 @@ class ToneGenerator(
     f3 += f * (f2 - f3)
     f4 += f * (f3 - f4)
 
-    val sample = f4 * envelopeValue * targetVolume * expression * sustainDecayFactor * tremoloFactor
+    val rampProgress =
+      if (noteActive && volumeRampSamples > 0L) {
+        (volumeRampPosition.toFloat() / volumeRampSamples).coerceIn(0f, 1f)
+      } else {
+        0f
+      }
+    val currentVolume = targetVolume + (endVolume - targetVolume) * rampProgress
+    if (noteActive && volumeRampSamples > 0L && volumeRampPosition < volumeRampSamples) volumeRampPosition++
+    val sample = f4 * envelopeValue * currentVolume * expression * sustainDecayFactor * tremoloFactor
 
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI

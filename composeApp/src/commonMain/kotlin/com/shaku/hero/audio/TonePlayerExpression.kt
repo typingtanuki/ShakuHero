@@ -27,6 +27,12 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   var portamento = note.portamento
   var elapsedMs = (durationMs * startProgress).toLong()
   var firstSegment = true
+  val volumeDrop =
+    if (style == SongToneStyle.INTERPRETIVE && note.noteDuration > 16) {
+      ((note.noteDuration - 16) / 48f).coerceAtMost(1f) / 3f
+    } else {
+      0f
+    }
   val generatedExpression =
     if (style == SongToneStyle.INTERPRETIVE && note.noteDuration >= 8) {
       buildList {
@@ -49,7 +55,11 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
     playTone(
       frequency = frequency,
       durationMs = segmentDurationMs,
-      volume = 1.0f,
+      volume = 1f - volumeDrop * (elapsedMs.toFloat() / durationMs).coerceIn(0f, 1f),
+      endVolume =
+        1f -
+          volumeDrop *
+          ((elapsedMs + segmentDurationMs).toFloat() / durationMs).coerceIn(0f, 1f),
       atariFrequency = atariFrequency,
       attackStrength = note.attackStrength,
       releaseStrength = note.releaseStrength,

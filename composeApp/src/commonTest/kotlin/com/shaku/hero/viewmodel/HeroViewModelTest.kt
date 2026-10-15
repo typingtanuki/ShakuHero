@@ -73,6 +73,7 @@ class FakeTonePlayer : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
     atariOnAttack: Boolean,
+    endVolume: Float,
   ) {
     playCallTimes.add(TimeSource.Monotonic.markNow())
   }

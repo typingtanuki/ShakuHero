@@ -40,6 +40,7 @@ interface TonePlayer {
     aftertouch: Float = 0f,
     portamento: Boolean = false,
     atariOnAttack: Boolean = false,
+    endVolume: Float = volume,
   )
 
   /**

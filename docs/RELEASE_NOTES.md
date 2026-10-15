@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Experimental Interpretive playback now gently tapers sustained notes, reaching a one-third reduction at four whole notes while leaving whole-note-length sounds at full volume.
 - Move playback tone-generator selection into the Song settings popup.
 - Prevent output-buffer latency from adding a silent delay after every Hero or Challenge note, preserving the selected tempo.
 - Keep song playback controls visible on narrow screens by separating them from the title toolbar.

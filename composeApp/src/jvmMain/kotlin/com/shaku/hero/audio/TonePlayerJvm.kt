@@ -115,6 +115,7 @@ class TonePlayerJvm : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
     atariOnAttack: Boolean,
+    endVolume: Float,
   ) {
     val now = System.currentTimeMillis()
     val isSameNote = abs(frequency - lastFrequency) < 0.1f
@@ -128,7 +129,7 @@ class TonePlayerJvm : TonePlayer {
     }
 
     generator.targetFrequency = frequency
-    generator.targetVolume = volume
+    generator.setVolumeRamp(volume, endVolume, durationMs)
     generator.attackStrength = attackStrength
     generator.releaseStrength = releaseStrength
     generator.vibratoDepth = vibrato
