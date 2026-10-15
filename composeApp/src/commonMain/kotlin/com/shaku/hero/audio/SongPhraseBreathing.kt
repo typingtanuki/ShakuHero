@@ -7,7 +7,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 private const val HALF_NOTE_UNITS = 8L
 private const val THREE_WHOLE_NOTES_UNITS = 48L
 
-internal fun ShakuhachiSong.withInterpretiveBreathPauses(): ShakuhachiSong {
+internal fun ShakuhachiSong.withPhraseBreathPauses(): ShakuhachiSong {
   val notesWithPauses = mutableListOf<ShakuhachiNoteWithRegister>()
   val breathPositions = mutableListOf<Double>()
   var phraseUnits = 0L

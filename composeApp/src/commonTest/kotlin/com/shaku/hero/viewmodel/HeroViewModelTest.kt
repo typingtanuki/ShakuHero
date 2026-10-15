@@ -154,7 +154,7 @@ class HeroViewModelTest {
   }
 
   @Test
-  fun interpretivePlaybackShowsAndKeepsPhraseBreathSeparateFromSourceSong() =
+  fun phraseBreathIsShownInEveryToneStyleWithoutChangingSourceSong() =
     runBlocking {
       val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 49)
       val phraseEnd = ShakuhachiNoteWithRegister(ShakuhachiNote.PHRASE_END, ShakuhachiRegister.OTSU, noteDuration = 0)
@@ -164,7 +164,18 @@ class HeroViewModelTest {
       withTimeout(1000) {
         while (viewModel.uiState.value.selectedSong != song) delay(5)
       }
+      assertEquals(
+        listOf(49, 8),
+        viewModel.uiState.value.songNotes
+          .map { it.noteDuration },
+      )
       viewModel.setSongToneStyle(SongToneStyle.INTERPRETIVE)
+      assertEquals(
+        listOf(49, 8),
+        viewModel.uiState.value.songNotes
+          .map { it.noteDuration },
+      )
+      viewModel.setSongToneStyle(SongToneStyle.NEUTRAL)
 
       assertEquals(
         listOf(49, 8),

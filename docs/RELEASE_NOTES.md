@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Experimental Interpretive playback now gently tapers sustained notes, reaching a one-third reduction at four whole notes while leaving whole-note-length sounds at full volume.
-- Interpretive playback adds a half-note phrase-end breath after more than three whole notes of net note duration; shorter rests subtract from the count and rests longer than a half note reset it. Automatic phrase breaths are shown as thicker dotted lines.
+- All playback styles add a half-note phrase-end breath after more than three whole notes of net note duration; shorter rests subtract from the count and rests longer than a half note reset it. These pauses are included in guide and play-along timing and shown as thicker dotted lines.
 - Move playback tone-generator selection into the Song settings popup.
 - Prevent output-buffer latency from adding a silent delay after every Hero or Challenge note, preserving the selected tempo.
 - Keep song playback controls visible on narrow screens by separating them from the title toolbar.

@@ -10,11 +10,11 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class InterpretivePhraseBreathingTest {
+class SongPhraseBreathingTest {
   @Test
   fun addsHalfNotePauseOnlyAfterMoreThanThreeWholeNotes() {
-    val exactThreshold = song(note(48), phraseEnd()).withInterpretiveBreathPauses()
-    val overThreshold = song(note(49), phraseEnd()).withInterpretiveBreathPauses()
+    val exactThreshold = song(note(48), phraseEnd()).withPhraseBreathPauses()
+    val overThreshold = song(note(49), phraseEnd()).withPhraseBreathPauses()
 
     assertEquals(0, exactThreshold.notes.last().noteDuration)
     assertEquals(8, overThreshold.notes.last().noteDuration)
@@ -22,8 +22,8 @@ class InterpretivePhraseBreathingTest {
 
   @Test
   fun shortRestsSubtractAndLongRestsResetPhraseDuration() {
-    val shortRest = song(note(56), rest(4), note(1), phraseEnd()).withInterpretiveBreathPauses()
-    val longRest = song(note(49), rest(9), note(48), phraseEnd()).withInterpretiveBreathPauses()
+    val shortRest = song(note(56), rest(4), note(1), phraseEnd()).withPhraseBreathPauses()
+    val longRest = song(note(49), rest(9), note(48), phraseEnd()).withPhraseBreathPauses()
 
     assertEquals(8, shortRest.notes.last().noteDuration)
     assertEquals(0, longRest.notes.last().noteDuration)
@@ -31,8 +31,8 @@ class InterpretivePhraseBreathingTest {
 
   @Test
   fun resetsDurationAtPhraseBoundariesAndAddsPauseToFinalPhrase() {
-    val withPhraseBoundary = song(note(49), phraseEnd(), note(48), phraseEnd()).withInterpretiveBreathPauses()
-    val unterminatedPhrase = song(note(49)).withInterpretiveBreathPauses()
+    val withPhraseBoundary = song(note(49), phraseEnd(), note(48), phraseEnd()).withPhraseBreathPauses()
+    val unterminatedPhrase = song(note(49)).withPhraseBreathPauses()
 
     assertEquals(listOf(8, 0), withPhraseBoundary.notes.filter { it.note == ShakuhachiNote.PHRASE_END }.map { it.noteDuration })
     assertEquals(8, unterminatedPhrase.notes.last().noteDuration)
@@ -56,7 +56,7 @@ class InterpretivePhraseBreathingTest {
           ),
       )
 
-    val transformed = song.withInterpretiveBreathPauses()
+    val transformed = song.withPhraseBreathPauses()
 
     assertEquals(57.0, transformed.tempoChanges.single().positionInSixteenths)
     assertEquals(57.0, transformed.timeSignatureChanges.single().positionInSixteenths)

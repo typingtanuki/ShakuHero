@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
-import com.shaku.hero.audio.withInterpretiveBreathPauses
+import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -76,7 +76,7 @@ fun WesternNoteSheet(
   val timeSignatureChanges =
     remember(songNotes, selectedSong) {
       if (songNotes.any { it.note == ShakuhachiNote.PHRASE_END && it.noteDuration > 0 }) {
-        selectedSong?.withInterpretiveBreathPauses()?.timeSignatureChanges.orEmpty()
+        selectedSong?.withPhraseBreathPauses()?.timeSignatureChanges.orEmpty()
       } else {
         selectedSong?.timeSignatureChanges.orEmpty()
       }
