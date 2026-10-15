@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Keep song playback controls visible on narrow screens by separating them from the title toolbar.
-
 - Move playback tone-generator selection into the Song settings popup.
+- Prevent output-buffer latency from adding a silent delay after every Hero or Challenge note, preserving the selected tempo.
+- Keep song playback controls visible on narrow screens by separating them from the title toolbar.
 - Added Neutral and experimental Interpretive song rendering; the song-only expressive layer preserves focused playback, while corpus comparison keeps the unvalidated sound-model prototype out of playback.
 - Stop Hero playback immediately on stop/navigation and release microphone resources directly during cleanup before cancelling the processing scope.
 - Added multi-track MIDI regression coverage for independent note parsing across differently sized track chunks; existing bounds checks reject malformed cross-track events.

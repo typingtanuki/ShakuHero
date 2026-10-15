@@ -429,9 +429,7 @@ class HeroViewModel(
           yield()
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
           val playbackStartTime = System.currentTimeMillis()
-          val latencyMs = (tonePlayer?.getLatencyMs() ?: 0L).coerceAtLeast(0L)
-          val expectedAudioStartTime = playbackStartTime + latencyMs
-          val playbackEndTime = expectedAudioStartTime + (remainingMs * playbackWaitScale).toLong()
+          val playbackEndTime = playbackStartTime + (remainingMs * playbackWaitScale).toLong()
           _uiState.value =
             _uiState.value.copy(
               currentNoteIndex = noteIndex,
@@ -446,10 +444,10 @@ class HeroViewModel(
             }
             val now = System.currentTimeMillis()
             val progress =
-              if (now < expectedAudioStartTime) {
+              if (now < playbackStartTime) {
                 startNoteProgress
               } else {
-                (startNoteProgress + (now - expectedAudioStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+                (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
               }
             _uiState.value = _uiState.value.copy(playbackProgress = progress)
             delay(16)

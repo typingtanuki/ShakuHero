@@ -11,15 +11,25 @@ import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.notation.CardSize
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 class FakeAudioCapture : AudioCapture {
   var releaseCount = 0
@@ -44,6 +54,8 @@ class FakeAudioCapture : AudioCapture {
 
 class FakeTonePlayer : TonePlayer {
   var stopCount = 0
+  var outputLatencyMs = 0L
+  val playCallTimes = mutableListOf<TimeMark>()
 
   override fun playTone(
     frequency: Float,
@@ -61,11 +73,15 @@ class FakeTonePlayer : TonePlayer {
     aftertouch: Float,
     portamento: Boolean,
     atariOnAttack: Boolean,
-  ) {}
+  ) {
+    playCallTimes.add(TimeSource.Monotonic.markNow())
+  }
 
   override fun stopTone() {
     stopCount++
   }
+
+  override fun getLatencyMs(): Long = outputLatencyMs
 }
 
 class FakeAudioFileReader : AudioFileReader {
@@ -134,6 +150,31 @@ class HeroViewModelTest {
     viewModel.setBpm(240)
     assertEquals(120, viewModel.uiState.value.bpm)
   }
+
+  @Test
+  fun outputLatencyDoesNotAddSilenceBetweenSongNotes() =
+    runBlocking {
+      tonePlayer.outputLatencyMs = 250L
+      val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)
+      val song = ShakuhachiSong(id = "timed-song", title = "Timed song", notes = listOf(note, note))
+
+      try {
+        viewModel.selectSong(song)
+        withTimeout(1000) {
+          while (viewModel.uiState.value.selectedSong != song) delay(5)
+        }
+        viewModel.playSongByMachine()
+        withTimeout(2000) {
+          while (tonePlayer.playCallTimes.size < 2) delay(5)
+        }
+
+        val gapMs =
+          (tonePlayer.playCallTimes[0].elapsedNow() - tonePlayer.playCallTimes[1].elapsedNow()).inWholeMilliseconds
+        assertTrue(gapMs < 350L, "Output latency should not extend each note interval; measured gap: ${gapMs}ms")
+      } finally {
+        viewModel.cleanup()
+      }
+    }
 
   @Test
   fun stringInputUpdatesNotationPreviewAsNotationChanges() {

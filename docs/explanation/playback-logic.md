@@ -14,7 +14,7 @@ Hero mode combines two independent activities: timed guide playback and micropho
 - Stop cancels playback and listening, resets note/progress state, and returns to the beginning.
 - Clicking a rendered note updates the current position, allowing practice to jump within the song.
 
-The UI progress job updates independently so the displayed progress can account for tone-player output latency.
+UI progress and note scheduling use the same per-note clock. Output latency is not added at every note boundary, since that would accumulate as silence and slow the song; device buffering may still create a small fixed offset between the display and audible output.
 
 ## Pitch matching
 

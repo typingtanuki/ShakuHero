@@ -413,8 +413,7 @@ class ChallengeViewModel(
           yield()
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
           val playbackStartTime = System.currentTimeMillis()
-          val expectedAudioStartTime = playbackStartTime + (tonePlayer?.getLatencyMs() ?: 0L).coerceAtLeast(0L)
-          val playbackEndTime = expectedAudioStartTime + remainingMs
+          val playbackEndTime = playbackStartTime + remainingMs
           _uiState.value =
             _uiState.value.copy(
               currentNoteIndex = noteIndex,
@@ -429,10 +428,10 @@ class ChallengeViewModel(
             }
             val now = System.currentTimeMillis()
             val progress =
-              if (now < expectedAudioStartTime) {
+              if (now < playbackStartTime) {
                 startNoteProgress
               } else {
-                (startNoteProgress + (now - expectedAudioStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+                (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
               }
             _uiState.value = _uiState.value.copy(playbackProgress = progress)
             delay(16)
