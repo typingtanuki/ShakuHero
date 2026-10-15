@@ -108,8 +108,8 @@ fun NoteColumnsRightToLeft(
               CardInfo(
                 CardType.PHRASE_END,
                 n,
-                0,
-                if (isMyoan) 18.dp else 8.dp, // Thin horizontal line height
+                n.noteDuration,
+                if (isMyoan) 18.dp else 8.dp,
                 i,
                 0,
                 0,

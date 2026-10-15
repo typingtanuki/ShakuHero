@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
@@ -151,6 +152,32 @@ class HeroViewModelTest {
     viewModel.setBpm(240)
     assertEquals(120, viewModel.uiState.value.bpm)
   }
+
+  @Test
+  fun interpretivePlaybackShowsAndKeepsPhraseBreathSeparateFromSourceSong() =
+    runBlocking {
+      val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 49)
+      val phraseEnd = ShakuhachiNoteWithRegister(ShakuhachiNote.PHRASE_END, ShakuhachiRegister.OTSU, noteDuration = 0)
+      val song = ShakuhachiSong(id = "phrase-song", title = "Phrase song", notes = listOf(note, phraseEnd))
+
+      viewModel.selectSong(song)
+      withTimeout(1000) {
+        while (viewModel.uiState.value.selectedSong != song) delay(5)
+      }
+      viewModel.setSongToneStyle(SongToneStyle.INTERPRETIVE)
+
+      assertEquals(
+        listOf(49, 8),
+        viewModel.uiState.value.songNotes
+          .map { it.noteDuration },
+      )
+      assertEquals(
+        listOf(note, phraseEnd),
+        viewModel.uiState.value.selectedSong
+          ?.notes,
+      )
+      viewModel.cleanup()
+    }
 
   @Test
   fun outputLatencyDoesNotAddSilenceBetweenSongNotes() =

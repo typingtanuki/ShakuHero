@@ -30,6 +30,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -43,6 +44,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import com.shaku.hero.audio.withInterpretiveBreathPauses
 import com.shaku.hero.data.NoteFrequencyConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -71,7 +73,14 @@ fun WesternNoteSheet(
   val selectedLength = uiState.selectedLength
   val selectedSong = uiState.selectedSong
   val timeSignature = selectedSong?.timeSignature ?: TimeSignature.COMMON_TIME
-  val timeSignatureChanges = selectedSong?.timeSignatureChanges.orEmpty()
+  val timeSignatureChanges =
+    remember(songNotes, selectedSong) {
+      if (songNotes.any { it.note == ShakuhachiNote.PHRASE_END && it.noteDuration > 0 }) {
+        selectedSong?.withInterpretiveBreathPauses()?.timeSignatureChanges.orEmpty()
+      } else {
+        selectedSong?.timeSignatureChanges.orEmpty()
+      }
+    }
   val measureBoundaries =
     remember(songNotes, timeSignature, timeSignatureChanges) {
       MeasureCalculator.getMeasureBoundaries(songNotes, timeSignature, timeSignatureChanges)
@@ -90,8 +99,11 @@ fun WesternNoteSheet(
       var cumulativeDuration = 0
       songNotes.forEachIndexed { i, note ->
         val segments =
-          tiedNoteSegments[i]
-            ?: listOf(MeasureCalculator.TiedNoteSegment(i, note.noteDuration, true, true))
+          if (note.note == ShakuhachiNote.PHRASE_END) {
+            listOf(MeasureCalculator.TiedNoteSegment(i, note.noteDuration, true, true))
+          } else {
+            tiedNoteSegments[i] ?: listOf(MeasureCalculator.TiedNoteSegment(i, note.noteDuration, true, true))
+          }
         segments.forEach { segment ->
           val segmentNote = note.copy(noteDuration = segment.noteDuration)
           cumulativeDuration += segment.noteDuration
@@ -212,7 +224,7 @@ fun WesternNoteSheet(
                 Box(modifier = Modifier.width(info.width).fillMaxHeight()) {
                   when {
                     info.note.note == ShakuhachiNote.PHRASE_END ->
-                      PhraseEndLine(modifier = Modifier.fillMaxSize())
+                      PhraseEndLine(modifier = Modifier.fillMaxSize(), hasBreathPause = info.note.noteDuration > 0)
 
                     info.isPause ->
                       PauseOnStaff(
@@ -324,7 +336,10 @@ private fun MeasureBarLine(modifier: Modifier) {
 }
 
 @Composable
-private fun PhraseEndLine(modifier: Modifier) {
+private fun PhraseEndLine(
+  modifier: Modifier,
+  hasBreathPause: Boolean,
+) {
   val lineColor = MaterialTheme.colors.onSurface.copy(alpha = 0.5f)
   Canvas(modifier = modifier) {
     val spacing = 8.dp.toPx()
@@ -333,6 +348,16 @@ private fun PhraseEndLine(modifier: Modifier) {
     val bottomY = centerY + 2 * spacing
     val x1 = size.width / 2 - 2.dp.toPx()
     val x2 = size.width / 2 + 2.dp.toPx()
+    if (hasBreathPause) {
+      drawLine(
+        color = lineColor,
+        start = Offset(size.width / 2, topY),
+        end = Offset(size.width / 2, bottomY),
+        strokeWidth = 2.dp.toPx(),
+        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+      )
+      return@Canvas
+    }
     drawLine(
       color = lineColor,
       start = Offset(x1, topY),

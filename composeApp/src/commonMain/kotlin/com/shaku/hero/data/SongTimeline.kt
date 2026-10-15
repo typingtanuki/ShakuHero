@@ -36,9 +36,9 @@ fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
   var currentTime = 0L
 
   notes.forEachIndexed { index, note ->
-    if (note.note == ShakuhachiNote.PHRASE_END) return@forEachIndexed
+    if (note.note == ShakuhachiNote.PHRASE_END && note.noteDuration == 0) return@forEachIndexed
 
-    val isRest = note.note == ShakuhachiNote.REST
+    val isRest = note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END
 
     events.add(
       TimelineEvent(

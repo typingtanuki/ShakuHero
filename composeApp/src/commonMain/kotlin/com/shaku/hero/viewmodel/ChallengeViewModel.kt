@@ -9,6 +9,7 @@ import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.playNoteWithExpressionCurve
+import com.shaku.hero.audio.withInterpretiveBreathPauses
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
@@ -204,7 +205,9 @@ class ChallengeViewModel(
   }
 
   fun setSongToneStyle(style: SongToneStyle) {
-    _uiState.value = _uiState.value.copy(songToneStyle = style)
+    val state = _uiState.value
+    val notes = state.selectedSong?.let { if (style == SongToneStyle.INTERPRETIVE) it.withInterpretiveBreathPauses().notes else it.notes }
+    _uiState.value = state.copy(songToneStyle = style, songNotes = notes ?: state.songNotes, totalNotes = notes?.size ?: state.totalNotes)
   }
 
   fun setNotation(notation: NotationSettings?) {
@@ -275,6 +278,14 @@ class ChallengeViewModel(
   fun selectSong(song: ShakuhachiSong) {
     processingScope.launch {
       tonePlayer?.prepare()
+      val songNotes =
+        if (_uiState.value.songToneStyle ==
+          SongToneStyle.INTERPRETIVE
+        ) {
+          song.withInterpretiveBreathPauses().notes
+        } else {
+          song.notes
+        }
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -282,10 +293,10 @@ class ChallengeViewModel(
           showSongPlayback = true,
           showNotationEditor = false,
           isPlaying = false,
-          songNotes = song.notes,
+          songNotes = songNotes,
           currentNoteIndex = 0,
           playbackNoteIndex = -1,
-          totalNotes = song.notes.size,
+          totalNotes = songNotes.size,
           noteCorrectDurationProgress = emptyMap(),
           noteAccuracy = emptyMap(),
           countdownSeconds = 0,
@@ -326,7 +337,8 @@ class ChallengeViewModel(
 
     playJob =
       processingScope.launch {
-        val song = _uiState.value.selectedSong ?: return@launch
+        val sourceSong = _uiState.value.selectedSong ?: return@launch
+        val song = if (_uiState.value.songToneStyle == SongToneStyle.INTERPRETIVE) sourceSong.withInterpretiveBreathPauses() else sourceSong
         val notes = song.notes
         val noteStartPositions = DoubleArray(notes.size)
         for (index in 1 until notes.size) {
@@ -358,7 +370,12 @@ class ChallengeViewModel(
 
         for (noteIndex in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[noteIndex]
-          val isRest = noteWithRegister.note == ShakuhachiNote.REST
+          val isPhraseEnd = noteWithRegister.note == ShakuhachiNote.PHRASE_END
+          if (isPhraseEnd && noteWithRegister.noteDuration == 0) {
+            _uiState.value = _uiState.value.copy(playbackNoteIndex = noteIndex, playbackProgress = 1f)
+            continue
+          }
+          val isRest = noteWithRegister.note == ShakuhachiNote.REST || isPhraseEnd
 
           val startNoteProgress =
             if (noteIndex == _uiState.value.playbackNoteIndex) {
@@ -510,9 +527,8 @@ class ChallengeViewModel(
         pausePlaying()
       }
 
-      val song = _uiState.value.selectedSong ?: return@launch
-      val note = song.notes.getOrNull(index) ?: return@launch
-      val isRest = note.note == ShakuhachiNote.REST
+      val note = _uiState.value.songNotes.getOrNull(index) ?: return@launch
+      val isRest = note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END
 
       currentNoteIndex = index
       _uiState.value =

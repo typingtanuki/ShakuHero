@@ -81,6 +81,26 @@ class SongTimelineTest {
   }
 
   @Test
+  fun phraseEndBreathIsTimedAsARestAndEmptyPhraseEndIsSkipped() {
+    val notes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.PHRASE_END, ShakuhachiRegister.OTSU, 8),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.PHRASE_END, ShakuhachiRegister.OTSU, 0),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4),
+      )
+
+    val events = createSongTimeline(notes).events
+
+    assertEquals(3, events.size)
+    assertEquals(4L, events[1].time)
+    assertEquals(8L, events[1].duration)
+    assertEquals(null, events[1].noteIndex)
+    assertEquals(12L, events[2].time)
+    assertEquals(3, events[2].noteIndex)
+  }
+
+  @Test
   fun testCreateSongTimelineWithNoPauses() {
     // Create notes with no pauses
     val notes =

@@ -21,6 +21,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -109,7 +110,16 @@ fun NoteColumnCard(
     ) {
       if (type == CardType.PHRASE_END) {
         val color = onSurfaceColor.copy(alpha = 0.5f)
-        if (notation.noteGlyphSet().isMyoan()) {
+        if ((note?.noteDuration ?: 0) > 0) {
+          val centerY = size.height / 2
+          drawLine(
+            color = color,
+            start = Offset(4.dp.toPx(), centerY),
+            end = Offset(size.width - 4.dp.toPx(), centerY),
+            strokeWidth = 2.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())),
+          )
+        } else if (notation.noteGlyphSet().isMyoan()) {
           val center = Offset(size.width / 2, size.height / 2)
           if (note?.myoanDoubleBarEnd == true) {
             drawLine(
