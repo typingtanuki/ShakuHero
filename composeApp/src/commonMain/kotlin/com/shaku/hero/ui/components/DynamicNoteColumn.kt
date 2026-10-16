@@ -73,6 +73,7 @@ private fun DynamicNoteColumnContent(
   val unitH = 30.dp // doubled scale (was 15.dp)
   val playLineY = 80.dp
   val startPauseUnits = uiState.leadInUnits
+  val kinkoTimingSong = uiState.selectedSong?.takeIf { it.kinkoScoreTiming != null }
 
   data class CardInfo(
     val type: CardType,
@@ -85,13 +86,20 @@ private fun DynamicNoteColumnContent(
   )
 
   val cards =
-    remember(songNotes, startPauseUnits) {
+    remember(songNotes, startPauseUnits, kinkoTimingSong) {
       val list = mutableListOf<CardInfo>()
       // Lead-in pause card (key: -1) - no bar line for lead-in
       list.add(CardInfo(CardType.PAUSE, null, startPauseUnits, unitH * startPauseUnits, -1, -1, -1))
 
       var renderIdx = 0
+      var timingCursor = 0
       songNotes.forEachIndexed { i, n ->
+        val noteStart = kinkoTimingSong?.noteStartInSixteenths(i)?.toInt() ?: timingCursor
+        val noteDuration = kinkoTimingSong?.noteDurationInSixteenths(i)?.toInt() ?: n.noteDuration
+        val gap = noteStart - timingCursor
+        if (kinkoTimingSong != null && gap > 0) {
+          list.add(CardInfo(CardType.GAP, null, gap, unitH * gap, -2, -2, -2))
+        }
         val isRest = n.note == ShakuhachiNote.REST
         val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
 
@@ -100,11 +108,11 @@ private fun DynamicNoteColumnContent(
             CardInfo(
               CardType.PHRASE_END,
               n,
-              n.noteDuration,
-              if (n.noteDuration >
+              noteDuration,
+              if (noteDuration >
                 0
               ) {
-                unitH * n.noteDuration
+                unitH * noteDuration
               } else {
                 8.dp
               },
@@ -115,9 +123,10 @@ private fun DynamicNoteColumnContent(
           )
         } else {
           val type = if (isRest) CardType.PAUSE else CardType.NOTE
-          list.add(CardInfo(type, n, n.noteDuration, unitH * n.noteDuration, i, i, renderIdx))
+          list.add(CardInfo(type, n, noteDuration, unitH * noteDuration, i, i, renderIdx))
           renderIdx++
         }
+        timingCursor = noteStart + noteDuration
       }
       list
     }
@@ -165,9 +174,13 @@ private fun DynamicNoteColumnContent(
             cards.forEach { card ->
               val ni = card.noteIdx
               val prev16 =
-                if (ni >= 0) songNotes.take(ni).sumOf { it.noteDuration } else 0
+                if (ni >= 0) {
+                  kinkoTimingSong?.noteStartInSixteenths(ni)?.toInt() ?: songNotes.take(ni).sumOf { it.noteDuration }
+                } else {
+                  0
+                }
 
-              val markup =
+              val baseMarkup =
                 if (ni >= 0) {
                   notation.getNoteDurationMarkup(
                     songNotes[ni].note,
@@ -179,6 +192,15 @@ private fun DynamicNoteColumnContent(
                   // Lead-in pause
                   com.shaku.hero.data.notation
                     .DurationMarkup(showPauseCircle = true)
+                }
+              val markup =
+                if (kinkoTimingSong != null && ni >= 0) {
+                  baseMarkup.copy(
+                    kinkoBeatPoints = kinkoTimingSong.kinkoBeatPointsForNote(ni),
+                    hasKinkoSourceTiming = true,
+                  )
+                } else {
+                  baseMarkup
                 }
 
               NoteColumnCard(

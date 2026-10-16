@@ -296,6 +296,7 @@ class MidiShakuConverter(
                 track.name,
                 track.instrumentName,
                 chosenFit.first,
+                chosenFit.second.noteTimings,
               )
             }
           }
@@ -416,6 +417,18 @@ class MidiShakuConverter(
               trackInfo.track.timeSignatureChanges.map { change ->
                 SongTimeSignatureChange(change.tick * 4.0 / trackInfo.track.ticksPerQuarterNote, change.timeSignature)
               },
+            kinkoScoreTiming =
+              KinkoScoreTiming.fromMidiEvents(
+                trackInfo.notes,
+                trackInfo.noteTimings,
+                trackInfo.track.timeSignatureChanges
+                  .firstOrNull { it.tick == 0L }
+                  ?.timeSignature
+                  ?: TimeSignature.COMMON_TIME,
+                trackInfo.track.timeSignatureChanges.map { change ->
+                  SongTimeSignatureChange(change.tick * 4.0 / trackInfo.track.ticksPerQuarterNote, change.timeSignature)
+                },
+              ),
             initialTempoBpm =
               trackInfo.track.tempoChanges
                 .firstOrNull { it.tick == 0L }
@@ -564,6 +577,7 @@ class MidiShakuConverter(
     var bestScore = Int.MAX_VALUE
     var bestPitchFit = Int.MAX_VALUE
     var bestCandidate: List<ShakuhachiNoteWithRegister> = emptyList()
+    var bestCandidateTimings: List<KinkoNoteTiming> = emptyList()
     var lastError: String? = null
 
     for (startChoice in shakuhachiIntervals.keys) {
@@ -627,6 +641,8 @@ class MidiShakuConverter(
       }
 
       val candidate = mutableListOf<ShakuhachiNoteWithRegister>()
+      val candidateTimings = mutableListOf<KinkoNoteTiming>()
+      var timingCursor = 0
       for (i in preProcessedNotes.indices) {
         val currentMidi = preProcessedNotes[i]
         val (nextNote, nextRegister) = chosenNotes[i]
@@ -635,6 +651,22 @@ class MidiShakuConverter(
         val noteDuration16th =
           quantizeNoteDuration(currentMidi.durationInSixteenths ?: currentMidi.durationMs / msPer16th)
 
+        val midiStartInSixteenths =
+          currentMidi.startTimeInSixteenths?.roundToInt() ?: (currentMidi.startTimeMs / msPer16th).roundToInt()
+        val currentStartInSixteenths = maxOf(midiStartInSixteenths, timingCursor)
+        val sourceDurationInSixteenths =
+          (currentMidi.durationInSixteenths?.roundToInt() ?: (currentMidi.durationMs / msPer16th).roundToInt())
+            .coerceAtLeast(1)
+        val nextMidi = preProcessedNotes.getOrNull(i + 1)
+        val nextMidiStart =
+          nextMidi?.let { it.startTimeInSixteenths?.roundToInt() ?: (it.startTimeMs / msPer16th).roundToInt() }
+        val currentDurationInSixteenths =
+          nextMidiStart
+            ?.takeIf { it > currentStartInSixteenths }
+            ?.let { minOf(sourceDurationInSixteenths, it - currentStartInSixteenths) }
+            ?: sourceDurationInSixteenths
+        candidateTimings.add(KinkoNoteTiming(currentStartInSixteenths, currentDurationInSixteenths))
+        timingCursor = currentStartInSixteenths + currentDurationInSixteenths
         candidate.add(
           ShakuhachiNoteWithRegister(
             note = nextNote,
@@ -656,34 +688,23 @@ class MidiShakuConverter(
 
         // Handle gap as a REST note
         if (i < preProcessedNotes.size - 1) {
-          val nextMidi = preProcessedNotes[i + 1]
-          val gapInSixteenths =
-            if (
-              currentMidi.startTimeInSixteenths != null &&
-              currentMidi.durationInSixteenths != null &&
-              nextMidi.startTimeInSixteenths != null
-            ) {
-              (
-                nextMidi.startTimeInSixteenths -
-                  (currentMidi.startTimeInSixteenths + currentMidi.durationInSixteenths)
-              ).coerceAtLeast(0.0)
-            } else {
-              val gapMs =
-                max(
-                  0.0,
-                  (nextMidi.startTimeMs - (currentMidi.startTimeMs + currentMidi.durationMs)).toDouble(),
-                )
-              gapMs / msPer16th
-            }
-          val gapDuration16th = gapInSixteenths.roundToInt()
-          if (gapDuration16th > 0) {
+          val nextStartInSixteenths = nextMidiStart!!.coerceAtLeast(timingCursor)
+          val sourceGapDuration = nextStartInSixteenths - timingCursor
+          if (sourceGapDuration > 0) {
+            candidateTimings.add(
+              KinkoNoteTiming(
+                currentStartInSixteenths + currentDurationInSixteenths,
+                sourceGapDuration,
+              ),
+            )
             candidate.add(
               ShakuhachiNoteWithRegister(
                 note = ShakuhachiNote.REST,
                 register = nextRegister, // Keep same register for rest
-                noteDuration = gapDuration16th,
+                noteDuration = sourceGapDuration,
               ),
             )
+            timingCursor += sourceGapDuration
           }
         }
       }
@@ -696,11 +717,12 @@ class MidiShakuConverter(
         bestScore = cost
         bestPitchFit = pitchFit
         bestCandidate = optimized
+        bestCandidateTimings = candidateTimings
       }
     }
 
     return if (bestCandidate.isNotEmpty()) {
-      MidiToShakuConversionResult(null, normalizeDurations(bestCandidate), bestPitchFit)
+      MidiToShakuConversionResult(null, normalizeDurations(bestCandidate), bestPitchFit, bestCandidateTimings)
     } else {
       MidiToShakuConversionResult(lastError ?: "No valid conversion found", emptyList())
     }

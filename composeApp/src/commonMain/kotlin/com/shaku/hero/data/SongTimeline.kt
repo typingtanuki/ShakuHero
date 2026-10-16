@@ -31,26 +31,36 @@ data class TimelineEvent(
 /**
  * Utility function to create a timeline from a list of notes
  */
-fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline {
+fun createSongTimeline(notes: List<ShakuhachiNoteWithRegister>): SongTimeline = createSongTimeline(notes, null)
+
+fun createSongTimeline(song: ShakuhachiSong): SongTimeline = createSongTimeline(song.notes, song.kinkoScoreTiming)
+
+private fun createSongTimeline(
+  notes: List<ShakuhachiNoteWithRegister>,
+  kinkoScoreTiming: KinkoScoreTiming?,
+): SongTimeline {
   val events = mutableListOf<TimelineEvent>()
   var currentTime = 0L
 
   notes.forEachIndexed { index, note ->
-    if (note.note == ShakuhachiNote.PHRASE_END && note.noteDuration == 0) return@forEachIndexed
+    val noteTiming = kinkoScoreTiming?.noteTimings?.get(index)
+    val eventTime = noteTiming?.onsetInSixteenths?.toLong() ?: currentTime
+    val eventDuration = noteTiming?.durationInSixteenths?.toLong() ?: note.noteDuration.toLong()
+    if (note.note == ShakuhachiNote.PHRASE_END && eventDuration == 0L) return@forEachIndexed
 
     val isRest = note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END
 
     events.add(
       TimelineEvent(
-        time = currentTime,
-        duration = note.noteDuration.toLong(),
+        time = eventTime,
+        duration = eventDuration,
         noteIndex = if (isRest) null else index,
         frequency = null,
       ),
     )
 
     // Update current time to end of this note/rest
-    currentTime += note.noteDuration
+    currentTime = maxOf(currentTime, eventTime + eventDuration)
   }
 
   return SongTimeline(notes = notes, events = events)

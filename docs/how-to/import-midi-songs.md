@@ -12,7 +12,7 @@ Hero and Challenge modes can load a song from a file or from ShakuHero's notatio
 6. In playback, choose **Save song**, enter a title, and confirm to keep a MIDI or audio-derived song.
 7. Choose **Share song** to export the current song as portable notation text. Android opens the system share chooser; desktop copies the text to the clipboard.
 
-MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available; see the [MIDI reference](../reference/midi-technical-details.md).
+MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available and used to derive Kinko-style beat points from imported note timing; see the [MIDI reference](../reference/midi-technical-details.md).
 
 WAV and MP3 files are transcribed from their audio. Results depend on clear, mostly monophonic shakuhachi audio and the selected shakuhachi length; this is an estimate, not a source-separation tool. The app estimates tempo (falling back to 80 BPM when confidence is low) and clamps it to 40–120 BPM, matching the tempo controls. The desktop `transcribe` CLI accepts `--bpm` only in that range and clamps automatic tempo estimates to it. File decoding support can vary by platform. Notation durations are shown as sixteenth-note approximations, while playback uses the measured audio durations scaled by the tempo control.
 

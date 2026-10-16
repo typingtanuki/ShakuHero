@@ -99,26 +99,38 @@ private fun NoteColumnsRightToLeftContent(
 
         val flatCards = mutableListOf<CardInfo>()
         val noteStartUnits = IntArray(songNotes.size)
+        val kinkoTimingSong = uiState.selectedSong?.takeIf { it.kinkoScoreTiming != null }
         var totalSongUnits = 0
         songNotes.forEachIndexed { index, songNote ->
-          noteStartUnits[index] = totalSongUnits
-          totalSongUnits += songNote.noteDuration
+          val start =
+            kinkoTimingSong?.noteStartInSixteenths(index)?.toInt() ?: totalSongUnits
+          val duration =
+            kinkoTimingSong?.noteDurationInSixteenths(index)?.toInt() ?: songNote.noteDuration
+          noteStartUnits[index] = start
+          totalSongUnits = maxOf(totalSongUnits, start + duration)
         }
         val measureUnits = uiState.selectedSong?.timeSignature?.sixteenthNotesPerMeasure ?: 16
         val isTozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
         val isChikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
         val isMyoan = notation.noteGlyphSet().isMyoan()
         var renderIdx = 0
+        var timingCursor = 0
         songNotes.forEachIndexed { i, n ->
+          val noteDuration =
+            kinkoTimingSong?.noteDurationInSixteenths(i)?.toInt() ?: n.noteDuration
           val isRest = n.note == ShakuhachiNote.REST
           val isPhraseEnd = n.note == ShakuhachiNote.PHRASE_END
+          val gap = noteStartUnits[i] - timingCursor
+          if (kinkoTimingSong != null && gap > 0) {
+            flatCards.add(CardInfo(CardType.GAP, null, gap, baseH * (gap / 4f), -2, 0, gap, renderIdx++))
+          }
 
           if (isPhraseEnd) {
             flatCards.add(
               CardInfo(
                 CardType.PHRASE_END,
                 n,
-                n.noteDuration,
+                noteDuration,
                 if (isMyoan) 18.dp else 8.dp,
                 i,
                 0,
@@ -132,45 +144,45 @@ private fun NoteColumnsRightToLeftContent(
             val type = if (isRest) CardType.PAUSE else CardType.NOTE
             val h =
               when {
-                isChikuho -> getChikuhoNoteHeight(n.noteDuration, baseH)
+                isChikuho -> getChikuhoNoteHeight(noteDuration, baseH)
                 isMyoan && isRest -> 24.dp
-                isMyoan -> getMyoanNoteHeight(n.noteDuration, baseH)
-                isRest -> getPauseHeight(n.noteDuration, notation.cardSize(), baseH)
+                isMyoan -> getMyoanNoteHeight(noteDuration, baseH)
+                isRest -> getPauseHeight(noteDuration, notation.cardSize(), baseH)
                 else -> baseH
               }
             flatCards.add(
               CardInfo(
                 type,
                 n,
-                n.noteDuration,
+                noteDuration,
                 h,
                 i,
                 0,
-                n.noteDuration,
+                noteDuration,
                 infoIdx,
               ),
             )
           } else {
             val noteCards =
-              (if (isTozan) (n.noteDuration + 3) / 4 else n.noteDuration / 4).coerceAtLeast(1)
+              (if (isTozan) (noteDuration + 3) / 4 else noteDuration / 4).coerceAtLeast(1)
             for (cardIdx in 0 until noteCards) {
               val type = if (cardIdx == 0) CardType.NOTE else CardType.DURATION
               val units =
                 if (isTozan) {
-                  (n.noteDuration - cardIdx * 4).coerceIn(1, 4)
-                } else if (n.noteDuration < 4) {
-                  n.noteDuration
+                  (noteDuration - cardIdx * 4).coerceIn(1, 4)
+                } else if (noteDuration < 4) {
+                  noteDuration
                 } else {
                   4
                 }
-              val h = getNoteHeight(if (isTozan) units else n.noteDuration, baseH)
+              val h = getNoteHeight(if (isTozan) units else noteDuration, baseH)
               val infoIdx = renderIdx
               renderIdx++
               flatCards.add(
                 CardInfo(
                   type,
                   if (cardIdx == 0) n else null,
-                  n.noteDuration,
+                  noteDuration,
                   h,
                   i,
                   cardIdx,
@@ -180,6 +192,7 @@ private fun NoteColumnsRightToLeftContent(
               )
             }
           }
+          timingCursor = noteStartUnits[i] + noteDuration
         }
 
         // Group into phrases
@@ -281,17 +294,10 @@ private fun NoteColumnsRightToLeftContent(
                 Column {
                   cc.forEach { card ->
                     val ni = card.noteIdx
-                    val prev16 =
-                      if (ni >= 0) {
-                        songNotes
-                          .take(ni)
-                          .sumOf { it.noteDuration }
-                      } else {
-                        0
-                      }
+                    val prev16 = if (ni >= 0) noteStartUnits[ni] else 0
                     val subIdx = card.subIdx
 
-                    val markup =
+                    val baseMarkup =
                       if (ni >= 0 && !(notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA && card.type == CardType.DURATION)) {
                         notation.getNoteDurationMarkup(
                           songNotes[ni].note,
@@ -301,6 +307,15 @@ private fun NoteColumnsRightToLeftContent(
                         )
                       } else {
                         DurationMarkup()
+                      }
+                    val markup =
+                      if (kinkoTimingSong != null && ni >= 0 && card.type != CardType.DURATION) {
+                        baseMarkup.copy(
+                          kinkoBeatPoints = kinkoTimingSong.kinkoBeatPointsForNote(ni),
+                          hasKinkoSourceTiming = true,
+                        )
+                      } else {
+                        baseMarkup
                       }
 
                     fun getCardProg(

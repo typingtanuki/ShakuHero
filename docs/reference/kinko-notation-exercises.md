@@ -108,7 +108,16 @@ The following are newly authored, concise examples for testing ShakuHero, not co
 | Short versus long app duration | Ro at durations 1, 2, and 4 | Kinko card output uses two short lines at duration 1, one at duration 2, none at 4. These are app duration marks. |
 | Measured rest and phrase end | `0` versus `/` | `0` is timed silence; `/` is a zero-duration phrase boundary. Neither is claimed to reproduce the scanned circle or double separator. |
 
-ShakuHero Kinko cards quantize duration in sixteenth-note units and calculate dots from cumulative offsets. This is an app convention; it must not be presented as the decoded rhythm of Iwamoto's patterns.
+ShakuHero's ordinary Kinko cards use sixteenth-note units as an app convention; these values must not be presented as the decoded rhythm of Iwamoto's patterns. Separately, explicitly entered guide timing is stored as Kinko source timing: one source pulse maps losslessly to four app sixteenth units, while each note's onset and duration and each beat point (side and silent status) are retained in the lossless song-text JSON. Source timing, when present, controls playback and Kinko card placement; it does not cause synthetic rests to be inserted. This representation does not decode Iwamoto's unkeyed rhythm examples or establish timing rules for all Kinko editions.
+
+The regression fixtures below are short timing patterns derived from the guide explanations, not transcriptions of full melodies:
+
+| Source | Explicit timing fixture | Expected positions in app sixteenth units |
+|---|---|---|
+| *Yuyake koyake*, pp. 48–49 | A note is held across the silent left-side point at unit 2; Re begins halfway to the next right-side point at unit 3 and lasts one unit (one quarter beat/sixteenth). The held lead-in spans three units (a dotted eighth). | Onsets 0, 3, 4; durations 3, 1, 4. |
+| *Kimigayo*, pp. 50–51 | The same silent-point syncopation is followed by a one-unit double-stroke note. | Onsets 0, 3, 4; durations 3, 1, 4. |
+
+The guide's tempo is not fixed; changing BPM scales the explicit pulse grid without changing its stored positions. These examples encode only the explanations cited above, not the complete score or an interpretation of other editions.
 
 ## Source convention versus app behavior
 
@@ -130,6 +139,10 @@ The text parser and card renderer support Kinko note names, explicit register pr
 - `ShakuhachiNotationTest.kinkoDurationMarksFollowSixteenthUnitSlots`
 - `ShakuhachiNotationTest.kinkoMeasuredRestAndPhraseEndAreDistinct`
 - `ShakuhachiNotationTest.kskPresetSelectsKinkoBehaviorAndKeepsItsIdentity`
+- `KinkoScoreTimingTest.yuyakeKoyakeFigureKeepsTheSilentBeatAndDottedEighthOnset`
+- `KinkoScoreTimingTest.kimigayoFigureKeepsTheSameSyncopatedOnsetAndQuickStroke`
+- `KinkoScoreTimingTest.songTextRoundTripPreservesKinkoSourceTiming`
+- `KinkoScoreTimingTest.explicitOnsetsPreserveGapsWithoutAddingRestEvents`
 
 The app currently falls short of the June 2026 guide in several user-visible ways:
 
@@ -137,7 +150,7 @@ The app currently falls short of the June 2026 guide in several user-visible way
 |---|---|---|
 | Contextual Ri–Ro/Ri–Tsu register inference and register carry | `SongNotationParser` changes register only on explicit register prefixes; it does not infer KSK context. | A text sequence such as `リロ` stays in Otsu unless `甲` is written. See [KSK contextual register interpretation](../tasks/ksk-contextual-register.md). |
 | 々 repeat sign and repeat technique cues | Kinko text parsing accepts 々, duplicates the preceding event, and marks the repeat for playback; the audio model creates a brief quiet articulation without changing pitch. | The app models the interruption, not actual finger mechanics or which hole to lift/tap. The UI also displays a repeat glyph for adjacent same-note cards. |
-| Right/left beat dots, silent beat points, and source subdivisions | Card marks are ShakuHero's cumulative sixteenth-unit visualization; source scores are not imported or decoded. | A source score needs explicit beat positions and subdivision/rest events before its pictured timing can be represented faithfully. See [Kinko beat and subdivision semantics](../tasks/kinko-score-rhythm.md). |
+| Right/left beat dots, silent beat points, and source subdivisions | Guhe pp. 45–51 explains selected timing examples; Iwamoto p. 2 has no key for its patterns. | Explicit Kinko source timing stores note onsets/durations and beat-point side/silence in lossless song text; cards and playback use it. This is manual timing entry, not score recognition or a claim about every Kinko edition. |
 | Breathing without adding a beat | App phrase-breath pauses can add playback time at inferred phrase ends; this is separate from the guide's instruction to keep the beat while breathing. | Playback must not imply that the guide's breathing instruction is reproduced by app-generated phrase pauses. See [breathing within the written pulse](../tasks/kinko-breath-timing.md). |
 | Variable real-instrument meri targets and fingering choices | Shared equal-tempered one-/two-semitone offsets model pitch only; there is no U note or fingering-choice model. | Keep the approximation explicit; source-verified U and context-sensitive calibration are future work, not inferred from `HI` or `CHI_M`. See [Kinko U and instrument-relative meri targets](../tasks/kinko-pitch-and-u.md). |
 

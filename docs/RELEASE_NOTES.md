@@ -44,3 +44,5 @@
 - Incorporate the June 2026 KSK beginner-guide lessons into Kinko exercise documentation, add source-based parser regression fixtures, and split verified implementation gaps into linked roadmap tasks.
 - Parse Kinko 々 repeat marks as repeated note events and simulate their brief interruption without introducing an intermediate pitch.
 - Remove the generated Atari pitch flourish and its unused strike-target mappings; notation marks for Atari remain separate.
+- Add explicit Kinko source beat timing for note onsets/durations and downbeat, upbeat, and silent beat points; preserve it in song-text round-trips and use it for card display and playback.
+- Preserve MIDI-converted event timing and derive Kinko-style beat points from MIDI meter and note attacks, including silent points and meter changes.

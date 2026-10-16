@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
+import com.shaku.hero.data.KinkoBeatSide
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
@@ -58,6 +59,7 @@ enum class CardType {
   DURATION,
   PAUSE,
   PHRASE_END,
+  GAP,
 }
 
 /**
@@ -111,6 +113,8 @@ fun NoteColumnCard(
     Canvas(
       modifier = Modifier.fillMaxSize(),
     ) {
+      if (type == CardType.GAP) return@Canvas
+
       if (type == CardType.PHRASE_END) {
         val color = onSurfaceColor.copy(alpha = 0.5f)
         if ((note?.noteDuration ?: 0) > 0) {
@@ -189,7 +193,7 @@ fun NoteColumnCard(
         )
       }
 
-      if (markup.dots.isNotEmpty()) {
+      if (markup.dots.isNotEmpty() || markup.hasKinkoSourceTiming) {
         drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer)
       }
 
@@ -455,6 +459,25 @@ private fun DrawScope.drawSideDots(
   textMeasurer: TextMeasurer,
 ) {
   if (type == CardType.DURATION) {
+    return
+  }
+  if (markup.hasKinkoSourceTiming) {
+    if (duration <= 0) return
+    markup.kinkoBeatPoints.forEach { beatPoint ->
+      val symbol = if (beatPoint.silent) "△" else "•"
+      val textLayoutResult = textMeasurer.measure(symbol, style = TextStyle(fontSize = 10.sp, color = secondaryColor))
+      val y = size.height * beatPoint.positionInSixteenths / duration - textLayoutResult.size.height / 2f
+      val x =
+        if (beatPoint.side == KinkoBeatSide.DOWNBEAT) {
+          size.width - textLayoutResult.size.width - 2.dp.toPx()
+        } else {
+          2.dp.toPx()
+        }
+      drawText(
+        textLayoutResult,
+        topLeft = Offset(x, y.coerceIn(0f, (size.height - textLayoutResult.size.height).coerceAtLeast(0f))),
+      )
+    }
     return
   }
 

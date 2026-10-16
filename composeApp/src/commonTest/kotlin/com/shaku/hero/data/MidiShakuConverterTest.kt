@@ -81,6 +81,19 @@ class MidiShakuConverterTest {
     assertEquals(ShakuhachiNote.CHI, result.notes[3].note)
     assertEquals(ShakuhachiNote.RI, result.notes[4].note)
     assertEquals(ShakuhachiNote.HI, result.notes[5].note)
+    assertEquals(result.notes.size, result.noteTimings.size)
+    assertEquals(KinkoNoteTiming(0, 4), result.noteTimings.first())
+
+    val scoreTiming =
+      KinkoScoreTiming.fromMidiEvents(
+        result.notes,
+        result.noteTimings,
+        TimeSignature.COMMON_TIME,
+        emptyList(),
+      )
+    assertEquals(KinkoBeatPoint(0, KinkoBeatSide.DOWNBEAT), scoreTiming.beatPoints.first())
+    assertEquals(KinkoBeatPoint(2, KinkoBeatSide.UPBEAT, silent = true), scoreTiming.beatPoints[1])
+    assertEquals(KinkoBeatPoint(4, KinkoBeatSide.DOWNBEAT), scoreTiming.beatPoints[2])
   }
 
   @Test

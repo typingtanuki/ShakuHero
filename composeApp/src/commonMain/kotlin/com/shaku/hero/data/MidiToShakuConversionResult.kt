@@ -9,4 +9,5 @@ data class MidiToShakuConversionResult(
   val error: String?,
   val notes: List<ShakuhachiNoteWithRegister>,
   val fitScore: Int? = null,
+  val noteTimings: List<KinkoNoteTiming> = emptyList(),
 )

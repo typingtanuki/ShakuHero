@@ -13,6 +13,7 @@ import kotlinx.serialization.json.JsonIgnoreUnknownKeys
  * @property notes List of Shakuhachi notes with their durations and expression.
  * @property difficulty Song difficulty on a 1-5 scale.
  * @property timeSignature The time signature defining the musical meter (default: 4/4).
+ * @property kinkoScoreTiming Optional source-grid timing and beat points, independent of note durations.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -28,8 +29,31 @@ data class ShakuhachiSong(
   val tempoChanges: List<SongTempoChange> = emptyList(),
   val timeSignatureChanges: List<SongTimeSignatureChange> = emptyList(),
   val initialTempoBpm: Float? = null,
+  val kinkoScoreTiming: KinkoScoreTiming? = null,
 ) {
-  fun noteStartInSixteenths(index: Int): Double = notes.take(index).sumOf { it.noteDuration.toDouble() }
+  init {
+    require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {
+      "Source score timing must provide one timing per song event"
+    }
+  }
+
+  fun noteStartInSixteenths(index: Int): Double =
+    kinkoScoreTiming
+      ?.noteTimings
+      ?.get(index)
+      ?.onsetInSixteenths
+      ?.toDouble()
+      ?: notes.take(index).sumOf { it.noteDuration.toDouble() }
+
+  fun noteDurationInSixteenths(index: Int): Double =
+    kinkoScoreTiming
+      ?.noteTimings
+      ?.get(index)
+      ?.durationInSixteenths
+      ?.toDouble()
+      ?: notes[index].noteDuration.toDouble()
+
+  fun kinkoBeatPointsForNote(index: Int): List<KinkoBeatPoint> = kinkoScoreTiming?.beatPointsForNote(index).orEmpty()
 
   fun durationMsAt(
     startInSixteenths: Double,

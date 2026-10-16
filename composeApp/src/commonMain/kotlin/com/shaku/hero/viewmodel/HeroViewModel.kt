@@ -372,10 +372,7 @@ class HeroViewModel(
         val sourceSong = _uiState.value.selectedSong ?: return@launch
         val song = sourceSong.withPhraseBreathPauses()
         val notes = song.notes
-        val noteStartPositions = DoubleArray(notes.size)
-        for (index in 1 until notes.size) {
-          noteStartPositions[index] = noteStartPositions[index - 1] + notes[index - 1].noteDuration
-        }
+        val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
         _uiState.value = _uiState.value.copy(isPlaying = true)
 
         for (noteIndex in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
@@ -402,9 +399,9 @@ class HeroViewModel(
             song
               .durationMsAt(
                 noteStartPositions[noteIndex],
-                noteWithRegister.noteDuration.toDouble(),
+                song.noteDurationInSixteenths(noteIndex),
                 _uiState.value.bpm.toFloat(),
-                noteWithRegister.measuredDurationMs,
+                noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
               ).coerceAtLeast(1L)
 
           var toneJob: Job? = null
@@ -423,7 +420,11 @@ class HeroViewModel(
                 launch {
                   tonePlayer.playNoteWithExpressionCurve(
                     frequency = pitch.frequency,
-                    note = noteWithRegister,
+                    note =
+                      noteWithRegister.copy(
+                        noteDuration = song.noteDurationInSixteenths(noteIndex).toInt(),
+                        measuredDurationMs = noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
+                      ),
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
                     bpm = _uiState.value.bpm,
@@ -472,6 +473,12 @@ class HeroViewModel(
             toneJob?.cancel()
           }
           if (!isRest) tonePlayer?.stopTone()
+          val nextNoteStart = noteStartPositions.getOrNull(noteIndex + 1)
+          val noteEnd = noteStartPositions[noteIndex] + song.noteDurationInSixteenths(noteIndex)
+          if (nextNoteStart != null && nextNoteStart > noteEnd) {
+            val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
+            delay((gapDurationMs * playbackWaitScale).toLong())
+          }
         }
 
         _uiState.value =
@@ -949,7 +956,10 @@ class HeroViewModel(
       }
     val sourceSong = _uiState.value.selectedSong
     val notes = restoreMeasuredDurationsIfUnchanged(sourceSong?.notes.orEmpty(), editedSong.notes)
-    selectSong(sourceSong?.copy(title = editedSong.title, notes = notes) ?: editedSong.copy(notes = notes))
+    selectSong(
+      sourceSong?.copy(title = editedSong.title, notes = notes, kinkoScoreTiming = null)
+        ?: editedSong.copy(notes = notes, kinkoScoreTiming = null),
+    )
   }
 
   fun importSongString() {

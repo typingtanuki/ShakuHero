@@ -112,7 +112,7 @@ fun HeroScreen(
           val previewState =
             uiState.copy(
               songNotes = uiState.notationPreviewNotes,
-              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes),
+              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes, kinkoScoreTiming = null),
               currentNoteIndex = 0,
               playbackNoteIndex = 0,
               totalNotes = uiState.notationPreviewNotes.size,
@@ -131,7 +131,7 @@ fun HeroScreen(
           val previewState =
             uiState.copy(
               songNotes = uiState.notationPreviewNotes,
-              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes),
+              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes, kinkoScoreTiming = null),
               currentNoteIndex = 0,
               playbackNoteIndex = 0,
               totalNotes = uiState.notationPreviewNotes.size,

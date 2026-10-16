@@ -14,6 +14,8 @@ Hero mode combines two independent activities: timed guide playback and micropho
 - Stop cancels playback and listening, resets note/progress state, and returns to the beginning.
 - Clicking a rendered note updates the current position, allowing practice to jump within the song.
 
+For songs with explicitly entered `KinkoScoreTiming`, note onsets and durations come from the source timing model rather than being inferred from adjacent `noteDuration` values. Hero and Challenge playback use those positions at the selected BPM, and the Kinko card layouts use the same positions for beat marks and any blank timing gaps. Silent beat points are visual markers, not rest events. Songs without source timing retain the existing sixteenth-unit sequence behavior.
+
 UI progress and note scheduling use the same per-note clock. Output latency is not added at every note boundary, since that would accumulate as silence and slow the song; device buffering may still create a small fixed offset between the display and audible output.
 
 ## Pitch matching

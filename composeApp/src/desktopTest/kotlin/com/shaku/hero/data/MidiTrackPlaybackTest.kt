@@ -50,6 +50,8 @@ class MidiTrackPlaybackTest {
     val sourceTrack = midi.tracks.maxBy { it.notes.size }
     val song = MidiShakuConverter(midiParser).processFile(fileName).first()
     assertTrue(song.notes.isNotEmpty(), "$fileName did not convert to a song")
+    assertTrue(song.kinkoScoreTiming?.noteTimings?.size == song.notes.size)
+    assertTrue(song.kinkoScoreTiming.beatPoints.any { it.silent })
     val bpm = sourceTrack.tempoBPM.toInt().coerceIn(40, 120)
     val recorder = RecordingTonePlayer()
     val recommendedLength = song.recommendedLength ?: ShakuhachiLength.L_1_8
@@ -110,9 +112,10 @@ class MidiTrackPlaybackTest {
     val length = viewModel.uiState.value.selectedLength
     val calibration = viewModel.uiState.value.tozanPitchCalibration
     val expectedSegments = mutableListOf<RequestedTone>()
-    var noteStartInSixteenths = 0.0
-    song.notes.forEach { note ->
-      val durationMs = song.durationMsAt(noteStartInSixteenths, note.noteDuration.toDouble(), bpm.toFloat())
+    song.notes.forEachIndexed { index, note ->
+      val noteStartInSixteenths = song.noteStartInSixteenths(index)
+      val noteDurationInSixteenths = song.noteDurationInSixteenths(index)
+      val durationMs = song.durationMsAt(noteStartInSixteenths, noteDurationInSixteenths, bpm.toFloat())
       if (isPlayable(note)) {
         val pitch = ShakuhachiPitchDatabase.resolvePitchTarget(note, length, null, calibration)
         if (pitch != null) {
@@ -128,7 +131,6 @@ class MidiTrackPlaybackTest {
           if (finalSegmentDurationMs > 0L) expectedSegments.add(RequestedTone(pitch.frequency, finalSegmentDurationMs))
         }
       }
-      noteStartInSixteenths += note.noteDuration
     }
 
     assertEquals(expectedSegments.size, recorder.tones.size, "$fileName requested a different number of tone segments")

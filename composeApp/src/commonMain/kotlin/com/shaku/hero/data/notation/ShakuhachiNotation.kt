@@ -1,6 +1,7 @@
 package com.shaku.hero.data.notation
 
 import com.shaku.hero.data.HoleState
+import com.shaku.hero.data.KinkoBeatPoint
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 
@@ -13,6 +14,8 @@ data class DurationMarkup(
   val lineCount: Int = 0, // 0: none, 1: single, 2: double
   val isTremolo: Boolean = false,
   val showPauseCircle: Boolean = false,
+  val kinkoBeatPoints: List<KinkoBeatPoint> = emptyList(),
+  val hasKinkoSourceTiming: Boolean = false,
 )
 
 data class DotMark(

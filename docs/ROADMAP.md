@@ -9,4 +9,3 @@ Items are ordered by priority: P1 correctness and lifecycle work, P2 input valid
 - [Improve microphone pitch detection](tasks/tone-detection-roadmap.md) — validate tuning and expected-note detection across supported devices and recordings.
 - [Keep breathing within the written pulse](tasks/kinko-breath-timing.md) — distinguish breath opportunities from timed rests and phrase pauses in pulse-based exercises.
 - [Model Kinko U and instrument-relative meri targets](tasks/kinko-pitch-and-u.md) — add verified note and calibration support without conflating distinct pitch identities.
-- [Represent Kinko beat and subdivision semantics](tasks/kinko-score-rhythm.md) — encode beat positions, holds, silent beat points, and off-beat subdivisions.
