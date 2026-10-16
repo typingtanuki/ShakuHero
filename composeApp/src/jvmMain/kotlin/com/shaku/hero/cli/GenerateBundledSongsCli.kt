@@ -11,7 +11,11 @@ object GenerateBundledSongsCli {
   @JvmStatic
   fun main(args: Array<String>) {
     require(args.size == 1) { "Expected output path" }
-    val songs = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).loadMidiSongsFromMidi()
+    val midiParser = MidiParser(JvmMidiResourceReader())
+    midiParser.getMidiFilesFromResources().forEach { file ->
+      midiParser.parseMidiFile("$file.mid", rejectUnsupportedFeatures = true)
+    }
+    val songs = MidiShakuConverter(midiParser).loadMidiSongsFromMidi()
     require(songs.isNotEmpty()) { "No bundled MIDI songs were converted" }
     val output = File(args.single())
     output.parentFile.mkdirs()

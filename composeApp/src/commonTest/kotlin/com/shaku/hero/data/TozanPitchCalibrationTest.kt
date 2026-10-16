@@ -1,6 +1,5 @@
 package com.shaku.hero.data
 
-import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -29,7 +28,7 @@ class TozanPitchCalibrationTest {
   }
 
   @Test
-  fun allNotationMappingsUseTheSameMeriInterval() {
+  fun meriUsesTheSharedInterval() {
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val expectedMeriFrequency = (baseFrequency / 2.0.pow(1.0 / 12.0)).toFloat()
@@ -37,7 +36,6 @@ class TozanPitchCalibrationTest {
     val target =
       ShakuhachiPitchDatabase.resolvePitchTarget(
         note,
-        NotationPreset.Kinko.toSettings(),
         ShakuhachiLength.L_1_8,
         null,
         TozanPitchCalibration(),
@@ -50,7 +48,6 @@ class TozanPitchCalibrationTest {
 
   @Test
   fun meriUsesIntervalFallbackUntilCalibrated() {
-    val settings = NotationPreset.Kinko.toSettings()
     val note = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val baseFrequency = pitchFor(ShakuhachiNote.TSU)
     val key = TozanPitchCalibrationKey(ShakuhachiNote.TSU, TozanPitchModifier.MERI, ShakuhachiRegister.OTSU)
@@ -59,7 +56,6 @@ class TozanPitchCalibrationTest {
     val fallback =
       ShakuhachiPitchDatabase.resolvePitchTarget(
         note,
-        settings,
         ShakuhachiLength.L_1_8,
         null,
         TozanPitchCalibration(),
@@ -70,7 +66,6 @@ class TozanPitchCalibrationTest {
     assertNotNull(
       ShakuhachiPitchDatabase.resolvePitchTarget(
         note,
-        settings,
         ShakuhachiLength.L_1_8,
         null,
         TozanPitchCalibration().withEntry(entry),
@@ -86,13 +81,12 @@ class TozanPitchCalibrationTest {
     val meri = TozanPitchCalibration.capture(meriKey, baseFrequency, listOf(baseFrequency * 0.94f, baseFrequency * 0.95f))
     val kari = TozanPitchCalibration.capture(kariKey, baseFrequency, listOf(baseFrequency * 1.03f, baseFrequency * 1.04f))
     val calibration = TozanPitchCalibration().withEntry(meri).withEntry(kari)
-    val settings = NotationPreset.Tozan.toSettings()
     val meriNote = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU_M, ShakuhachiRegister.OTSU, 4)
     val kariNote = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4, kari = true)
 
-    assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, settings, ShakuhachiLength.L_1_8, null, TozanPitchCalibration()))
-    assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, settings, ShakuhachiLength.L_1_8, null, calibration))
-    val kariTarget = ShakuhachiPitchDatabase.resolvePitchTarget(kariNote, settings, ShakuhachiLength.L_1_8, null, calibration)
+    assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, ShakuhachiLength.L_1_8, null, TozanPitchCalibration()))
+    assertNotNull(ShakuhachiPitchDatabase.resolvePitchTarget(meriNote, ShakuhachiLength.L_1_8, null, calibration))
+    val kariTarget = ShakuhachiPitchDatabase.resolvePitchTarget(kariNote, ShakuhachiLength.L_1_8, null, calibration)
     assertNotNull(kariTarget)
     assertTrue(kariTarget.frequency > baseFrequency)
     assertNotNull(kariTarget.acceptedFrequencyRange)

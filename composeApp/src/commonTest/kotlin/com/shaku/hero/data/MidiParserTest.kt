@@ -387,6 +387,35 @@ class MidiParserTest {
   }
 
   @Test
+  fun importSkipsUnsupportedControllerButStrictValidationRejectsIt() {
+    val bytes =
+      buildMidi(
+        byteArrayOf(
+          0x00,
+          0x90.toByte(),
+          60,
+          64,
+          0x00,
+          0xB0.toByte(),
+          0x43,
+          80,
+          0x0A,
+          0x80.toByte(),
+          60,
+          0,
+        ),
+      )
+    val parser = midiParser(bytes)
+
+    assertEquals(1, parser.parseMidiFile("import.mid").notes.size)
+    val error =
+      assertFailsWith<IllegalArgumentException> {
+        parser.parseMidiFile("bundled.mid", rejectUnsupportedFeatures = true)
+      }
+    assertTrue(error.message.orEmpty().contains("Control Change 67"))
+  }
+
+  @Test
   fun rejectsEventThatWouldReadIntoFollowingTrack() {
     val truncatedTrack = byteArrayOf(0x00, 0x90.toByte(), 0x3C)
     val followingTrack = byteArrayOf(0x00, 0x90.toByte(), 0x40, 0x00, 0x80.toByte(), 0x3C, 0x00)

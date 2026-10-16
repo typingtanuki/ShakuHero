@@ -64,9 +64,9 @@ class MidiByteReader(
     for (i in 0..3) {
       val byte = readByte()
       value = (value shl 7) or (byte and 0x7F)
-      if (byte and 0x80 == 0) break
+      if (byte and 0x80 == 0) return value
     }
-    return value
+    throw IllegalArgumentException("Invalid MIDI variable-length quantity: exceeds four bytes")
   }
 
   fun readString(length: Int): String {

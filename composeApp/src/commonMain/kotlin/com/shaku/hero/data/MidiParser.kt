@@ -14,7 +14,10 @@ class MidiParser(
   /**
    * Parse a MIDI file and extract note information
    */
-  fun parseMidiFile(filePath: String): MidiData {
+  fun parseMidiFile(
+    filePath: String,
+    rejectUnsupportedFeatures: Boolean = false,
+  ): MidiData {
     val midiBytes = midiResourceReader.readFileAsBytes(filePath)
     val reader = MidiByteReader(midiBytes)
 
@@ -76,6 +79,16 @@ class MidiParser(
 
     val trackParser = MidiTrackParser(reader, division)
     val trackMetadata = trackChunks.map { trackChunk -> trackParser.parse(trackChunk.offset, trackChunk.length) }
+    if (rejectUnsupportedFeatures) {
+      val unsupported =
+        trackMetadata
+          .flatMapIndexed { index, track ->
+            track.unsupportedFeatures.map { "track ${index + 1}: $it" }
+          }.distinct()
+      require(unsupported.isEmpty()) {
+        "Unsupported MIDI features in '$filePath': ${unsupported.joinToString(", ")}"
+      }
+    }
     val fileTempoChanges = if (format == 2) emptyList() else trackMetadata.flatMap { it.tempoChanges }.sortedBy { it.tick }
     val fileTimeSignatureChanges =
       if (format == 2) emptyList() else trackMetadata.flatMap { it.timeSignatureChanges }.sortedBy { it.tick }

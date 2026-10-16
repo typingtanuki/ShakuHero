@@ -392,7 +392,6 @@ class ChallengeViewModel(
             val pitch =
               ShakuhachiPitchDatabase.resolvePitchTarget(
                 noteWithRegister,
-                state.notation,
                 state.selectedLength,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
@@ -413,7 +412,7 @@ class ChallengeViewModel(
                     style = state.songToneStyle,
                   )
                 }
-            } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {
+            } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }
@@ -536,7 +535,6 @@ class ChallengeViewModel(
         val pitch =
           ShakuhachiPitchDatabase.resolvePitchTarget(
             note,
-            state.notation,
             length,
             state.customPitchRange.takeIf { state.useCustomRange },
             state.tozanPitchCalibration,
@@ -561,7 +559,7 @@ class ChallengeViewModel(
             aftertouch = note.aftertouch,
             portamento = note.portamento,
           )
-        } else if (pitch == null && note.requiresTozanCalibration(state.notation)) {
+        } else if (pitch == null && note.requiresTozanCalibration()) {
           _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
         }
       }
@@ -757,7 +755,6 @@ class ChallengeViewModel(
             val expectedPitch =
               ShakuhachiPitchDatabase.resolvePitchTarget(
                 currentNote,
-                state.notation,
                 length,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
@@ -825,7 +822,7 @@ class ChallengeViewModel(
                       state.noteCorrectDurationProgress + (currentIndex to nextProgress),
                   )
               }
-            } else if (currentNote.requiresTozanCalibration(state.notation)) {
+            } else if (currentNote.requiresTozanCalibration()) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }

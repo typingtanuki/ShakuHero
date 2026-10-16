@@ -130,6 +130,103 @@ class MidiTrackParserTest {
   }
 
   @Test
+  fun breathControllerChangesNoteExpression() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x0A,
+        0xB0.toByte(),
+        0x02,
+        64,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertEquals(64f / 127f, note?.expressionCurve?.last()?.expression ?: 0f, 0.001f)
+  }
+
+  @Test
+  fun pitchBendUsesConfiguredRpnRange() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0xB0.toByte(),
+        0x65,
+        0,
+        0x00,
+        0xB0.toByte(),
+        0x64,
+        0,
+        0x00,
+        0xB0.toByte(),
+        0x06,
+        12,
+        0x00,
+        0xB0.toByte(),
+        0x26,
+        0,
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x00,
+        0xE0.toByte(),
+        0,
+        96,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertEquals(6f, note?.pitchBend ?: 0f, 0.001f)
+  }
+
+  @Test
+  fun fineTuningRpnAdjustsNotePitch() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0xB0.toByte(),
+        0x65,
+        0,
+        0x00,
+        0xB0.toByte(),
+        0x64,
+        1,
+        0x00,
+        0xB0.toByte(),
+        0x06,
+        72,
+        0x00,
+        0xB0.toByte(),
+        0x26,
+        0,
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertEquals(0.125f, note?.pitchBend ?: 0f, 0.001f)
+  }
+
+  @Test
   fun channelVolumeAndExpressionMultiplyIndependently() {
     val bytes =
       byteArrayOf(

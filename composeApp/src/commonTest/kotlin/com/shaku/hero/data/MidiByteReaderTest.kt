@@ -35,6 +35,10 @@ class MidiByteReaderTest {
     assertEquals(128, MidiByteReader(byteArrayOf(0x81.toByte(), 0x00)).readVariableLengthQuantity())
     // 0xFF 0x7F -> 16383
     assertEquals(16383, MidiByteReader(byteArrayOf(0xFF.toByte(), 0x7F)).readVariableLengthQuantity())
+    assertEquals(0x0FFFFFFF, MidiByteReader(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F)).readVariableLengthQuantity())
+    assertFailsWith<IllegalArgumentException> {
+      MidiByteReader(byteArrayOf(0x81.toByte(), 0x80.toByte(), 0x80.toByte(), 0x80.toByte())).readVariableLengthQuantity()
+    }
   }
 
   @Test

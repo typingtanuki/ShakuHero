@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import kotlin.math.abs
@@ -158,8 +159,8 @@ class HeroViewModel(
 
     processingScope.launch {
       preferences.notation.collectLatest { notation ->
-        _uiState.value =
-          _uiState.value.copy(
+        _uiState.update { state ->
+          state.copy(
             notation =
               if (notation.layout == NoteLayout.DYNAMIC) {
                 notation.copy(layout = NoteLayout.CARD)
@@ -167,38 +168,40 @@ class HeroViewModel(
                 notation
               },
           )
+        }
       }
     }
 
     processingScope.launch {
       preferences.customNotation.collectLatest { customNotation ->
-        _uiState.value = _uiState.value.copy(customNotation = customNotation)
+        _uiState.update { it.copy(customNotation = customNotation) }
       }
     }
 
     processingScope.launch {
       preferences.shakuhachiLength.collectLatest { length ->
-        _uiState.value = _uiState.value.copy(selectedLength = length)
+        _uiState.update { it.copy(selectedLength = length) }
       }
     }
 
     processingScope.launch {
       preferences.customPitchRange.collectLatest { range ->
-        _uiState.value =
-          _uiState.value.copy(customPitchRange = range, useCustomRange = useCustomRangePreference && range != null)
+        _uiState.update {
+          it.copy(customPitchRange = range, useCustomRange = useCustomRangePreference && range != null)
+        }
       }
     }
 
     processingScope.launch {
       preferences.useCustomPitchRange.collectLatest { enabled ->
         useCustomRangePreference = enabled
-        _uiState.value = _uiState.value.copy(useCustomRange = enabled && _uiState.value.customPitchRange != null)
+        _uiState.update { it.copy(useCustomRange = enabled && it.customPitchRange != null) }
       }
     }
 
     processingScope.launch {
       preferences.tozanPitchCalibration.collectLatest { calibration ->
-        _uiState.value = _uiState.value.copy(tozanPitchCalibration = calibration)
+        _uiState.update { it.copy(tozanPitchCalibration = calibration) }
       }
     }
 
@@ -216,14 +219,15 @@ class HeroViewModel(
   }
 
   fun setBpm(newBpm: Int) {
-    _uiState.value =
-      _uiState.value.copy(
+    _uiState.update {
+      it.copy(
         bpm =
           newBpm.coerceIn(
             FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
             FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
           ),
       )
+    }
   }
 
   fun setSongToneStyle(style: SongToneStyle) {
@@ -253,14 +257,14 @@ class HeroViewModel(
           notationFontScale = activeAppearance.notationFontScale,
         )
       preferences.setNotation(selectedNotation)
-      _uiState.value = _uiState.value.copy(notation = selectedNotation)
+      _uiState.update { it.copy(notation = selectedNotation) }
     }
   }
 
   private suspend fun loadSongs() {
     val songs =
       songDatabase.getAllSongs { file, current, total ->
-        _uiState.value = _uiState.value.copy(midiLoadProgress = Triple(file, current, total))
+        _uiState.update { it.copy(midiLoadProgress = Triple(file, current, total)) }
       }
     val savedSongs =
       runCatching { savedSongStorage.load() }
@@ -268,7 +272,7 @@ class HeroViewModel(
           showError("Saved Songs Error", it.message ?: "Could not load saved songs.")
           emptyList()
         }
-    _uiState.value = _uiState.value.copy(availableSongs = songs, savedSongs = savedSongs, midiLoadProgress = null)
+    _uiState.update { it.copy(availableSongs = songs, savedSongs = savedSongs, midiLoadProgress = null) }
     reloadSongsWithFilters()
   }
 
@@ -409,7 +413,6 @@ class HeroViewModel(
             val pitch =
               ShakuhachiPitchDatabase.resolvePitchTarget(
                 noteWithRegister,
-                state.notation,
                 state.selectedLength,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
@@ -431,7 +434,7 @@ class HeroViewModel(
                     style = state.songToneStyle,
                   )
                 }
-            } else if (pitch == null && noteWithRegister.requiresTozanCalibration(state.notation)) {
+            } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }
@@ -556,7 +559,6 @@ class HeroViewModel(
         val pitch =
           ShakuhachiPitchDatabase.resolvePitchTarget(
             note,
-            state.notation,
             length,
             state.customPitchRange.takeIf { state.useCustomRange },
             state.tozanPitchCalibration,
@@ -581,7 +583,7 @@ class HeroViewModel(
             aftertouch = note.aftertouch,
             portamento = note.portamento,
           )
-        } else if (pitch == null && note.requiresTozanCalibration(state.notation)) {
+        } else if (pitch == null && note.requiresTozanCalibration()) {
           _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
         }
       }
@@ -627,7 +629,7 @@ class HeroViewModel(
         val matchesSearch = query.isEmpty() || song.title.lowercase().contains(query)
         matchesFilters && matchesSearch
       }
-    _uiState.value = _uiState.value.copy(availableSongs = filteredSongs)
+    _uiState.update { it.copy(availableSongs = filteredSongs) }
   }
 
   private fun shouldFilterSong(
@@ -650,7 +652,7 @@ class HeroViewModel(
   fun setLength(length: ShakuhachiLength) {
     processingScope.launch {
       preferences.setShakuhachiLength(length)
-      _uiState.value = _uiState.value.copy(selectedLength = length)
+      _uiState.update { it.copy(selectedLength = length) }
     }
   }
 
@@ -713,20 +715,21 @@ class HeroViewModel(
       audioCapture.captureState.collect { state ->
         when (state) {
           AudioCapture.CaptureState.IDLE, AudioCapture.CaptureState.STOPPING -> {
-            _uiState.value = _uiState.value.copy(isListening = false)
+            _uiState.update { it.copy(isListening = false) }
           }
 
           AudioCapture.CaptureState.CAPTURING, AudioCapture.CaptureState.STARTING -> {
-            _uiState.value = _uiState.value.copy(isListening = true)
+            _uiState.update { it.copy(isListening = true) }
           }
 
           AudioCapture.CaptureState.ERROR -> {
-            _uiState.value =
-              _uiState.value.copy(
+            _uiState.update {
+              it.copy(
                 isListening = false,
                 showError = true,
                 statusMessage = "Audio capture error",
               )
+            }
           }
         }
       }
@@ -815,7 +818,6 @@ class HeroViewModel(
             val expectedPitch =
               ShakuhachiPitchDatabase.resolvePitchTarget(
                 currentNote,
-                state.notation,
                 length,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
@@ -890,7 +892,7 @@ class HeroViewModel(
                     )
                 }
               }
-            } else if (currentNote.requiresTozanCalibration(state.notation)) {
+            } else if (currentNote.requiresTozanCalibration()) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
             }
           }

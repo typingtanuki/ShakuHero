@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented original Kinko-style notation exercise fixtures and expected behavior, distinguishing app rules from source- and edition-dependent conventions.
+- Reject malformed MIDI variable-length values and remove obsolete pitch-mapping state and parameters.
 - Removed selectable tone mapping because all notation presets use the same pitch targets; saved notation settings now use the shared mapping.
 - Experimental Interpretive playback now gently tapers sustained notes, reaching a one-third reduction at four whole notes while leaving whole-note-length sounds at full volume.
 - All playback styles add a half-note phrase-end breath after more than three whole notes of net note duration; shorter rests subtract from the count and rests longer than a half note reset it. These pauses are included in guide and play-along timing and shown as thicker dotted lines.
@@ -38,3 +40,4 @@
 - Share selected songs as lossless notation text with Android's native share chooser and desktop clipboard export.
 - Preserve MIDI channel-volume and expression changes through playback and show dynamic changes in notation tremolo-line amplitude.
 - Add persistent notation font and size controls, including readable and platform cursive choices and synchronized scaling across notation views.
+- Preserve MIDI breath-controller, pitch-bend-range, and fine-tuning data; validate unsupported performance features in bundled MIDI while allowing user imports to skip unsupported events.

@@ -19,7 +19,6 @@ class YinPitchDetector(
 
   private var lastPitch: Float? = null
   private var lastConfidence: Float = 0.0f
-  private var pitchVariance: Float = 100.0f
 
   private val minPowerThreshold = 0.005f
   private val yinThreshold = 0.15f
@@ -199,6 +198,5 @@ class YinPitchDetector(
   override fun reset() {
     lastPitch = null
     lastConfidence = 0.0f
-    pitchVariance = 100.0f
   }
 }

@@ -11,4 +11,5 @@ data class TrackParseResult(
   val timeSignature: TimeSignature = TimeSignature.COMMON_TIME,
   val tempoChanges: List<TempoChange> = emptyList(),
   val timeSignatureChanges: List<MidiMeterChange> = emptyList(),
+  val unsupportedFeatures: List<String> = emptyList(),
 )

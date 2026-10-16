@@ -19,6 +19,7 @@ class MidiTrackParser(
     var decay: Float = 0f,
     var expression: Float = 1.0f,
     var channelVolume: Float = 1.0f,
+    var breathController: Float = 1.0f,
     var brightness: Float = 0.5f,
     var aftertouch: Float = 0f,
     var portamento: Boolean = false,
@@ -52,11 +53,20 @@ class MidiTrackParser(
     val currentDecay = mutableMapOf<Int, Float>()
     val currentExpression = mutableMapOf<Int, Float>()
     val currentChannelVolume = mutableMapOf<Int, Float>()
+    val currentBreathController = mutableMapOf<Int, Float>()
     val currentBrightness = mutableMapOf<Int, Float>()
+    val currentPitchBendValue = mutableMapOf<Int, Int>()
+    val pitchBendRange = mutableMapOf<Int, Float>()
+    val fineTuning = mutableMapOf<Int, Float>()
+    val selectedRpnMsb = mutableMapOf<Int, Int>()
+    val selectedRpnLsb = mutableMapOf<Int, Int>()
+    val rpnDataMsb = mutableMapOf<Pair<Int, Int>, Int>()
+    val rpnDataLsb = mutableMapOf<Pair<Int, Int>, Int>()
     val currentPortamento = mutableMapOf<Int, Boolean>()
 
     val tempoChanges = mutableListOf<TempoChange>()
     val localTimeSignatureChanges = mutableListOf<MidiMeterChange>()
+    val unsupportedFeatures = mutableSetOf<String>()
 
     fun recordExpression(
       active: ActiveNote,
@@ -83,6 +93,10 @@ class MidiTrackParser(
         ),
       )
     }
+
+    fun currentPitchBendSemitones(channel: Int): Float =
+      (((currentPitchBendValue[channel] ?: 8192) - 8192) / 8192f) * (pitchBendRange[channel] ?: 2f) +
+        (fineTuning[channel] ?: 0f)
 
     var lastStatusByte = 0
 
@@ -111,7 +125,9 @@ class MidiTrackParser(
           vibrato = active.vibrato,
           tremoloAmplitude = active.tremoloAmplitude,
           decay = active.decay,
-          expression = active.expressionCurve.firstOrNull()?.expression ?: (active.expression * active.channelVolume),
+          expression =
+            active.expressionCurve.firstOrNull()?.expression
+              ?: (active.expression * active.channelVolume * active.breathController),
           brightness = active.brightness,
           aftertouch = active.aftertouch,
           portamento = active.portamento,
@@ -196,6 +212,7 @@ class MidiTrackParser(
                 decay = currentDecay[channel] ?: 0f,
                 expression = currentExpression[channel] ?: 1.0f,
                 channelVolume = currentChannelVolume[channel] ?: 1.0f,
+                breathController = currentBreathController[channel] ?: 1.0f,
                 brightness = currentBrightness[channel] ?: 0.5f,
                 portamento = currentPortamento[channel] ?: false,
               )
@@ -206,7 +223,7 @@ class MidiTrackParser(
                 vibrato = newActive.vibrato,
                 tremoloAmplitude = newActive.tremoloAmplitude,
                 decay = newActive.decay,
-                expression = newActive.expression * newActive.channelVolume,
+                expression = newActive.expression * newActive.channelVolume * newActive.breathController,
                 brightness = newActive.brightness,
                 aftertouch = newActive.aftertouch,
                 portamento = newActive.portamento,
@@ -287,7 +304,28 @@ class MidiTrackParser(
             reader.setPosition(metaStart + metaLength)
           } else if (eventType == 0xF0 || eventType == 0xF7) {
             val lengthValue = reader.readVariableLengthQuantity()
+            val message = reader.copyOfRange(reader.pos, reader.pos + lengthValue)
             reader.skip(lengthValue)
+            val gmSystemOn = message.contentEquals(byteArrayOf(0x7E, 0x7F, 0x09, 0x01, 0xF7.toByte()))
+            val masterVolumeInitialization =
+              eventType == 0xF0 &&
+                absoluteTime == 0L &&
+                message.size == 7 &&
+                message[0] == 0x7F.toByte() &&
+                message[2] == 0x04.toByte() &&
+                message[3] == 0x01.toByte() &&
+                message[6] == 0xF7.toByte() &&
+                (((message[5].toInt() and 0x7F) shl 7) or (message[4].toInt() and 0x7F)) >= 16256
+            if (!gmSystemOn && !masterVolumeInitialization) unsupportedFeatures.add("SysEx")
+          } else {
+            unsupportedFeatures.add("System event 0x${eventType.toString(16)}")
+            reader.skip(
+              when (eventType) {
+                0xF1, 0xF3 -> 1
+                0xF2 -> 2
+                else -> 0
+              },
+            )
           }
         }
 
@@ -310,11 +348,50 @@ class MidiTrackParser(
               }
             }
 
+            0x02 -> {
+              currentBreathController[channel] = floatVal
+              forEachActive(channel) {
+                it.breathController = floatVal
+                recordExpression(it, expression = it.expression * it.channelVolume * floatVal)
+              }
+            }
+
+            0x06, 0x26 -> {
+              val rpnMsb = selectedRpnMsb[channel] ?: 127
+              val rpnLsb = selectedRpnLsb[channel] ?: 127
+              if (rpnMsb == 0 && rpnLsb in 0..1) {
+                val rpn = channel to rpnLsb
+                if (controller == 0x06) {
+                  rpnDataMsb[rpn] = value
+                } else {
+                  rpnDataLsb[rpn] = value
+                }
+                if (rpnLsb == 0) {
+                  pitchBendRange[channel] =
+                    (rpnDataMsb[rpn] ?: 2).toFloat() + (rpnDataLsb[rpn] ?: 0).toFloat() / 100f
+                } else {
+                  val data = ((rpnDataMsb[rpn] ?: 64) shl 7) or (rpnDataLsb[rpn] ?: 0)
+                  fineTuning[channel] = (data - 8192) / 8192f
+                }
+                val semitones = currentPitchBendSemitones(channel)
+                currentPitchBend[channel] = semitones
+                forEachActive(channel) {
+                  it.pitchBend = semitones
+                  recordExpression(it, pitchBend = semitones)
+                }
+              } else {
+                unsupportedFeatures.add("Data Entry for RPN $rpnMsb/$rpnLsb")
+              }
+            }
+
+            0x64 -> selectedRpnLsb[channel] = value
+            0x65 -> selectedRpnMsb[channel] = value
+
             0x07 -> {
               currentChannelVolume[channel] = floatVal
               forEachActive(channel) {
                 it.channelVolume = floatVal
-                recordExpression(it, expression = it.expression * floatVal)
+                recordExpression(it, expression = it.expression * floatVal * it.breathController)
               }
             }
 
@@ -322,7 +399,7 @@ class MidiTrackParser(
               currentExpression[channel] = floatVal
               forEachActive(channel) {
                 it.expression = floatVal
-                recordExpression(it, expression = it.channelVolume * floatVal)
+                recordExpression(it, expression = it.channelVolume * floatVal * it.breathController)
               }
             }
 
@@ -368,14 +445,61 @@ class MidiTrackParser(
                 }
               }
             }
+
+            0x79 -> {
+              currentPitchBendValue[channel] = 8192
+              currentVibrato[channel] = 0f
+              currentChannelVolume[channel] = 1f
+              currentExpression[channel] = 1f
+              currentBreathController[channel] = 1f
+              currentBrightness[channel] = 0.5f
+              currentDecay[channel] = 0f
+              currentTremoloAmplitude[channel] = 0f
+              currentPortamento[channel] = false
+              val semitones = currentPitchBendSemitones(channel)
+              currentPitchBend[channel] = semitones
+              forEachActive(channel) {
+                it.pitchBend = semitones
+                it.vibrato = 0f
+                it.channelVolume = 1f
+                it.expression = 1f
+                it.breathController = 1f
+                it.brightness = 0.5f
+                it.decay = 0f
+                it.tremoloAmplitude = 0f
+                it.aftertouch = 0f
+                it.portamento = false
+                recordExpression(
+                  it,
+                  pitchBend = semitones,
+                  vibrato = 0f,
+                  tremoloAmplitude = 0f,
+                  decay = 0f,
+                  expression = 1f,
+                  brightness = 0.5f,
+                  aftertouch = 0f,
+                  portamento = false,
+                )
+              }
+              if (sustainDown[channel] == true) {
+                sustainDown[channel] = false
+                sustainedNotes.remove(channel)?.forEach { (active, releaseVelocity) ->
+                  finalizeNote(channel, active, absoluteTime, releaseVelocity)
+                }
+              }
+            }
+
+            // These bank, mix, and timbre controls do not map to note events in shakuhachi conversion.
+            0x00, 0x0A, 0x0C, 0x20, 0x47, 0x48, 0x49, 0x54, 0x5B, 0x5D -> Unit
+            else -> unsupportedFeatures.add("Control Change $controller")
           }
         }
 
         0xE0 -> {
           val lsb = reader.readByte()
           val msb = reader.readByte()
-          val bendValue = (msb shl 7) or lsb
-          val semitones = ((bendValue - 8192) / 8192f) * 2f
+          currentPitchBendValue[channel] = (msb shl 7) or lsb
+          val semitones = currentPitchBendSemitones(channel)
           currentPitchBend[channel] = semitones
           forEachActive(channel) {
             it.pitchBend = semitones
@@ -427,6 +551,7 @@ class MidiTrackParser(
         ?.timeSignature ?: TimeSignature.COMMON_TIME,
       fileTempoChanges ?: tempoChanges,
       fileTimeSignatureChanges ?: localTimeSignatureChanges,
+      unsupportedFeatures.toList(),
     )
   }
 

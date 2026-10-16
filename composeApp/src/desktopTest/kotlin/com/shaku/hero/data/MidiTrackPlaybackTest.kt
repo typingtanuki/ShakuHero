@@ -15,6 +15,24 @@ import kotlin.test.assertTrue
 
 class MidiTrackPlaybackTest {
   @Test
+  fun bundledSustainPedalFilesPassStrictMidiValidation() {
+    val parser = MidiParser(JvmMidiResourceReader())
+    val fileNames =
+      listOf(
+        "Matsuri-Bayashi.mid",
+        "KoitoUtatote.mid",
+        "Sakura-Piano.mid",
+        "Dokkoisho.mid",
+        "Ha-Uta.mid",
+        "Jizuki-Uta-Piano.mid",
+      )
+
+    fileNames.forEach { fileName ->
+      assertTrue(parser.parseMidiFile(fileName, rejectUnsupportedFeatures = true).tracks.isNotEmpty(), fileName)
+    }
+  }
+
+  @Test
   fun playsEntireZuizuiTrackAtMidiTempo() =
     runBlocking {
       assertTrackPlayback("Zuizui.mid")
@@ -68,18 +86,11 @@ class MidiTrackPlaybackTest {
         playbackWaitScale = 0f,
       )
 
-    viewModel.setLength(recommendedLength)
-    viewModel.setNotation(initialNotation)
     viewModel.setBpm(bpm)
     waitUntil(
-      "preferences",
-      {
-        "expected length=$recommendedLength; " +
-          "actual length=${viewModel.uiState.value.selectedLength}"
-      },
-    ) {
-      viewModel.uiState.value.selectedLength == recommendedLength
-    }
+      "preferred instrument length",
+      { "expected=$recommendedLength; actual=${viewModel.uiState.value.selectedLength}" },
+    ) { viewModel.uiState.value.selectedLength == recommendedLength }
     viewModel.selectSong(song)
     waitUntil("song selection", { "selected=${viewModel.uiState.value.selectedSong == song}" }) {
       viewModel.uiState.value.selectedSong == song
@@ -96,7 +107,6 @@ class MidiTrackPlaybackTest {
     ) { viewModel.uiState.value.statusMessage == "Playback finished" }
     assertTrue(!viewModel.uiState.value.isPlaying)
 
-    val notation = viewModel.uiState.value.notation
     val length = viewModel.uiState.value.selectedLength
     val calibration = viewModel.uiState.value.tozanPitchCalibration
     val expectedSegments = mutableListOf<RequestedTone>()
@@ -104,7 +114,7 @@ class MidiTrackPlaybackTest {
     song.notes.forEach { note ->
       val durationMs = song.durationMsAt(noteStartInSixteenths, note.noteDuration.toDouble(), bpm.toFloat())
       if (isPlayable(note)) {
-        val pitch = ShakuhachiPitchDatabase.resolvePitchTarget(note, notation, length, null, calibration)
+        val pitch = ShakuhachiPitchDatabase.resolvePitchTarget(note, length, null, calibration)
         if (pitch != null) {
           var elapsedMs = 0L
           for (point in note.expressionCurve.drop(1)) {
