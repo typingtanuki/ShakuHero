@@ -99,21 +99,12 @@ class ToneGenerator(
   private var f3: Double = 0.0
   private var f4: Double = 0.0
 
-  private var atariRemainingSamples: Int = 0
-  private val atariDurationSamples = (sampleRate * 0.03f).toInt().coerceAtLeast(1)
-  internal var currentFreqFactor: Float = 1.0f
-  private var targetAtariFreqFactor: Float = 1.0f
+  @Volatile
+  private var repeatArticulationRemainingSamples: Int = 0
+  private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
 
-  fun triggerAtari(atariFrequency: Float? = null) {
-    atariRemainingSamples = atariDurationSamples
-    val rawFrequencyFactor =
-      if (atariFrequency != null && targetFrequency > 0) {
-        atariFrequency / targetFrequency
-      } else {
-        0.94f
-      }
-    targetAtariFreqFactor = 1f + (rawFrequencyFactor - 1f) * 0.3f
-    currentFreqFactor = 1f
+  fun triggerRepeatArticulation() {
+    repeatArticulationRemainingSamples = repeatArticulationDurationSamples
   }
 
   fun nextSample(): Double {
@@ -160,7 +151,7 @@ class ToneGenerator(
 
     val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0) / 12.0).toFloat()
 
-    val targetF = targetFrequency * currentFreqFactor * bendFactor * vibratoFactor
+    val targetF = targetFrequency * bendFactor * vibratoFactor
 
     // Portamento: smooth frequency transition
     if (portamentoEnabled) {
@@ -220,22 +211,30 @@ class ToneGenerator(
       }
     val currentVolume = targetVolume + (endVolume - targetVolume) * rampProgress
     if (noteActive && volumeRampSamples > 0L && volumeRampPosition < volumeRampSamples) volumeRampPosition++
-    val sample = f4 * envelopeValue * currentVolume * expression * sustainDecayFactor * tremoloFactor
+    var repeatGain = 1f
+    if (repeatArticulationRemainingSamples > 0) {
+      val progress =
+        (repeatArticulationDurationSamples - repeatArticulationRemainingSamples).toFloat() /
+          repeatArticulationDurationSamples
+      repeatGain =
+        when {
+          progress < 0.25f -> {
+            val fade = progress / 0.25f
+            1f - fade * fade * (3f - 2f * fade)
+          }
+
+          progress < 0.375f -> 0f
+          else -> {
+            val fade = (progress - 0.375f) / 0.625f
+            fade * fade * (3f - 2f * fade)
+          }
+        }
+      repeatArticulationRemainingSamples--
+    }
+    val sample = f4 * envelopeValue * currentVolume * expression * sustainDecayFactor * tremoloFactor * repeatGain
 
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
-
-    if (atariRemainingSamples > 0) {
-      val progress = (atariDurationSamples - atariRemainingSamples).toFloat() / atariDurationSamples
-      val strikeProgress = if (progress < 0.15f) progress / 0.15f else (progress - 0.15f) / 0.85f
-      val easedProgress = strikeProgress.coerceIn(0f, 1f)
-      val strikeShape = easedProgress * easedProgress * (3f - 2f * easedProgress)
-      val strength = if (progress < 0.15f) strikeShape else 1f - strikeShape
-      currentFreqFactor = 1f + (targetAtariFreqFactor - 1f) * strength
-      atariRemainingSamples--
-    } else {
-      currentFreqFactor = 1f
-    }
 
     return sample
   }

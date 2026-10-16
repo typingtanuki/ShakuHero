@@ -134,7 +134,6 @@ data class TozanPitchCalibration(
 
 data class NotePitchTarget(
   val frequency: Float,
-  val atariFrequency: Float,
   val acceptedFrequencyRange: ClosedFloatingPointRange<Float>?,
 )
 
@@ -158,12 +157,12 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
     getPitches(length, note.register, customRange)
       .find { it.note == pitchNote } ?: return null
   val target = calibration.targetFor(note, pitch.frequency)
-  if (target != null) return NotePitchTarget(target.centerFrequency, pitch.atariFrequency, target.frequencyRange())
+  if (target != null) return NotePitchTarget(target.centerFrequency, target.frequencyRange())
   if (note.kari) return null
 
   val interval = note.note.intervalFromRo - pitchNote.intervalFromRo
   val fallbackFrequency = (pitch.frequency * 2.0.pow(interval / 12.0)).toFloat()
-  return NotePitchTarget(fallbackFrequency, pitch.atariFrequency, null)
+  return NotePitchTarget(fallbackFrequency, null)
 }
 
 fun ShakuhachiNote.unmodifiedBaseNote(): ShakuhachiNote =

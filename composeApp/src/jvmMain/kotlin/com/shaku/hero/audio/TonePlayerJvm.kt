@@ -6,7 +6,6 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
 import javax.sound.sampled.SourceDataLine
-import kotlin.math.abs
 
 /**
  * JVM implementation of TonePlayer using a persistent SourceDataLine.
@@ -19,12 +18,6 @@ class TonePlayerJvm : TonePlayer {
     private val generator = ToneGenerator(SAMPLE_RATE)
     private val noteEndTime = AtomicLong(0)
     private var activeLine: SourceDataLine? = null
-
-    @Volatile
-    private var lastFrequency: Float = -1f
-
-    @Volatile
-    private var lastStopTime: Long = 0
 
     private val audioThread =
       Thread {
@@ -103,7 +96,6 @@ class TonePlayerJvm : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
-    atariFrequency: Float?,
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
@@ -114,19 +106,10 @@ class TonePlayerJvm : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
-    atariOnAttack: Boolean,
+    repeatArticulation: Boolean,
     endVolume: Float,
   ) {
-    val now = System.currentTimeMillis()
-    val isSameNote = abs(frequency - lastFrequency) < 0.1f
-    val isRecent = (now - lastStopTime) < 300
-
-    if (atariOnAttack) {
-      generator.targetFrequency = frequency
-      generator.triggerAtari(atariFrequency)
-    } else if (isSameNote && (generator.isNoteActive || isRecent)) {
-      generator.triggerAtari(atariFrequency)
-    }
+    if (repeatArticulation) generator.triggerRepeatArticulation()
 
     generator.targetFrequency = frequency
     generator.setVolumeRamp(volume, endVolume, durationMs)
@@ -142,14 +125,10 @@ class TonePlayerJvm : TonePlayer {
     generator.portamentoEnabled = portamento
 
     noteEndTime.set(System.currentTimeMillis() + durationMs)
-    lastFrequency = frequency
   }
 
   override fun stopTone() {
-    if (generator.isNoteActive) {
-      lastStopTime = System.currentTimeMillis()
-      noteEndTime.set(0)
-    }
+    if (generator.isNoteActive) noteEndTime.set(0)
   }
 
   override fun getLatencyMs(): Long {

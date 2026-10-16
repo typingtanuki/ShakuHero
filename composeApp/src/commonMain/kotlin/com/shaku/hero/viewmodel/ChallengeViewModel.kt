@@ -402,7 +402,6 @@ class ChallengeViewModel(
                 launch {
                   tonePlayer.playNoteWithExpressionCurve(
                     frequency = pitch.frequency,
-                    atariFrequency = pitch.atariFrequency,
                     note = noteWithRegister,
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
@@ -410,6 +409,8 @@ class ChallengeViewModel(
                     durationMs = noteDurationMs,
                     startProgress = startNoteProgress,
                     style = state.songToneStyle,
+                    repeatArticulation =
+                      noteWithRegister.hasRepeatArticulationAfter(notes.getOrNull(noteIndex - 1)),
                   )
                 }
             } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
@@ -547,7 +548,6 @@ class ChallengeViewModel(
             frequency = pitch.frequency,
             durationMs = durationMs,
             volume = 1.0f,
-            atariFrequency = pitch.atariFrequency,
             attackStrength = note.attackStrength,
             releaseStrength = note.releaseStrength,
             vibrato = note.vibrato,
@@ -558,6 +558,7 @@ class ChallengeViewModel(
             brightness = note.brightness,
             aftertouch = note.aftertouch,
             portamento = note.portamento,
+            repeatArticulation = note.hasRepeatArticulationAfter(_uiState.value.songNotes.getOrNull(index - 1)),
           )
         } else if (pitch == null && note.requiresTozanCalibration()) {
           _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")

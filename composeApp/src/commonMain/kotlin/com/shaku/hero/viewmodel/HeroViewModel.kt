@@ -423,7 +423,6 @@ class HeroViewModel(
                 launch {
                   tonePlayer.playNoteWithExpressionCurve(
                     frequency = pitch.frequency,
-                    atariFrequency = pitch.atariFrequency,
                     note = noteWithRegister,
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
@@ -432,6 +431,8 @@ class HeroViewModel(
                     startProgress = startNoteProgress,
                     waitScale = playbackWaitScale,
                     style = state.songToneStyle,
+                    repeatArticulation =
+                      noteWithRegister.hasRepeatArticulationAfter(notes.getOrNull(noteIndex - 1)),
                   )
                 }
             } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
@@ -571,7 +572,6 @@ class HeroViewModel(
             frequency = pitch.frequency,
             durationMs = durationMs,
             volume = 1.0f,
-            atariFrequency = pitch.atariFrequency,
             attackStrength = note.attackStrength,
             releaseStrength = note.releaseStrength,
             vibrato = note.vibrato,
@@ -582,6 +582,7 @@ class HeroViewModel(
             brightness = note.brightness,
             aftertouch = note.aftertouch,
             portamento = note.portamento,
+            repeatArticulation = note.hasRepeatArticulationAfter(state.songNotes.getOrNull(index - 1)),
           )
         } else if (pitch == null && note.requiresTozanCalibration()) {
           _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")

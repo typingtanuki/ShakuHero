@@ -10,7 +10,6 @@ data class ShakuhachiPitch(
   val frequency: Float,
   val westernNote: String,
   val holeStates: List<HoleState>,
-  val atariFrequency: Float = frequency * 1.059463f, // Default to a semitone higher if not specified
 )
 
 data class ShakuhachiPitchWithRegister(
@@ -40,10 +39,7 @@ object ShakuhachiPitchDatabase {
     val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)
     return registers.flatMap { pitchRegister ->
       computePitches(length.value.toDouble(), pitchRegister).map { pitch ->
-        pitch.copy(
-          frequency = customRange.frequency(pitch.note, pitchRegister),
-          atariFrequency = customRange.frequency(pitch.note.atariNote(), pitchRegister),
-        )
+        pitch.copy(frequency = customRange.frequency(pitch.note, pitchRegister))
       }
     }
   }
@@ -120,12 +116,8 @@ object ShakuhachiPitchDatabase {
               val midi = roMidi + interval
               val freq = pitchFrequency(roMidi, note, reg)
 
-              val atariNote = note.atariNote()
-              val atariMidi = roMidi + atariNote.intervalFromRo + reg.registerShift
-              val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
-
               val westernNote = NoteFrequencyConverter.frequencyToNote(freq)
-              midi to ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
+              midi to ShakuhachiPitch(note, freq, westernNote, note.holeStates)
             }
 
         for ((midi, pitch) in pitchesForRegister) {
@@ -151,12 +143,8 @@ object ShakuhachiPitchDatabase {
           val midi = roMidi + interval
           val freq = pitchFrequency(roMidi, note, register)
 
-          val atariNote = note.atariNote()
-          val atariMidi = roMidi + atariNote.intervalFromRo + register.registerShift
-          val atariFreq = NoteFrequencyConverter.midiNoteToFrequency(atariMidi)
-
           val westernNote = NoteFrequencyConverter.frequencyToNote(freq)
-          ShakuhachiPitch(note, freq, westernNote, note.holeStates, atariFreq)
+          ShakuhachiPitch(note, freq, westernNote, note.holeStates)
         }
     }
   }
@@ -282,7 +270,6 @@ object ShakuhachiPitchDatabase {
         targetFrequency,
         closestNote.westernNote,
         closestNote.holeStates,
-        closestNote.atariFrequency,
       ),
       lowerNote,
     )

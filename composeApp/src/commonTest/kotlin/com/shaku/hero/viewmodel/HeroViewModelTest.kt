@@ -62,7 +62,6 @@ class FakeTonePlayer : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
-    atariFrequency: Float?,
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
@@ -73,7 +72,7 @@ class FakeTonePlayer : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
-    atariOnAttack: Boolean,
+    repeatArticulation: Boolean,
     endVolume: Float,
   ) {
     playCallTimes.add(TimeSource.Monotonic.markNow())

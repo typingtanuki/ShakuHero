@@ -12,6 +12,22 @@ import kotlin.test.assertTrue
 
 class SongNotationParserTest {
   @Test
+  fun kinkoRepeatMarkerDuplicatesThePreviousEventAndRoundTrips() {
+    val notes = SongNotationParser.parseNotation("乙ツメ|々").second
+
+    assertEquals(2, notes.size)
+    assertEquals(notes.first().copy(repeatArticulation = true), notes.last())
+    assertEquals("乙ツメ|々", SongNotationParser.toNotationString(notes, null))
+    assertEquals(notes, SongNotationParser.parseNotation("乙ツメ|々").second)
+  }
+
+  @Test
+  fun kinkoRepeatMarkerRequiresAPrecedingPlayableNote() {
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("々") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0々") }
+  }
+
+  @Test
   fun myoanKanaModifiersAndRegisterMarksRoundTrip() {
     val glyphSet = NoteGlyphSet.MYOAN_KANA
     val parsed = SongNotationParser.parseNotation("フ ホ大メ •ウ ••ハ 乙リ", glyphSet).second

@@ -8,7 +8,6 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class TonePlayerExpressionTest {
@@ -26,7 +25,6 @@ class TonePlayerExpressionTest {
       val neutralPlayer = RecordingTonePlayer()
       neutralPlayer.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = 349.23f,
         note = note,
         song = song,
         noteStartInSixteenths = 0.0,
@@ -37,12 +35,10 @@ class TonePlayerExpressionTest {
         style = SongToneStyle.NEUTRAL,
       )
       assertEquals(1, neutralPlayer.calls.size)
-      assertFalse(neutralPlayer.calls.first().atariOnAttack)
 
       val interpretivePlayer = RecordingTonePlayer()
       interpretivePlayer.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = 349.23f,
         note = note,
         song = song,
         noteStartInSixteenths = 0.0,
@@ -55,7 +51,6 @@ class TonePlayerExpressionTest {
 
       assertTrue(interpretivePlayer.calls.size > neutralPlayer.calls.size)
       assertEquals(1000L, interpretivePlayer.calls.sumOf { it.durationMs })
-      assertTrue(interpretivePlayer.calls.first().atariOnAttack)
       assertTrue(interpretivePlayer.calls.any { it.vibrato == 0.14f })
       assertTrue(interpretivePlayer.calls.any { it.pitchBend == 0.08f })
       assertTrue(interpretivePlayer.calls.any { it.pitchBend == -0.05f })
@@ -63,7 +58,6 @@ class TonePlayerExpressionTest {
       val resumedPlayer = RecordingTonePlayer()
       resumedPlayer.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = 349.23f,
         note = note,
         song = song,
         noteStartInSixteenths = 0.0,
@@ -73,7 +67,34 @@ class TonePlayerExpressionTest {
         waitScale = 0f,
         style = SongToneStyle.INTERPRETIVE,
       )
-      assertFalse(resumedPlayer.calls.first().atariOnAttack)
+      assertTrue(resumedPlayer.calls.isNotEmpty())
+    }
+
+  @Test
+  fun repeatedNoteUsesAQuietBreak() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.RO,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = 4,
+          repeatArticulation = true,
+        )
+      val player = RecordingTonePlayer()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 500,
+        startProgress = 0f,
+        waitScale = 0f,
+        style = SongToneStyle.INTERPRETIVE,
+      )
+
+      assertTrue(player.calls.first().repeatArticulation)
     }
 
   @Test
@@ -95,7 +116,6 @@ class TonePlayerExpressionTest {
 
       player.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = null,
         note = note,
         song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
         noteStartInSixteenths = 0.0,
@@ -121,7 +141,6 @@ class TonePlayerExpressionTest {
         )
       player.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = null,
         note = note,
         song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
         noteStartInSixteenths = 0.0,
@@ -138,7 +157,6 @@ class TonePlayerExpressionTest {
       val wholeNotePlayer = RecordingTonePlayer()
       wholeNotePlayer.playNoteWithExpressionCurve(
         frequency = 293.66f,
-        atariFrequency = null,
         note = wholeNote,
         song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(wholeNote)),
         noteStartInSixteenths = 0.0,
@@ -158,7 +176,6 @@ class TonePlayerExpressionTest {
       frequency: Float,
       durationMs: Long,
       volume: Float,
-      atariFrequency: Float?,
       attackStrength: Float,
       releaseStrength: Float,
       vibrato: Float,
@@ -169,10 +186,10 @@ class TonePlayerExpressionTest {
       brightness: Float,
       aftertouch: Float,
       portamento: Boolean,
-      atariOnAttack: Boolean,
+      repeatArticulation: Boolean,
       endVolume: Float,
     ) {
-      calls.add(ToneCall(durationMs, vibrato, pitchBend, atariOnAttack, volume, endVolume, expression))
+      calls.add(ToneCall(durationMs, vibrato, pitchBend, repeatArticulation, volume, endVolume, expression))
     }
 
     override fun stopTone() = Unit
@@ -182,7 +199,7 @@ class TonePlayerExpressionTest {
     val durationMs: Long,
     val vibrato: Float,
     val pitchBend: Float,
-    val atariOnAttack: Boolean,
+    val repeatArticulation: Boolean,
     val startVolume: Float,
     val endVolume: Float,
     val expression: Float,

@@ -180,7 +180,7 @@ fun HeroSettingsSection(
             )
             if (uiState.songToneStyle == SongToneStyle.INTERPRETIVE) {
               Text(
-                "Adds generic atari and pitch flourishes; not a school-specific interpretation.",
+                "Adds restrained pitch flourishes; not a school-specific interpretation.",
                 style = MaterialTheme.typography.caption,
               )
             }

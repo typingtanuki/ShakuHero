@@ -37,6 +37,7 @@ data class ShakuhachiNoteWithRegister(
   val yuri: Boolean = false,
   val dynamicSwell: Boolean = false,
   val oshimeri: Boolean = false,
+  val repeatArticulation: Boolean = false,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
   val measuredDurationMs: Long? = null,
 ) {
@@ -62,6 +63,15 @@ data class ShakuhachiNoteWithRegister(
   }
 
   fun hasExpressionChanges(): Boolean = expressionCurve.any { it.expression != null && it.expression != expression }
+
+  fun hasRepeatArticulationAfter(previous: ShakuhachiNoteWithRegister?): Boolean =
+    repeatArticulation ||
+      (
+        note != ShakuhachiNote.REST &&
+          note != ShakuhachiNote.PHRASE_END &&
+          previous?.note == note &&
+          previous.register == register
+      )
 }
 
 internal fun restoreMeasuredDurationsIfUnchanged(

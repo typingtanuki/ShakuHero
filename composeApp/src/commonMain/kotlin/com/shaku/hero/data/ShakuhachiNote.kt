@@ -131,27 +131,4 @@ enum class ShakuhachiNote(
   fun isDaiMeri(): Boolean = meriLevel == MeriLevel.DAI_MERI
 
   fun isMeri(): Boolean = meriLevel == MeriLevel.MERI || meriLevel == MeriLevel.DAI_MERI
-
-  /**
-   * Returns the note that would be used for an 'atari' (grace note/strike) for this note.
-   */
-  fun atariNote(): ShakuhachiNote =
-    when (this) {
-      RO -> TSU
-      RO_M -> TSU_M
-      TSU -> RE
-      TSU_M -> RE_M
-      TSU_DM -> RE_M // Fallback to meri if no dai-meri
-      RE -> CHI
-      RE_M -> CHI_M
-      CHI -> TSU // CHI usually strikes TSU
-      CHI_M -> TSU_M
-      RI -> CHI
-      RI_M -> CHI_M
-      RI_DM -> CHI_M // Fallback to meri
-      HI -> RI
-      HI_M -> RI_M
-      REST -> REST
-      PHRASE_END -> PHRASE_END
-    }
 }

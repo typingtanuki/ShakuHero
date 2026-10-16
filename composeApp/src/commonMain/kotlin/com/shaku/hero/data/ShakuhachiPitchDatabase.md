@@ -1,6 +1,6 @@
 # ShakuhachiPitchDatabase
 
-Lookup and compute shakuhachi pitches (frequencies, western note names, fingerings, and atari notes) for a given instrument length and register.
+Lookup and compute shakuhachi pitches (frequencies, western note names, and fingerings) for a given instrument length and register.
 
 ---
 
@@ -107,9 +107,6 @@ Return all supported registers.
 
 ### Pitches and registers
 Pitches are computed from the RO MIDI note for the given length plus each note’s interval and register shift. Meri variants are one semitone below their base notes and dai-meri variants are two semitones below. This model is shared by all notation presets; instrument-specific Tozan calibration can override modified-note targets during practice.
-
-### Atari notes
-Each pitch includes an `atariFrequency`, which defaults to one semitone above the main pitch when not specified.
 
 ### Deduplication across registers
 When `register` is `null`, pitches across all registers are merged by frequency. If two pitches share the same frequency, RO is preferred over HI to keep the mapping stable.

@@ -32,7 +32,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Audio transcription pitch-detection roadmap](reference/roadmap-pitch-detection.md) — current audio-import detection and planned accuracy and short-note work.
 - [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
-- [Atari reference](reference/atari-mechanism.md) — the strike effect used by generated tones.
 - [Shakuhachi sound-model prototype](reference/shakuhachi-sound-model.md) — behavior and validation limits of the experimental shared sample generator.
 
 ## Explanation

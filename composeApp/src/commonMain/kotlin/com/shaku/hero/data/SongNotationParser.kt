@@ -89,6 +89,16 @@ object SongNotationParser {
         continue
       }
 
+      if ((glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI) && notationToParse[i] == '々') {
+        val previous = notes.lastOrNull()
+        require(previous != null && previous.note != ShakuhachiNote.REST && previous.note != ShakuhachiNote.PHRASE_END) {
+          "Repeat marker must follow a note"
+        }
+        notes.add(previous.copy(repeatArticulation = true))
+        i++
+        continue
+      }
+
       if (glyphSet.isMyoan() && notationToParse[i] == '〇') {
         val lineEnd = notationToParse.indexOf('\n', i + 1).takeIf { it >= 0 } ?: notationToParse.length
         val isTerminal = notationToParse.substring(i + 1, lineEnd).isBlank()
@@ -342,7 +352,7 @@ object SongNotationParser {
         tremoloAmplitudeValue = calculateTremoloAmplitude(currentNote, activeRegister)
       }
 
-      notes.add(
+      val parsedNote =
         ShakuhachiNoteWithRegister(
           note = if (isRest) ShakuhachiNote.REST else (np?.note ?: ShakuhachiNote.RO),
           register = activeRegister,
@@ -362,8 +372,8 @@ object SongNotationParser {
           yuri = yuriValue,
           dynamicSwell = dynamicSwellValue,
           oshimeri = oshimeriValue,
-        ),
-      )
+        )
+      notes.add(parsedNote)
     }
 
     return Pair(songName, notes)
@@ -416,6 +426,11 @@ object SongNotationParser {
           )
         }
         currentRegister = note.register
+      }
+
+      if (note.repeatArticulation && (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)) {
+        sb.append('々')
+        continue
       }
 
       // Add strong attack marker (△) if attackStrength > 1.0f

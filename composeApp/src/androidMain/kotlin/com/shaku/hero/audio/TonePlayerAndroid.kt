@@ -7,7 +7,6 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.abs
 import kotlin.math.max
 
 class TonePlayerAndroid : TonePlayer {
@@ -18,12 +17,6 @@ class TonePlayerAndroid : TonePlayer {
   private val chunkSize = 64
   private val recreateBackoffMs = 20L
   private val generator = ToneGenerator(outputSampleRate.toFloat())
-
-  @Volatile
-  private var lastFrequency: Float = -1f
-
-  @Volatile
-  private var lastStopTime: Long = 0
 
   @Volatile
   private var isRunning = false
@@ -182,7 +175,6 @@ class TonePlayerAndroid : TonePlayer {
     frequency: Float,
     durationMs: Long,
     volume: Float,
-    atariFrequency: Float?,
     attackStrength: Float,
     releaseStrength: Float,
     vibrato: Float,
@@ -193,7 +185,7 @@ class TonePlayerAndroid : TonePlayer {
     brightness: Float,
     aftertouch: Float,
     portamento: Boolean,
-    atariOnAttack: Boolean,
+    repeatArticulation: Boolean,
     endVolume: Float,
   ) {
     startAudioThread()
@@ -208,18 +200,9 @@ class TonePlayerAndroid : TonePlayer {
       }
     }
 
-    val now = System.currentTimeMillis()
-    val isSameNote = abs(frequency - lastFrequency) < 0.1f
-    val isRecent = (now - lastStopTime) < 300
-
     val myNoteId = currentNoteId.incrementAndGet()
 
-    if (atariOnAttack) {
-      generator.targetFrequency = frequency
-      generator.triggerAtari(atariFrequency)
-    } else if (isSameNote && (generator.isNoteActive || isRecent)) {
-      generator.triggerAtari(atariFrequency)
-    }
+    if (repeatArticulation) generator.triggerRepeatArticulation()
 
     generator.targetFrequency = frequency
     generator.setVolumeRamp(volume, endVolume, durationMs)
@@ -235,7 +218,6 @@ class TonePlayerAndroid : TonePlayer {
     generator.portamentoEnabled = portamento
 
     generator.isNoteActive = true
-    lastFrequency = frequency
 
     if (durationMs > 0) {
       android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
@@ -248,10 +230,7 @@ class TonePlayerAndroid : TonePlayer {
   }
 
   override fun stopTone() {
-    if (generator.isNoteActive) {
-      lastStopTime = System.currentTimeMillis()
-      generator.isNoteActive = false
-    }
+    if (generator.isNoteActive) generator.isNoteActive = false
   }
 
   override fun release() {

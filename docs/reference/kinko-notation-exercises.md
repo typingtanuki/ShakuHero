@@ -4,8 +4,10 @@ This page records original test fixtures and a cautious reading of lesson materi
 
 ## Sources reviewed
 
-- [Yoshikazu Iwamoto, *Introduction to Shakuhachi* (1987)](Yoshikazu%20Iwamoto-introduction%20to%20shakuhachi.pdf), cover and pp. 1–12 (PDF pp. 2–13). It presents basic note/fingering lessons, repeated-note and rhythm studies, register-change rules, meri notes, and a list followed by handwritten elementary pieces.
-- [Markus Guhe, *How to shakuhachi* (June 2026)](How%20to%20shakuhachi%20-%20June%202026.pdf), especially pp. 17–19 and 44 onward. Guhe explicitly describes the guide's notation as Kinko, more precisely KSK notation, and explains basic notes/registers. The digital text layer makes the prose searchable; the shakuhachi score figures remain visual material.
+- Yoshikazu Iwamoto, *Introduction to Shakuhachi* (1987), cover and pp. 1–12 (PDF pp. 2–13). It presents basic note/fingering lessons, repeated-note and rhythm studies, register-change rules, meri notes, and a list followed by handwritten elementary pieces.
+- Markus Guhe, *How to shakuhachi* (June 2026), especially pp. 17–19 and 44 onward. Guhe explicitly describes the guide's notation as Kinko, more precisely KSK notation, and explains basic notes/registers. The digital text layer makes the prose searchable; the shakuhachi score figures remain visual material.
+
+The source PDFs are local reference material and are not bundled with the repository; page citations refer to the editions supplied for this review.
 - [Kinko-ryū notation](kinko-notation.md) and [KSK score materials](ksk-notation.md) provide wider context and distinguish broad conventions from app behavior.
 
 The Iwamoto scan is readable for headings, note symbols, and much of the music notation. It is not sufficiently unambiguous to assign exact beat values to every mark or to confidently produce a complete machine-readable transcription of all handwritten pieces. The transcriptions below preserve the source's visible distinctions and mark limits explicitly.
@@ -37,7 +39,7 @@ A safe textual inventory of the numbered studies is:
 
 The visible lower-page patterns are not Western meter notation. Iwamoto's scan does not give a key or fixed tempo for these numbered patterns. Guhe pp. 45–51 supplies an explanatory key for the beginner-piece scores in that guide: right-side dots are downbeats (*omote ma*), left-side dots are upbeats (*ura ma*); a blank beat position sustains the current note; an empty triangle marks a felt but silent beat; double vertical strokes halve the single-stroke duration. In Guhe's *Yuyake koyake* example the note begins halfway between beats after an empty beat (dotted-eighth timing), and its double-stroke Re is a quarter-beat/sixteenth-note duration. His *Hi no maru no hata* example also describes a Re held across two beat positions as twice the common short-note length. These rules clarify the cited Guhe arrangements; they should not be retroactively imposed on Iwamoto's unkeyed exercise page without confirmation.
 
-The guide specifies no fixed tempo for early exercises: play at slow, medium, and fast tempos. Converting Iwamoto's numbered exercises into app sixteenth-note counts would still invent information. For close study, compare printed p. 2 directly with the PDF and seek teacher/source confirmation for its mark values.
+The guide specifies no fixed tempo for early exercises: play at slow, medium, and fast tempos. Its first-exercise progression (pp. 28–29) adds one skill at a time: long notes and deliberate one-beat breaths; new note groups; legato transitions; faster one-beat notes; larger finger changes; eighth/quarter-note mixtures; and finally repeated notes and a first song. The scores on p. 30 illustrate the sequence, but the prose—not pixel-derived transcription—is the dependable description of intended learning steps. Converting Iwamoto's numbered exercises into app sixteenth-note counts would still invent information. For close study, compare printed p. 2 directly with the PDF and seek teacher/source confirmation for its mark values.
 
 ### Elementary pieces in the Iwamoto scan
 
@@ -64,6 +66,19 @@ The “List of Elementary Pieces” is on printed p. 9 (PDF p. 10). It identifie
 | 17 | Tanchame | “By the sea at Tancha” |
 
 The handwritten scores follow the vertical Kinko-style layout; text and music columns are read from right to left, with note progression down columns. The visible pages use small triangular/chevron marks, dots/circles, attached register signs, connecting strokes, and double horizontal separators. Guhe pp. 45–51 explains beat-dot placement and selected duration examples for his own beginner songs, but that does not prove every Iwamoto mark has the same meaning. Some Iwamoto note shapes/attachments remain ambiguous at scan scale; a complete note-by-note transcription would need image crops and Kinko/KSK teacher review. No full melody is reproduced here.
+
+### Practical KSK rules in Guhe's beginner pieces
+
+Guhe's score explanations (pp. 45–53) provide useful, explicitly KSK-specific rules for the pieces shown in that guide:
+
+- Register signs set the octave; otherwise the current octave carries forward. Ri is played in Otsu, Hi in Kan, and Ro/Tsu after Ri move to Kan unless marked otherwise. A following note after the contextual move stays in Kan until another rule or explicit register sign changes it. This is an interpretive rule, not merely a glyph-to-register lookup.
+- Right-side beat dots indicate downbeats (*omote ma*), left-side dots indicate upbeats (*ura ma*). An absent dot at an expected beat means sustain through that beat, not an added rest.
+- An empty triangle is a silent beat point; it does not interrupt the held note. Some following notes begin midway between beat points. Double strokes halve the single-stroke duration.
+- The KSK repeat sign 々 repeats the preceding note. Performance uses a quick finger lift or tap to articulate the repetition, without making the intervening fingering into another melodic note. KSK's preferred repeated-note fingering is the lowest covered hole; the guide also describes context-specific choices, including U and Tsu-meri.
+- Breathing must not add time to the pulse: shorten the preceding sound and start the next sound on its beat.
+- Meri is not just a symbolic semitone: the guide's U and Tsu-meri instructions combine embouchure angle, half-holing, and lower volume. ShakuHero's equal-tempered meri intervals are practice approximations, not sufficient models of these playing instructions.
+
+These rules are evidenced for the guide's stated KSK materials, not established as universal rules for every Kinko lineage or edition. The song examples on pp. 45–53 include *Hi no maru no hata*, *Haru no ogawa*, *Yuyake koyake*, *Kimigayo*, and *Kazoe uta*; descriptions below retain their source/page limits.
 
 ### Cross-reference: Guhe's beginner-piece timing lessons
 
@@ -104,13 +119,26 @@ ShakuHero Kinko cards quantize duration in sixteenth-note units and calculate do
 | Rhythm | Iwamoto's p. 2 offers named repeats and 16 visual rhythm examples, but no duration legend there. | Sixteenth-unit dots/lines are app card quantization, not a transcription of the lesson marks. |
 | Elementary pieces | Iwamoto's pp. 9–12 index and handwrite seventeen entries, including alternate starting registers for familiar melodies. | The page documents titles and starts only; it does not include reproduced full scores or claim parser support. |
 
-## Existing implementation checks
+## Implementation comparison and regression fixtures
 
-Existing tests cover app behavior, not the lesson-specific register rules:
+The text parser and card renderer support Kinko note names, explicit register prefixes, meri spellings, sixteenth-unit durations, distinct timed-rest/phrase-end events, and the 々 repeated-note event with a quiet playback interruption. Shared regression tests cover these behaviors, not the lesson-specific register rules:
 
+- `SongNotationParserTest.kinkoRepeatMarkerDuplicatesThePreviousEventAndRoundTrips`
+- `ToneGeneratorTest.repeatedShortNoteHasABriefSilenceWithoutAnIntermediatePitch`
+- `TonePlayerExpressionTest.repeatedNoteUsesAQuietBreak`
 - `ShakuhachiNoteTest.kinkoHiIsTheAppHighEndpointNotTheAlternateHaVariant`
 - `ShakuhachiNotationTest.kinkoDurationMarksFollowSixteenthUnitSlots`
 - `ShakuhachiNotationTest.kinkoMeasuredRestAndPhraseEndAreDistinct`
 - `ShakuhachiNotationTest.kskPresetSelectsKinkoBehaviorAndKeepsItsIdentity`
 
-The scanned exercise inventory can inform future tests, but lesson-specific behavior should be implemented only after the notation rules and any ambiguous marks are verified. Full score transcription is omitted; use the cited local pages for study and confirm interpretation with a qualified teacher.
+The app currently falls short of the June 2026 guide in several user-visible ways:
+
+| Guide behavior | Current app behavior | Consequence / follow-up |
+|---|---|---|
+| Contextual Ri–Ro/Ri–Tsu register inference and register carry | `SongNotationParser` changes register only on explicit register prefixes; it does not infer KSK context. | A text sequence such as `リロ` stays in Otsu unless `甲` is written. See [KSK contextual register interpretation](../tasks/ksk-contextual-register.md). |
+| 々 repeat sign and repeat technique cues | Kinko text parsing accepts 々, duplicates the preceding event, and marks the repeat for playback; the audio model creates a brief quiet articulation without changing pitch. | The app models the interruption, not actual finger mechanics or which hole to lift/tap. The UI also displays a repeat glyph for adjacent same-note cards. |
+| Right/left beat dots, silent beat points, and source subdivisions | Card marks are ShakuHero's cumulative sixteenth-unit visualization; source scores are not imported or decoded. | A source score needs explicit beat positions and subdivision/rest events before its pictured timing can be represented faithfully. See [Kinko beat and subdivision semantics](../tasks/kinko-score-rhythm.md). |
+| Breathing without adding a beat | App phrase-breath pauses can add playback time at inferred phrase ends; this is separate from the guide's instruction to keep the beat while breathing. | Playback must not imply that the guide's breathing instruction is reproduced by app-generated phrase pauses. See [breathing within the written pulse](../tasks/kinko-breath-timing.md). |
+| Variable real-instrument meri targets and fingering choices | Shared equal-tempered one-/two-semitone offsets model pitch only; there is no U note or fingering-choice model. | Keep the approximation explicit; source-verified U and context-sensitive calibration are future work, not inferred from `HI` or `CHI_M`. See [Kinko U and instrument-relative meri targets](../tasks/kinko-pitch-and-u.md). |
+
+New shared tests in `KinkoExerciseRegressionTest` encode the app-supported core-note, explicit-register, repeated-event, and duration behaviors using short exercises derived from the guide's progression. They intentionally do not assert that unsupported source notation is implemented. The scanned exercise inventory informs the five linked roadmap tasks above; the cited June 2026 guide supports the work as KSK-specific examples, not universal Kinko rules. Full score transcription is omitted. Use the cited local pages for study and confirm interpretation with a qualified teacher.

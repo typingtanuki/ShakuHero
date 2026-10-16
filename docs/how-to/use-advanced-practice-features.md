@@ -8,7 +8,7 @@ On a song's playback screen, use **BPM** to select a tempo (40, 50, 60, 72, 80, 
 
 ## Compare song rendering styles
 
-Open **Song settings** on a song's playback screen and use **Tone generator** to choose **Neutral** or **Interpretive (experimental)**. Neutral is the unchanged default. Interpretive adds generic atari attacks, restrained pitch/vibrato flourishes, and a sustained-note volume taper. In both tone styles, playback inserts a half-note breath at phrase ends after more than three whole notes of net playing time; rests longer than a half note reset that count, and shorter rests subtract from it. The inserted pauses appear as thicker dotted lines and are included in guide and play-along timing. The Interpretive tone gestures are app-created, not authoritative school-specific readings.
+Open **Song settings** on a song's playback screen and use **Tone generator** to choose **Neutral** or **Interpretive (experimental)**. Neutral is the unchanged default. Interpretive adds restrained pitch/vibrato flourishes and a sustained-note volume taper. In both tone styles, playback inserts a half-note breath at phrase ends after more than three whole notes of net playing time; rests longer than a half note reset that count, and shorter rests subtract from it. The inserted pauses appear as thicker dotted lines and are included in guide and play-along timing. The Interpretive tone gestures are app-created, not authoritative school-specific readings.
 
 ## Choose a notation view
 

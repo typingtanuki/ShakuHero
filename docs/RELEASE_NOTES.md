@@ -41,3 +41,6 @@
 - Preserve MIDI channel-volume and expression changes through playback and show dynamic changes in notation tremolo-line amplitude.
 - Add persistent notation font and size controls, including readable and platform cursive choices and synchronized scaling across notation views.
 - Preserve MIDI breath-controller, pitch-bend-range, and fine-tuning data; validate unsupported performance features in bundled MIDI while allowing user imports to skip unsupported events.
+- Incorporate the June 2026 KSK beginner-guide lessons into Kinko exercise documentation, add source-based parser regression fixtures, and split verified implementation gaps into linked roadmap tasks.
+- Parse Kinko 々 repeat marks as repeated note events and simulate their brief interruption without introducing an intermediate pitch.
+- Remove the generated Atari pitch flourish and its unused strike-target mappings; notation marks for Atari remain separate.

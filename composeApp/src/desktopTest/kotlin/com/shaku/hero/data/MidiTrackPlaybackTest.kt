@@ -168,7 +168,6 @@ class MidiTrackPlaybackTest {
       frequency: Float,
       durationMs: Long,
       volume: Float,
-      atariFrequency: Float?,
       attackStrength: Float,
       releaseStrength: Float,
       vibrato: Float,
@@ -179,7 +178,7 @@ class MidiTrackPlaybackTest {
       brightness: Float,
       aftertouch: Float,
       portamento: Boolean,
-      atariOnAttack: Boolean,
+      repeatArticulation: Boolean,
       endVolume: Float,
     ) {
       tones.add(RequestedTone(frequency, durationMs))

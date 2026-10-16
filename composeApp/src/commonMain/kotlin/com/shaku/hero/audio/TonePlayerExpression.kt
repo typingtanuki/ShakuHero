@@ -7,7 +7,6 @@ import kotlinx.coroutines.delay
 
 suspend fun TonePlayer.playNoteWithExpressionCurve(
   frequency: Float,
-  atariFrequency: Float?,
   note: ShakuhachiNoteWithRegister,
   song: ShakuhachiSong,
   noteStartInSixteenths: Double,
@@ -16,6 +15,7 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   startProgress: Float,
   waitScale: Float = 1f,
   style: SongToneStyle = SongToneStyle.NEUTRAL,
+  repeatArticulation: Boolean = note.repeatArticulation,
 ) {
   var expression = note.expression
   var pitchBend = note.pitchBend
@@ -60,7 +60,6 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
         1f -
           volumeDrop *
           ((elapsedMs + segmentDurationMs).toFloat() / durationMs).coerceIn(0f, 1f),
-      atariFrequency = atariFrequency,
       attackStrength = note.attackStrength,
       releaseStrength = note.releaseStrength,
       vibrato = vibrato,
@@ -71,7 +70,7 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
       brightness = brightness,
       aftertouch = aftertouch,
       portamento = portamento,
-      atariOnAttack = firstSegment && elapsedMs == 0L && style == SongToneStyle.INTERPRETIVE,
+      repeatArticulation = firstSegment && elapsedMs == 0L && repeatArticulation,
     )
     firstSegment = false
   }
