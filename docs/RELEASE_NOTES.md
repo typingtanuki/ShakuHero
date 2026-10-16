@@ -36,3 +36,4 @@
 - Show a live notation preview directly in the String input tab while preserving one-step song loading.
 - Save MIDI- and notation-string imports under a user-entered title, filter the Songs list by bundled or user-created source, and delete manually saved songs.
 - Share selected songs as lossless notation text with Android's native share chooser and desktop clipboard export.
+- Preserve MIDI channel-volume and expression changes through playback and show dynamic changes in notation tremolo-line amplitude.

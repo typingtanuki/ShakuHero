@@ -130,6 +130,44 @@ class MidiTrackParserTest {
   }
 
   @Test
+  fun channelVolumeAndExpressionMultiplyIndependently() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0xB0.toByte(),
+        0x07,
+        64,
+        0x00,
+        0xB0.toByte(),
+        0x0B,
+        32,
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x0A,
+        0xB0.toByte(),
+        0x07,
+        127,
+        0x0A,
+        0xB0.toByte(),
+        0x0B,
+        127,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertEquals(64f / 127f * 32f / 127f, note?.expression ?: 0f, 0.001f)
+    assertEquals(64f / 127f * 32f / 127f, note?.expressionCurve?.get(0)?.expression ?: 0f, 0.001f)
+    assertEquals(32f / 127f, note?.expressionCurve?.get(1)?.expression ?: 0f, 0.001f)
+    assertEquals(1f, note?.expressionCurve?.last()?.expression)
+  }
+
+  @Test
   fun testParseControllers() {
     val bytes =
       byteArrayOf(

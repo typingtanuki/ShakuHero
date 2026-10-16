@@ -708,7 +708,7 @@ private fun DrawScope.drawNoteSymbol(
     val stemUp = staffPos < 0
     val stemX = if (stemUp) x + ovalWidth / 2 else x - ovalWidth / 2
     val stemYEnd = if (stemUp) y - 3f * spacing else y + 3f * spacing
-    if (tremolo > 0f) {
+    if (tremolo > 0f || note.hasExpressionChanges()) {
       val path =
         Path().apply {
           moveTo(stemX, y)
@@ -716,7 +716,8 @@ private fun DrawScope.drawNoteSymbol(
           val dy = (stemYEnd - y) / segments
           for (i in 1..segments) {
             val segmentY = y + i * dy
-            val offsetX = if (i % 2 == 1) spacing * 0.15f else -spacing * 0.15f
+            val expression = note.expressionAt(note.noteDuration.toDouble() * i / segments)
+            val offsetX = (if (i % 2 == 1) spacing * 0.15f else -spacing * 0.15f) * expression
             lineTo(stemX + offsetX, segmentY)
           }
         }

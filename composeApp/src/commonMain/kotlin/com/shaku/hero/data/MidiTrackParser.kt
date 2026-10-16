@@ -18,6 +18,7 @@ class MidiTrackParser(
     var tremoloAmplitude: Float = 0f,
     var decay: Float = 0f,
     var expression: Float = 1.0f,
+    var channelVolume: Float = 1.0f,
     var brightness: Float = 0.5f,
     var aftertouch: Float = 0f,
     var portamento: Boolean = false,
@@ -50,6 +51,7 @@ class MidiTrackParser(
     val currentTremoloAmplitude = mutableMapOf<Int, Float>()
     val currentDecay = mutableMapOf<Int, Float>()
     val currentExpression = mutableMapOf<Int, Float>()
+    val currentChannelVolume = mutableMapOf<Int, Float>()
     val currentBrightness = mutableMapOf<Int, Float>()
     val currentPortamento = mutableMapOf<Int, Boolean>()
 
@@ -109,7 +111,7 @@ class MidiTrackParser(
           vibrato = active.vibrato,
           tremoloAmplitude = active.tremoloAmplitude,
           decay = active.decay,
-          expression = active.expression,
+          expression = active.expressionCurve.firstOrNull()?.expression ?: (active.expression * active.channelVolume),
           brightness = active.brightness,
           aftertouch = active.aftertouch,
           portamento = active.portamento,
@@ -193,6 +195,7 @@ class MidiTrackParser(
                 tremoloAmplitude = currentTremoloAmplitude[channel] ?: 0f,
                 decay = currentDecay[channel] ?: 0f,
                 expression = currentExpression[channel] ?: 1.0f,
+                channelVolume = currentChannelVolume[channel] ?: 1.0f,
                 brightness = currentBrightness[channel] ?: 0.5f,
                 portamento = currentPortamento[channel] ?: false,
               )
@@ -203,7 +206,7 @@ class MidiTrackParser(
                 vibrato = newActive.vibrato,
                 tremoloAmplitude = newActive.tremoloAmplitude,
                 decay = newActive.decay,
-                expression = newActive.expression,
+                expression = newActive.expression * newActive.channelVolume,
                 brightness = newActive.brightness,
                 aftertouch = newActive.aftertouch,
                 portamento = newActive.portamento,
@@ -307,11 +310,19 @@ class MidiTrackParser(
               }
             }
 
-            0x07, 0x0B -> { // Volume or Expression
+            0x07 -> {
+              currentChannelVolume[channel] = floatVal
+              forEachActive(channel) {
+                it.channelVolume = floatVal
+                recordExpression(it, expression = it.expression * floatVal)
+              }
+            }
+
+            0x0B -> {
               currentExpression[channel] = floatVal
               forEachActive(channel) {
                 it.expression = floatVal
-                recordExpression(it, expression = floatVal)
+                recordExpression(it, expression = it.channelVolume * floatVal)
               }
             }
 

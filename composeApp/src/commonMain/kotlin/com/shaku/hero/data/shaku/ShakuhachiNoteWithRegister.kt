@@ -39,7 +39,30 @@ data class ShakuhachiNoteWithRegister(
   val oshimeri: Boolean = false,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
   val measuredDurationMs: Long? = null,
-)
+) {
+  fun expressionAt(positionInSixteenths: Double): Float {
+    var previousPosition = 0.0
+    var previousExpression = expression
+    for (point in expressionCurve) {
+      val nextExpression = point.expression ?: previousExpression
+      if (positionInSixteenths <= point.positionInSixteenths) {
+        val segmentLength = point.positionInSixteenths - previousPosition
+        val progress =
+          if (segmentLength > 0.0) {
+            ((positionInSixteenths - previousPosition) / segmentLength).toFloat().coerceIn(0f, 1f)
+          } else {
+            1f
+          }
+        return previousExpression + (nextExpression - previousExpression) * progress
+      }
+      previousPosition = point.positionInSixteenths
+      previousExpression = nextExpression
+    }
+    return previousExpression
+  }
+
+  fun hasExpressionChanges(): Boolean = expressionCurve.any { it.expression != null && it.expression != expression }
+}
 
 internal fun restoreMeasuredDurationsIfUnchanged(
   source: List<ShakuhachiNoteWithRegister>,

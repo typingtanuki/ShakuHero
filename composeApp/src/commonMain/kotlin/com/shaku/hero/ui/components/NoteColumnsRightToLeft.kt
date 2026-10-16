@@ -353,6 +353,8 @@ fun NoteColumnsRightToLeft(
                         isTozan &&
                           card.units > 0 &&
                           cardEndUnits % measureUnits == 0,
+                      expressionStartInSixteenths = card.subIdx * 4,
+                      expressionSpanInSixteenths = card.units,
                       modifier =
                         Modifier
                           .width(40.dp)

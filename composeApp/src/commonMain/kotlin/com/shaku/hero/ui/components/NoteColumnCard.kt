@@ -81,6 +81,8 @@ fun NoteColumnCard(
   matchProgress: Float = 0f,
   length: ShakuhachiLength? = null,
   hyoshiSenAtEnd: Boolean = false,
+  expressionStartInSixteenths: Int = 0,
+  expressionSpanInSixteenths: Int = duration,
 ) {
   val colors = MaterialTheme.colors
   val primaryColor = colors.primary
@@ -166,7 +168,16 @@ fun NoteColumnCard(
         }
 
       if (notation.noteGlyphSet() != NoteGlyphSet.FUHOU_KANA) drawTicks(markup, indicatorColor)
-      drawDurationLines(markup, note, duration, indicatorColor, type, notation)
+      drawDurationLines(
+        markup,
+        note,
+        duration,
+        indicatorColor,
+        type,
+        notation,
+        expressionStartInSixteenths,
+        expressionSpanInSixteenths,
+      )
       drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer)
       if (notation.noteGlyphSet().isMyoan() && type == CardType.NOTE && note != null && note.noteDuration > 4) {
         drawLine(
@@ -352,6 +363,8 @@ private fun DrawScope.drawDurationLines(
   indicatorColor: Color,
   type: CardType,
   notation: ShakuhachiNotation,
+  expressionStartInSixteenths: Int,
+  expressionSpanInSixteenths: Int,
 ) {
   val showsChikuhoBackbone =
     type == CardType.NOTE || type == CardType.DURATION || (type == CardType.PAUSE && note?.breathPause != true)
@@ -388,16 +401,18 @@ private fun DrawScope.drawDurationLines(
   }
 
   // Kinko duration lines
-  if (markup.lineCount > 0 || markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f)) {
+  if (markup.lineCount > 0 || markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f) || note?.hasExpressionChanges() == true) {
     val centerX = size.width / 2
-    if (markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f)) {
+    if (markup.isTremolo || ((note?.tremoloAmplitude ?: 0f) > 0f) || note?.hasExpressionChanges() == true) {
       val path =
         Path().apply {
           moveTo(centerX, 0f)
           val segments = 12
           val dy = size.height / segments
           for (i in 1..segments) {
-            val offsetX = if (i % 2 == 1) 3f else -3f
+            val expression =
+              note?.expressionAt(expressionStartInSixteenths + expressionSpanInSixteenths.toDouble() * i / segments) ?: 1f
+            val offsetX = (if (i % 2 == 1) 3f else -3f) * expression
             lineTo(centerX + offsetX, i * dy)
           }
         }

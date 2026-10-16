@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.NoteExpressionPoint
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -76,6 +77,38 @@ class TonePlayerExpressionTest {
     }
 
   @Test
+  fun midiVolumeCurveChangesPlaybackAmplitude() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RO,
+          ShakuhachiRegister.OTSU,
+          noteDuration = 8,
+          expression = 0.25f,
+          expressionCurve =
+            listOf(
+              NoteExpressionPoint(0.0, expression = 0.25f),
+              NoteExpressionPoint(4.0, expression = 0.75f),
+            ),
+        )
+      val player = RecordingTonePlayer()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        atariFrequency = null,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 1000,
+        startProgress = 0f,
+        waitScale = 0f,
+      )
+
+      assertEquals(listOf(0.25f, 0.75f), player.calls.map { it.expression })
+    }
+
+  @Test
   fun interpretiveSustainedNotesTaperByOneThirdAcrossFourWholeNotes() =
     runBlocking {
       val player = RecordingTonePlayer()
@@ -139,7 +172,7 @@ class TonePlayerExpressionTest {
       atariOnAttack: Boolean,
       endVolume: Float,
     ) {
-      calls.add(ToneCall(durationMs, vibrato, pitchBend, atariOnAttack, volume, endVolume))
+      calls.add(ToneCall(durationMs, vibrato, pitchBend, atariOnAttack, volume, endVolume, expression))
     }
 
     override fun stopTone() = Unit
@@ -152,5 +185,6 @@ class TonePlayerExpressionTest {
     val atariOnAttack: Boolean,
     val startVolume: Float,
     val endVolume: Float,
+    val expression: Float,
   )
 }
