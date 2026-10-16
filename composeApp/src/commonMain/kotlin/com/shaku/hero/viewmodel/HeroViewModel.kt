@@ -246,8 +246,14 @@ class HeroViewModel(
             notation
           }
         }
-      preferences.setNotation(targetNotation)
-      _uiState.value = _uiState.value.copy(notation = targetNotation)
+      val activeAppearance = _uiState.value.notation
+      val selectedNotation =
+        targetNotation.copy(
+          notationFont = activeAppearance.notationFont,
+          notationFontScale = activeAppearance.notationFontScale,
+        )
+      preferences.setNotation(selectedNotation)
+      _uiState.value = _uiState.value.copy(notation = selectedNotation)
     }
   }
 

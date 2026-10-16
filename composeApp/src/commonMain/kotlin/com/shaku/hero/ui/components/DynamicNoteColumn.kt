@@ -39,6 +39,16 @@ fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
+  NotationScale(uiState.notation) {
+    DynamicNoteColumnContent(uiState, onNoteClick)
+  }
+}
+
+@Composable
+private fun DynamicNoteColumnContent(
+  uiState: SongPlaybackUiState,
+  onNoteClick: (Int) -> Unit,
+) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val notation = ShakuhachiNotation(uiState.notation)

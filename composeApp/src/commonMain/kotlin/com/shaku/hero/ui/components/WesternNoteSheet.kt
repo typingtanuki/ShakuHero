@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -65,6 +66,16 @@ private data class WesternElementInfo(
 
 @Composable
 fun WesternNoteSheet(
+  uiState: SongPlaybackUiState,
+  onNoteClick: (Int) -> Unit,
+) {
+  NotationScale(uiState.notation) {
+    WesternNoteSheetContent(uiState, onNoteClick)
+  }
+}
+
+@Composable
+private fun WesternNoteSheetContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
@@ -262,6 +273,7 @@ fun WesternNoteSheet(
                           hasTie = !info.isLastSegment,
                           onClick = { onNoteClick(ni) },
                           modifier = Modifier.width(symbolWidth).fillMaxHeight(),
+                          fontFamily = uiState.notation.fontFamily(),
                         )
                         NoteSpace(
                           playbackProgress = pbProg,
@@ -459,6 +471,7 @@ private fun NoteSymbol(
   hasTie: Boolean = false,
   onClick: () -> Unit,
   modifier: Modifier,
+  fontFamily: FontFamily,
 ) {
   val color =
     when {
@@ -514,6 +527,7 @@ private fun NoteSymbol(
         hasTie,
         textMeasurer,
         note,
+        fontFamily,
       )
     }
 
@@ -621,6 +635,7 @@ private fun DrawScope.drawNoteSymbol(
   hasTie: Boolean = false,
   textMeasurer: TextMeasurer,
   note: ShakuhachiNoteWithRegister,
+  fontFamily: FontFamily,
 ) {
   val isDotted = duration in listOf(3, 6, 12, 24, 48, 96)
   val baseDuration = if (isDotted) (duration * 2) / 3 else duration
@@ -771,7 +786,7 @@ private fun DrawScope.drawNoteSymbol(
 
   // Draw strong attack indicator for Western notation
   if (note.attackStrength > 1.0f) {
-    drawStrongAttackIndicator(y, staffPos, x, spacing, color, textMeasurer)
+    drawStrongAttackIndicator(y, staffPos, x, spacing, color, textMeasurer, fontFamily)
   }
 }
 
@@ -799,6 +814,7 @@ private fun DrawScope.drawStrongAttackIndicator(
   spacing: Float,
   color: Color,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   // For Western notation, '>' is placed above if staff is pointing down (stem up),
   // or below if staff is pointing up (stem down)
@@ -809,7 +825,7 @@ private fun DrawScope.drawStrongAttackIndicator(
   val textLayoutResult =
     textMeasurer.measure(
       symbol,
-      style = TextStyle(fontSize = symbolSize.sp, color = color),
+      style = TextStyle(fontSize = symbolSize.sp, color = color, fontFamily = fontFamily),
     )
 
   val yPosition =

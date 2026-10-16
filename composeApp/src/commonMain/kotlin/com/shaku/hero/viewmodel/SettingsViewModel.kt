@@ -3,6 +3,7 @@ package com.shaku.hero.viewmodel
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.NotationFont
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.NoteLayout
@@ -14,6 +15,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -66,6 +68,14 @@ class SettingsViewModel(
     updateSettings(customNotation.value.copy(timingNotation = value))
   }
 
+  fun updateNotationFont(value: NotationFont) {
+    updateNotationAppearance(customNotation.value.copy(notationFont = value))
+  }
+
+  fun updateNotationFontScale(value: Float) {
+    updateNotationAppearance(customNotation.value.copy(notationFontScale = value.coerceIn(0.75f, 1.5f)))
+  }
+
   fun updatePitchMatchPrecision(value: Float) {
     settingsScope.launch {
       preferences.setPitchMatchPrecision(value.coerceIn(0f, 1f))
@@ -75,6 +85,17 @@ class SettingsViewModel(
   fun updateVolumeThreshold(value: Float) {
     settingsScope.launch {
       preferences.setVolumeThreshold(value.coerceIn(0f, 100f))
+    }
+  }
+
+  private fun updateNotationAppearance(settings: NotationSettings) {
+    val fontScale = settings.notationFontScale.coerceIn(0.75f, 1.5f)
+    settingsScope.launch {
+      preferences.setCustomNotation(settings.copy(layout = NoteLayout.CARD, notationFontScale = fontScale))
+      val activeNotation = preferences.notation.first()
+      preferences.setNotation(
+        activeNotation.copy(notationFont = settings.notationFont, notationFontScale = fontScale),
+      )
     }
   }
 

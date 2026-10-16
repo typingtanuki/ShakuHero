@@ -19,6 +19,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
+import androidx.compose.material.Slider
 import androidx.compose.material.Text
 import androidx.compose.material.TopAppBar
 import androidx.compose.material.icons.Icons
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.notation.CardSize
+import com.shaku.hero.data.notation.NotationFont
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.RegisterGlyphSet
@@ -114,6 +116,22 @@ fun SettingsScreen(
           selected = customNotation.timingNotation,
           onSelected = viewModel::updateTimingNotation,
           optionToText = { it.name.replace("_", " ") },
+        )
+
+        HeroDropdown(
+          label = "Notation Font",
+          options = NotationFont.entries,
+          selected = customNotation.notationFont,
+          onSelected = viewModel::updateNotationFont,
+          optionToText = { if (it == NotationFont.READABLE) "Readable" else "Classical handwritten" },
+        )
+
+        Text("Notation size: ${(customNotation.notationFontScale * 100).toInt()}%")
+        Slider(
+          value = customNotation.notationFontScale.coerceIn(0.75f, 1.5f),
+          onValueChange = viewModel::updateNotationFontScale,
+          valueRange = 0.75f..1.5f,
+          steps = 2,
         )
 
         Spacer(modifier = Modifier.height(24.dp))

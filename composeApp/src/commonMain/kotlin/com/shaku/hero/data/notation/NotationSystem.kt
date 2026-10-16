@@ -58,6 +58,12 @@ enum class NotationPresetId {
   KSK,
 }
 
+@Serializable
+enum class NotationFont {
+  READABLE,
+  CLASSICAL,
+}
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonIgnoreUnknownKeys
@@ -68,6 +74,8 @@ data class NotationSettings(
   val timingNotation: TimingNotation,
   val layout: NoteLayout,
   val presetId: NotationPresetId? = null,
+  val notationFont: NotationFont = NotationFont.READABLE,
+  val notationFontScale: Float = 1f,
 )
 
 private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =

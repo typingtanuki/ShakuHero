@@ -44,6 +44,10 @@ class ShakuhachiNotation(
 ) {
   fun cardSize(): CardSize = settings.cardSize
 
+  fun notationFont(): NotationFont = settings.notationFont
+
+  fun notationFontScale(): Float = settings.notationFontScale.coerceIn(0.75f, 1.5f)
+
   fun registerGlyphSet(): RegisterGlyphSet = settings.registerGlyphSet
 
   fun noteGlyphSet(): NoteGlyphSet = settings.noteGlyphSet

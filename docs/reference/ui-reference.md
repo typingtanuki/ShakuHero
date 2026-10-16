@@ -45,6 +45,6 @@ Challenge uses the dynamic practice layout and the same song selection, notation
 
 ## Settings
 
-The **Notation Settings** screen lets you preview and configure note glyph style, register glyph style, card size, and timing marks. Its audio section exposes a volume-threshold control for listening features.
+The **Notation Settings** screen lets you preview and configure note glyph style, register glyph style, card size, timing marks, and notation appearance. **Notation Font** selects the readable default or a platform cursive handwritten style; **Notation size** scales the notation and its spacing from 75% to 150%. Its audio section exposes a volume-threshold control for listening features.
 
 For behavior and limitations beyond the screen controls, see [notation fidelity](notation-fidelity.md), [time signatures](time-signatures.md), and [MIDI import](midi-technical-details.md).

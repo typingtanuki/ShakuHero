@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
@@ -208,9 +209,9 @@ fun NoteColumnCard(
         }
 
       if (isRepeat) {
-        drawRepeat(textColor, textMeasurer)
+        drawRepeat(textColor, textMeasurer, notation.fontFamily())
       } else if (note?.breathPause == true && type == CardType.PAUSE) {
-        drawBreathPause(textColor, textMeasurer)
+        drawBreathPause(textColor, textMeasurer, notation.fontFamily())
       } else if (type == CardType.PAUSE && note != null && notation.noteGlyphSet().isMyoan()) {
         drawCircle(textColor, 4.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(width = 1.5.dp.toPx()))
       } else if (markup.showPauseCircle && type == CardType.PAUSE) {
@@ -464,7 +465,7 @@ private fun DrawScope.drawSideDots(
       val textLayoutResult =
         textMeasurer.measure(
           dot.symbol,
-          style = TextStyle(fontSize = 7.sp, color = secondaryColor, lineHeight = 7.sp),
+          style = TextStyle(fontSize = 7.sp, color = secondaryColor, lineHeight = 7.sp, fontFamily = notation.fontFamily()),
         )
       drawText(
         textLayoutResult,
@@ -492,6 +493,7 @@ private fun DrawScope.drawSideDots(
               fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
               color = secondaryColor,
               lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
+              fontFamily = notation.fontFamily(),
             ),
         )
       drawText(
@@ -517,6 +519,7 @@ private fun DrawScope.drawSideDots(
             fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
             color = secondaryColor,
             lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
+            fontFamily = notation.fontFamily(),
           ),
       )
     drawText(textLayoutResult, topLeft = Offset(horizontalPadding, yOffset))
@@ -563,7 +566,7 @@ private fun DrawScope.drawRegisterLabel(
   val textLayoutResult =
     textMeasurer.measure(
       regLabel,
-      style = TextStyle(fontSize = 9.sp, color = secondaryColor),
+      style = TextStyle(fontSize = 9.sp, color = secondaryColor, fontFamily = notation.fontFamily()),
     )
   if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS || notation.registerGlyphSet() == RegisterGlyphSet.MYOAN_DOTS) {
     val centerX = size.width / 2
@@ -591,12 +594,13 @@ private fun DrawScope.drawRegisterLabel(
 private fun DrawScope.drawRepeat(
   textColor: Color,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   val textLayoutResult =
     textMeasurer.measure(
       ">",
       style =
-        TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor),
+        TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, color = textColor, fontFamily = fontFamily),
     )
   drawText(
     textLayoutResult,
@@ -607,8 +611,9 @@ private fun DrawScope.drawRepeat(
 private fun DrawScope.drawBreathPause(
   textColor: Color,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
-  val textLayoutResult = textMeasurer.measure("△", style = TextStyle(fontSize = 14.sp, color = textColor))
+  val textLayoutResult = textMeasurer.measure("△", style = TextStyle(fontSize = 14.sp, color = textColor, fontFamily = fontFamily))
   drawText(
     textLayoutResult,
     topLeft = Offset((size.width - textLayoutResult.size.width) / 2, 4.dp.toPx()),
@@ -640,6 +645,7 @@ private fun DrawScope.drawMainNote(
           fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
           color = textColor,
+          fontFamily = notation.fontFamily(),
         ),
     )
 
@@ -676,6 +682,7 @@ private fun DrawScope.drawMeri(
             TextStyle(
               fontSize = 10.sp,
               color = onSurfaceColor.copy(alpha = 0.7f),
+              fontFamily = notation.fontFamily(),
             ),
         )
       val x =
@@ -693,7 +700,7 @@ private fun DrawScope.drawMeri(
       val kariLayoutResult =
         textMeasurer.measure(
           "カ",
-          style = TextStyle(fontSize = 10.sp, color = onSurfaceColor.copy(alpha = 0.7f)),
+          style = TextStyle(fontSize = 10.sp, color = onSurfaceColor.copy(alpha = 0.7f), fontFamily = notation.fontFamily()),
         )
       drawText(
         kariLayoutResult,
@@ -749,7 +756,7 @@ private fun DrawScope.drawTozanOrnaments(
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
   if (chikuho && type == CardType.NOTE && note.shading) {
-    val layout = textMeasurer.measure("◓", style = TextStyle(fontSize = 9.sp, color = color))
+    val layout = textMeasurer.measure("◓", style = TextStyle(fontSize = 9.sp, color = color, fontFamily = notation.fontFamily()))
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), size.height - layout.size.height))
   }
   if (chikuho && (type == CardType.NOTE || type == CardType.DURATION) && (note.karakara || note.korokoro)) {
@@ -762,7 +769,13 @@ private fun DrawScope.drawTozanOrnaments(
     val layout =
       textMeasurer.measure(
         label,
-        style = TextStyle(fontSize = 7.sp, lineHeight = 7.sp, color = color),
+        style =
+          TextStyle(
+            fontSize = 7.sp,
+            lineHeight = 7.sp,
+            color = color,
+            fontFamily = notation.fontFamily(),
+          ),
       )
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
   }
@@ -773,7 +786,17 @@ private fun DrawScope.drawTozanOrnaments(
         if (note.koro) append("コ\nロ")
         if (note.muraIki) append("ム\nラ\nイ\nキ")
       }
-    val layout = textMeasurer.measure(label, style = TextStyle(fontSize = 7.sp, lineHeight = 7.sp, color = color))
+    val layout =
+      textMeasurer.measure(
+        label,
+        style =
+          TextStyle(
+            fontSize = 7.sp,
+            lineHeight = 7.sp,
+            color = color,
+            fontFamily = notation.fontFamily(),
+          ),
+      )
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
   }
 }

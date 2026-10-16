@@ -44,6 +44,16 @@ fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
+  NotationScale(uiState.notation) {
+    NoteColumnsRightToLeftContent(uiState, onNoteClick)
+  }
+}
+
+@Composable
+private fun NoteColumnsRightToLeftContent(
+  uiState: SongPlaybackUiState,
+  onNoteClick: (Int) -> Unit,
+) {
   val songNotes = uiState.songNotes
 
   val currentNoteIndex = uiState.currentNoteIndex

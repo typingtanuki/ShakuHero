@@ -183,6 +183,21 @@ class ShakuhachiNotationTest {
   }
 
   @Test
+  fun notationFontSettingsPersistAndClampScale() {
+    val settings =
+      NotationPreset.Kinko.toSettings().copy(
+        notationFont = NotationFont.CLASSICAL,
+        notationFontScale = 1.5f,
+      )
+
+    assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
+    assertEquals(1.5f, ShakuhachiNotation(settings).notationFontScale())
+    assertEquals(0.75f, ShakuhachiNotation(settings.copy(notationFontScale = 0.1f)).notationFontScale())
+    assertEquals(1.5f, ShakuhachiNotation(settings.copy(notationFontScale = 2f)).notationFontScale())
+    assertEquals(true, NotationPreset.Kinko.isSame(settings))
+  }
+
+  @Test
   fun legacySettingsIgnoreRemovedToneMappingField() {
     val legacyJson =
       """{"noteGlyphSet":"KINKO_KANA","registerGlyphSet":"KANJI","cardSize":"SEMI_PROPORTIONAL","timingNotation":"KINKO_DOTS","layout":"CARD","toneMapping":"TOZAN"}"""
