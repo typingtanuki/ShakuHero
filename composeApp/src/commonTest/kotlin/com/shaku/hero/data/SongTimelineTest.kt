@@ -81,6 +81,39 @@ class SongTimelineTest {
   }
 
   @Test
+  fun explicitBreathOpportunityShortensSoundWithoutChangingWrittenOnsets() {
+    val song =
+      ShakuhachiSong(
+        id = "breath-opportunity",
+        title = "Breath opportunity",
+        notes =
+          listOf(
+            ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 8),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 0, breathPause = true),
+            ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4),
+          ),
+      )
+
+    assertEquals(8.0, song.noteDurationInSixteenths(0))
+    assertEquals(7.0, song.audibleNoteDurationInSixteenths(0))
+    val timeline = createSongTimeline(song)
+    assertEquals(listOf(0L, 8L, 8L), timeline.events.map { it.time })
+    assertEquals(listOf(8L, 0L, 4L), timeline.events.map { it.duration })
+    assertEquals(12L, timeline.totalDuration)
+
+    val timedRestSong =
+      song.copy(
+        notes =
+          listOf(
+            song.notes[0],
+            ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 2),
+            song.notes[2],
+          ),
+      )
+    assertEquals(8.0, timedRestSong.audibleNoteDurationInSixteenths(0))
+  }
+
+  @Test
   fun phraseEndBreathIsTimedAsARestAndEmptyPhraseEndIsSkipped() {
     val notes =
       listOf(

@@ -99,6 +99,7 @@ data class ChallengeUiState(
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
   val showTimeSignatures: Boolean = false,
   override val leadInUnits: Int = 16,
+  override val showSilentBeatMarkers: Boolean = true,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState {
@@ -137,6 +138,12 @@ class ChallengeViewModel(
     setupAudioCaptureMonitoring()
     processingScope.launch {
       loadSongs()
+    }
+
+    processingScope.launch {
+      preferences.showSilentBeatMarkers.collectLatest { show ->
+        _uiState.value = _uiState.value.copy(showSilentBeatMarkers = show)
+      }
     }
 
     processingScope.launch {
@@ -202,6 +209,10 @@ class ChallengeViewModel(
             FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
           ),
       )
+  }
+
+  fun setShowSilentBeatMarkers(show: Boolean) {
+    processingScope.launch { preferences.setShowSilentBeatMarkers(show) }
   }
 
   fun setSongToneStyle(style: SongToneStyle) {
@@ -374,6 +385,8 @@ class ChallengeViewModel(
 
           currentNoteIndex = noteIndex
 
+          val fullNoteDurationInSixteenths = song.noteDurationInSixteenths(noteIndex)
+          val audibleNoteDurationInSixteenths = song.audibleNoteDurationInSixteenths(noteIndex)
           val noteDurationMs =
             song
               .durationMsAt(
@@ -382,6 +395,18 @@ class ChallengeViewModel(
                 _uiState.value.bpm.toFloat(),
                 noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
               ).coerceAtLeast(1L)
+          val toneDurationMs =
+            if (audibleNoteDurationInSixteenths < fullNoteDurationInSixteenths) {
+              (noteDurationMs * audibleNoteDurationInSixteenths / fullNoteDurationInSixteenths).toLong().coerceAtLeast(1L)
+            } else {
+              noteDurationMs
+            }
+          val toneStartProgress =
+            if (toneDurationMs < noteDurationMs) {
+              (noteDurationMs * startNoteProgress / toneDurationMs).coerceIn(0f, 1f)
+            } else {
+              startNoteProgress
+            }
 
           var toneJob: Job? = null
           if (!isRest) {
@@ -407,8 +432,8 @@ class ChallengeViewModel(
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
                     bpm = _uiState.value.bpm,
-                    durationMs = noteDurationMs,
-                    startProgress = startNoteProgress,
+                    durationMs = toneDurationMs,
+                    startProgress = toneStartProgress,
                     style = state.songToneStyle,
                     repeatArticulation =
                       noteWithRegister.hasRepeatArticulationAfter(notes.getOrNull(noteIndex - 1)),

@@ -27,6 +27,7 @@ class AndroidAppPreferences(
   private val customPitchRangeKey = stringPreferencesKey("custom_pitch_range")
   private val useCustomPitchRangeKey = stringPreferencesKey("use_custom_pitch_range")
   private val tozanPitchCalibrationKey = stringPreferencesKey("tozan_pitch_calibration")
+  private val showSilentBeatMarkersKey = stringPreferencesKey("show_silent_beat_markers")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
     context.dataStore.data.map { prefs ->
@@ -98,6 +99,9 @@ class AndroidAppPreferences(
       }.getOrNull() ?: TozanPitchCalibration()
     }
 
+  override val showSilentBeatMarkers: Flow<Boolean> =
+    context.dataStore.data.map { it[showSilentBeatMarkersKey]?.toBooleanStrictOrNull() ?: true }
+
   override val volumeThreshold: Flow<Float> =
     context.dataStore.data.map { prefs ->
       (prefs[volumeThresholdKey]?.toFloatOrNull() ?: 5.0f).coerceIn(0.0f, 100.0f)
@@ -141,5 +145,9 @@ class AndroidAppPreferences(
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {
     context.dataStore.edit { it[registerKey] = register.name }
+  }
+
+  override suspend fun setShowSilentBeatMarkers(show: Boolean) {
+    context.dataStore.edit { it[showSilentBeatMarkersKey] = show.toString() }
   }
 }

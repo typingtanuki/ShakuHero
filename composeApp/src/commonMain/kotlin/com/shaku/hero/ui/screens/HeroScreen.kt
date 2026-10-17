@@ -100,6 +100,7 @@ fun HeroScreen(
           onBpmChanged = viewModel::setBpm,
           onNotationChanged = viewModel::setNotation,
           onUseCustomRange = viewModel::useCustomRange,
+          onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
         )
       }
     }
@@ -194,6 +195,7 @@ fun HeroScreen(
                 onUseCustomRange = viewModel::useCustomRange,
                 showSongToneStyle = true,
                 onSongToneStyleChanged = viewModel::setSongToneStyle,
+                onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
               )
             },
             onCopySong = {

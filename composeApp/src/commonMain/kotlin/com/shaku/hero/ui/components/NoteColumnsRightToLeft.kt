@@ -380,6 +380,7 @@ private fun NoteColumnsRightToLeftContent(
                           cardEndUnits % measureUnits == 0,
                       expressionStartInSixteenths = card.subIdx * 4,
                       expressionSpanInSixteenths = card.units,
+                      showSilentBeatMarkers = uiState.showSilentBeatMarkers,
                       modifier =
                         Modifier
                           .width(40.dp)

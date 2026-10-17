@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
+import androidx.compose.material.Switch
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ fun HeroSettingsSection(
   showTimeSignatureMarker: Boolean = true,
   showSongToneStyle: Boolean = false,
   onSongToneStyleChanged: (SongToneStyle) -> Unit = {},
+  onShowSilentBeatMarkersChanged: (Boolean) -> Unit = {},
 ) {
   val selectedLength = uiState.selectedLength
   val bpm = uiState.bpm
@@ -168,6 +170,11 @@ fun HeroSettingsSection(
               onNotationChanged = onNotationChanged,
               modifier = Modifier.fillMaxWidth(),
             )
+          }
+
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text("Show silent beat markers", modifier = Modifier.weight(1f))
+            Switch(checked = uiState.showSilentBeatMarkers, onCheckedChange = onShowSilentBeatMarkersChanged)
           }
 
           if (showSongToneStyle) {

@@ -5,6 +5,9 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 
+// shortcut: a one-sixteenth cutoff provides a short playback breath window; use a sourced duration when one is known.
+private const val BREATH_CUTOFF_IN_SIXTEENTHS = 1.0
+
 /**
  * Data class representing a Shakuhachi song.
  *
@@ -52,6 +55,22 @@ data class ShakuhachiSong(
       ?.durationInSixteenths
       ?.toDouble()
       ?: notes[index].noteDuration.toDouble()
+
+  fun audibleNoteDurationInSixteenths(index: Int): Double {
+    val duration = noteDurationInSixteenths(index)
+    val note = notes[index]
+    val breathMark = notes.getOrNull(index + 1)
+    val followingNote = notes.getOrNull(index + 2)
+    val hasNextPlayableNote =
+      followingNote != null && followingNote.note != ShakuhachiNote.REST && followingNote.note != ShakuhachiNote.PHRASE_END
+    val playable = note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+    val markedBreathBeforePlayableNote = breathMark?.breathPause == true && hasNextPlayableNote
+    return if (playable && markedBreathBeforePlayableNote && duration > BREATH_CUTOFF_IN_SIXTEENTHS) {
+      duration - BREATH_CUTOFF_IN_SIXTEENTHS
+    } else {
+      duration
+    }
+  }
 
   fun kinkoBeatPointsForNote(index: Int): List<KinkoBeatPoint> = kinkoScoreTiming?.beatPointsForNote(index).orEmpty()
 

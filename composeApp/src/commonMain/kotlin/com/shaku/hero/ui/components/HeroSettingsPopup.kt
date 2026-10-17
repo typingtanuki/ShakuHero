@@ -35,6 +35,7 @@ fun HeroSettingsPopup(
   showTimeSignatureMarker: Boolean = true,
   showSongToneStyle: Boolean = false,
   onSongToneStyleChanged: (SongToneStyle) -> Unit = {},
+  onShowSilentBeatMarkersChanged: (Boolean) -> Unit = {},
 ) {
   var showSettings by remember { mutableStateOf(false) }
 
@@ -61,6 +62,7 @@ fun HeroSettingsPopup(
             showTimeSignatureMarker = showTimeSignatureMarker,
             showSongToneStyle = showSongToneStyle,
             onSongToneStyleChanged = onSongToneStyleChanged,
+            onShowSilentBeatMarkersChanged = onShowSilentBeatMarkersChanged,
           )
         }
       },

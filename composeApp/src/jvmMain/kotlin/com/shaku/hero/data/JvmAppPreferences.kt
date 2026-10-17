@@ -17,6 +17,7 @@ class JvmAppPreferences : AppPreferences {
   private val customPitchRangeKey = "custom_pitch_range"
   private val useCustomPitchRangeKey = "use_custom_pitch_range"
   private val tozanPitchCalibrationKey = "tozan_pitch_calibration"
+  private val showSilentBeatMarkersKey = "show_silent_beat_markers"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
 
@@ -96,6 +97,8 @@ class JvmAppPreferences : AppPreferences {
       }.getOrNull() ?: TozanPitchCalibration(),
     )
 
+  override val showSilentBeatMarkers = MutableStateFlow(prefs.getBoolean(showSilentBeatMarkersKey, true))
+
   override val volumeThreshold =
     MutableStateFlow(
       try {
@@ -152,5 +155,10 @@ class JvmAppPreferences : AppPreferences {
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {
     prefs.put(registerKey, register.name)
     shakuhachiRegister.value = register
+  }
+
+  override suspend fun setShowSilentBeatMarkers(show: Boolean) {
+    prefs.putBoolean(showSilentBeatMarkersKey, show)
+    showSilentBeatMarkers.value = show
   }
 }

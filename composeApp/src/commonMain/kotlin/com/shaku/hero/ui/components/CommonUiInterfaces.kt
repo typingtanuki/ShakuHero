@@ -55,6 +55,7 @@ interface SongPlaybackUiState {
   val totalNotes: Int
   val countdownSeconds: Int
   val leadInUnits: Int
+  val showSilentBeatMarkers: Boolean
 }
 
 /**
@@ -68,4 +69,5 @@ interface HeroSettingsUiState {
   val bpm: Int
   val notation: NotationSettings
   val selectedSong: ShakuhachiSong?
+  val showSilentBeatMarkers: Boolean
 }

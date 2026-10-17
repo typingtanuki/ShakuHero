@@ -110,6 +110,7 @@ data class HeroUiState(
   override val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
   override val leadInUnits: Int = 16,
+  override val showSilentBeatMarkers: Boolean = true,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState
@@ -155,6 +156,12 @@ class HeroViewModel(
     setupAudioCaptureMonitoring()
     processingScope.launch {
       loadSongs()
+    }
+
+    processingScope.launch {
+      preferences.showSilentBeatMarkers.collectLatest { show ->
+        _uiState.update { it.copy(showSilentBeatMarkers = show) }
+      }
     }
 
     processingScope.launch {
@@ -228,6 +235,10 @@ class HeroViewModel(
           ),
       )
     }
+  }
+
+  fun setShowSilentBeatMarkers(show: Boolean) {
+    processingScope.launch { preferences.setShowSilentBeatMarkers(show) }
   }
 
   fun setSongToneStyle(style: SongToneStyle) {
@@ -395,6 +406,8 @@ class HeroViewModel(
 
           currentNoteIndex = noteIndex
 
+          val fullNoteDurationInSixteenths = song.noteDurationInSixteenths(noteIndex)
+          val audibleNoteDurationInSixteenths = song.audibleNoteDurationInSixteenths(noteIndex)
           val noteDurationMs =
             song
               .durationMsAt(
@@ -403,6 +416,18 @@ class HeroViewModel(
                 _uiState.value.bpm.toFloat(),
                 noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
               ).coerceAtLeast(1L)
+          val toneDurationMs =
+            if (audibleNoteDurationInSixteenths < fullNoteDurationInSixteenths) {
+              (noteDurationMs * audibleNoteDurationInSixteenths / fullNoteDurationInSixteenths).toLong().coerceAtLeast(1L)
+            } else {
+              noteDurationMs
+            }
+          val toneStartProgress =
+            if (toneDurationMs < noteDurationMs) {
+              (noteDurationMs * startNoteProgress / toneDurationMs).coerceIn(0f, 1f)
+            } else {
+              startNoteProgress
+            }
 
           var toneJob: Job? = null
           if (!isRest) {
@@ -428,8 +453,8 @@ class HeroViewModel(
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
                     bpm = _uiState.value.bpm,
-                    durationMs = noteDurationMs,
-                    startProgress = startNoteProgress,
+                    durationMs = toneDurationMs,
+                    startProgress = toneStartProgress,
                     waitScale = playbackWaitScale,
                     style = state.songToneStyle,
                     repeatArticulation =

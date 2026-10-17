@@ -105,6 +105,7 @@ fun ChallengeScreen(
           onNotationChanged = viewModel::setNotation,
           onUseCustomRange = viewModel::useCustomRange,
           showTimeSignatureMarker = uiState.showTimeSignatures,
+          onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
         )
       }
     }
@@ -190,6 +191,7 @@ fun ChallengeScreen(
                 showTimeSignatureMarker = uiState.showTimeSignatures,
                 showSongToneStyle = true,
                 onSongToneStyleChanged = viewModel::setSongToneStyle,
+                onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
               )
             },
             onCopySong = {

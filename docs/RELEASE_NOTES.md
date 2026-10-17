@@ -46,3 +46,6 @@
 - Remove the generated Atari pitch flourish and its unused strike-target mappings; notation marks for Atari remain separate.
 - Add explicit Kinko source beat timing for note onsets/durations and downbeat, upbeat, and silent beat points; preserve it in song-text round-trips and use it for card display and playback.
 - Preserve MIDI-converted event timing and derive Kinko-style beat points from MIDI meter and note attacks, including silent points and meter changes.
+- Honor explicit breath marks by shortening the preceding sound without shifting the next written onset; timed rests and phrase-end pauses keep their separate timing.
+- Reduce the contrast of silent Kinko beat-point triangles while preserving active beat-dot visibility.
+- Add a persistent Song settings toggle to show or hide silent Kinko beat markers in static and dynamic notation layouts.

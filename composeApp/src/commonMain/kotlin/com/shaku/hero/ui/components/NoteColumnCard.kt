@@ -86,6 +86,7 @@ fun NoteColumnCard(
   hyoshiSenAtEnd: Boolean = false,
   expressionStartInSixteenths: Int = 0,
   expressionSpanInSixteenths: Int = duration,
+  showSilentBeatMarkers: Boolean = true,
 ) {
   val colors = MaterialTheme.colors
   val primaryColor = colors.primary
@@ -194,7 +195,7 @@ fun NoteColumnCard(
       }
 
       if (markup.dots.isNotEmpty() || markup.hasKinkoSourceTiming) {
-        drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer)
+        drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer, showSilentBeatMarkers)
       }
 
       if (type == CardType.NOTE && note != null && abs(note.pitchBend) > 0.0f) {
@@ -457,15 +458,17 @@ private fun DrawScope.drawSideDots(
   duration: Int,
   notation: ShakuhachiNotation,
   textMeasurer: TextMeasurer,
+  showSilentBeatMarkers: Boolean,
 ) {
   if (type == CardType.DURATION) {
     return
   }
   if (markup.hasKinkoSourceTiming) {
     if (duration <= 0) return
-    markup.kinkoBeatPoints.forEach { beatPoint ->
+    markup.kinkoBeatPoints.filter { !it.silent || showSilentBeatMarkers }.forEach { beatPoint ->
       val symbol = if (beatPoint.silent) "△" else "•"
-      val textLayoutResult = textMeasurer.measure(symbol, style = TextStyle(fontSize = 10.sp, color = secondaryColor))
+      val markerColor = if (beatPoint.silent) secondaryColor.copy(alpha = 0.45f) else secondaryColor
+      val textLayoutResult = textMeasurer.measure(symbol, style = TextStyle(fontSize = 10.sp, color = markerColor))
       val y = size.height * beatPoint.positionInSixteenths / duration - textLayoutResult.size.height / 2f
       val x =
         if (beatPoint.side == KinkoBeatSide.DOWNBEAT) {

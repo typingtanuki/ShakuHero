@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.math.abs
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -57,6 +58,7 @@ class FakeTonePlayer : TonePlayer {
   var stopCount = 0
   var outputLatencyMs = 0L
   val playCallTimes = mutableListOf<TimeMark>()
+  val playDurations = mutableListOf<Long>()
 
   override fun playTone(
     frequency: Float,
@@ -76,6 +78,7 @@ class FakeTonePlayer : TonePlayer {
     endVolume: Float,
   ) {
     playCallTimes.add(TimeSource.Monotonic.markNow())
+    playDurations.add(durationMs)
   }
 
   override fun stopTone() {
@@ -103,29 +106,34 @@ class HeroViewModelTest {
 
   @BeforeTest
   fun setup() {
+    audioCapture = FakeAudioCapture()
+    tonePlayer = FakeTonePlayer()
+    viewModel = createViewModel(audioCapture, tonePlayer, 1f)
+  }
+
+  private fun createViewModel(
+    audioCapture: FakeAudioCapture,
+    tonePlayer: FakeTonePlayer,
+    playbackWaitScale: Float,
+  ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
         override fun getMidiFilesFromResources(): List<String> = emptyList()
 
         override fun readFileAsBytes(filePath: String): ByteArray = ByteArray(0)
       }
-    val midiParser = MidiParser(reader)
-    val midiShakuConverter = MidiShakuConverter(midiParser)
-    val songDatabase = ShakuhachiSongDatabase(midiShakuConverter)
-
-    audioCapture = FakeAudioCapture()
-    tonePlayer = FakeTonePlayer()
-    viewModel =
-      HeroViewModel(
-        audioCapture,
-        GoertzelNoteDetector(),
-        InMemoryAppPreferences(),
-        songDatabase,
-        audioFileReader = FakeAudioFileReader(),
-        savedSongStorage = InMemorySavedSongStorage(),
-        songShareService = InMemorySongShareService(),
-        tonePlayer = tonePlayer,
-      )
+    val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader)))
+    return HeroViewModel(
+      audioCapture,
+      GoertzelNoteDetector(),
+      InMemoryAppPreferences(),
+      songDatabase,
+      audioFileReader = FakeAudioFileReader(),
+      savedSongStorage = InMemorySavedSongStorage(),
+      songShareService = InMemorySongShareService(),
+      tonePlayer = tonePlayer,
+      playbackWaitScale = playbackWaitScale,
+    )
   }
 
   @Test
@@ -187,6 +195,46 @@ class HeroViewModelTest {
           ?.notes,
       )
       viewModel.cleanup()
+    }
+
+  @Test
+  fun explicitBreathShortensSoundWithoutMovingTheNextOnsetAtNormalAndAcceleratedPlayback() =
+    runBlocking {
+      val breathSong =
+        ShakuhachiSong(
+          id = "breath-timing",
+          title = "Breath timing",
+          notes =
+            listOf(
+              ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 8),
+              ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 0, breathPause = true),
+              ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 4),
+            ),
+        )
+
+      listOf(1f, 0.25f).forEach { waitScale ->
+        val player = if (waitScale == 1f) tonePlayer else FakeTonePlayer()
+        val playbackViewModel =
+          if (waitScale == 1f) viewModel else createViewModel(FakeAudioCapture(), player, waitScale)
+        try {
+          playbackViewModel.selectSong(breathSong)
+          withTimeout(1000) {
+            while (playbackViewModel.uiState.value.selectedSong != breathSong) delay(5)
+          }
+          playbackViewModel.playSongByMachine()
+          withTimeout(5000) {
+            while (player.playCallTimes.size < 2) delay(5)
+          }
+
+          val actualOnsetGap =
+            (player.playCallTimes[0].elapsedNow() - player.playCallTimes[1].elapsedNow()).inWholeMilliseconds
+          val expectedOnsetGap = (breathSong.durationMsAt(0.0, 8.0, 80f) * waitScale).toLong()
+          assertTrue(abs(actualOnsetGap - expectedOnsetGap) < 100L, "Next onset moved: $actualOnsetGap ms")
+          assertEquals(1312L, player.playDurations.first())
+        } finally {
+          playbackViewModel.cleanup()
+        }
+      }
     }
 
   @Test

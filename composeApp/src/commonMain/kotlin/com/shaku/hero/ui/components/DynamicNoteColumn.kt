@@ -219,6 +219,7 @@ private fun DynamicNoteColumnContent(
                 showPillBackground = true,
                 matchProgress = uiState.noteCorrectDurationProgress[card.cardKey] ?: 0f,
                 length = uiState.selectedLength,
+                showSilentBeatMarkers = uiState.showSilentBeatMarkers,
                 modifier =
                   Modifier
                     .width(60.dp)
