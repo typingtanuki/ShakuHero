@@ -49,3 +49,4 @@
 - Honor explicit breath marks by shortening the preceding sound without shifting the next written onset; timed rests and phrase-end pauses keep their separate timing.
 - Reduce the contrast of silent Kinko beat-point triangles while preserving active beat-dot visibility.
 - Add a persistent Song settings toggle to show or hide silent Kinko beat markers in static and dynamic notation layouts.
+- Document pitch detector timestamps as monotonic milliseconds since detector creation, clarify cached-result timestamp behavior, and remove redundant clock fields.

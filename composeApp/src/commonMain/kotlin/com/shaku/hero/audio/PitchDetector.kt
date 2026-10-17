@@ -8,7 +8,7 @@ interface PitchDetector {
    * Result of pitch detection
    * @param pitch Detected pitch in Hz, null if no pitch detected
    * @param confidence Confidence in the detection (0.0 to 1.0)
-   * @param timestamp Timestamp of the detection
+   * @param timestamp Monotonic milliseconds elapsed since this detector was created, at call processing time. This is not sample capture or wall-clock time.
    */
   data class PitchResult(
     val pitch: Float?,

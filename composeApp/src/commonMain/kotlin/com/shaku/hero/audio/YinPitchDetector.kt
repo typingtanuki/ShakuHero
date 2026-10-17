@@ -25,8 +25,7 @@ class YinPitchDetector(
   private var differenceFunction = FloatArray(0)
   private var normalizedDifference = FloatArray(0)
 
-  private val timeSource = TimeSource.Monotonic
-  private val startMark = timeSource.markNow()
+  private val startMark = TimeSource.Monotonic.markNow()
 
   override fun detectPitch(
     samples: FloatArray,

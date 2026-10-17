@@ -10,7 +10,7 @@ interface ExpectedNoteDetector {
    * @param confidence Confidence in the detection (0.0 to 1.0).
    * @param detectedFrequency Detected dominant frequency in Hz, null if no reliable signal.
    * @param proximity Proximity to the expected note (0.0 to 1.0).
-   * @param timestamp Timestamp of the detection.
+   * @param timestamp Monotonic milliseconds elapsed since this detector was created at call processing time, not sample capture or wall-clock time. Reused decisions receive the current call's timestamp.
    */
   data class DetectionResult(
     val isExpected: Boolean,

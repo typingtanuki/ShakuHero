@@ -28,8 +28,7 @@ class GoertzelNoteDetector(
   private val yinMinConfidence: Float = 0.35f,
   private val yinMaxCentsDeviation: Float = 40f,
 ) : ExpectedNoteDetector {
-  private val timeSource = TimeSource.Monotonic
-  private val startMark = timeSource.markNow()
+  private val startMark = TimeSource.Monotonic.markNow()
 
   private val maxWindowSamples = 8192
   private val minWindowSamples = 256
