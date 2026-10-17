@@ -24,7 +24,7 @@ Additional notes and variants occur in Kinko and related repertories:
 
 - **Tsu-meri (ツメ):** lowered Tsu. In ShakuHero's shared practice model, it is one equal-tempered semitone below Tsu (E4 on the 1.8-shaku reference); dai-meri variants are two semitones below their base note. This is an app convention, not a fixed Kinko performance target.
 - **Re-meri (レメ):** lowered Re. ShakuHero uses one semitone below Re (F-sharp4 on the 1.8-shaku reference); actual performance targets vary with context and tradition.
-- **U (ウ):** a distinct intermediate pitch associated with Chi-meri in some sources, approximately G-sharp4/A-flat4. ShakuHero does not model this note; `ウ` is not accepted by the Kinko text parser, and no app pitch or fingering is implied.
+- The June 2026 KSK guide describes U (ウ) as a pitch associated with Chi-meri. ShakuHero treats U as KSK-only rather than part of the general Kinko vocabulary; see [KSK score materials](ksk-notation.md).
 - **I (イ):** a high/chromatic variant associated with Ri, approximately B4 or a flattened C5.
 - **App Hi (ヒ):** the model's high endpoint, one octave above Ro (D5 on the 1.8-shaku reference flute), with a fixed five-hole fingering state. The Kinko converter displays this note as ヒ (and ヒメ when lowered). This is the app's explicit practice-note identity, not a claim that all Kinko sources use the same meaning or pitch for ヒ.
 - **Go no Hi (五) and alternate Hi (ハ / 比):** these terms and glyphs have context- and lineage-dependent use. ShakuHero does not model them as separate note identities or fingering variants; `五` is not accepted by the Kinko text parser, and they must not be inferred from the app's ヒ note.
@@ -79,6 +79,6 @@ These textual descriptions are insufficient to reliably parse arbitrary score im
 
 ## Scope and variation
 
-This guide targets mainstream Kinko-ryū conventions as described in modern teaching contexts, not every Kinko lineage or publication. Fingering details, register signs, and ornamental stroke placement can differ between schools and editions (including neighboring traditions and publishing variants). ShakuHero applies the same one-semitone meri and two-semitone dai-meri pitch model across all notation presets; this simplification does not model context-dependent real-instrument intonation.
+This guide targets mainstream Kinko-ryū conventions as described in modern teaching contexts, not every Kinko lineage or publication. Fingering details, register signs, and ornamental stroke placement can differ between schools and editions (including neighboring traditions and publishing variants). ShakuHero's shared fallback lowers meri by one equal-tempered semitone and dai-meri by two; KSK's separately calibrated Tsu-meri and U targets apply only with the KSK preset. These fallback intervals are practice approximations, not fixed real-instrument intonation.
 
 The labels and approximate pitch descriptions here are not a substitute for a cited score edition or instrument-specific teaching source. The document defines a practical vocabulary and highlights where a software implementation needs explicit conventions; it does not establish a universal Kinko transcription standard.

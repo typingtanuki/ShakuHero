@@ -6,4 +6,3 @@ Items are ordered by priority: P1 correctness and lifecycle work, P2 input valid
 
 - [Improve audio transcription pitch detection](reference/roadmap-pitch-detection.md) — establish event-level accuracy and improve boundaries, short-note handling, tempo coherence, and measured performance.
 - [Improve microphone pitch detection](tasks/tone-detection-roadmap.md) — validate tuning and expected-note detection across supported devices and recordings.
-- [Model Kinko U and instrument-relative meri targets](tasks/kinko-pitch-and-u.md) — add verified note and calibration support without conflating distinct pitch identities.

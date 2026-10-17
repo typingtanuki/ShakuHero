@@ -22,12 +22,15 @@ object SongNotationParser {
     glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
   ): String = "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(song)}\n${toNotationString(song.notes, song.title, glyphSet)}"
 
-  fun parseSongText(text: String): ShakuhachiSong {
+  fun parseSongText(
+    text: String,
+    glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
+  ): ShakuhachiSong {
     if (text.startsWith("$LOSSLESS_TEXT_HEADER\n")) {
       val json = text.substringAfter('\n').substringBefore('\n')
       return losslessJson.decodeFromString(json)
     }
-    val parsed = parseNotation(text)
+    val parsed = parseNotation(text, glyphSet)
     require(parsed.second.isNotEmpty()) { "No valid notes found in the input string." }
     return ShakuhachiSong(
       id = "imported_${System.currentTimeMillis()}",
@@ -89,7 +92,9 @@ object SongNotationParser {
         continue
       }
 
-      if ((glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI) && notationToParse[i] == '々') {
+      if ((glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI) &&
+        notationToParse[i] == '々'
+      ) {
         val previous = notes.lastOrNull()
         require(previous != null && previous.note != ShakuhachiNote.REST && previous.note != ShakuhachiNote.PHRASE_END) {
           "Repeat marker must follow a note"
@@ -343,6 +348,10 @@ object SongNotationParser {
       }
 
       val noteDuration = duration
+      require(np?.note != ShakuhachiNote.KSK_U || activeRegister == ShakuhachiRegister.OTSU) {
+        "KSK U is only supported in Otsu"
+      }
+
       var tremoloAmplitudeValue = 0f
 
       // Calculate tremolo if '~' suffix was present and it's a note (not a rest)
@@ -395,6 +404,9 @@ object SongNotationParser {
     }
 
     for (note in notes) {
+      require(note.note != ShakuhachiNote.KSK_U || glyphSet == NoteGlyphSet.KSK_KANA) {
+        "KSK U can only be written in KSK notation"
+      }
       if (note.note == ShakuhachiNote.PHRASE_END) {
         if (glyphSet.isMyoan()) {
           sb.append(if (note.myoanDoubleBarEnd) "||" else "〇")
@@ -428,7 +440,9 @@ object SongNotationParser {
         currentRegister = note.register
       }
 
-      if (note.repeatArticulation && (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)) {
+      if (note.repeatArticulation &&
+        (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)
+      ) {
         sb.append('々')
         continue
       }

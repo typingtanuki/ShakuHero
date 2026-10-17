@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.withKskGlyphSetMigration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -17,6 +18,7 @@ class JvmAppPreferences : AppPreferences {
   private val customPitchRangeKey = "custom_pitch_range"
   private val useCustomPitchRangeKey = "use_custom_pitch_range"
   private val tozanPitchCalibrationKey = "tozan_pitch_calibration"
+  private val kskPitchCalibrationKey = "ksk_pitch_calibration"
   private val showSilentBeatMarkersKey = "show_silent_beat_markers"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
@@ -24,14 +26,15 @@ class JvmAppPreferences : AppPreferences {
   override val notation =
     MutableStateFlow(
       try {
-        Json.decodeFromString<NotationSettings>(
-          prefs.get(
-            notationKey,
-            Json.encodeToString(
-              NotationPreset.Kinko.toSettings(),
+        Json
+          .decodeFromString<NotationSettings>(
+            prefs.get(
+              notationKey,
+              Json.encodeToString(
+                NotationPreset.Kinko.toSettings(),
+              ),
             ),
-          ),
-        )
+          ).withKskGlyphSetMigration()
       } catch (_: Exception) {
         NotationPreset.Kinko.toSettings()
       },
@@ -40,14 +43,15 @@ class JvmAppPreferences : AppPreferences {
   override val customNotation =
     MutableStateFlow(
       try {
-        Json.decodeFromString<NotationSettings>(
-          prefs.get(
-            customNotationKey,
-            Json.encodeToString(
-              NotationPreset.Kinko.toSettings(),
+        Json
+          .decodeFromString<NotationSettings>(
+            prefs.get(
+              customNotationKey,
+              Json.encodeToString(
+                NotationPreset.Kinko.toSettings(),
+              ),
             ),
-          ),
-        )
+          ).withKskGlyphSetMigration()
       } catch (_: Exception) {
         NotationPreset.Kinko.toSettings()
       },
@@ -86,6 +90,15 @@ class JvmAppPreferences : AppPreferences {
       runCatching {
         Json.decodeFromString<CustomPitchRange?>(prefs.get(customPitchRangeKey, "null"))?.takeIf { it.isValid() }
       }.getOrNull(),
+    )
+
+  override val kskPitchCalibration =
+    MutableStateFlow(
+      runCatching {
+        Json
+          .decodeFromString<KskPitchCalibration>(prefs.get(kskPitchCalibrationKey, "{}"))
+          .takeIf { it.isValid() }
+      }.getOrNull() ?: KskPitchCalibration(),
     )
 
   override val tozanPitchCalibration =
@@ -144,6 +157,12 @@ class JvmAppPreferences : AppPreferences {
     require(calibration.isValid())
     prefs.put(tozanPitchCalibrationKey, Json.encodeToString(calibration))
     tozanPitchCalibration.value = calibration
+  }
+
+  override suspend fun setKskPitchCalibration(calibration: KskPitchCalibration) {
+    require(calibration.isValid())
+    prefs.put(kskPitchCalibrationKey, Json.encodeToString(calibration))
+    kskPitchCalibration.value = calibration
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

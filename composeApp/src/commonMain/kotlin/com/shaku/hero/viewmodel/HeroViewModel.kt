@@ -13,6 +13,7 @@ import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.SavedSongStorage
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -25,6 +26,7 @@ import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.newSavedSongId
 import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
@@ -90,6 +92,7 @@ data class HeroUiState(
   override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   override val customPitchRange: CustomPitchRange? = null,
   val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
+  val kskPitchCalibration: KskPitchCalibration = KskPitchCalibration(),
   override val useCustomRange: Boolean = false,
   val statusMessage: String = "Ready to play",
   val showPermissionDialog: Boolean = false,
@@ -213,6 +216,12 @@ class HeroViewModel(
     }
 
     processingScope.launch {
+      preferences.kskPitchCalibration.collectLatest { calibration ->
+        _uiState.update { it.copy(kskPitchCalibration = calibration) }
+      }
+    }
+
+    processingScope.launch {
       preferences.pitchMatchPrecision.collectLatest { precision ->
         pitchMatchPrecision = precision.coerceIn(0f, 1f)
       }
@@ -312,7 +321,7 @@ class HeroViewModel(
   fun shareSelectedSong() {
     val song = _uiState.value.selectedSong ?: return
     try {
-      songShareService.share(song.title, SongNotationParser.toSongText(song))
+      songShareService.share(song.title, SongNotationParser.toSongText(song, _uiState.value.notation.noteGlyphSet))
     } catch (e: Exception) {
       showError("Share Failed", e.message ?: "Could not share the song.")
     }
@@ -438,6 +447,8 @@ class HeroViewModel(
                 state.selectedLength,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
+                state.kskPitchCalibration,
+                state.notation.presetId == NotationPresetId.KSK,
               )
 
             if (pitch != null && tonePlayer != null) {
@@ -595,6 +606,8 @@ class HeroViewModel(
             length,
             state.customPitchRange.takeIf { state.useCustomRange },
             state.tozanPitchCalibration,
+            state.kskPitchCalibration,
+            state.notation.presetId == NotationPresetId.KSK,
           )
 
         if (pitch != null && tonePlayer != null) {
@@ -854,6 +867,8 @@ class HeroViewModel(
                 length,
                 state.customPitchRange.takeIf { state.useCustomRange },
                 state.tozanPitchCalibration,
+                state.kskPitchCalibration,
+                state.notation.presetId == NotationPresetId.KSK,
               )
 
             if (expectedPitch != null) {
@@ -938,7 +953,8 @@ class HeroViewModel(
   }
 
   fun setSongStringInput(input: String) {
-    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it) } }
+    val glyphSet = _uiState.value.notation.noteGlyphSet
+    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it, glyphSet) } }
     _uiState.value =
       _uiState.value.copy(
         songStringInput = input,
@@ -954,7 +970,7 @@ class HeroViewModel(
         showSongPlayback = false,
         showNotationEditor = true,
         selectedSong = song,
-        songStringInput = SongNotationParser.toNotationString(song.notes, song.title),
+        songStringInput = SongNotationParser.toNotationString(song.notes, song.title, _uiState.value.notation.noteGlyphSet),
         notationPreviewNotes = song.notes,
         notationEditorError = null,
       )
@@ -973,7 +989,8 @@ class HeroViewModel(
   }
 
   fun useNotationEditorSong() {
-    val parsed = runCatching { SongNotationParser.parseSongText(_uiState.value.songStringInput) }
+    val state = _uiState.value
+    val parsed = runCatching { SongNotationParser.parseSongText(state.songStringInput, state.notation.noteGlyphSet) }
     val editedSong =
       parsed.getOrElse {
         _uiState.value = _uiState.value.copy(notationEditorError = it.message ?: "Invalid notation.")
@@ -988,11 +1005,12 @@ class HeroViewModel(
   }
 
   fun importSongString() {
-    val input = _uiState.value.songStringInput
+    val state = _uiState.value
+    val input = state.songStringInput
     if (input.isBlank()) return
 
     try {
-      selectSong(SongNotationParser.parseSongText(input))
+      selectSong(SongNotationParser.parseSongText(input, state.notation.noteGlyphSet))
     } catch (e: Exception) {
       showError("Parse Error", e.message ?: "Failed to parse song string.")
     }
@@ -1091,8 +1109,9 @@ class HeroViewModel(
   }
 
   fun getSongNotationString(): String {
-    val song = _uiState.value.selectedSong ?: return ""
-    return SongNotationParser.toSongText(song)
+    val state = _uiState.value
+    val song = state.selectedSong ?: return ""
+    return SongNotationParser.toSongText(song, state.notation.noteGlyphSet)
   }
 
   override fun onCleared() {

@@ -80,6 +80,12 @@ enum class ShakuhachiNote(
     3,
     MeriLevel.MERI,
   ),
+  KSK_U(
+    6,
+    holeStatesFromString("**/OO"),
+    3,
+    MeriLevel.NONE,
+  ),
   RI(
     10,
     holeStatesFromString("*OOOO"),
@@ -125,7 +131,7 @@ enum class ShakuhachiNote(
   ;
 
   companion object {
-    val allNotes: List<ShakuhachiNote> = entries
+    val allNotes: List<ShakuhachiNote> = entries.filter { it != KSK_U }
   }
 
   fun isDaiMeri(): Boolean = meriLevel == MeriLevel.DAI_MERI

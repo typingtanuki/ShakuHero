@@ -36,11 +36,12 @@ fun NoteInfoTooltip(
   note: ShakuhachiNoteWithRegister,
   length: ShakuhachiLength,
   modifier: Modifier = Modifier,
+  glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
 ) {
   val frequency =
-    remember(note, length) {
+    remember(note, length, glyphSet) {
       ShakuhachiPitchDatabase
-        .getPitches(length, note.register)
+        .getPitches(length, note.register, includeKskSpecificNotes = glyphSet == NoteGlyphSet.KSK_KANA)
         .find { it.note == note.note }
         ?.frequency
     }
@@ -61,8 +62,10 @@ fun NoteInfoTooltip(
         } else {
           TooltipItem(
             "Note",
-            "${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_KANA)} " +
-              "(${ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_ROMAJI)})",
+            ShakuhachiNoteNotationConverter.getLabel(note.note, glyphSet).let { label ->
+              val romaji = ShakuhachiNoteNotationConverter.getLabel(note.note, NoteGlyphSet.KINKO_ROMAJI)
+              if (romaji.isEmpty()) label else "$label ($romaji)"
+            },
           )
           TooltipItem(
             "Register",

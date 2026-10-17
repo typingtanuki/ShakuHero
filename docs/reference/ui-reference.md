@@ -12,6 +12,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 - **Register** selects Otsu, Kan, or Dai-kan targets.
 - **Start/Stop** controls microphone capture.
 - **Calibrate Tozan Meri / Kari** records an optional pitch center and observed range for a selected base note, modifier, and register. It overrides the shared one-semitone meri/two-semitone dai-meri defaults; kari still requires calibration.
+- With the KSK notation preset active, **Calibrate KSK Tsu-meri / U** records instrument-relative target frequencies and accepted ranges for those KSK notes. U is Otsu-only. These settings do not change Kinko targets.
 - The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, the flute, room, and microphone.
 
 ## Play Along (Hero)
@@ -31,7 +32,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
 - **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
 - In the playback **Song settings** popup, **Tone generator** selects **Neutral** or **Interpretive (experimental)**. Interpretive playback adds restrained vibrato/pitch flourishes on sustained notes without source expression; these are not school-specific readings. Neutral remains the default for comparison.
-- **Notation** offers Kinko, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. All presets use the same fixed pitch mapping; notation selection changes the displayed glyphs and layout, not pitch targets.
+- **Notation** offers Kinko, KSK, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. KSK uses a distinct glyph/parser path for U and KSK-only calibrated targets; other presets do not accept or target KSK U. Notation selection otherwise does not change shared fallback pitch targets.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
 - **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.

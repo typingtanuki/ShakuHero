@@ -1,6 +1,6 @@
 # Pitch and instrument-length reference
 
-ShakuHero calculates theoretical pitch targets from a selected shakuhachi length. The model uses equal-tempered MIDI pitches referenced to A4 = 440 Hz; it cannot calibrate an individual flute or compensate for temperature, construction, or playing technique.
+ShakuHero calculates theoretical pitch targets from a selected shakuhachi length. The shared fallback uses equal-tempered MIDI pitches referenced to A4 = 440 Hz. The KSK preset can separately store measured instrument-relative targets for Tsu-meri and U; this does not calibrate other notes or compensate for temperature, construction, or playing technique generally.
 
 ## Length choices
 
@@ -18,7 +18,7 @@ The internal register shifts are:
 | Kan (甲) | +12 semitones |
 | Dai-kan (大甲) | +19 semitones |
 
-These are the app's pitch-model values, not claims that every register is exactly an octave apart. Note-specific intervals include selected meri and dai-meri variants. Across all notation presets, a meri variant is one semitone below its base note and a dai-meri variant is two semitones below it. This shared equal-tempered model is a practice approximation, not a claim that real meri intonation is fixed. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md).
+These are the app's pitch-model values, not claims that every register is exactly an octave apart. The shared fallback places meri one equal-tempered semitone below its base and dai-meri two semitones below. KSK-only measured Tsu-meri and U targets override those fallback frequencies only when the KSK preset is active. Neither the fallback nor measured ranges establish universal performance targets. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md); KSK-specific behavior is described in [KSK score materials](ksk-notation.md).
 
 ## Frequency conversion
 

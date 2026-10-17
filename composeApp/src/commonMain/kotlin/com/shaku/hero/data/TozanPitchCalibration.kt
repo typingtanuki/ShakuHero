@@ -151,11 +151,19 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   length: ShakuhachiLength,
   customRange: CustomPitchRange?,
   calibration: TozanPitchCalibration,
+  kskCalibration: KskPitchCalibration = KskPitchCalibration(),
+  useKskTargets: Boolean = false,
 ): NotePitchTarget? {
   val pitchNote = note.note.unmodifiedBaseNote()
   val pitch =
-    getPitches(length, note.register, customRange)
+    getPitches(length, note.register, customRange, includeKskSpecificNotes = useKskTargets)
       .find { it.note == pitchNote } ?: return null
+  if (useKskTargets && (note.note == ShakuhachiNote.TSU_M || note.note == ShakuhachiNote.KSK_U)) {
+    val kskFallbackFrequency =
+      (pitch.frequency * 2.0.pow((note.note.intervalFromRo - pitchNote.intervalFromRo) / 12.0)).toFloat()
+    val key = KskPitchCalibrationKey(note.note, note.register)
+    return kskCalibration.targetFor(key, kskFallbackFrequency) ?: NotePitchTarget(kskFallbackFrequency, null)
+  }
   val target = calibration.targetFor(note, pitch.frequency)
   if (target != null) return NotePitchTarget(target.centerFrequency, target.frequencyRange())
   if (note.kari) return null

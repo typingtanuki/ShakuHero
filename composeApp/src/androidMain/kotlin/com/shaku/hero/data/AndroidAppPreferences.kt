@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.withKskGlyphSetMigration
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -27,6 +28,7 @@ class AndroidAppPreferences(
   private val customPitchRangeKey = stringPreferencesKey("custom_pitch_range")
   private val useCustomPitchRangeKey = stringPreferencesKey("use_custom_pitch_range")
   private val tozanPitchCalibrationKey = stringPreferencesKey("tozan_pitch_calibration")
+  private val kskPitchCalibrationKey = stringPreferencesKey("ksk_pitch_calibration")
   private val showSilentBeatMarkersKey = stringPreferencesKey("show_silent_beat_markers")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
@@ -54,7 +56,7 @@ class AndroidAppPreferences(
         NotationPreset.Kinko.toSettings()
       } else {
         try {
-          Json.decodeFromString(value)
+          Json.decodeFromString<NotationSettings>(value).withKskGlyphSetMigration()
         } catch (_: Exception) {
           NotationPreset.Kinko.toSettings()
         }
@@ -68,7 +70,7 @@ class AndroidAppPreferences(
         NotationPreset.Kinko.toSettings()
       } else {
         try {
-          Json.decodeFromString(value)
+          Json.decodeFromString<NotationSettings>(value).withKskGlyphSetMigration()
         } catch (_: Exception) {
           NotationPreset.Kinko.toSettings()
         }
@@ -88,6 +90,15 @@ class AndroidAppPreferences(
       runCatching {
         prefs[customPitchRangeKey]?.let { Json.decodeFromString<CustomPitchRange>(it) }?.takeIf { it.isValid() }
       }.getOrNull()
+    }
+
+  override val kskPitchCalibration: Flow<KskPitchCalibration> =
+    context.dataStore.data.map { prefs ->
+      runCatching {
+        prefs[kskPitchCalibrationKey]
+          ?.let { Json.decodeFromString<KskPitchCalibration>(it) }
+          ?.takeIf { it.isValid() }
+      }.getOrNull() ?: KskPitchCalibration()
     }
 
   override val tozanPitchCalibration: Flow<TozanPitchCalibration> =
@@ -137,6 +148,11 @@ class AndroidAppPreferences(
   override suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration) {
     require(calibration.isValid())
     context.dataStore.edit { it[tozanPitchCalibrationKey] = Json.encodeToString(calibration) }
+  }
+
+  override suspend fun setKskPitchCalibration(calibration: KskPitchCalibration) {
+    require(calibration.isValid())
+    context.dataStore.edit { it[kskPitchCalibrationKey] = Json.encodeToString(calibration) }
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

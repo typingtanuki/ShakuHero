@@ -171,15 +171,26 @@ class ShakuhachiNotationTest {
   }
 
   @Test
-  fun kskPresetSelectsKinkoBehaviorAndKeepsItsIdentity() {
+  fun kskPresetKeepsKinkoTimingWithKskSpecificGlyphsAndIdentity() {
     val kinko = NotationPreset.Kinko.toSettings()
     val ksk = NotationPreset.Ksk.toSettings()
 
-    assertEquals(kinko.copy(presetId = NotationPresetId.KSK), ksk)
+    assertEquals(NoteGlyphSet.KSK_KANA, ksk.noteGlyphSet)
+    assertEquals(kinko.timingNotation, ksk.timingNotation)
+    assertEquals(kinko.registerGlyphSet, ksk.registerGlyphSet)
+    assertEquals(NotationPresetId.KSK, ksk.presetId)
     assertEquals(true, NotationPreset.Ksk.isSame(ksk))
     assertEquals(false, NotationPreset.Kinko.isSame(ksk))
     assertEquals(false, NotationPreset.Ksk.isSame(kinko))
     assertEquals(ksk, Json.decodeFromString<NotationSettings>(Json.encodeToString(ksk)))
+  }
+
+  @Test
+  fun legacyKskAliasSettingsMigrateToKskGlyphSet() {
+    val legacy = NotationPreset.Kinko.toSettings().copy(presetId = NotationPresetId.KSK)
+
+    assertEquals(NoteGlyphSet.KSK_KANA, legacy.withKskGlyphSetMigration().noteGlyphSet)
+    assertEquals(NoteGlyphSet.KINKO_KANA, legacy.copy(presetId = NotationPresetId.KINKO).withKskGlyphSetMigration().noteGlyphSet)
   }
 
   @Test

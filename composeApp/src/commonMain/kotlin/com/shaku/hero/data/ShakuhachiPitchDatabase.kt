@@ -34,11 +34,14 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
+    includeKskSpecificNotes: Boolean = false,
   ): List<ShakuhachiPitch> {
-    if (customRange == null) return computePitches(length.value.toDouble(), register)
+    if (customRange == null) {
+      return computePitches(length.value.toDouble(), register, includeKskSpecificNotes)
+    }
     val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)
     return registers.flatMap { pitchRegister ->
-      computePitches(length.value.toDouble(), pitchRegister).map { pitch ->
+      computePitches(length.value.toDouble(), pitchRegister, includeKskSpecificNotes).map { pitch ->
         pitch.copy(frequency = customRange.frequency(pitch.note, pitchRegister))
       }
     }
@@ -50,7 +53,7 @@ object ShakuhachiPitchDatabase {
 
     return ShakuhachiRegister.allRegisters.flatMap { register ->
       ShakuhachiNote.entries
-        .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
+        .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END && it != ShakuhachiNote.KSK_U }
         .map { note ->
           val freq = pitchFrequency(roMidi, note, register)
           ShakuhachiPitchWithRegister(note, register, freq)
@@ -99,6 +102,7 @@ object ShakuhachiPitchDatabase {
   fun computePitches(
     lengthShaku: Double,
     register: ShakuhachiRegister?,
+    includeKskSpecificNotes: Boolean = false,
   ): List<ShakuhachiPitch> {
     val roMidi =
       ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(lengthShaku.toFloat()))
@@ -110,8 +114,11 @@ object ShakuhachiPitchDatabase {
       for (reg in ShakuhachiRegister.allRegisters) {
         val pitchesForRegister =
           ShakuhachiNote.entries
-            .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
-            .map { note ->
+            .filter {
+              it != ShakuhachiNote.REST &&
+                it != ShakuhachiNote.PHRASE_END &&
+                (it != ShakuhachiNote.KSK_U || includeKskSpecificNotes && reg == ShakuhachiRegister.OTSU)
+            }.map { note ->
               val interval = note.intervalFromRo + reg.registerShift
               val midi = roMidi + interval
               val freq = pitchFrequency(roMidi, note, reg)
@@ -137,8 +144,11 @@ object ShakuhachiPitchDatabase {
     } else {
       // Original behavior when register is specified
       return ShakuhachiNote.entries
-        .filter { it != ShakuhachiNote.REST && it != ShakuhachiNote.PHRASE_END }
-        .map { note ->
+        .filter {
+          it != ShakuhachiNote.REST &&
+            it != ShakuhachiNote.PHRASE_END &&
+            (it != ShakuhachiNote.KSK_U || includeKskSpecificNotes && register == ShakuhachiRegister.OTSU)
+        }.map { note ->
           val interval = note.intervalFromRo + register.registerShift
           val midi = roMidi + interval
           val freq = pitchFrequency(roMidi, note, register)
@@ -157,8 +167,9 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
+    includeKskSpecificNotes: Boolean = false,
   ): PitchDetectionResult? {
-    val pitches = getPitches(length, register, customRange)
+    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes)
 
     if (pitches.isEmpty()) return null
 
@@ -208,8 +219,9 @@ object ShakuhachiPitchDatabase {
     length: ShakuhachiLength,
     register: ShakuhachiRegister,
     customRange: CustomPitchRange? = null,
+    includeKskSpecificNotes: Boolean = false,
   ): SurroundingPitches? {
-    val pitches = getPitches(length, register, customRange)
+    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes)
     if (pitches.isEmpty()) return null
 
     // Sort pitches by frequency to find surrounding notes

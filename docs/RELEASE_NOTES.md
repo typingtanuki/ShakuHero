@@ -26,7 +26,7 @@
 - Atari guide-tone re-articulation now uses a reduced, eased pitch excursion without an artificial amplitude boost; this has automated signal tests but has not been compared by listening against reference performances.
 - Added a standalone shared shakuhachi sound-model prototype with harmonic shaping, breath envelope, and smooth pitch transitions. It is not wired into playback or validated against recordings.
 - Corrected Kinko meri playback to use the note's length-relative interval and gave uncalibrated Tozan meri notes an interval-based playback fallback.
-- Added a selectable KSK preset that retains its identity while reusing Kinko notation and pitch behavior.
+- Added KSK-only U notation and measured Tsu-meri/U pitch targets, preserving Kinko's shared pitch behavior.
 - Restored the Android launcher icon using the ShakuHero mark for adaptive and legacy launcher sizes.
 - Unified meri and dai-meri pitch intervals across notation presets: one and two equal-tempered semitones below their base notes. Tozan calibrations remain optional overrides for meri/dai-meri and are still required for kari.
 - Simplified MIDI import to fit lengths using shared pitch intervals instead of scoring equivalent school tone mappings.

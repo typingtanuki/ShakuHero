@@ -33,10 +33,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.KskPitchCalibrationKey
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.TozanPitchCalibrationKey
 import com.shaku.hero.data.TozanPitchModifier
+import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
@@ -58,6 +61,9 @@ fun tunerScreen(
 ) {
   val uiState by viewModel.uiState.collectAsState()
   var showTozanCalibration by remember { mutableStateOf(false) }
+  var showKskCalibration by remember { mutableStateOf(false) }
+  var kskNote by remember { mutableStateOf(ShakuhachiNote.TSU_M) }
+  var kskRegister by remember(uiState.selectedRegister) { mutableStateOf(uiState.selectedRegister) }
   var tozanBaseNote by remember { mutableStateOf(ShakuhachiNote.TSU) }
   var tozanModifier by remember { mutableStateOf(TozanPitchModifier.MERI) }
   var tozanRegister by remember(uiState.selectedRegister) { mutableStateOf(uiState.selectedRegister) }
@@ -149,6 +155,68 @@ fun tunerScreen(
     )
   }
 
+  if (showKskCalibration) {
+    val key = KskPitchCalibrationKey(kskNote, kskRegister)
+    val entry = uiState.kskPitchCalibration.entryFor(key)
+    AlertDialog(
+      onDismissRequest = {
+        viewModel.cancelKskPitchCapture()
+        showKskCalibration = false
+      },
+      title = { Text("KSK meri pitch calibration") },
+      text = {
+        Column {
+          Text("Record your instrument's Tsu-meri or U target and accepted range. Kinko targets are unchanged.")
+          HeroDropdown(
+            label = "KSK note",
+            options = listOf(ShakuhachiNote.TSU_M, ShakuhachiNote.KSK_U),
+            selected = kskNote,
+            onSelected = {
+              kskNote = it
+              if (it == ShakuhachiNote.KSK_U) kskRegister = ShakuhachiRegister.OTSU
+            },
+            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.KSK_KANA) },
+          )
+          HeroDropdown(
+            label = "Register",
+            options =
+              if (kskNote == ShakuhachiNote.KSK_U) {
+                listOf(ShakuhachiRegister.OTSU)
+              } else {
+                ShakuhachiPitchDatabase.getAllRegisters()
+              },
+            selected = kskRegister,
+            onSelected = { kskRegister = it },
+            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.KANJI) },
+          )
+          if (entry != null) {
+            Text("Saved: center ${entry.centerCents.toInt()}¢, range ${entry.minimumCents.toInt()}–${entry.maximumCents.toInt()}¢")
+          }
+          if (uiState.kskPitchCaptureMessage.isNotEmpty()) Text(uiState.kskPitchCaptureMessage)
+        }
+      },
+      confirmButton = {
+        Button(
+          enabled = !uiState.kskPitchCaptureActive || !uiState.isListening,
+          onClick = { viewModel.captureKskPitchTarget(kskNote, kskRegister) },
+        ) {
+          Text(if (uiState.kskPitchCaptureActive && uiState.isListening) "Listening..." else "Capture target")
+        }
+      },
+      dismissButton = {
+        Row {
+          if (entry != null) Button(onClick = { viewModel.clearKskPitchTarget(key) }) { Text("Clear") }
+          Button(
+            onClick = {
+              viewModel.cancelKskPitchCapture()
+              showKskCalibration = false
+            },
+          ) { Text("Close") }
+        }
+      },
+    )
+  }
+
   // Clean up when screen is disposed (e.g., navigating away)
   DisposableEffect(Unit) {
     onDispose {
@@ -231,6 +299,11 @@ fun tunerScreen(
 
       Button(onClick = { showTozanCalibration = true }, modifier = Modifier.fillMaxWidth()) {
         Text("CALIBRATE TOZAN MERI / KARI")
+      }
+      if (uiState.notationSettings?.presetId == NotationPresetId.KSK) {
+        Button(onClick = { showKskCalibration = true }, modifier = Modifier.fillMaxWidth()) {
+          Text("CALIBRATE KSK TSU-MERI / U")
+        }
       }
 
       // Clarity Gauge (only shown when listening)

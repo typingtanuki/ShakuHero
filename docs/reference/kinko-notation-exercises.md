@@ -78,7 +78,7 @@ Guhe's score explanations (pp. 45–53) provide useful, explicitly KSK-specific 
 - Breathing must not add time to the pulse: shorten the preceding sound and start the next sound on its beat. ShakuHero applies this rule when a song explicitly carries its `breathPause` marker (available as △ in notation styles that use it); the Kinko △ remains Atari, and silent beat points are not implicitly treated as breaths. Playback distinguishes this marker from timed rests and phrase-end pauses by shortening the preceding sound one sixteenth without shifting the next onset. This is not a physical breath model, and free-rhythm honkyoku breathing is not covered.
 - Meri is not just a symbolic semitone: the guide's U and Tsu-meri instructions combine embouchure angle, half-holing, and lower volume. ShakuHero's equal-tempered meri intervals are practice approximations, not sufficient models of these playing instructions.
 
-These rules are evidenced for the guide's stated KSK materials, not established as universal rules for every Kinko lineage or edition. The song examples on pp. 45–53 include *Hi no maru no hata*, *Haru no ogawa*, *Yuyake koyake*, *Kimigayo*, and *Kazoe uta*; descriptions below retain their source/page limits.
+These rules are evidenced for the guide's stated KSK materials, not established as universal rules for every Kinko lineage or edition. KSK-only pitch identities and calibration are documented in [KSK score materials](ksk-notation.md), not in the general Kinko pitch vocabulary. The song examples on pp. 45–53 include *Hi no maru no hata*, *Haru no ogawa*, *Yuyake koyake*, *Kimigayo*, and *Kazoe uta*; descriptions below retain their source/page limits.
 
 ### Cross-reference: Guhe's beginner-piece timing lessons
 
@@ -123,7 +123,7 @@ The guide's tempo is not fixed; changing BPM scales the explicit pulse grid with
 
 | Topic | Source evidence | App behavior / limit |
 |---|---|---|
-| KSK style | Guhe calls the guide's system Kinko, more precisely KSK notation. | KSK preset uses Kinko glyph and pitch behavior while retaining preset identity. |
+| KSK style | Guhe calls the guide's system Kinko, more precisely KSK notation. | KSK has its own U glyph and KSK-only Tsu-meri/U calibration; timing remains on the shared Kinko-style grid. |
 | Register naming | Iwamoto gives context-sensitive “ri-ro” and “ri-tsu” rules without signs; Guhe distinguishes Otsu I from Kan Ro and Otsu Ri from Kan Hi. | The parser/model does not infer register from those contextual lesson rules. The app's HI identity is fixed. |
 | Rhythm | Iwamoto's p. 2 offers named repeats and 16 visual rhythm examples, but no duration legend there. | Sixteenth-unit dots/lines are app card quantization, not a transcription of the lesson marks. |
 | Elementary pieces | Iwamoto's pp. 9–12 index and handwrite seventeen entries, including alternate starting registers for familiar melodies. | The page documents titles and starts only; it does not include reproduced full scores or claim parser support. |
@@ -138,7 +138,7 @@ The text parser and card renderer support Kinko note names, explicit register pr
 - `ShakuhachiNoteTest.kinkoHiIsTheAppHighEndpointNotTheAlternateHaVariant`
 - `ShakuhachiNotationTest.kinkoDurationMarksFollowSixteenthUnitSlots`
 - `ShakuhachiNotationTest.kinkoMeasuredRestAndPhraseEndAreDistinct`
-- `ShakuhachiNotationTest.kskPresetSelectsKinkoBehaviorAndKeepsItsIdentity`
+- `ShakuhachiNotationTest.kskPresetKeepsKinkoTimingWithKskSpecificGlyphsAndIdentity`
 - `KinkoScoreTimingTest.yuyakeKoyakeFigureKeepsTheSilentBeatAndDottedEighthOnset`
 - `KinkoScoreTimingTest.kimigayoFigureKeepsTheSameSyncopatedOnsetAndQuickStroke`
 - `KinkoScoreTimingTest.songTextRoundTripPreservesKinkoSourceTiming`
@@ -152,6 +152,6 @@ The app currently falls short of the June 2026 guide in several user-visible way
 | 々 repeat sign and repeat technique cues | Kinko text parsing accepts 々, duplicates the preceding event, and marks the repeat for playback; the audio model creates a brief quiet articulation without changing pitch. | The app models the interruption, not actual finger mechanics or which hole to lift/tap. The UI also displays a repeat glyph for adjacent same-note cards. |
 | Right/left beat dots, silent beat points, and source subdivisions | Guhe pp. 45–51 explains selected timing examples; Iwamoto p. 2 has no key for its patterns. | Explicit Kinko source timing stores note onsets/durations and beat-point side/silence in lossless song text; cards and playback use it. This is manual timing entry, not score recognition or a claim about every Kinko edition. |
 | Breathing without adding a beat | App-generated phrase-end pauses can add time; the guide's instruction instead shortens a sound so the next note remains on its written beat. | Explicit `breathPause` marks shorten the preceding sound by one sixteenth when followed by another playable note, without shifting the next onset. Timed rests and generated phrase-end pauses remain distinct; this is a timing approximation, not a breath model. See [playback logic](../explanation/playback-logic.md). |
-| Variable real-instrument meri targets and fingering choices | Shared equal-tempered one-/two-semitone offsets model pitch only; there is no U note or fingering-choice model. | Keep the approximation explicit; source-verified U and context-sensitive calibration are future work, not inferred from `HI` or `CHI_M`. See [Kinko U and instrument-relative meri targets](../tasks/kinko-pitch-and-u.md). |
+| KSK guide's U and instrument-relative meri targets | These notes and calibration are modeled only by the KSK preset; the shared Kinko pitch behavior stays unchanged. | The equal-tempered values are fallbacks, not guarantees of the guide's real-instrument targets. See [KSK score materials](ksk-notation.md) and the [pitch guide](pitch-guide.md). |
 
-New shared tests in `KinkoExerciseRegressionTest` encode the app-supported core-note, explicit-register, repeated-event, and duration behaviors using short exercises derived from the guide's progression. They intentionally do not assert that unsupported source notation is implemented. The scanned exercise inventory informs the five linked roadmap tasks above; the cited June 2026 guide supports the work as KSK-specific examples, not universal Kinko rules. Full score transcription is omitted. Use the cited local pages for study and confirm interpretation with a qualified teacher.
+New shared tests in `KinkoExerciseRegressionTest` encode the app-supported core-note, explicit-register, repeated-event, and duration behaviors using short exercises derived from the guide's progression. They intentionally do not assert that unsupported source notation is implemented. The scanned exercise inventory informed the linked roadmap tasks; the cited June 2026 guide supports these examples as KSK-specific, not universal Kinko rules. Full score transcription is omitted. Use the cited local pages for study and confirm interpretation with a qualified teacher.

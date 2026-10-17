@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonIgnoreUnknownKeys
 @Serializable
 enum class NoteGlyphSet {
   KINKO_KANA,
+  KSK_KANA,
   FUHOU_KANA,
   TOZAN_KANA,
   MYOAN_KANA,
@@ -78,6 +79,13 @@ data class NotationSettings(
   val notationFontScale: Float = 1f,
 )
 
+fun NotationSettings.withKskGlyphSetMigration(): NotationSettings =
+  if (presetId == NotationPresetId.KSK && noteGlyphSet == NoteGlyphSet.KINKO_KANA) {
+    copy(noteGlyphSet = NoteGlyphSet.KSK_KANA)
+  } else {
+    this
+  }
+
 private fun myoanSettings(glyphSet: NoteGlyphSet): NotationSettings =
   NotationSettings(
     noteGlyphSet = glyphSet,
@@ -130,14 +138,24 @@ sealed class NotationPreset {
 
   fun toSettings(): NotationSettings =
     when (this) {
-      is Kinko, is Ksk ->
+      is Kinko ->
         NotationSettings(
           noteGlyphSet = NoteGlyphSet.KINKO_KANA,
           registerGlyphSet = RegisterGlyphSet.KANJI,
           cardSize = CardSize.SEMI_PROPORTIONAL,
           timingNotation = TimingNotation.KINKO_DOTS,
           layout = NoteLayout.CARD,
-          presetId = if (this is Ksk) NotationPresetId.KSK else NotationPresetId.KINKO,
+          presetId = NotationPresetId.KINKO,
+        )
+
+      is Ksk ->
+        NotationSettings(
+          noteGlyphSet = NoteGlyphSet.KSK_KANA,
+          registerGlyphSet = RegisterGlyphSet.KANJI,
+          cardSize = CardSize.SEMI_PROPORTIONAL,
+          timingNotation = TimingNotation.KINKO_DOTS,
+          layout = NoteLayout.CARD,
+          presetId = NotationPresetId.KSK,
         )
 
       is Chikuho ->
