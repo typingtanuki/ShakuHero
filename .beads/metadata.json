@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "shaku_hero",
+  "project_id": "b896deb1-7101-43e4-b207-4bf305aca575"
+}

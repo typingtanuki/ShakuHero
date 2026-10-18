@@ -9,3 +9,10 @@ composeApp/src/commonMain/composeResources/drawable/logo.png
 .opencode
 .idea/caches
 How to shakuhachi*.pdf
+
+# Beads / Dolt files (added by bd init)
+.dolt/
+*.db
+.beads-credential-key
+.beads/proxieddb/
+*.gate.lock*
