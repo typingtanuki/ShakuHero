@@ -101,6 +101,8 @@ data class HeroUiState(
   val showPermissionDialog: Boolean = false,
   val showError: Boolean = false,
   override val bpm: Int = 80,
+  override val loopStartIndex: Int? = null,
+  override val loopEndIndex: Int? = null,
   override val isDynamic: Boolean = false,
   val isChallengeMode: Boolean = false,
   override val countdownSeconds: Int = 0,
@@ -237,14 +239,37 @@ class HeroViewModel(
     }
   }
 
+  fun setLoopStart() {
+    val index = _uiState.value.currentNoteIndex
+    if (_uiState.value.songNotes
+        .getOrNull(index)
+        ?.note in setOf(ShakuhachiNote.PHRASE_END, ShakuhachiNote.REST)
+    ) {
+      return
+    }
+    _uiState.update { it.copy(loopStartIndex = index, loopEndIndex = it.loopEndIndex?.takeIf { end -> end >= index }) }
+  }
+
+  fun setLoopEnd() {
+    val index = _uiState.value.currentNoteIndex
+    if (_uiState.value.songNotes
+        .getOrNull(index)
+        ?.note in setOf(ShakuhachiNote.PHRASE_END, ShakuhachiNote.REST)
+    ) {
+      return
+    }
+    _uiState.update { it.copy(loopEndIndex = index.takeIf { end -> it.loopStartIndex?.let { start -> end >= start } == true }) }
+  }
+
+  fun clearLoop() {
+    _uiState.update { it.copy(loopStartIndex = null, loopEndIndex = null) }
+  }
+
   fun setBpm(newBpm: Int) {
     _uiState.update {
       it.copy(
         bpm =
-          newBpm.coerceIn(
-            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
-            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
-          ),
+          newBpm.coerceIn(20, FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM),
       )
     }
   }
@@ -364,6 +389,8 @@ class HeroViewModel(
           currentNoteIndex = 0,
           playbackNoteIndex = 0,
           playAlongNoteIndex = -1,
+          loopStartIndex = null,
+          loopEndIndex = null,
           totalNotes = songNotes.size,
           noteCorrectDurationProgress = emptyMap(),
         )
@@ -373,6 +400,7 @@ class HeroViewModel(
   }
 
   fun playSongByMachine() {
+    val resuming = isPaused
     if (isPaused) {
       isPaused = false
     } else if (!hasPlayedOnce) {
@@ -405,126 +433,141 @@ class HeroViewModel(
         val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
         _uiState.value = _uiState.value.copy(isPlaying = true)
 
-        for (noteIndex in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
-          val noteWithRegister = notes[noteIndex]
-          val isPhraseEnd = noteWithRegister.note == ShakuhachiNote.PHRASE_END
-          if (isPhraseEnd && noteWithRegister.noteDuration == 0) {
-            _uiState.value = _uiState.value.copy(playbackNoteIndex = noteIndex, playbackProgress = 1f)
-            continue
+        val loopRange =
+          _uiState.value.loopStartIndex?.let { start ->
+            _uiState.value.loopEndIndex
+              ?.takeIf { end -> end >= start }
+              ?.let { end -> start..end }
           }
-
-          val isRest = noteWithRegister.note == ShakuhachiNote.REST || isPhraseEnd
-
-          // If we were in the middle of a note/pause, handle progress
-          val startNoteProgress =
-            if (noteIndex == _uiState.value.playbackNoteIndex) {
-              _uiState.value.playbackProgress
-            } else {
-              0f
+        val playbackStart =
+          if (loopRange != null) {
+            if (resuming) _uiState.value.playbackNoteIndex.coerceIn(loopRange.first, loopRange.last) else loopRange.first
+          } else {
+            if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex
+          }
+        while (_uiState.value.isPlaying || _uiState.value.playbackNoteIndex == playbackStart) {
+          for (noteIndex in playbackStart..(loopRange?.last ?: notes.lastIndex)) {
+            val noteWithRegister = notes[noteIndex]
+            val isPhraseEnd = noteWithRegister.note == ShakuhachiNote.PHRASE_END
+            if (isPhraseEnd && noteWithRegister.noteDuration == 0) {
+              _uiState.value = _uiState.value.copy(playbackNoteIndex = noteIndex, playbackProgress = 1f)
+              continue
             }
 
-          currentNoteIndex = noteIndex
+            val isRest = noteWithRegister.note == ShakuhachiNote.REST || isPhraseEnd
 
-          val fullNoteDurationInSixteenths = song.noteDurationInSixteenths(noteIndex)
-          val audibleNoteDurationInSixteenths = song.audibleNoteDurationInSixteenths(noteIndex)
-          val noteDurationMs =
-            song
-              .durationMsAt(
-                noteStartPositions[noteIndex],
-                song.noteDurationInSixteenths(noteIndex),
-                _uiState.value.bpm.toFloat(),
-                noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
-              ).coerceAtLeast(1L)
-          val toneDurationMs =
-            if (audibleNoteDurationInSixteenths < fullNoteDurationInSixteenths) {
-              (noteDurationMs * audibleNoteDurationInSixteenths / fullNoteDurationInSixteenths).toLong().coerceAtLeast(1L)
-            } else {
-              noteDurationMs
-            }
-          val toneStartProgress =
-            if (toneDurationMs < noteDurationMs) {
-              (noteDurationMs * startNoteProgress / toneDurationMs).coerceIn(0f, 1f)
-            } else {
-              startNoteProgress
+            // If we were in the middle of a note/pause, handle progress
+            val startNoteProgress =
+              if (noteIndex == _uiState.value.playbackNoteIndex) {
+                _uiState.value.playbackProgress
+              } else {
+                0f
+              }
+
+            currentNoteIndex = noteIndex
+
+            val fullNoteDurationInSixteenths = song.noteDurationInSixteenths(noteIndex)
+            val audibleNoteDurationInSixteenths = song.audibleNoteDurationInSixteenths(noteIndex)
+            val noteDurationMs =
+              song
+                .durationMsAt(
+                  noteStartPositions[noteIndex],
+                  song.noteDurationInSixteenths(noteIndex),
+                  _uiState.value.bpm.toFloat(),
+                  noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
+                ).coerceAtLeast(1L)
+            val toneDurationMs =
+              if (audibleNoteDurationInSixteenths < fullNoteDurationInSixteenths) {
+                (noteDurationMs * audibleNoteDurationInSixteenths / fullNoteDurationInSixteenths).toLong().coerceAtLeast(1L)
+              } else {
+                noteDurationMs
+              }
+            val toneStartProgress =
+              if (toneDurationMs < noteDurationMs) {
+                (noteDurationMs * startNoteProgress / toneDurationMs).coerceIn(0f, 1f)
+              } else {
+                startNoteProgress
+              }
+
+            var toneJob: Job? = null
+            if (!isRest) {
+              val state = _uiState.value
+              val pitch =
+                ShakuhachiPitchDatabase.resolvePitchTarget(
+                  noteWithRegister,
+                  state.selectedLength,
+                  state.customPitchRange.takeIf { state.useCustomRange },
+                  state.tozanPitchCalibration,
+                  state.kskPitchCalibration,
+                  state.notation.presetId == NotationPresetId.KSK,
+                )
+
+              if (pitch != null && tonePlayer != null) {
+                toneJob =
+                  launch {
+                    tonePlayer.playNoteWithExpressionCurve(
+                      frequency = pitch.frequency,
+                      note =
+                        noteWithRegister.copy(
+                          noteDuration = song.noteDurationInSixteenths(noteIndex).toInt(),
+                          measuredDurationMs = noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
+                        ),
+                      song = song,
+                      noteStartInSixteenths = noteStartPositions[noteIndex],
+                      bpm = _uiState.value.bpm,
+                      durationMs = toneDurationMs,
+                      startProgress = toneStartProgress,
+                      waitScale = playbackWaitScale,
+                      style = state.songToneStyle,
+                      repeatArticulation =
+                        noteWithRegister.hasRepeatArticulationAfter(notes.getOrNull(noteIndex - 1)),
+                    )
+                  }
+              } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
+                _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
+              }
             }
 
-          var toneJob: Job? = null
-          if (!isRest) {
-            val state = _uiState.value
-            val pitch =
-              ShakuhachiPitchDatabase.resolvePitchTarget(
-                noteWithRegister,
-                state.selectedLength,
-                state.customPitchRange.takeIf { state.useCustomRange },
-                state.tozanPitchCalibration,
-                state.kskPitchCalibration,
-                state.notation.presetId == NotationPresetId.KSK,
+            yield()
+            val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
+            val playbackStartTime = System.currentTimeMillis()
+            val playbackEndTime = playbackStartTime + (remainingMs * playbackWaitScale).toLong()
+            _uiState.value =
+              _uiState.value.copy(
+                currentNoteIndex = noteIndex,
+                playbackNoteIndex = noteIndex,
+                isPlaybackInPause = isRest,
+                playbackProgress = startNoteProgress,
               )
 
-            if (pitch != null && tonePlayer != null) {
-              toneJob =
-                launch {
-                  tonePlayer.playNoteWithExpressionCurve(
-                    frequency = pitch.frequency,
-                    note =
-                      noteWithRegister.copy(
-                        noteDuration = song.noteDurationInSixteenths(noteIndex).toInt(),
-                        measuredDurationMs = noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
-                      ),
-                    song = song,
-                    noteStartInSixteenths = noteStartPositions[noteIndex],
-                    bpm = _uiState.value.bpm,
-                    durationMs = toneDurationMs,
-                    startProgress = toneStartProgress,
-                    waitScale = playbackWaitScale,
-                    style = state.songToneStyle,
-                    repeatArticulation =
-                      noteWithRegister.hasRepeatArticulationAfter(notes.getOrNull(noteIndex - 1)),
-                  )
-                }
-            } else if (pitch == null && noteWithRegister.requiresTozanCalibration()) {
-              _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
-            }
-          }
-
-          yield()
-          val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-          val playbackStartTime = System.currentTimeMillis()
-          val playbackEndTime = playbackStartTime + (remainingMs * playbackWaitScale).toLong()
-          _uiState.value =
-            _uiState.value.copy(
-              currentNoteIndex = noteIndex,
-              playbackNoteIndex = noteIndex,
-              isPlaybackInPause = isRest,
-              playbackProgress = startNoteProgress,
-            )
-
-          while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
-            if (_uiState.value.playbackNoteIndex != noteIndex) {
-              break
-            }
-            val now = System.currentTimeMillis()
-            val progress =
-              if (now < playbackStartTime) {
-                startNoteProgress
-              } else {
-                (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+            while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
+              if (_uiState.value.playbackNoteIndex != noteIndex) {
+                break
               }
-            _uiState.value = _uiState.value.copy(playbackProgress = progress)
-            delay(16)
+              val now = System.currentTimeMillis()
+              val progress =
+                if (now < playbackStartTime) {
+                  startNoteProgress
+                } else {
+                  (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+                }
+              _uiState.value = _uiState.value.copy(playbackProgress = progress)
+              delay(16)
+            }
+            if (playbackWaitScale == 0f) {
+              toneJob?.join()
+            } else {
+              toneJob?.cancel()
+            }
+            if (!isRest) tonePlayer?.stopTone()
+            val nextNoteStart = noteStartPositions.getOrNull(noteIndex + 1)
+            val noteEnd = noteStartPositions[noteIndex] + song.noteDurationInSixteenths(noteIndex)
+            if ((loopRange == null || noteIndex < loopRange.last) && nextNoteStart != null && nextNoteStart > noteEnd) {
+              val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
+              delay((gapDurationMs * playbackWaitScale).toLong())
+            }
           }
-          if (playbackWaitScale == 0f) {
-            toneJob?.join()
-          } else {
-            toneJob?.cancel()
-          }
-          if (!isRest) tonePlayer?.stopTone()
-          val nextNoteStart = noteStartPositions.getOrNull(noteIndex + 1)
-          val noteEnd = noteStartPositions[noteIndex] + song.noteDurationInSixteenths(noteIndex)
-          if (nextNoteStart != null && nextNoteStart > noteEnd) {
-            val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
-            delay((gapDurationMs * playbackWaitScale).toLong())
-          }
+          if (loopRange == null || !_uiState.value.isPlaying) break
         }
 
         _uiState.value =

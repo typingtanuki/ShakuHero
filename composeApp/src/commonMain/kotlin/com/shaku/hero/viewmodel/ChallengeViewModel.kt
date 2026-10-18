@@ -75,6 +75,8 @@ data class ChallengeUiState(
   override val isPlaybackInPause: Boolean = false,
   override val totalNotes: Int = 0,
   override val isPlaying: Boolean = false,
+  override val loopStartIndex: Int? = null,
+  override val loopEndIndex: Int? = null,
   override val isListening: Boolean = false,
   override val lastDetectedPitch: Pair<String, Float>? = null,
   override val pitchProximity: Float = 0.0f,

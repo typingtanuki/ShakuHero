@@ -58,6 +58,10 @@ fun SongPlaybackSection(
   onStop: () -> Unit,
   onToggleMicrophone: () -> Unit,
   onNoteClick: (Int) -> Unit,
+  onSetLoopStart: () -> Unit,
+  onSetLoopEnd: () -> Unit,
+  onClearLoop: () -> Unit,
+  showLoopControls: Boolean = true,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
   onSaveSong: (String) -> Unit,
@@ -132,6 +136,20 @@ fun SongPlaybackSection(
             tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
           )
         }
+      }
+    }
+
+    if (showLoopControls) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        TextButton(onClick = onSetLoopStart, enabled = !uiState.isPlaying) { Text("Loop start: ${uiState.loopStartIndex?.plus(1) ?: "—"}") }
+        TextButton(onClick = onSetLoopEnd, enabled = !uiState.isPlaying && uiState.loopStartIndex != null) {
+          Text("Loop end: ${uiState.loopEndIndex?.plus(1) ?: "—"}")
+        }
+        if (uiState.loopStartIndex != null || uiState.loopEndIndex != null) TextButton(onClick = onClearLoop) { Text("Clear") }
       }
     }
 

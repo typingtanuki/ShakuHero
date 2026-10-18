@@ -30,12 +30,13 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 ### Playback
 
 - The **Song settings** cog appears in the page toolbar during both song selection and playback, and opens a scrollable popup for settings that are changed less often.
-- **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo.
+- **Length** selects the pitch/fingering model for playback, and **BPM** selects guide playback tempo from 20 to 120 BPM; lower settings support slow practice without changing the song.
 - In the playback **Song settings** popup, **Tone generator** selects **Neutral** or **Interpretive (experimental)**. Interpretive playback adds restrained vibrato/pitch flourishes on sustained notes without source expression; these are not school-specific readings. Neutral remains the default for comparison.
 - **Notation** offers Kinko, KSK, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. KSK uses a distinct glyph/parser path for U and KSK-only calibrated targets; other presets do not accept or target KSK U. Notation selection otherwise does not change shared fallback pitch targets.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
 - **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.
+- Select a note in the notation, then set **Loop start** and **Loop end** to repeat that inclusive range. Loop boundaries use note positions and remain fixed when changing notation views; **Clear** returns to full-song playback. Looping continues until stopped, and pausing resumes from the current note.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location. **Show silent beat markers** in Song settings controls the display of inferred or source-timed silent Kinko beat points and is saved across sessions.
 - The meter is displayed for the selected song. Western notation shows staff rows and measure bars; traditional-style views use app-specific cards and timing marks.

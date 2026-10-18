@@ -185,6 +185,9 @@ fun HeroScreen(
             onNoteClick = { index: Int ->
               viewModel.onNoteClicked(index)
             },
+            onSetLoopStart = viewModel::setLoopStart,
+            onSetLoopEnd = viewModel::setLoopEnd,
+            onClearLoop = viewModel::clearLoop,
             settingsContent = {
               HeroSettingsPopup(
                 uiState = uiState,

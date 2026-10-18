@@ -46,6 +46,8 @@ interface SongPlaybackUiState {
   val playAlongProgress: Float
   val isPlayAlongInPause: Boolean
   val isPlaying: Boolean
+  val loopStartIndex: Int?
+  val loopEndIndex: Int?
   val isListening: Boolean
   val isMicrophoneEnabled: Boolean
   val isDynamic: Boolean

@@ -5,7 +5,6 @@ Items are ordered by priority: P1 correctness and data safety, P2 learner practi
 ## P2 — Learner practice workflows
 
 - [Add Piece Learning mode](tasks/piece-learning-mode.md) — start at a chosen note; after a mistake, repeat that target three times, pause five seconds, then restart from the selected point.
-- [Add passage looping and slow practice](tasks/segment-loop-slow-practice.md) — repeat a selected range at a learner-controlled tempo without changing the saved song.
 - [Record and replay a learner performance](tasks/player-recording-replay.md) — replay a local take with synchronized score progress and a fade between the take and guide tone.
 - [Track practice history and goals](tasks/practice-history-goals.md) — save session summaries and show progress over time.
 - [Add a progressive beginner course](tasks/beginner-course.md) — turn standalone exercises into a teacher-reviewed sequence of lessons.

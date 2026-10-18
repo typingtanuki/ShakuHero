@@ -53,3 +53,4 @@
 - Treat every negative Android microphone read result as a capture failure, release the recorder, and allow capture to recover.
 - Limit custom pitch calibration to Otsu and Kan; Dai-kan now uses standard targets with the scope shown in the tuner.
 - Report unreadable saved-song files without discarding them, retain valid saves, and let learners copy the damaged file contents for recovery.
+- Add selectable passage looping in Play Along and lower the guide tempo floor to 20 BPM for slow practice.

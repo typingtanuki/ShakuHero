@@ -103,7 +103,7 @@ fun HeroSettingsSection(
           // BPM
           HeroDropdown(
             label = "BPM",
-            options = listOf(40, 50, 60, 72, 80, 90, 100, 120),
+            options = listOf(20, 30, 40, 50, 60, 72, 80, 90, 100, 120),
             selected = bpm,
             onSelected = onBpmChanged,
             optionToText = { "$it BPM" },
@@ -156,7 +156,7 @@ fun HeroSettingsSection(
             )
             HeroDropdown(
               label = "Tempo",
-              options = listOf(40, 50, 60, 72, 80, 90, 100, 120),
+              options = listOf(20, 30, 40, 50, 60, 72, 80, 90, 100, 120),
               selected = bpm,
               onSelected = onBpmChanged,
               optionToText = { "$it BPM" },

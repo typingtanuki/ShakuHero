@@ -154,11 +154,69 @@ class HeroViewModelTest {
   @Test
   fun bpmIsBoundedToSupportedTempoRange() {
     viewModel.setBpm(0)
-    assertEquals(40, viewModel.uiState.value.bpm)
+    assertEquals(20, viewModel.uiState.value.bpm)
 
     viewModel.setBpm(240)
     assertEquals(120, viewModel.uiState.value.bpm)
   }
+
+  @Test
+  fun loopRangeUsesSelectedPlayableNotesAndCanBeCleared() =
+    runBlocking {
+      val notes =
+        listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RE)
+          .map { ShakuhachiNoteWithRegister(it, ShakuhachiRegister.OTSU, noteDuration = 1) }
+      val song = ShakuhachiSong(id = "loop-song", title = "Loop", notes = notes)
+      viewModel.selectSong(song)
+      withTimeout(1000) {
+        while (viewModel.uiState.value.selectedSong != song) delay(5)
+      }
+
+      viewModel.onNoteClicked(1)
+      delay(20)
+      viewModel.setLoopStart()
+      viewModel.onNoteClicked(2)
+      delay(20)
+      viewModel.setLoopEnd()
+      assertEquals(1, viewModel.uiState.value.loopStartIndex)
+      assertEquals(2, viewModel.uiState.value.loopEndIndex)
+
+      viewModel.clearLoop()
+      assertEquals(null, viewModel.uiState.value.loopStartIndex)
+      assertEquals(null, viewModel.uiState.value.loopEndIndex)
+    }
+
+  @Test
+  fun playbackRepeatsSelectedLoopAndStops() =
+    runBlocking {
+      val notes =
+        listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RE)
+          .map { ShakuhachiNoteWithRegister(it, ShakuhachiRegister.OTSU, noteDuration = 1) }
+      val song = ShakuhachiSong(id = "loop-playback", title = "Loop playback", notes = notes)
+      viewModel.selectSong(song)
+      withTimeout(1000) {
+        while (viewModel.uiState.value.selectedSong != song) delay(5)
+      }
+      viewModel.onNoteClicked(1)
+      delay(20)
+      viewModel.setLoopStart()
+      viewModel.onNoteClicked(2)
+      delay(20)
+      viewModel.setLoopEnd()
+      viewModel.playSongByMachine()
+
+      withTimeout(3000) {
+        while (viewModel.uiState.value.currentNoteIndex != 2) delay(10)
+      }
+      withTimeout(3000) {
+        while (viewModel.uiState.value.currentNoteIndex != 1) delay(10)
+      }
+      assertTrue(viewModel.uiState.value.currentNoteIndex in 1..2)
+      viewModel.stopPlaying()
+      withTimeout(1000) {
+        while (viewModel.uiState.value.isPlaying) delay(5)
+      }
+    }
 
   @Test
   fun phraseBreathIsShownInEveryToneStyleWithoutChangingSourceSong() =

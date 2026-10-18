@@ -180,6 +180,10 @@ fun ChallengeScreen(
             onStop = { viewModel.stopPlaying() },
             onToggleMicrophone = { viewModel.toggleMicrophone() },
             onNoteClick = { viewModel.onNoteClicked(it) },
+            onSetLoopStart = {},
+            onSetLoopEnd = {},
+            onClearLoop = {},
+            showLoopControls = false,
             settingsContent = {
               HeroSettingsPopup(
                 uiState = uiState,
