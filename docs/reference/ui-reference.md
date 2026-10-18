@@ -19,7 +19,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, an
 
 ### Song selection
 
-- **Songs** lists built-in and manually saved songs. The **Show** filter selects all songs, bundled songs, or user-created songs. Search covers both groups; meri/dai-meri and Kan/dai-Kan filters narrow bundled results. Saved-song rows include a delete control with confirmation.
+- **Songs** lists built-in and manually saved songs. The **Show** filter selects all songs, bundled songs, or user-created songs. Search covers both groups; meri/dai-meri and Kan/dai-Kan filters narrow bundled results. Saved-song rows include a delete control with confirmation. Unreadable saved files are reported and kept; when their contents can be read, **Copy original contents** copies them to the clipboard for recovery.
 - **String** has an editable notation field with a live notation preview below it; **Load Song** opens valid notation for practice.
 - **File** imports MIDI or audio files through the system picker. After selecting an imported song for practice, **Save song** in the playback toolbar lets you enter its saved title.
 

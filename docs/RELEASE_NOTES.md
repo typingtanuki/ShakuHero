@@ -50,3 +50,6 @@
 - Reduce the contrast of silent Kinko beat-point triangles while preserving active beat-dot visibility.
 - Add a persistent Song settings toggle to show or hide silent Kinko beat markers in static and dynamic notation layouts.
 - Document pitch detector timestamps as monotonic milliseconds since detector creation, clarify cached-result timestamp behavior, and remove redundant clock fields.
+- Treat every negative Android microphone read result as a capture failure, release the recorder, and allow capture to recover.
+- Limit custom pitch calibration to Otsu and Kan; Dai-kan now uses standard targets with the scope shown in the tuner.
+- Report unreadable saved-song files without discarding them, retain valid saves, and let learners copy the damaged file contents for recovery.

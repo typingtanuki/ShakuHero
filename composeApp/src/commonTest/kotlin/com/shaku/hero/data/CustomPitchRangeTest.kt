@@ -4,6 +4,7 @@ import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class CustomPitchRangeTest {
@@ -24,11 +25,30 @@ class CustomPitchRangeTest {
     val range = CustomPitchRange(100f, 200f, 250f, 500f)
     val otsuPitches = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU, range)
     val kanPitches = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.KAN, range)
+    val standardOtsu = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
+    val standardKan = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.KAN)
 
+    assertNotEquals(
+      standardOtsu.single { it.note == ShakuhachiNote.RO }.frequency,
+      otsuPitches.single { it.note == ShakuhachiNote.RO }.frequency,
+    )
+    assertNotEquals(
+      standardKan.single { it.note == ShakuhachiNote.RO }.frequency,
+      kanPitches.single { it.note == ShakuhachiNote.RO }.frequency,
+    )
     assertEquals(100f, otsuPitches.single { it.note == ShakuhachiNote.RO }.frequency)
     assertEquals(200f, otsuPitches.single { it.note == ShakuhachiNote.HI }.frequency)
     assertEquals(250f, kanPitches.single { it.note == ShakuhachiNote.RO }.frequency)
     assertEquals(500f, kanPitches.single { it.note == ShakuhachiNote.HI }.frequency)
+  }
+
+  @Test
+  fun customRangeDoesNotApplyOtsuCalibrationToDaiKan() {
+    val range = CustomPitchRange(100f, 200f, 250f, 500f)
+    val standard = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.DAI_KAN)
+    val custom = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.DAI_KAN, range)
+
+    assertEquals(standard, custom)
   }
 
   @Test

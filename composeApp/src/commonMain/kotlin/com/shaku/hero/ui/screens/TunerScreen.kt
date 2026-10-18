@@ -283,6 +283,7 @@ fun tunerScreen(
             Button(onClick = { viewModel.useCustomRange(!uiState.useCustomRange) }) {
               Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
             }
+            Text("Custom calibration covers Otsu and Kan; Dai-kan uses standard pitch targets.")
             Spacer(modifier = Modifier.height(8.dp))
           }
 

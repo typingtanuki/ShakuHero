@@ -14,6 +14,8 @@ import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.KskPitchCalibration
+import com.shaku.hero.data.SavedSongLoadIssue
+import com.shaku.hero.data.SavedSongLoadResult
 import com.shaku.hero.data.SavedSongStorage
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -62,6 +64,7 @@ data class ChallengeUiState(
   val notationEditorError: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
+  override val savedSongLoadIssues: List<SavedSongLoadIssue> = emptyList(),
   override val midiLoadProgress: Triple<String, Int, Int>? = null,
   override val selectedSong: ShakuhachiSong? = null,
   override val songToneStyle: SongToneStyle = SongToneStyle.NEUTRAL,
@@ -241,13 +244,19 @@ class ChallengeViewModel(
       songDatabase.getAllSongs { file, current, total ->
         _uiState.value = _uiState.value.copy(midiLoadProgress = Triple(file, current, total))
       }
-    val savedSongs =
-      runCatching { savedSongStorage.load() }
+    val savedSongResult =
+      runCatching { savedSongStorage.loadWithIssues() }
         .getOrElse {
           showError("Saved Songs Error", it.message ?: "Could not load saved songs.")
-          emptyList()
+          SavedSongLoadResult(emptyList(), emptyList())
         }
-    _uiState.value = _uiState.value.copy(availableSongs = songs, savedSongs = savedSongs, midiLoadProgress = null)
+    _uiState.value =
+      _uiState.value.copy(
+        availableSongs = songs,
+        savedSongs = savedSongResult.songs,
+        savedSongLoadIssues = savedSongResult.issues,
+        midiLoadProgress = null,
+      )
     reloadSongsWithFilters()
   }
 

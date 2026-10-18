@@ -188,13 +188,12 @@ class AndroidAudioCapture(
         audioRecord?.read(audioBuffer, 0, bufferSize, AudioRecord.READ_BLOCKING)
           ?: AudioRecord.ERROR_INVALID_OPERATION
 
-      if (framesRead == AudioRecord.ERROR_INVALID_OPERATION ||
-        framesRead == AudioRecord.ERROR_BAD_VALUE ||
-        framesRead == AudioRecord.ERROR_DEAD_OBJECT
-      ) {
-        _captureState.value = AudioCapture.CaptureState.ERROR
-        break
-      }
+      val readFailed =
+        handleAudioReadFailure(framesRead) {
+          _captureState.value = AudioCapture.CaptureState.ERROR
+          releaseAudioRecord()
+        }
+      if (readFailed) break
 
       if (framesRead > 0) {
         val timestamp = System.currentTimeMillis()

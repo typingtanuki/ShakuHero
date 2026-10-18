@@ -20,6 +20,8 @@ The internal register shifts are:
 
 These are the app's pitch-model values, not claims that every register is exactly an octave apart. The shared fallback places meri one equal-tempered semitone below its base and dai-meri two semitones below. KSK-only measured Tsu-meri and U targets override those fallback frequencies only when the KSK preset is active. Neither the fallback nor measured ranges establish universal performance targets. The full note/fingering inventory is listed in [Shakuhachi notation](shakuhachi-notation.md); KSK-specific behavior is described in [KSK score materials](ksk-notation.md).
 
+The tuner's custom pitch range calibrates Otsu and Kan. Dai-kan uses the standard pitch targets because the custom range does not include a Dai-kan calibration.
+
 ## Frequency conversion
 
 Given MIDI note number `n`, the app uses equal temperament:

@@ -29,18 +29,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.GuidedExerciseCatalog
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.DifficultyFilters
 import com.shaku.hero.viewmodel.SongSelectionTab
 import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.core.PickerType
+import kotlinx.coroutines.launch
 
 private enum class SongSourceFilter(
   val label: String,
@@ -73,6 +77,8 @@ fun songSelectionSection(
   onUseCustomRange: (Boolean) -> Unit,
   onClearError: () -> Unit,
 ) {
+  val clipboard = LocalClipboard.current
+  val scope = rememberCoroutineScope()
   var showFilters by remember { mutableStateOf(false) }
   var songSourceFilter by remember { mutableStateOf(SongSourceFilter.ALL) }
   var songToDelete by remember { mutableStateOf<ShakuhachiSong?>(null) }
@@ -115,6 +121,21 @@ fun songSelectionSection(
         progress = progress.second.toFloat() / progress.third.coerceAtLeast(1),
         modifier = Modifier.fillMaxWidth(),
       )
+    }
+
+    uiState.savedSongLoadIssues.forEach { issue ->
+      Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+        Text("Could not load ${issue.fileName}. The original file has been kept.")
+        issue.rawContent?.let { rawContent ->
+          TextButton(
+            onClick = {
+              scope.launch { clipboard.setClipEntry(rawContent.toClipEntry()) }
+            },
+          ) {
+            Text("Copy original contents")
+          }
+        }
+      }
     }
 
     when (uiState.selectedTab) {

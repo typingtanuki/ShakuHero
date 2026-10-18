@@ -2,6 +2,15 @@ package com.shaku.hero.audio
 
 import kotlinx.coroutines.flow.Flow
 
+internal inline fun handleAudioReadFailure(
+  result: Int,
+  onFailure: () -> Unit,
+): Boolean {
+  if (result >= 0) return false
+  onFailure()
+  return true
+}
+
 /**
  * Interface for audio capture functionality across platforms
  */

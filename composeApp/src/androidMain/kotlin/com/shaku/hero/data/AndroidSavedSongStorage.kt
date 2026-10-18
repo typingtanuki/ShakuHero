@@ -11,12 +11,23 @@ class AndroidSavedSongStorage(
 ) : SavedSongStorage {
   private val directory = File(context.filesDir, "saved-songs")
 
-  override fun load(): List<ShakuhachiSong> =
-    directory
-      .listFiles { file -> file.isFile && file.extension == "json" }
-      .orEmpty()
-      .mapNotNull { file -> runCatching { Json.decodeFromString<ShakuhachiSong>(file.readText()) }.getOrNull() }
-      .sortedBy { it.title.lowercase() }
+  override fun load(): List<ShakuhachiSong> = loadWithIssues().songs
+
+  override fun loadWithIssues(): SavedSongLoadResult {
+    val songs = mutableListOf<ShakuhachiSong>()
+    val issues = mutableListOf<SavedSongLoadIssue>()
+    directory.listFiles { file -> file.isFile && file.extension == "json" }.orEmpty().forEach { file ->
+      var rawContent: String? = null
+      try {
+        val content = file.readText()
+        rawContent = content
+        songs += Json.decodeFromString<ShakuhachiSong>(content)
+      } catch (_: Exception) {
+        issues += SavedSongLoadIssue(file.name, rawContent)
+      }
+    }
+    return SavedSongLoadResult(songs.sortedBy { it.title.lowercase() }, issues.sortedBy { it.fileName })
+  }
 
   override fun save(song: ShakuhachiSong) {
     require(song.id.isSafeStorageId())

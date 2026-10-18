@@ -30,6 +30,26 @@ class JvmSavedSongStorageTest {
   }
 
   @Test
+  fun reportsUnreadableSongsAndPreservesTheirRawContents() {
+    val directory = Files.createTempDirectory("shaku-songs").toFile()
+    try {
+      val song = ShakuhachiSong(id = "saved_valid", title = "Readable", notes = emptyList())
+      val rawContent = "{invalid json"
+      val damagedFile = directory.resolve("saved_damaged.json")
+      JvmSavedSongStorage(directory).save(song)
+      damagedFile.writeText(rawContent)
+
+      val result = JvmSavedSongStorage(directory).loadWithIssues()
+
+      assertEquals(listOf(song), result.songs)
+      assertEquals(listOf(SavedSongLoadIssue(damagedFile.name, rawContent)), result.issues)
+      assertEquals(rawContent, damagedFile.readText())
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  @Test
   fun rejectsUnsafeSongIds() {
     val directory = Files.createTempDirectory("shaku-songs").toFile()
     try {

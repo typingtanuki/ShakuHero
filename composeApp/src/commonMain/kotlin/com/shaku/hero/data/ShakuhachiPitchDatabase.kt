@@ -36,7 +36,7 @@ object ShakuhachiPitchDatabase {
     customRange: CustomPitchRange? = null,
     includeKskSpecificNotes: Boolean = false,
   ): List<ShakuhachiPitch> {
-    if (customRange == null) {
+    if (customRange == null || register == ShakuhachiRegister.DAI_KAN) {
       return computePitches(length.value.toDouble(), register, includeKskSpecificNotes)
     }
     val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)

@@ -2,6 +2,7 @@ package com.shaku.hero.ui.components
 
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.SavedSongLoadIssue
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.notation.NotationSettings
@@ -18,6 +19,7 @@ interface SongSelectionUiState {
   val selectedTab: SongSelectionTab
   val availableSongs: List<ShakuhachiSong>
   val savedSongs: List<ShakuhachiSong>
+  val savedSongLoadIssues: List<SavedSongLoadIssue>
   val midiLoadProgress: Triple<String, Int, Int>?
   val selectedSong: ShakuhachiSong?
   val filters: DifficultyFilters
