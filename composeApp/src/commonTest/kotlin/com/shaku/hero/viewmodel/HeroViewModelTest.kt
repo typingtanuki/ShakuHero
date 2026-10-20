@@ -187,7 +187,7 @@ class HeroViewModelTest {
     }
 
   @Test
-  fun playbackRepeatsSelectedLoopAndStops() =
+  fun playbackRepeatsSelectedLoopAndStopsOnNavigation() =
     runBlocking {
       val notes =
         listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RE)
@@ -212,9 +212,9 @@ class HeroViewModelTest {
         while (viewModel.uiState.value.currentNoteIndex != 1) delay(10)
       }
       assertTrue(viewModel.uiState.value.currentNoteIndex in 1..2)
-      viewModel.stopPlaying()
+      viewModel.backToSelection()
       withTimeout(1000) {
-        while (viewModel.uiState.value.isPlaying) delay(5)
+        while (!viewModel.uiState.value.showSongSelection || viewModel.uiState.value.isPlaying) delay(5)
       }
     }
 

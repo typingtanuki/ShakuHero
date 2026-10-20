@@ -36,7 +36,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
 - **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.
-- Select a note in the notation, then set **Loop start** and **Loop end** to repeat that inclusive range. Loop boundaries use note positions and remain fixed when changing notation views; **Clear** returns to full-song playback. Looping continues until stopped, and pausing resumes from the current note.
+- Select a note in the notation, then set **Loop start** and **Loop end** to repeat that inclusive range. Loop boundaries use note positions and remain fixed when changing notation views; **Clear** returns to full-song playback. Guide playback and microphone matching repeat the selected range until stopped, and pausing resumes from the current note.
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location. **Show silent beat markers** in Song settings controls the display of inferred or source-timed silent Kinko beat points and is saved across sessions.
 - The meter is displayed for the selected song. Western notation shows staff rows and measure bars; traditional-style views use app-specific cards and timing marks.

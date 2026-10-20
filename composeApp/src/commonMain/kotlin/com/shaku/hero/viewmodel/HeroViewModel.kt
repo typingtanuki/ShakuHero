@@ -65,6 +65,24 @@ enum class SongSelectionTab {
   IMPORT_FILE,
 }
 
+internal fun nextPlayAlongNoteIndex(
+  currentIndex: Int,
+  notes: List<ShakuhachiNoteWithRegister>,
+  loopStartIndex: Int?,
+  loopEndIndex: Int?,
+): Int? {
+  val loopStart = loopStartIndex?.takeIf { it in notes.indices }
+  val loopEnd = loopEndIndex?.takeIf { end -> loopStart != null && end in loopStart..notes.lastIndex }
+  if (loopStart != null && loopEnd != null && currentIndex >= loopEnd) return loopStart
+
+  var nextIndex = currentIndex + 1
+  val endIndex = loopEnd ?: notes.lastIndex
+  while (nextIndex <= endIndex && notes[nextIndex].note == ShakuhachiNote.PHRASE_END && notes[nextIndex].noteDuration == 0) {
+    nextIndex++
+  }
+  return nextIndex.takeIf { it <= endIndex }
+}
+
 /**
  * UI State for Hero Mode
  */
@@ -771,16 +789,18 @@ class HeroViewModel(
         return@launch
       }
       if (audioCapture.startCapture()) {
+        val state = _uiState.value
+        val start = state.loopStartIndex
+        val end = state.loopEndIndex
+        val playAlongStart =
+          if (start != null && end != null && end >= start) currentNoteIndex.coerceIn(start, end) else currentNoteIndex
         _uiState.value =
-          _uiState.value.copy(
+          state.copy(
             isMicrophoneEnabled = true,
             isListening = true,
-            playAlongNoteIndex = currentNoteIndex,
+            playAlongNoteIndex = playAlongStart,
             playAlongProgress = 0f,
-            isPlayAlongInPause =
-              _uiState.value.songNotes
-                .getOrNull(currentNoteIndex)
-                ?.note == ShakuhachiNote.REST,
+            isPlayAlongInPause = state.songNotes.getOrNull(playAlongStart)?.note == ShakuhachiNote.REST,
           )
         startAudioProcessing()
       }
@@ -888,9 +908,9 @@ class HeroViewModel(
               val newProgressMs = currentProgressMs + dt
 
               if (newProgressMs >= noteDurationMs) {
-                val nextIndex = currentIndex + 1
+                val nextIndex = nextPlayAlongNoteIndex(currentIndex, notes, state.loopStartIndex, state.loopEndIndex)
                 detector.reset()
-                if (nextIndex < notes.size) {
+                if (nextIndex != null) {
                   val nextRest =
                     notes[nextIndex].note == ShakuhachiNote.REST ||
                       (notes[nextIndex].note == ShakuhachiNote.PHRASE_END && notes[nextIndex].noteDuration > 0)
@@ -969,9 +989,9 @@ class HeroViewModel(
                 val newProgressMs = currentProgressMs + dt
 
                 if (newProgressMs >= noteDurationMs) {
-                  val nextIndex = currentIndex + 1
+                  val nextIndex = nextPlayAlongNoteIndex(currentIndex, notes, state.loopStartIndex, state.loopEndIndex)
                   detector.reset()
-                  if (nextIndex < notes.size) {
+                  if (nextIndex != null) {
                     val nextRest =
                       notes[nextIndex].note == ShakuhachiNote.REST ||
                         (notes[nextIndex].note == ShakuhachiNote.PHRASE_END && notes[nextIndex].noteDuration > 0)
