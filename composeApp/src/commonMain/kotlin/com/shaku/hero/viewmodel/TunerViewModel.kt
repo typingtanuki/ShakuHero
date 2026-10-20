@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
+import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.CustomPitchRange
@@ -366,7 +367,7 @@ class TunerViewModel(
       )
     val rawPitch = pitchResult.pitch
     val rms = calculateRms(sample.samples)
-    val now = System.currentTimeMillis()
+    val now = MonotonicTime.nowMs()
     if (now - lastDebugLogTime >= 500L) {
       lastDebugLogTime = now
       println(
@@ -375,7 +376,7 @@ class TunerViewModel(
     }
 
     if (_uiState.value.calibrating) {
-      val now = System.currentTimeMillis()
+      val now = MonotonicTime.nowMs()
       if (rawPitch != null && rms > 0.005f && pitchResult.confidence >= 0.8f) {
         val start = calibrationStartedAt
         val average = if (calibrationSampleCount == 0) rawPitch else calibrationFrequencySum / calibrationSampleCount

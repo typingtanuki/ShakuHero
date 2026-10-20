@@ -5,6 +5,7 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
@@ -530,7 +531,7 @@ class HeroViewModel(
 
             yield()
             val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-            val playbackStartTime = System.currentTimeMillis()
+            val playbackStartTime = MonotonicTime.nowMs()
             val playbackEndTime = playbackStartTime + (remainingMs * playbackWaitScale).toLong()
             _uiState.value =
               _uiState.value.copy(
@@ -540,11 +541,11 @@ class HeroViewModel(
                 playbackProgress = startNoteProgress,
               )
 
-            while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
+            while (MonotonicTime.nowMs() < playbackEndTime && _uiState.value.isPlaying) {
               if (_uiState.value.playbackNoteIndex != noteIndex) {
                 break
               }
-              val now = System.currentTimeMillis()
+              val now = MonotonicTime.nowMs()
               val progress =
                 if (now < playbackStartTime) {
                   startNoteProgress
@@ -844,13 +845,13 @@ class HeroViewModel(
 
   private fun startAudioProcessing() {
     audioProcessingJob?.cancel()
-    var lastProcessTime = System.currentTimeMillis()
+    var lastProcessTime = MonotonicTime.nowMs()
     // Create Goertzel detector with current volume threshold
     val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold, useYinGuard = true)
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->
-          val now = System.currentTimeMillis()
+          val now = MonotonicTime.nowMs()
           val dt = now - lastProcessTime
           lastProcessTime = now
 

@@ -62,7 +62,7 @@ class TonePlayerJvm : TonePlayer {
         val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
 
         while (isRunning.get()) {
-          generator.isNoteActive = System.currentTimeMillis() < noteEndTime.get()
+          generator.isNoteActive = MonotonicTime.nowMs() < noteEndTime.get()
 
           for (i in 0 until samplesPerChunk) {
             val sampleValue = (generator.nextSample() * 32767.0).toInt().coerceIn(-32768, 32767)
@@ -124,7 +124,7 @@ class TonePlayerJvm : TonePlayer {
     generator.aftertouch = aftertouch
     generator.portamentoEnabled = portamento
 
-    noteEndTime.set(System.currentTimeMillis() + durationMs)
+    noteEndTime.set(MonotonicTime.nowMs() + durationMs)
   }
 
   override fun stopTone() {

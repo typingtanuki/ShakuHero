@@ -46,9 +46,9 @@ class ToneGenerator(
         sustainDecayFactor = 1f
         lfoPhase = 0.0
         tremoloPhase = 0.0
-        noteStartTime = System.currentTimeMillis()
+        noteStartTime = MonotonicTime.nowMs()
       } else if (!value && field) {
-        noteEndTime = System.currentTimeMillis()
+        noteEndTime = MonotonicTime.nowMs()
       }
       field = value
     }

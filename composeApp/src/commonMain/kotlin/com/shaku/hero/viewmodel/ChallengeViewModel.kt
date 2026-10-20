@@ -5,6 +5,7 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
@@ -370,9 +371,9 @@ class ChallengeViewModel(
           val leadInUnits = (countdownMs / msPer16th).toInt().coerceAtLeast(1)
           _uiState.value = _uiState.value.copy(leadInUnits = leadInUnits)
 
-          val startTime = System.currentTimeMillis()
-          while (System.currentTimeMillis() - startTime < countdownMs) {
-            val elapsed = System.currentTimeMillis() - startTime
+          val startTime = MonotonicTime.nowMs()
+          while (MonotonicTime.nowMs() - startTime < countdownMs) {
+            val elapsed = MonotonicTime.nowMs() - startTime
             val remainingSeconds = 5 - (elapsed / 1000).toInt()
             _uiState.value =
               _uiState.value.copy(
@@ -468,7 +469,7 @@ class ChallengeViewModel(
 
           yield()
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
-          val playbackStartTime = System.currentTimeMillis()
+          val playbackStartTime = MonotonicTime.nowMs()
           val playbackEndTime = playbackStartTime + remainingMs
           _uiState.value =
             _uiState.value.copy(
@@ -478,11 +479,11 @@ class ChallengeViewModel(
               playbackProgress = startNoteProgress,
             )
 
-          while (System.currentTimeMillis() < playbackEndTime && _uiState.value.isPlaying) {
+          while (MonotonicTime.nowMs() < playbackEndTime && _uiState.value.isPlaying) {
             if (_uiState.value.playbackNoteIndex != noteIndex) {
               break
             }
-            val now = System.currentTimeMillis()
+            val now = MonotonicTime.nowMs()
             val progress =
               if (now < playbackStartTime) {
                 startNoteProgress
@@ -760,7 +761,7 @@ class ChallengeViewModel(
 
   private fun startAudioProcessing() {
     audioProcessingJob?.cancel()
-    var lastProcessTime = System.currentTimeMillis()
+    var lastProcessTime = MonotonicTime.nowMs()
     var lastNoteIndex = Int.MIN_VALUE
     var noteElapsedMs = 0f
     // Create Goertzel detector with current volume threshold
@@ -768,7 +769,7 @@ class ChallengeViewModel(
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->
-          val now = System.currentTimeMillis()
+          val now = MonotonicTime.nowMs()
           val dt = now - lastProcessTime
           lastProcessTime = now
 
