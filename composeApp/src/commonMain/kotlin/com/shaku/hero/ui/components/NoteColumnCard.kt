@@ -93,6 +93,7 @@ fun NoteColumnCard(
   val secondaryColor = colors.secondary
   val onSurfaceColor = colors.onSurface
   val textMeasurer = rememberTextMeasurer()
+  val fontFamily = LocalNotationFontFamily.current
 
   val interactionSource = remember { MutableInteractionSource() }
   val isHovered by interactionSource.collectIsHoveredAsState()
@@ -184,7 +185,7 @@ fun NoteColumnCard(
         expressionStartInSixteenths,
         expressionSpanInSixteenths,
       )
-      drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer)
+      drawTozanOrnaments(note, notation, type, indicatorColor, textMeasurer, fontFamily)
       if (notation.noteGlyphSet().isMyoan() && type == CardType.NOTE && note != null && note.noteDuration > 4) {
         drawLine(
           indicatorColor,
@@ -195,7 +196,7 @@ fun NoteColumnCard(
       }
 
       if (markup.dots.isNotEmpty() || markup.hasKinkoSourceTiming) {
-        drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer, showSilentBeatMarkers)
+        drawSideDots(markup, secondaryColor, type, duration, notation, textMeasurer, showSilentBeatMarkers, fontFamily)
       }
 
       if (type == CardType.NOTE && note != null && abs(note.pitchBend) > 0.0f) {
@@ -203,7 +204,7 @@ fun NoteColumnCard(
       }
 
       if (showRegister && note != null) {
-        drawRegisterLabel(note, notation, secondaryColor, textMeasurer)
+        drawRegisterLabel(note, notation, secondaryColor, textMeasurer, fontFamily)
       }
 
       val textColor =
@@ -214,9 +215,9 @@ fun NoteColumnCard(
         }
 
       if (isRepeat) {
-        drawRepeat(textColor, textMeasurer, notation.fontFamily())
+        drawRepeat(textColor, textMeasurer, fontFamily)
       } else if (note?.breathPause == true && type == CardType.PAUSE) {
-        drawBreathPause(textColor, textMeasurer, notation.fontFamily())
+        drawBreathPause(textColor, textMeasurer, fontFamily)
       } else if (type == CardType.PAUSE && note != null && notation.noteGlyphSet().isMyoan()) {
         drawCircle(textColor, 4.dp.toPx(), Offset(size.width / 2, size.height / 2), style = Stroke(width = 1.5.dp.toPx()))
       } else if (markup.showPauseCircle && type == CardType.PAUSE) {
@@ -229,6 +230,7 @@ fun NoteColumnCard(
           textColor,
           notation,
           textMeasurer,
+          fontFamily,
         )
         // Draw strong attack indicator for Kinko notation
         if (type == CardType.NOTE && note.attackStrength > 1.0f) {
@@ -246,6 +248,7 @@ fun NoteColumnCard(
         onSurfaceColor,
         notation,
         textMeasurer,
+        fontFamily,
       )
       if (hyoshiSenAtEnd) {
         drawLine(
@@ -459,6 +462,7 @@ private fun DrawScope.drawSideDots(
   notation: ShakuhachiNotation,
   textMeasurer: TextMeasurer,
   showSilentBeatMarkers: Boolean,
+  fontFamily: FontFamily,
 ) {
   if (type == CardType.DURATION) {
     return
@@ -491,7 +495,7 @@ private fun DrawScope.drawSideDots(
       val textLayoutResult =
         textMeasurer.measure(
           dot.symbol,
-          style = TextStyle(fontSize = 7.sp, color = secondaryColor, lineHeight = 7.sp, fontFamily = notation.fontFamily()),
+          style = TextStyle(fontSize = 7.sp, color = secondaryColor, lineHeight = 7.sp, fontFamily = fontFamily),
         )
       drawText(
         textLayoutResult,
@@ -519,7 +523,7 @@ private fun DrawScope.drawSideDots(
               fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
               color = secondaryColor,
               lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
-              fontFamily = notation.fontFamily(),
+              fontFamily = fontFamily,
             ),
         )
       drawText(
@@ -545,7 +549,7 @@ private fun DrawScope.drawSideDots(
             fontSize = if (type == CardType.PAUSE) 7.sp else 14.sp,
             color = secondaryColor,
             lineHeight = if (type == CardType.PAUSE) 7.sp else 10.sp,
-            fontFamily = notation.fontFamily(),
+            fontFamily = fontFamily,
           ),
       )
     drawText(textLayoutResult, topLeft = Offset(horizontalPadding, yOffset))
@@ -587,12 +591,13 @@ private fun DrawScope.drawRegisterLabel(
   notation: ShakuhachiNotation,
   secondaryColor: Color,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   val regLabel = notation.getRegisterLabel(note.register)
   val textLayoutResult =
     textMeasurer.measure(
       regLabel,
-      style = TextStyle(fontSize = 9.sp, color = secondaryColor, fontFamily = notation.fontFamily()),
+      style = TextStyle(fontSize = 9.sp, color = secondaryColor, fontFamily = fontFamily),
     )
   if (notation.registerGlyphSet() == RegisterGlyphSet.CHIKUHO_DOTS || notation.registerGlyphSet() == RegisterGlyphSet.MYOAN_DOTS) {
     val centerX = size.width / 2
@@ -660,6 +665,7 @@ private fun DrawScope.drawMainNote(
   textColor: Color,
   notation: ShakuhachiNotation,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   val glyph = notation.getNoteGlyph(note.note)
 
@@ -671,7 +677,7 @@ private fun DrawScope.drawMainNote(
           fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
           color = textColor,
-          fontFamily = notation.fontFamily(),
+          fontFamily = fontFamily,
         ),
     )
 
@@ -696,6 +702,7 @@ private fun DrawScope.drawMeri(
   onSurfaceColor: Color,
   notation: ShakuhachiNotation,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   if (note != null) {
     val meriMark = notation.getMeriSymbol(note.note)
@@ -708,7 +715,7 @@ private fun DrawScope.drawMeri(
             TextStyle(
               fontSize = 10.sp,
               color = onSurfaceColor.copy(alpha = 0.7f),
-              fontFamily = notation.fontFamily(),
+              fontFamily = fontFamily,
             ),
         )
       val x =
@@ -726,7 +733,7 @@ private fun DrawScope.drawMeri(
       val kariLayoutResult =
         textMeasurer.measure(
           "カ",
-          style = TextStyle(fontSize = 10.sp, color = onSurfaceColor.copy(alpha = 0.7f), fontFamily = notation.fontFamily()),
+          style = TextStyle(fontSize = 10.sp, color = onSurfaceColor.copy(alpha = 0.7f), fontFamily = fontFamily),
         )
       drawText(
         kariLayoutResult,
@@ -742,6 +749,7 @@ private fun DrawScope.drawTozanOrnaments(
   type: CardType,
   color: Color,
   textMeasurer: TextMeasurer,
+  fontFamily: FontFamily,
 ) {
   val tozan = notation.noteGlyphSet() == NoteGlyphSet.TOZAN_KANA
   val chikuho = notation.noteGlyphSet() == NoteGlyphSet.FUHOU_KANA
@@ -782,7 +790,7 @@ private fun DrawScope.drawTozanOrnaments(
     drawPath(path, color, style = Stroke(width = 1.dp.toPx()))
   }
   if (chikuho && type == CardType.NOTE && note.shading) {
-    val layout = textMeasurer.measure("◓", style = TextStyle(fontSize = 9.sp, color = color, fontFamily = notation.fontFamily()))
+    val layout = textMeasurer.measure("◓", style = TextStyle(fontSize = 9.sp, color = color, fontFamily = fontFamily))
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), size.height - layout.size.height))
   }
   if (chikuho && (type == CardType.NOTE || type == CardType.DURATION) && (note.karakara || note.korokoro)) {
@@ -800,7 +808,7 @@ private fun DrawScope.drawTozanOrnaments(
             fontSize = 7.sp,
             lineHeight = 7.sp,
             color = color,
-            fontFamily = notation.fontFamily(),
+            fontFamily = fontFamily,
           ),
       )
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))
@@ -820,7 +828,7 @@ private fun DrawScope.drawTozanOrnaments(
             fontSize = 7.sp,
             lineHeight = 7.sp,
             color = color,
-            fontFamily = notation.fontFamily(),
+            fontFamily = fontFamily,
           ),
       )
     drawText(layout, topLeft = Offset(size.width - layout.size.width - 2.dp.toPx(), (size.height - layout.size.height) / 2))

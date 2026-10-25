@@ -56,3 +56,4 @@
 - Add selectable passage looping in Play Along and lower the guide tempo floor to 20 BPM for slow practice.
 - Use monotonic time for playback, tuner calibration, and microphone progress so wall-clock changes do not disrupt active practice.
 - Make microphone pitch matching repeat selected passage loops, including their final-note-to-first-note transition.
+- Use the bundled Nagayama Kai typeface for Classical handwritten notation on Android and desktop; retain the default font for Readable notation.

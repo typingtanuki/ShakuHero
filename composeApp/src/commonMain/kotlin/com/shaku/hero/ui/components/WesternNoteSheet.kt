@@ -79,6 +79,7 @@ private fun WesternNoteSheetContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
 ) {
+  val notationFontFamily = LocalNotationFontFamily.current
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
   val selectedLength = uiState.selectedLength
@@ -273,7 +274,7 @@ private fun WesternNoteSheetContent(
                           hasTie = !info.isLastSegment,
                           onClick = { onNoteClick(ni) },
                           modifier = Modifier.width(symbolWidth).fillMaxHeight(),
-                          fontFamily = uiState.notation.fontFamily(),
+                          fontFamily = notationFontFamily,
                         )
                         NoteSpace(
                           playbackProgress = pbProg,

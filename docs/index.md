@@ -18,6 +18,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Reference
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
+- [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
 - [Kinko-ryū notation](reference/kinko-notation.md) — reading conventions, approximate pitch vocabulary, register, rhythm, and edition-dependent marks.
 - [Kinko-style notation exercises](reference/kinko-notation-exercises.md) — original test patterns and expected app behavior, separated from source-specific conventions.
