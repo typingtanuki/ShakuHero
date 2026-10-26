@@ -444,7 +444,6 @@ class MidiShakuConverter(
   }
 
   fun loadMidiSongs(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
-    if (midiParser.getMidiFilesFromResources().isEmpty()) return emptyList()
     val songs =
       Json.decodeFromString<List<ShakuhachiSong>>(
         midiParser.readResourceBytes(BUNDLED_SONGS_RESOURCE).decodeToString(),

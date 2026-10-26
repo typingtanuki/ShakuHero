@@ -120,7 +120,8 @@ class HeroViewModelTest {
       object : MidiResourceReader {
         override fun getMidiFilesFromResources(): List<String> = emptyList()
 
-        override fun readFileAsBytes(filePath: String): ByteArray = ByteArray(0)
+        override fun readFileAsBytes(filePath: String): ByteArray =
+          if (filePath == "bundled-songs.json") "[]".encodeToByteArray() else ByteArray(0)
       }
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader)))
     return HeroViewModel(

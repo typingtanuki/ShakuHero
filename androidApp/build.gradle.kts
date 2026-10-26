@@ -7,8 +7,11 @@ plugins {
   alias(libs.plugins.ktlint)
 }
 
+val bundledSongAssets = layout.buildDirectory.dir("generated/bundled-song-assets")
+
 extensions.configure<ApplicationExtension> {
   namespace = "com.shaku.hero"
+  sourceSets.getByName("main").assets.setSrcDirs(listOf(bundledSongAssets))
   compileSdk {
     version = release(37)
   }
@@ -55,13 +58,14 @@ dependencies {
   androidTestImplementation("androidx.test:runner:1.7.0")
 }
 
-tasks.register<Copy>("copyMidiToAndroidAssets") {
+tasks.register<Copy>("copyBundledSongCatalogToAndroidAssets") {
   dependsOn(":composeApp:generateBundledSongs")
-  from("../composeApp/src/commonMain/resources/midi")
-  from(project(":composeApp").layout.buildDirectory.file("generated/bundled-songs/midi/bundled-songs.json"))
-  into("src/main/assets/midi")
+  from(project(":composeApp").layout.buildDirectory.file("generated/bundled-songs/midi/bundled-songs.json")) {
+    into("midi")
+  }
+  into(bundledSongAssets)
 }
 
 tasks.named("preBuild") {
-  dependsOn("copyMidiToAndroidAssets")
+  dependsOn("copyBundledSongCatalogToAndroidAssets")
 }

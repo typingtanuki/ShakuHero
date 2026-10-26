@@ -1,4 +1,5 @@
 import org.gradle.api.tasks.Copy
+import org.gradle.api.tasks.Sync
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -153,7 +154,12 @@ tasks.register<JavaExec>("generateBundledSongs") {
 
 tasks.named<ProcessResources>("desktopProcessResources") {
   dependsOn("generateBundledSongs")
+  exclude("midi/*.mid")
   from(generatedBundledSongs)
+}
+
+tasks.matching { it.name == "processAndroidMainJavaRes" }.configureEach {
+  (this as Sync).exclude("midi/*.mid")
 }
 
 tasks.register<JavaExec>("transcribe") {

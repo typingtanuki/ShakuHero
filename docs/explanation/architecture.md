@@ -63,7 +63,7 @@ General tuner targets are theoretical equal-tempered pitches. Meri and dai-meri 
 
 ### Song inputs
 
-- Bundled MIDI resources are converted by the `generateBundledSongs` build task into a serialized song catalog; `ShakuhachiSongDatabase` loads the catalog at runtime.
+- Bundled MIDI source resources are converted by the `generateBundledSongs` build task into a serialized song catalog; only that catalog is packaged, and `ShakuhachiSongDatabase` loads it at runtime.
 - A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter` at runtime. Conversion searches instrument lengths using the shared note intervals; pitch fit no longer selects a notation-specific tone mapping.
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`; results enter the notation editor before playback.
 - Manual string entry is parsed by `SongNotationParser` into preview notes on each edit; loading valid text sends the resulting song through the normal selection/playback path.

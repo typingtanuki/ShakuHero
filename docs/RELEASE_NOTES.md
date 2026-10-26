@@ -63,3 +63,4 @@
 - Use monotonic time for playback, tuner calibration, and microphone progress so wall-clock changes do not disrupt active practice.
 - Make microphone pitch matching repeat selected passage loops, including their final-note-to-first-note transition.
 - Use the bundled Nagayama Kai typeface for Classical handwritten notation on Android and desktop; retain the default font for Readable notation.
+- Keep bundled MIDI source files out of Android and desktop packages; ship the generated song catalog while preserving runtime user imports.
