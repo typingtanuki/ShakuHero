@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Track local microphone practice summaries, daily/weekly minute goals, and session deletion without storing audio.
+- Add Piece Learning start-point selection and bounded mistake recovery with three target repeats and a five-second restart pause.
 - Distinguish saved-song file read errors from invalid song data in the Songs list.
 
 - Wait for Android microphone reads to stop before releasing the recorder.

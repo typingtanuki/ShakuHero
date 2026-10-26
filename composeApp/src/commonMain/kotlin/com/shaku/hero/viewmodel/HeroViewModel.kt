@@ -140,6 +140,8 @@ data class HeroUiState(
   val customNotation: NotationSettings = NotationPreset.Kinko.toSettings(),
   override val leadInUnits: Int = 16,
   override val showSilentBeatMarkers: Boolean = true,
+  val isPieceLearningMode: Boolean = false,
+  val pieceLearningStartIndex: Int = 0,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState
@@ -166,6 +168,10 @@ class HeroViewModel(
   private val tonePlayer: TonePlayer? = null,
   private val playbackWaitScale: Float = 1f,
   private val practiceHistory: PracticeHistoryStorage? = null,
+  private val expectedNoteDetectorFactory: (Float) -> ExpectedNoteDetector = {
+    GoertzelNoteDetector(volumeThreshold = it, useYinGuard = true)
+  },
+  private val recoveryWaitScale: Float = 1f,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -176,9 +182,13 @@ class HeroViewModel(
   private var volumeThreshold: Float = 5.0f
   private var useCustomRangePreference = false
   private var lastExpectedFrequency: Float? = null
+  private var activeNoteDetector: ExpectedNoteDetector = expectedNoteDetector
   private var practiceStartedAt: Long? = null
   private var practiceAttempts = IntArray(0)
   private var practiceMatches = IntArray(0)
+  private var wrongDetectionStreak = 0
+  private var recoveryJob: Job? = null
+  private var isRecoveringMistake = false
 
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
@@ -399,6 +409,10 @@ class HeroViewModel(
   }
 
   fun selectSong(song: ShakuhachiSong) {
+    if (practiceStartedAt != null) stopMicrophone()
+    recoveryJob?.cancel()
+    recoveryJob = null
+    isRecoveringMistake = false
     println("Selecting song: ${song.title}")
     processingScope.launch {
       tonePlayer?.prepare()
@@ -418,6 +432,12 @@ class HeroViewModel(
           loopEndIndex = null,
           totalNotes = songNotes.size,
           noteCorrectDurationProgress = emptyMap(),
+          pieceLearningStartIndex =
+            if (_uiState.value.isPieceLearningMode) {
+              songNotes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
+            } else {
+              0
+            },
         )
       currentNoteIndex = 0
       hasPlayedOnce = false
@@ -611,7 +631,7 @@ class HeroViewModel(
     audioProcessingJob = null
     isPaused = false
     tonePlayer?.stopTone()
-    expectedNoteDetector.reset()
+    activeNoteDetector.reset()
     lastExpectedFrequency = null
 
     processingScope.launch {
@@ -644,6 +664,7 @@ class HeroViewModel(
   }
 
   fun pausePlaying() {
+    if (isRecoveringMistake) cancelMistakeRecovery(resumeMatching = true)
     processingScope.launch {
       playJob?.cancel()
       isPaused = true
@@ -781,6 +802,27 @@ class HeroViewModel(
     }
   }
 
+  fun setPieceLearningMode(enabled: Boolean) {
+    val resumeMatching = !enabled && isRecoveringMistake && _uiState.value.isMicrophoneEnabled
+    if (!enabled && isRecoveringMistake) cancelMistakeRecovery(resumeMatching = false)
+    wrongDetectionStreak = 0
+    val notes = _uiState.value.songNotes
+    val firstPlayable = notes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
+    _uiState.update {
+      it.copy(
+        isPieceLearningMode = enabled,
+        pieceLearningStartIndex = if (enabled) firstPlayable else it.currentNoteIndex,
+      )
+    }
+    if (resumeMatching) startAudioProcessing()
+  }
+
+  fun setPieceLearningStartAtCurrentNote() {
+    _uiState.update { state ->
+      state.copy(pieceLearningStartIndex = state.currentNoteIndex.coerceIn(0, (state.songNotes.size - 1).coerceAtLeast(0)))
+    }
+  }
+
   fun toggleMicrophone() {
     if (_uiState.value.isMicrophoneEnabled) {
       stopMicrophone()
@@ -800,8 +842,15 @@ class HeroViewModel(
         val start = state.loopStartIndex
         val end = state.loopEndIndex
         val playAlongStart =
-          if (start != null && end != null && end >= start) currentNoteIndex.coerceIn(start, end) else currentNoteIndex
+          if (state.isPieceLearningMode) {
+            state.pieceLearningStartIndex.coerceIn(0, (state.songNotes.size - 1).coerceAtLeast(0))
+          } else if (start != null && end != null && end >= start) {
+            currentNoteIndex.coerceIn(start, end)
+          } else {
+            currentNoteIndex
+          }
         practiceStartedAt = MonotonicTime.nowMs()
+        wrongDetectionStreak = 0
         practiceAttempts = IntArray(state.songNotes.size)
         practiceMatches = IntArray(state.songNotes.size)
         _uiState.value =
@@ -822,6 +871,10 @@ class HeroViewModel(
   }
 
   private fun stopMicrophone() {
+    recoveryJob?.cancel()
+    recoveryJob = null
+    isRecoveringMistake = false
+    tonePlayer?.stopTone()
     val startedAt = practiceStartedAt
     practiceStartedAt = null
     val sessionState = _uiState.value
@@ -859,13 +912,15 @@ class HeroViewModel(
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
-      expectedNoteDetector.reset()
+      activeNoteDetector.reset()
       lastExpectedFrequency = null
       _uiState.value = _uiState.value.copy(isMicrophoneEnabled = false, isListening = false)
     }
   }
 
   fun cleanup() {
+    recoveryJob?.cancel()
+    recoveryJob = null
     if (practiceStartedAt != null) stopMicrophone()
     playJob?.cancel()
     playJob = null
@@ -908,11 +963,79 @@ class HeroViewModel(
     return sqrt(sum / samples.size)
   }
 
+  private fun cancelMistakeRecovery(resumeMatching: Boolean) {
+    recoveryJob?.cancel()
+    recoveryJob = null
+    isRecoveringMistake = false
+    wrongDetectionStreak = 0
+    tonePlayer?.stopTone()
+    activeNoteDetector.reset()
+    lastExpectedFrequency = null
+    if (resumeMatching && _uiState.value.isMicrophoneEnabled) startAudioProcessing()
+  }
+
+  private fun startMistakeRecovery(targetIndex: Int) {
+    if (recoveryJob?.isActive == true) return
+    isRecoveringMistake = true
+    wrongDetectionStreak = 0
+    audioProcessingJob?.cancel()
+    recoveryJob =
+      processingScope.launch {
+        val state = _uiState.value
+        val note = state.songNotes.getOrNull(targetIndex) ?: return@launch
+        val pitch =
+          ShakuhachiPitchDatabase.resolvePitchTarget(
+            note,
+            state.selectedLength,
+            state.customPitchRange.takeIf { state.useCustomRange },
+            state.tozanPitchCalibration,
+            state.kskPitchCalibration,
+            state.notation.presetId == NotationPresetId.KSK,
+          )
+        val durationMs = (60000.0 / state.bpm / 4.0 * note.noteDuration).toLong().coerceAtLeast(1L)
+        if (pitch != null && tonePlayer != null) {
+          repeat(3) {
+            tonePlayer.playTone(
+              frequency = pitch.frequency,
+              durationMs = durationMs,
+              volume = 1f,
+              attackStrength = note.attackStrength,
+              releaseStrength = note.releaseStrength,
+              vibrato = note.vibrato,
+              tremoloAmplitude = note.tremoloAmplitude,
+              pitchBend = note.pitchBend,
+              decay = note.decay,
+              expression = note.expression,
+              brightness = note.brightness,
+              aftertouch = note.aftertouch,
+              portamento = note.portamento,
+              repeatArticulation = false,
+            )
+            delay(durationMs)
+          }
+        }
+        _uiState.update { it.copy(statusMessage = "Repeats complete; restarting from your selected note in 5 seconds") }
+        delay((5000 * recoveryWaitScale).toLong())
+        activeNoteDetector.reset()
+        lastExpectedFrequency = null
+        _uiState.update {
+          it.copy(
+            playAlongNoteIndex = it.pieceLearningStartIndex,
+            playAlongProgress = 0f,
+            statusMessage = "Restarted from selected note",
+          )
+        }
+        isRecoveringMistake = false
+        if (_uiState.value.isMicrophoneEnabled) startAudioProcessing()
+      }
+  }
+
   private fun startAudioProcessing() {
     audioProcessingJob?.cancel()
     var lastProcessTime = MonotonicTime.nowMs()
     // Create Goertzel detector with current volume threshold
-    val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold, useYinGuard = true)
+    val detector = expectedNoteDetectorFactory(volumeThreshold)
+    activeNoteDetector = detector
     audioProcessingJob =
       processingScope.launch {
         audioCapture.audioSamples.collect { sample ->
@@ -1009,6 +1132,15 @@ class HeroViewModel(
               if (currentIndex in practiceAttempts.indices) {
                 practiceAttempts[currentIndex]++
                 if (detection.isExpected && detection.confidence > 0.2f) practiceMatches[currentIndex]++
+              }
+
+              if (state.isPieceLearningMode && !isRecoveringMistake) {
+                if (detection.detectedFrequency != null && !detection.isExpected && detection.confidence > 0.2f) {
+                  wrongDetectionStreak++
+                  if (wrongDetectionStreak >= 3) startMistakeRecovery(currentIndex)
+                } else {
+                  wrongDetectionStreak = 0
+                }
               }
 
               val detectedFrequency = detection.detectedFrequency

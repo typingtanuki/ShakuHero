@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.Button
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
@@ -164,53 +165,68 @@ fun HeroScreen(
         }
 
         uiState.showSongPlayback && uiState.selectedSong != null -> {
-          SongPlaybackSection(
-            uiState = uiState,
-            onBackToSelection = {
-              viewModel.backToSelection()
-            },
-            onPlayPause = {
-              if (uiState.isPlaying || uiState.countdownSeconds > 0) {
-                viewModel.pausePlaying()
-              } else {
-                viewModel.playSongByMachine()
+          Column {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
+                Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
               }
-            },
-            onStop = {
-              viewModel.stopPlaying()
-            },
-            onToggleMicrophone = {
-              viewModel.toggleMicrophone()
-            },
-            onNoteClick = { index: Int ->
-              viewModel.onNoteClicked(index)
-            },
-            onSetLoopStart = viewModel::setLoopStart,
-            onSetLoopEnd = viewModel::setLoopEnd,
-            onClearLoop = viewModel::clearLoop,
-            settingsContent = {
-              HeroSettingsPopup(
-                uiState = uiState,
-                showNotationSelector = true,
-                onLengthChanged = viewModel::setLength,
-                onBpmChanged = viewModel::setBpm,
-                onNotationChanged = viewModel::setNotation,
-                onUseCustomRange = viewModel::useCustomRange,
-                showSongToneStyle = true,
-                onSongToneStyleChanged = viewModel::setSongToneStyle,
-                onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
-              )
-            },
-            onCopySong = {
-              val songString = viewModel.getSongNotationString()
-              scope.launch {
-                clipboard.setClipEntry(songString.toClipEntry())
+              if (uiState.isPieceLearningMode) {
+                Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
+                  Text("Use selected note (${uiState.currentNoteIndex + 1})")
+                }
               }
-            },
-            onShareSong = viewModel::shareSelectedSong,
-            onSaveSong = viewModel::saveSelectedSong,
-            onClearError = viewModel::clearError,
-          )
+            }
+            SongPlaybackSection(
+              uiState = uiState,
+              onBackToSelection = {
+                viewModel.backToSelection()
+              },
+              onPlayPause = {
+                if (uiState.isPlaying || uiState.countdownSeconds > 0) {
+                  viewModel.pausePlaying()
+                } else {
+                  viewModel.playSongByMachine()
+                }
+              },
+              onStop = {
+                viewModel.stopPlaying()
+              },
+              onToggleMicrophone = {
+                viewModel.toggleMicrophone()
+              },
+              onNoteClick = { index: Int ->
+                viewModel.onNoteClicked(index)
+              },
+              onSetLoopStart = viewModel::setLoopStart,
+              onSetLoopEnd = viewModel::setLoopEnd,
+              onClearLoop = viewModel::clearLoop,
+              settingsContent = {
+                HeroSettingsPopup(
+                  uiState = uiState,
+                  showNotationSelector = true,
+                  onLengthChanged = viewModel::setLength,
+                  onBpmChanged = viewModel::setBpm,
+                  onNotationChanged = viewModel::setNotation,
+                  onUseCustomRange = viewModel::useCustomRange,
+                  showSongToneStyle = true,
+                  onSongToneStyleChanged = viewModel::setSongToneStyle,
+                  onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
+                )
+              },
+              onCopySong = {
+                val songString = viewModel.getSongNotationString()
+                scope.launch {
+                  clipboard.setClipEntry(songString.toClipEntry())
+                }
+              },
+              onShareSong = viewModel::shareSelectedSong,
+              onSaveSong = viewModel::saveSelectedSong,
+              onClearError = viewModel::clearError,
+            )
+          }
 
           if (uiState.countdownSeconds > 0) {
             Box(

@@ -29,6 +29,10 @@ Use the search field to find a song by title. Filters affect the song list, not 
 
 On the playback screen, enable the microphone to show pitch feedback while the guide plays. Grant microphone permission if requested. If matching is unstable, reduce background noise, play one note at a time, and check the selected instrument length. The tuner and play-along matcher use different detection paths, so their feedback can differ.
 
+## Use Piece Learning mode
+
+On a song's playback screen, enable **Piece Learning**. It starts microphone practice at the first playable note by default. Tap a note to select it, then choose **Use selected note** to make that the restart point. Three consecutive confident pitch detections outside the configured match range trigger three synthesized target repeats; microphone input is ignored during the repeats and five-second pause before practice restarts at the selected note. Stop or leave the song to cancel recovery.
+
 ## Review practice history and set a goal
 
 Open **Practice history** from the main menu to see completed microphone practice sessions, their saved durations and tempos, and whether pitch-match data was available. The app stores session summaries locally; it does not save microphone audio as part of history. Use **Daily** or **Weekly** to set a practice-minute goal, **Dismiss** to remove it, or the delete control to remove a session.

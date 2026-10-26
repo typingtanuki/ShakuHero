@@ -1,6 +1,7 @@
 package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AudioCapture
+import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
@@ -55,6 +56,18 @@ class FakeAudioCapture : AudioCapture {
   override fun release() {
     releaseCount++
   }
+}
+
+private class WrongExpectedNoteDetector : ExpectedNoteDetector {
+  override fun detectExpectedNote(
+    samples: FloatArray,
+    sampleRate: Int,
+    expectedFrequency: Float,
+    precision: Float,
+    expectedFrequencyRange: ClosedFloatingPointRange<Float>?,
+  ) = ExpectedNoteDetector.DetectionResult(false, 1f, expectedFrequency * 1.5f, 0f, 0L)
+
+  override fun reset() = Unit
 }
 
 class FakeTonePlayer : TonePlayer {
@@ -140,6 +153,8 @@ class HeroViewModelTest {
     tonePlayer: FakeTonePlayer,
     playbackWaitScale: Float,
     practiceHistory: PracticeHistoryStorage? = null,
+    expectedNoteDetector: ExpectedNoteDetector = GoertzelNoteDetector(),
+    recoveryWaitScale: Float = 1f,
   ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
@@ -151,7 +166,7 @@ class HeroViewModelTest {
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader)))
     return HeroViewModel(
       audioCapture,
-      GoertzelNoteDetector(),
+      expectedNoteDetector,
       InMemoryAppPreferences(),
       songDatabase,
       audioFileReader = FakeAudioFileReader(),
@@ -160,6 +175,8 @@ class HeroViewModelTest {
       tonePlayer = tonePlayer,
       playbackWaitScale = playbackWaitScale,
       practiceHistory = practiceHistory,
+      recoveryWaitScale = recoveryWaitScale,
+      expectedNoteDetectorFactory = { expectedNoteDetector },
     )
   }
 
@@ -202,6 +219,155 @@ class HeroViewModelTest {
     assertEquals(44100, receivedSampleRate)
     assertEquals(4, receivedSampleCount)
   }
+
+  @Test
+  fun pieceLearningRepeatsTargetThreeTimesAndCancelsCleanlyWhenDisabled() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val tonePlayer = FakeTonePlayer()
+      val expectedDetector = WrongExpectedNoteDetector()
+      val recoveryViewModel =
+        createViewModel(
+          capture,
+          tonePlayer,
+          1f,
+          expectedNoteDetector = expectedDetector,
+          recoveryWaitScale = 0.001f,
+        )
+      val song =
+        ShakuhachiSong(
+          id = "piece-recovery",
+          title = "Recovery",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      recoveryViewModel.selectSong(song)
+      withTimeout(1000) { while (recoveryViewModel.uiState.value.selectedSong != song) delay(5) }
+      recoveryViewModel.setPieceLearningMode(true)
+      recoveryViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!recoveryViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      repeat(3) { index ->
+        capture.audioSamples.value = AudioCapture.AudioSample(FloatArray(1024) { 0.2f }, 44100, index.toLong() + 1)
+        delay(15)
+      }
+      withTimeout(1000) { while (tonePlayer.playDurations.isEmpty()) delay(5) }
+      recoveryViewModel.pausePlaying()
+      val firstToneCount = tonePlayer.playDurations.size
+      delay(100)
+      assertEquals(firstToneCount, tonePlayer.playDurations.size)
+      assertTrue(recoveryViewModel.uiState.value.isMicrophoneEnabled)
+      recoveryViewModel.setPieceLearningMode(false)
+      assertEquals(false, recoveryViewModel.uiState.value.isPieceLearningMode)
+      assertTrue(recoveryViewModel.uiState.value.isMicrophoneEnabled)
+      recoveryViewModel.toggleMicrophone()
+      withTimeout(1000) { while (recoveryViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      recoveryViewModel.cleanup()
+    }
+
+  @Test
+  fun changingSongDuringRecoveryStopsMicrophoneAndCancelsRemainingRepeats() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val tonePlayer = FakeTonePlayer()
+      val recoveryViewModel =
+        createViewModel(
+          capture,
+          tonePlayer,
+          1f,
+          expectedNoteDetector = WrongExpectedNoteDetector(),
+          recoveryWaitScale = 0.001f,
+        )
+      val song =
+        ShakuhachiSong(
+          id = "piece-recovery-change",
+          title = "Recovery",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      recoveryViewModel.selectSong(song)
+      withTimeout(1000) { while (recoveryViewModel.uiState.value.selectedSong != song) delay(5) }
+      recoveryViewModel.setPieceLearningMode(true)
+      recoveryViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!recoveryViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      repeat(3) { index ->
+        capture.audioSamples.value = AudioCapture.AudioSample(FloatArray(1024) { 0.2f }, 44100, index.toLong() + 1)
+        delay(15)
+      }
+      withTimeout(1000) { while (tonePlayer.playDurations.isEmpty()) delay(5) }
+      val newSong = song.copy(id = "new-song", title = "New song")
+      recoveryViewModel.selectSong(newSong)
+      withTimeout(1000) {
+        while (recoveryViewModel.uiState.value.selectedSong != newSong ||
+          recoveryViewModel.uiState.value.isMicrophoneEnabled
+        ) {
+          delay(5)
+        }
+      }
+      val emittedTones = tonePlayer.playDurations.size
+      delay(100)
+      assertEquals(emittedTones, tonePlayer.playDurations.size)
+      recoveryViewModel.cleanup()
+    }
+
+  @Test
+  fun pieceLearningRepeatsTargetThreeTimesThenRestartsAfterWait() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val tonePlayer = FakeTonePlayer()
+      val recoveryViewModel =
+        createViewModel(
+          capture,
+          tonePlayer,
+          1f,
+          expectedNoteDetector = WrongExpectedNoteDetector(),
+          recoveryWaitScale = 0.001f,
+        )
+      val song =
+        ShakuhachiSong(
+          id = "piece-recovery-complete",
+          title = "Recovery",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      recoveryViewModel.selectSong(song)
+      withTimeout(1000) { while (recoveryViewModel.uiState.value.selectedSong != song) delay(5) }
+      recoveryViewModel.setPieceLearningMode(true)
+      recoveryViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!recoveryViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      repeat(3) { index ->
+        capture.audioSamples.value = AudioCapture.AudioSample(FloatArray(1024) { 0.2f }, 44100, index.toLong() + 1)
+        delay(15)
+      }
+      withTimeout(2000) { while (tonePlayer.playDurations.size < 3) delay(5) }
+      withTimeout(3000) {
+        while (recoveryViewModel.uiState.value.statusMessage != "Restarted from selected note") delay(5)
+      }
+      assertEquals(3, tonePlayer.playDurations.size)
+      assertEquals(0, recoveryViewModel.uiState.value.playAlongNoteIndex)
+      recoveryViewModel.toggleMicrophone()
+      withTimeout(1000) { while (recoveryViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      recoveryViewModel.cleanup()
+    }
+
+  @Test
+  fun pieceLearningDefaultsToFirstPlayableNoteAndAllowsSelection() =
+    runBlocking {
+      val notes =
+        listOf(
+          ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, noteDuration = 1),
+          ShakuhachiNoteWithRegister(ShakuhachiNote.PHRASE_END, ShakuhachiRegister.OTSU, noteDuration = 0),
+          ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1),
+          ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 1),
+        )
+      val song = ShakuhachiSong(id = "piece-learning", title = "Piece", notes = notes)
+      viewModel.selectSong(song)
+      withTimeout(1000) { while (viewModel.uiState.value.selectedSong != song) delay(5) }
+      viewModel.setPieceLearningMode(true)
+      assertEquals(2, viewModel.uiState.value.pieceLearningStartIndex)
+      viewModel.onNoteClicked(3)
+      delay(20)
+      viewModel.setPieceLearningStartAtCurrentNote()
+      assertEquals(3, viewModel.uiState.value.pieceLearningStartIndex)
+      viewModel.setPieceLearningMode(false)
+      assertTrue(!viewModel.uiState.value.isPieceLearningMode)
+    }
 
   @Test
   fun bpmIsBoundedToSupportedTempoRange() {

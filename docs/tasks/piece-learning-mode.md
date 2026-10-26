@@ -15,6 +15,6 @@ When the learner plays the wrong note, repeat the affected written target three 
 - Keep playback, pause, stop, song changes, and microphone cleanup safe during the recovery wait and restart.
 - Add tests for selected start positions, default start, mistake recovery count and delay, and stop/navigation during recovery.
 
-## Open behavior detail
+## Mistake and recovery behavior
 
-Define the mistake threshold and how the three repeats interact with the learner's microphone input before implementation. Use the existing pitch-match precision behavior unless product decisions require a separate rule.
+Use the existing pitch-match precision setting. A mistake is three consecutive confident detections outside the expected pitch range. During recovery, microphone matching pauses while the target is sounded three times; the app then waits five seconds and resumes at the selected start note. Input during repeats and the wait is ignored, so another mistake cannot recursively trigger recovery. Stop, navigation, or turning off Piece Learning cancels the recovery job.
