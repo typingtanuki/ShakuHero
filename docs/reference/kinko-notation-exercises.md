@@ -4,10 +4,10 @@ This page records original test fixtures and a cautious reading of lesson materi
 
 ## Sources reviewed
 
-- Yoshikazu Iwamoto, *Introduction to Shakuhachi* (1987), cover and pp. 1–12 (PDF pp. 2–13). It presents basic note/fingering lessons, repeated-note and rhythm studies, register-change rules, meri notes, and a list followed by handwritten elementary pieces.
+- [Yoshikazu Iwamoto, *Introduction to Shakuhachi*](yoshikazu-iwamoto-introduction-to-shakuhachi.pdf) (1987), cover and pp. 1–12 (PDF pp. 2–13). It presents basic note/fingering lessons, repeated-note and rhythm studies, register-change rules, meri notes, and a list followed by handwritten elementary pieces.
 - Markus Guhe, *How to shakuhachi* (June 2026), especially pp. 17–19 and 44 onward. Guhe explicitly describes the guide's notation as Kinko, more precisely KSK notation, and explains basic notes/registers. The digital text layer makes the prose searchable; the shakuhachi score figures remain visual material.
 
-The source PDFs are local reference material and are not bundled with the repository; page citations refer to the editions supplied for this review.
+The Iwamoto scan is included with this repository. The Guhe scan was supplied locally for review and is not included; its page citations refer to that supplied edition.
 - [Kinko-ryū notation](kinko-notation.md) and [KSK score materials](ksk-notation.md) provide wider context and distinguish broad conventions from app behavior.
 
 The Iwamoto scan is readable for headings, note symbols, and much of the music notation. It is not sufficiently unambiguous to assign exact beat values to every mark or to confidently produce a complete machine-readable transcription of all handwritten pieces. The transcriptions below preserve the source's visible distinctions and mark limits explicitly.

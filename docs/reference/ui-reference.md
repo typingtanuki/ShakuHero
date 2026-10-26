@@ -4,7 +4,7 @@ This page describes the user-facing screens and controls currently present in Sh
 
 ## Main menu
 
-The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, and **Settings**.
+The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **Practice history**, **Beginner course**, and **Settings**.
 
 ## Tuner
 
@@ -40,6 +40,14 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - The microphone control enables or disables pitch matching independently of guide playback.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location. **Show silent beat markers** in Song settings controls the display of inferred or source-timed silent Kinko beat points and is saved across sessions.
 - The meter is displayed for the selected song. Western notation shows staff rows and measure bars; traditional-style views use app-specific cards and timing marks.
+
+## Beginner course
+
+The course lists prerequisite-ordered lessons with objectives, instructions, and repeatable passages. A lesson can be practiced in Play Along when its prerequisites are complete; completion is saved locally. Completion is not a technique certification. School-specific guidance remains subject to qualified-teacher review.
+
+## Practice history
+
+The screen lists locally stored microphone-practice session summaries and current practice goals. Users can set or dismiss a daily/weekly minute goal and delete a saved session. Session history stores summaries, not audio.
 
 ## Challenge Mode
 

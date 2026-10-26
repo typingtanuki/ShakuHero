@@ -1,0 +1,16 @@
+# Feature list
+
+This index lists capabilities present in the current Android and desktop application. It does not imply real-instrument validation or school-wide notation authority.
+
+## Tuning and practice
+
+- [Tuner](features/tuner.md) — microphone pitch detection against the app's pitch model.
+- [Song practice](features/song-practice.md) — timed guide playback, pitch matching, Challenge, and Piece Learning.
+- [Beginner course](features/beginner-course.md) — prerequisite-ordered lessons with local completion tracking.
+- [Practice history and goals](features/practice-history.md) — local session summaries and daily/weekly minute goals.
+
+## Music and notation
+
+- [Notation views](features/notation.md) — supported practice-oriented notation displays and text input.
+- [Song import and transcription](features/song-import.md) — MIDI, WAV/MP3, and notation-string workflows.
+- [Saved songs and sharing](features/saved-songs.md) — local saved-song management and notation-text sharing.

@@ -19,6 +19,11 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
+- [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
+- [Configuration](reference/configuration.md) — user settings and build configuration locations.
+- [Command-line interfaces](reference/cli.md) — audio transcription and the build-time catalog generator.
+- [Data models](reference/data-models.md) — song, practice-history, and preference data.
+- [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
 - [Kinko-ryū notation](reference/kinko-notation.md) — reading conventions, approximate pitch vocabulary, register, rhythm, and edition-dependent marks.
 - [Kinko-style notation exercises](reference/kinko-notation-exercises.md) — original test patterns and expected app behavior, separated from source-specific conventions.
@@ -30,7 +35,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Notation conversion](reference/notation-conversion.md) — what the notation displays encode.
 - [Notation fidelity](reference/notation-fidelity.md) — known limits of the Kinko-style, Chikuho-style, and Western views.
 - [Pitch guide](reference/pitch-guide.md) — instrument lengths, registers, and pitch model.
-- [Audio transcription pitch-detection roadmap](reference/roadmap-pitch-detection.md) — current audio-import detection and planned accuracy and short-note work.
 - [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
 - [Shakuhachi sound-model prototype](reference/shakuhachi-sound-model.md) — behavior and validation limits of the experimental shared sample generator.
@@ -41,6 +45,11 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Playback logic](explanation/playback-logic.md) — how timed playback and pitch-following practice differ.
 - [Time signatures and measures](explanation/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
 - [Current engineering limits](explanation/project-review.md) — known implementation constraints and validation gaps.
+- [Feature list](explanation/feature-list.md) — verified shipped capabilities with detail pages.
+
+## Investigations
+
+No investigation reports are currently published. The reserved [investigations directory](investigations/) is available for evidence-based investigations.
 
 ## Work trackers
 
@@ -48,8 +57,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Release notes](RELEASE_NOTES.md) — shipped changes to the app.
 - [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
 - [Playback synchronization task](tasks/playback-synchronization.md) — high-priority work to align visual progress, tones, and rhythm.
-- [Audio transcription pitch-detection task](reference/roadmap-pitch-detection.md) — current behavior and planned accuracy work.
+- [Audio transcription pitch-detection task](tasks/audio-transcription-pitch-detection.md) — current behavior and planned accuracy work.
 
 ## For contributors
 
-See the repository [README](../README.md) for build prerequisites and commands. Keep documentation aligned with the implementation; contributor guidance is in [AGENTS.md](../AGENTS.md). Agent workflows are available for [Diátaxis documentation](../.agents/skills/diataxis-documentation/SKILL.md) and [roadmap execution](../.agents/skills/roadmap-execution/SKILL.md).
+See the repository [README](../README.md) for build prerequisites and commands. Keep documentation aligned with the implementation; contributor guidance is in [AGENTS.md](../AGENTS.md). Agent workflows are available for [Diátaxis documentation](../.agents/skills/diataxis-documentation/SKILL.md) and [roadmap execution](../.agents/skills/execution/SKILL.md).
