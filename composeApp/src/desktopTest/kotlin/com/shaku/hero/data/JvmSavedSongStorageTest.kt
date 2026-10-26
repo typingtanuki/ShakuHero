@@ -42,7 +42,10 @@ class JvmSavedSongStorageTest {
       val result = JvmSavedSongStorage(directory).loadWithIssues()
 
       assertEquals(listOf(song), result.songs)
-      assertEquals(listOf(SavedSongLoadIssue(damagedFile.name, rawContent)), result.issues)
+      assertEquals(
+        listOf(SavedSongLoadIssue(damagedFile.name, rawContent, SavedSongLoadIssueType.INVALID_DATA)),
+        result.issues,
+      )
       assertEquals(rawContent, damagedFile.readText())
     } finally {
       directory.deleteRecursively()

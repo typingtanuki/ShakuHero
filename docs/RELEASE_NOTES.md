@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Distinguish saved-song file read errors from invalid song data in the Songs list.
+
 - Wait for Android microphone reads to stop before releasing the recorder.
 
 - Reject MIDI imports larger than 32 MiB to limit memory use.

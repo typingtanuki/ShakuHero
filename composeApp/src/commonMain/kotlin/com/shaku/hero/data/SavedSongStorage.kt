@@ -2,9 +2,15 @@ package com.shaku.hero.data
 
 import kotlin.random.Random
 
+enum class SavedSongLoadIssueType {
+  READ_ERROR,
+  INVALID_DATA,
+}
+
 data class SavedSongLoadIssue(
   val fileName: String,
   val rawContent: String?,
+  val type: SavedSongLoadIssueType = SavedSongLoadIssueType.INVALID_DATA,
 )
 
 data class SavedSongLoadResult(

@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.GuidedExerciseCatalog
+import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.toClipEntry
@@ -125,7 +126,8 @@ fun songSelectionSection(
 
     uiState.savedSongLoadIssues.forEach { issue ->
       Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-        Text("Could not load ${issue.fileName}. The original file has been kept.")
+        val reason = if (issue.type == SavedSongLoadIssueType.READ_ERROR) "could not be read" else "contains invalid song data"
+        Text("${issue.fileName} $reason. The original file has been kept.")
         issue.rawContent?.let { rawContent ->
           TextButton(
             onClick = {

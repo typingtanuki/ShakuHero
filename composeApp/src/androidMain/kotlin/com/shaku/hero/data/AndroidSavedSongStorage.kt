@@ -17,13 +17,17 @@ class AndroidSavedSongStorage(
     val songs = mutableListOf<ShakuhachiSong>()
     val issues = mutableListOf<SavedSongLoadIssue>()
     directory.listFiles { file -> file.isFile && file.extension == "json" }.orEmpty().forEach { file ->
-      var rawContent: String? = null
+      val content =
+        try {
+          file.readText()
+        } catch (_: Exception) {
+          issues += SavedSongLoadIssue(file.name, null, SavedSongLoadIssueType.READ_ERROR)
+          return@forEach
+        }
       try {
-        val content = file.readText()
-        rawContent = content
         songs += Json.decodeFromString<ShakuhachiSong>(content)
       } catch (_: Exception) {
-        issues += SavedSongLoadIssue(file.name, rawContent)
+        issues += SavedSongLoadIssue(file.name, content)
       }
     }
     return SavedSongLoadResult(songs.sortedBy { it.title.lowercase() }, issues.sortedBy { it.fileName })
