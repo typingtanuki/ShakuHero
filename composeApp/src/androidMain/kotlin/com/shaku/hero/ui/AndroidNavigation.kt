@@ -8,6 +8,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.PracticeHistoryScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
@@ -32,6 +33,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
         onNavigateToHero = { currentRoute = AppRoute.HERO },
         onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
+        onNavigateToPracticeHistory = { currentRoute = AppRoute.PRACTICE_HISTORY },
       )
 
     AppRoute.TUNER ->
@@ -64,5 +66,8 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
           currentRoute = AppRoute.MAIN_MENU
         },
       )
+
+    AppRoute.PRACTICE_HISTORY ->
+      PracticeHistoryScreen(onBack = { currentRoute = AppRoute.MAIN_MENU })
   }
 }

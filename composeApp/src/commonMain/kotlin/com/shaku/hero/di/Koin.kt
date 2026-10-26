@@ -11,6 +11,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
+import com.shaku.hero.viewmodel.PracticeHistoryViewModel
 import com.shaku.hero.viewmodel.SettingsViewModel
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.core.context.startKoin
@@ -32,10 +33,11 @@ val commonModule =
     singleOf(::ShakuhachiSongDatabase)
     single<ExpectedNoteDetector> { GoertzelNoteDetector() }
     single<PitchDetector> { YinPitchDetector() }
-    factory { HeroViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
+    factory { HeroViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>(), practiceHistory = getOrNull()) }
     factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
+    factory { PracticeHistoryViewModel(get()) }
   }
 
 expect fun platformModule(): Module

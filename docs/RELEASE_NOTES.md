@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Track local microphone practice summaries, daily/weekly minute goals, and session deletion without storing audio.
 - Distinguish saved-song file read errors from invalid song data in the Songs list.
 
 - Wait for Android microphone reads to stop before releasing the recorder.

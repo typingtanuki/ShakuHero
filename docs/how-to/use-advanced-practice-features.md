@@ -29,6 +29,10 @@ Use the search field to find a song by title. Filters affect the song list, not 
 
 On the playback screen, enable the microphone to show pitch feedback while the guide plays. Grant microphone permission if requested. If matching is unstable, reduce background noise, play one note at a time, and check the selected instrument length. The tuner and play-along matcher use different detection paths, so their feedback can differ.
 
+## Review practice history and set a goal
+
+Open **Practice history** from the main menu to see completed microphone practice sessions, their saved durations and tempos, and whether pitch-match data was available. The app stores session summaries locally; it does not save microphone audio as part of history. Use **Daily** or **Weekly** to set a practice-minute goal, **Dismiss** to remove it, or the delete control to remove a session.
+
 ## Challenge mode
 
 Challenge mode uses a dynamic practice layout, countdown/lead-in, and accuracy feedback. The time-signature marker is hidden in the current Challenge screen; this does not change the song's underlying meter or timing. See the [time-signature reference](../reference/time-signatures.md).

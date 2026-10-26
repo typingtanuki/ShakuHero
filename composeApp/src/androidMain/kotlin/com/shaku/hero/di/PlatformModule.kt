@@ -8,12 +8,14 @@ import com.shaku.hero.data.AndroidAppPreferences
 import com.shaku.hero.data.AndroidAudioFileReader
 import com.shaku.hero.data.AndroidMidiResourceReader
 import com.shaku.hero.data.AndroidNotationSettingsRepository
+import com.shaku.hero.data.AndroidPracticeHistoryStorage
 import com.shaku.hero.data.AndroidSavedSongStorage
 import com.shaku.hero.data.AndroidSongShareService
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationSettingsRepository
+import com.shaku.hero.data.PracticeHistoryStorage
 import com.shaku.hero.data.SavedSongStorage
 import com.shaku.hero.data.SongShareService
 import org.koin.android.ext.koin.androidContext
@@ -25,6 +27,7 @@ actual fun platformModule(): Module =
     single<AppPreferences> { AndroidAppPreferences(androidContext()) }
     single<NotationSettingsRepository> { AndroidNotationSettingsRepository(androidContext()) }
     single<SavedSongStorage> { AndroidSavedSongStorage(androidContext()) }
+    single<PracticeHistoryStorage> { AndroidPracticeHistoryStorage(androidContext()) }
     single<SongShareService> { AndroidSongShareService(androidContext()) }
     single<MidiResourceReader> { AndroidMidiResourceReader(androidContext()) }
     single<AudioCapture> { AndroidAudioCapture(androidContext()) }

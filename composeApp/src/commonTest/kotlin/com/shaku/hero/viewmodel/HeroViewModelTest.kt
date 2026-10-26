@@ -12,6 +12,9 @@ import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.PracticeGoal
+import com.shaku.hero.data.PracticeHistoryStorage
+import com.shaku.hero.data.PracticeSession
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -99,6 +102,27 @@ class FakeAudioFileReader : AudioFileReader {
   }
 }
 
+private class FakePracticeHistoryStorage : PracticeHistoryStorage {
+  val sessions = mutableListOf<PracticeSession>()
+  private var goal: PracticeGoal? = null
+
+  override fun loadSessions(): List<PracticeSession> = sessions.toList()
+
+  override fun saveSession(session: PracticeSession) {
+    sessions += session
+  }
+
+  override fun deleteSession(sessionId: String) {
+    sessions.removeAll { it.id == sessionId }
+  }
+
+  override fun loadGoal(): PracticeGoal? = goal
+
+  override fun saveGoal(goal: PracticeGoal?) {
+    this.goal = goal
+  }
+}
+
 class HeroViewModelTest {
   private lateinit var viewModel: HeroViewModel
   private lateinit var audioCapture: FakeAudioCapture
@@ -115,6 +139,7 @@ class HeroViewModelTest {
     audioCapture: FakeAudioCapture,
     tonePlayer: FakeTonePlayer,
     playbackWaitScale: Float,
+    practiceHistory: PracticeHistoryStorage? = null,
   ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
@@ -134,8 +159,34 @@ class HeroViewModelTest {
       songShareService = InMemorySongShareService(),
       tonePlayer = tonePlayer,
       playbackWaitScale = playbackWaitScale,
+      practiceHistory = practiceHistory,
     )
   }
+
+  @Test
+  fun stoppingMicrophonePracticeSavesSessionAndNoActiveSessionDoesNotSave() =
+    runBlocking {
+      val history = FakePracticeHistoryStorage()
+      val capture = FakeAudioCapture()
+      val historyViewModel = createViewModel(capture, FakeTonePlayer(), 1f, history)
+      val song =
+        ShakuhachiSong(
+          id = "practice-song",
+          title = "Practice",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      historyViewModel.selectSong(song)
+      withTimeout(1000) { while (historyViewModel.uiState.value.selectedSong != song) delay(5) }
+      historyViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!historyViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      delay(20)
+      historyViewModel.toggleMicrophone()
+      withTimeout(1000) { while (history.sessions.isEmpty()) delay(5) }
+      assertEquals("Practice", history.sessions.single().songTitle)
+      assertTrue(history.sessions.single().durationMs > 0)
+      historyViewModel.cleanup()
+      assertEquals(1, history.sessions.size)
+    }
 
   @Test
   fun fakeAudioFileReaderEmitsInfoAndSamples() {

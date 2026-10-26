@@ -15,6 +15,8 @@ import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.KskPitchCalibration
+import com.shaku.hero.data.PracticeHistoryStorage
+import com.shaku.hero.data.PracticeSession
 import com.shaku.hero.data.SavedSongLoadIssue
 import com.shaku.hero.data.SavedSongLoadResult
 import com.shaku.hero.data.SavedSongStorage
@@ -163,6 +165,7 @@ class HeroViewModel(
   private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
   private val playbackWaitScale: Float = 1f,
+  private val practiceHistory: PracticeHistoryStorage? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -173,6 +176,9 @@ class HeroViewModel(
   private var volumeThreshold: Float = 5.0f
   private var useCustomRangePreference = false
   private var lastExpectedFrequency: Float? = null
+  private var practiceStartedAt: Long? = null
+  private var practiceAttempts = IntArray(0)
+  private var practiceMatches = IntArray(0)
 
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
@@ -598,6 +604,7 @@ class HeroViewModel(
   }
 
   fun stopPlaying() {
+    if (practiceStartedAt != null) stopMicrophone()
     playJob?.cancel()
     playJob = null
     audioProcessingJob?.cancel()
@@ -794,6 +801,9 @@ class HeroViewModel(
         val end = state.loopEndIndex
         val playAlongStart =
           if (start != null && end != null && end >= start) currentNoteIndex.coerceIn(start, end) else currentNoteIndex
+        practiceStartedAt = MonotonicTime.nowMs()
+        practiceAttempts = IntArray(state.songNotes.size)
+        practiceMatches = IntArray(state.songNotes.size)
         _uiState.value =
           state.copy(
             isMicrophoneEnabled = true,
@@ -812,6 +822,40 @@ class HeroViewModel(
   }
 
   private fun stopMicrophone() {
+    val startedAt = practiceStartedAt
+    practiceStartedAt = null
+    val sessionState = _uiState.value
+    val history = practiceHistory
+    val accuracy =
+      practiceAttempts.indices
+        .mapNotNull { index ->
+          val attempts = practiceAttempts[index]
+          if (attempts == 0) null else index to (practiceMatches[index].toFloat() / attempts)
+        }.toMap()
+    if (startedAt != null && history != null) {
+      val duration = (MonotonicTime.nowMs() - startedAt).coerceAtLeast(0L)
+      if (duration > 0 && sessionState.selectedSong != null) {
+        runCatching {
+          history.saveSession(
+            PracticeSession(
+              id = "practice_${MonotonicTime.nowMs()}",
+              songTitle = sessionState.selectedSong.title,
+              completedAtEpochMs = System.currentTimeMillis(),
+              durationMs = duration,
+              tempoBpm = sessionState.bpm,
+              perNoteAccuracy = accuracy,
+            ),
+          )
+        }.onFailure { error ->
+          _uiState.update {
+            it.copy(
+              errorTitle = "Practice history could not be saved",
+              errorMessage = error.message ?: "The completed practice session was not saved.",
+            )
+          }
+        }
+      }
+    }
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
@@ -822,6 +866,7 @@ class HeroViewModel(
   }
 
   fun cleanup() {
+    if (practiceStartedAt != null) stopMicrophone()
     playJob?.cancel()
     playJob = null
     audioProcessingJob?.cancel()
@@ -961,6 +1006,10 @@ class HeroViewModel(
                   pitchMatchPrecision,
                   expectedPitch.acceptedFrequencyRange,
                 )
+              if (currentIndex in practiceAttempts.indices) {
+                practiceAttempts[currentIndex]++
+                if (detection.isExpected && detection.confidence > 0.2f) practiceMatches[currentIndex]++
+              }
 
               val detectedFrequency = detection.detectedFrequency
               if (detectedFrequency != null) {

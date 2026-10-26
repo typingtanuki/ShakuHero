@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.PracticeHistoryScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
@@ -24,6 +25,7 @@ enum class AppRoute {
   HERO,
   CHALLENGE,
   SETTINGS,
+  PRACTICE_HISTORY,
 }
 
 /**
@@ -43,6 +45,7 @@ fun commonNavigation() {
           onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
           // onNavigateToTranscription removed - transcription now integrated into import
           onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
+          onNavigateToPracticeHistory = { currentRoute = AppRoute.PRACTICE_HISTORY },
         )
 
       AppRoute.TUNER ->
@@ -72,6 +75,9 @@ fun commonNavigation() {
             currentRoute = AppRoute.MAIN_MENU
           },
         )
+
+      AppRoute.PRACTICE_HISTORY ->
+        PracticeHistoryScreen(onBack = { currentRoute = AppRoute.MAIN_MENU })
     }
   }
 }
