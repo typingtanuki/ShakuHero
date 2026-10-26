@@ -7,9 +7,11 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 
 /**
@@ -34,6 +37,8 @@ class AndroidAudioCapture(
   override val audioSamples: SharedFlow<AudioCapture.AudioSample> = _audioSamples.asSharedFlow()
 
   private val _captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
+  private val lifecycleMutex = Mutex()
+  private val audioRecordLock = Any()
   override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
 
   private var audioRecord: AudioRecord? = null
@@ -46,102 +51,134 @@ class AndroidAudioCapture(
     sampleRate: Int,
     bufferSize: Int,
   ): Boolean {
-    return withContext(Dispatchers.IO) {
+    lifecycleMutex.lock()
+    try {
       if (_captureState.value == AudioCapture.CaptureState.ERROR) {
-        stopCapture()
+        stopCaptureLocked()
       }
-      if (_captureState.value != AudioCapture.CaptureState.IDLE) {
-        return@withContext false
-      }
-
-      _captureState.value = AudioCapture.CaptureState.STARTING
-
-      try {
-        // Calculate minimum buffer size
-        val minBufferSize =
-          AudioRecord.getMinBufferSize(
-            sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_FLOAT,
-          )
-
-        if (minBufferSize == AudioRecord.ERROR_BAD_VALUE || minBufferSize == AudioRecord.ERROR) {
-          _captureState.value = AudioCapture.CaptureState.ERROR
+      return withContext(Dispatchers.IO) {
+        if (_captureState.value != AudioCapture.CaptureState.IDLE) {
           return@withContext false
         }
 
-        val bytesPerSample = 4
-        val minBufferSizeFrames = ((minBufferSize + bytesPerSample - 1) / bytesPerSample).coerceAtLeast(1)
-        val actualBufferSizeFrames = maxOf(bufferSize, minBufferSizeFrames)
-        val actualBufferSizeBytes = maxOf(minBufferSize, actualBufferSizeFrames * bytesPerSample)
+        _captureState.value = AudioCapture.CaptureState.STARTING
 
-        audioRecord =
-          AudioRecord(
-            MediaRecorder.AudioSource.MIC,
-            sampleRate,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_FLOAT,
-            actualBufferSizeBytes,
-          )
+        try {
+          // Calculate minimum buffer size
+          val minBufferSize =
+            AudioRecord.getMinBufferSize(
+              sampleRate,
+              AudioFormat.CHANNEL_IN_MONO,
+              AudioFormat.ENCODING_PCM_FLOAT,
+            )
 
-        if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
-          releaseAudioRecord()
-          _captureState.value = AudioCapture.CaptureState.ERROR
-          return@withContext false
-        }
-
-        this@AndroidAudioCapture.sampleRate = audioRecord?.sampleRate ?: sampleRate
-        this@AndroidAudioCapture.bufferSize = actualBufferSizeFrames
-
-        audioRecord?.startRecording()
-
-        if (audioRecord?.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
-          releaseAudioRecord()
-          _captureState.value = AudioCapture.CaptureState.ERROR
-          return@withContext false
-        }
-
-        _captureState.value = AudioCapture.CaptureState.CAPTURING
-
-        // Start capture coroutine
-        captureScope = CoroutineScope(Dispatchers.IO)
-        captureJob =
-          captureScope?.launch {
-            captureAudio(actualBufferSizeFrames)
+          if (minBufferSize == AudioRecord.ERROR_BAD_VALUE || minBufferSize == AudioRecord.ERROR) {
+            _captureState.value = AudioCapture.CaptureState.ERROR
+            return@withContext false
           }
 
-        true
-      } catch (e: Exception) {
-        releaseAudioRecord()
-        _captureState.value = AudioCapture.CaptureState.ERROR
-        e.printStackTrace()
-        false
+          val bytesPerSample = 4
+          val minBufferSizeFrames = ((minBufferSize + bytesPerSample - 1) / bytesPerSample).coerceAtLeast(1)
+          val actualBufferSizeFrames = maxOf(bufferSize, minBufferSizeFrames)
+          val actualBufferSizeBytes = maxOf(minBufferSize, actualBufferSizeFrames * bytesPerSample)
+
+          audioRecord =
+            AudioRecord(
+              MediaRecorder.AudioSource.MIC,
+              sampleRate,
+              AudioFormat.CHANNEL_IN_MONO,
+              AudioFormat.ENCODING_PCM_FLOAT,
+              actualBufferSizeBytes,
+            )
+
+          if (audioRecord?.state != AudioRecord.STATE_INITIALIZED) {
+            releaseAudioRecord()
+            _captureState.value = AudioCapture.CaptureState.ERROR
+            return@withContext false
+          }
+
+          this@AndroidAudioCapture.sampleRate = audioRecord?.sampleRate ?: sampleRate
+          this@AndroidAudioCapture.bufferSize = actualBufferSizeFrames
+
+          audioRecord?.startRecording()
+
+          if (audioRecord?.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            releaseAudioRecord()
+            _captureState.value = AudioCapture.CaptureState.ERROR
+            return@withContext false
+          }
+
+          _captureState.value = AudioCapture.CaptureState.CAPTURING
+
+          // Start capture coroutine
+          captureScope = CoroutineScope(Dispatchers.IO)
+          captureJob =
+            captureScope?.launch {
+              captureAudio(actualBufferSizeFrames)
+            }
+
+          true
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          releaseAudioRecord()
+          _captureState.value = AudioCapture.CaptureState.ERROR
+          e.printStackTrace()
+          false
+        }
       }
+    } catch (e: CancellationException) {
+      withContext(NonCancellable) { stopCaptureLocked() }
+      throw e
+    } finally {
+      lifecycleMutex.unlock()
     }
   }
 
   override suspend fun stopCapture() {
-    withContext(Dispatchers.IO) {
-      if (_captureState.value == AudioCapture.CaptureState.IDLE) {
-        return@withContext
-      }
+    lifecycleMutex.lock()
+    try {
+      stopCaptureLocked()
+    } finally {
+      lifecycleMutex.unlock()
+    }
+  }
 
-      _captureState.value = AudioCapture.CaptureState.STOPPING
+  private suspend fun stopCaptureLocked() {
+    withContext(NonCancellable) {
+      withContext(Dispatchers.IO) {
+        if (_captureState.value == AudioCapture.CaptureState.IDLE) {
+          return@withContext
+        }
 
-      captureJob?.cancel()
-      captureJob = null
+        synchronized(audioRecordLock) {
+          _captureState.value = AudioCapture.CaptureState.STOPPING
+        }
 
-      try {
-        releaseAudioRecord()
-      } finally {
-        audioRecord = null
-        captureScope = null
-        _captureState.value = AudioCapture.CaptureState.IDLE
+        val job = captureJob
+        try {
+          job?.cancel()
+          synchronized(audioRecordLock) {
+            stopRecording()
+          }
+          job?.join()
+        } finally {
+          captureJob = null
+          try {
+            synchronized(audioRecordLock) {
+              releaseAudioRecord()
+            }
+          } finally {
+            audioRecord = null
+            captureScope = null
+            _captureState.value = AudioCapture.CaptureState.IDLE
+          }
+        }
       }
     }
   }
 
-  private fun releaseAudioRecord() {
+  private fun stopRecording() {
     audioRecord?.let { record ->
       if (record.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
         try {
@@ -149,6 +186,11 @@ class AndroidAudioCapture(
         } catch (_: Exception) {
         }
       }
+    }
+  }
+
+  private fun releaseAudioRecord() {
+    audioRecord?.let { record ->
       try {
         record.release()
       } catch (_: Exception) {
@@ -190,8 +232,11 @@ class AndroidAudioCapture(
 
       val readFailed =
         handleAudioReadFailure(framesRead) {
-          _captureState.value = AudioCapture.CaptureState.ERROR
-          releaseAudioRecord()
+          synchronized(audioRecordLock) {
+            if (_captureState.compareAndSet(AudioCapture.CaptureState.CAPTURING, AudioCapture.CaptureState.ERROR)) {
+              releaseAudioRecord()
+            }
+          }
         }
       if (readFailed) break
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Wait for Android microphone reads to stop before releasing the recorder.
+
 - Reject MIDI imports larger than 32 MiB to limit memory use.
 
 - Documented original Kinko-style notation exercise fixtures and expected behavior, distinguishing app rules from source- and edition-dependent conventions.
