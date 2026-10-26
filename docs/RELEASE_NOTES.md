@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reject MIDI imports larger than 32 MiB to limit memory use.
+
 - Documented original Kinko-style notation exercise fixtures and expected behavior, distinguishing app rules from source- and edition-dependent conventions.
 - Reject malformed MIDI variable-length values and remove obsolete pitch-mapping state and parameters.
 - Removed selectable tone mapping because all notation presets use the same pitch targets; saved notation settings now use the shared mapping.

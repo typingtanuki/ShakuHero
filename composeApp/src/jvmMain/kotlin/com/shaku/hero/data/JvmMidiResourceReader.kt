@@ -1,6 +1,8 @@
 package com.shaku.hero.data
 
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Paths
 import java.util.jar.JarFile
@@ -65,7 +67,7 @@ class JvmMidiResourceReader : MidiResourceReader {
         ?: JvmMidiResourceReader::class.java.getResourceAsStream(resourcePath)
 
     if (resourceStream != null) {
-      return resourceStream.use { it.readBytes() }
+      return resourceStream.use { it.readBounded() }
     }
 
     // Fallback search logic similar to original MidiParser.jvm.kt
@@ -77,9 +79,24 @@ class JvmMidiResourceReader : MidiResourceReader {
       )
 
     for (file in searchPaths) {
-      if (file.exists()) return file.readBytes()
+      if (file.exists()) return file.inputStream().use { it.readBounded() }
     }
 
     throw Exception("MIDI file not found: $filePath")
+  }
+
+  private fun java.io.InputStream.readBounded(): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(8192)
+    var total = 0
+    while (true) {
+      val count = read(buffer)
+      if (count < 0) return output.toByteArray()
+      total += count
+      if (total > MidiResourceReader.MAX_FILE_SIZE_BYTES) {
+        throw IOException("MIDI file exceeds the 32 MiB size limit")
+      }
+      output.write(buffer, 0, count)
+    }
   }
 }
