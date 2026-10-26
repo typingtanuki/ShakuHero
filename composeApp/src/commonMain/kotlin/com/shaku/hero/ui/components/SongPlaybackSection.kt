@@ -17,6 +17,7 @@ import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
@@ -67,8 +68,14 @@ fun SongPlaybackSection(
   onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
   settingsContent: @Composable () -> Unit = {},
+  onStartPerformanceTake: () -> Unit = {},
+  onStopPerformanceTake: () -> Unit = {},
+  onReplayPerformanceTake: () -> Unit = {},
+  onDeletePerformanceTake: () -> Unit = {},
+  onPerformanceTakeMixChanged: (Float) -> Unit = {},
 ) {
   var showSaveDialog by remember { mutableStateOf(false) }
+  var showDeleteTakeDialog by remember { mutableStateOf(false) }
   var saveTitle by remember(uiState.selectedSong?.id) { mutableStateOf(uiState.selectedSong?.title.orEmpty()) }
 
   Column(
@@ -139,6 +146,53 @@ fun SongPlaybackSection(
       }
     }
 
+    if (uiState.showPerformanceTakeControls) {
+      Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+          TextButton(
+            onClick = { if (uiState.isRecordingTake) onStopPerformanceTake() else onStartPerformanceTake() },
+            enabled = !uiState.isSavingPerformanceTake,
+          ) {
+            Text(
+              when {
+                uiState.isRecordingTake -> "Stop take"
+                uiState.isSavingPerformanceTake -> "Saving take…"
+                else -> "Record take"
+              },
+            )
+          }
+          TextButton(
+            onClick = onReplayPerformanceTake,
+            enabled = uiState.hasPerformanceTake && !uiState.isPlaying && !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
+          ) {
+            Text(if (uiState.isPlayingTake) "Take playing" else "Replay take")
+          }
+          TextButton(
+            onClick = { showDeleteTakeDialog = true },
+            enabled = uiState.hasPerformanceTake && !uiState.isPlayingTake && !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
+          ) { Text("Delete take") }
+        }
+        if (uiState.hasPerformanceTake) {
+          Text("Saved take · ${formatTakeDuration(uiState.performanceTakeDurationMs)}")
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Guide", style = MaterialTheme.typography.caption)
+            Slider(
+              value = uiState.performanceTakeMix,
+              onValueChange = onPerformanceTakeMixChanged,
+              valueRange = 0f..1f,
+              modifier = Modifier.weight(1f),
+              enabled = uiState.isPlayingTake,
+            )
+            Text("Take", style = MaterialTheme.typography.caption)
+          }
+        }
+        Text(
+          "Takes are stored in app storage until deleted or replaced. Android system backup may retain a copy. One take per song; maximum five minutes.",
+          style = MaterialTheme.typography.caption,
+        )
+      }
+    }
+
     if (showLoopControls) {
       Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
@@ -171,6 +225,21 @@ fun SongPlaybackSection(
       uiState = uiState,
       onNoteClick = onNoteClick,
       modifier = Modifier.weight(1f).fillMaxWidth(),
+    )
+  }
+
+  if (showDeleteTakeDialog) {
+    AlertDialog(
+      onDismissRequest = { showDeleteTakeDialog = false },
+      title = { Text("Delete recording?") },
+      text = { Text("This removes the take from app storage. Android system backup copies, if any, follow Android's retention settings.") },
+      confirmButton = {
+        TextButton(onClick = {
+          onDeletePerformanceTake()
+          showDeleteTakeDialog = false
+        }) { Text("Delete") }
+      },
+      dismissButton = { TextButton(onClick = { showDeleteTakeDialog = false }) { Text("Cancel") } },
     )
   }
 
@@ -217,6 +286,13 @@ fun SongPlaybackSection(
       },
     )
   }
+}
+
+private fun formatTakeDuration(durationMs: Long): String {
+  val totalSeconds = durationMs / 1000L
+  val minutes = totalSeconds / 60L
+  val seconds = totalSeconds % 60L
+  return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 @Composable

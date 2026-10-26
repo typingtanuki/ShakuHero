@@ -6,6 +6,8 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
+import com.shaku.hero.data.PerformanceTake
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
@@ -30,6 +32,24 @@ class TonePlayerAndroid : TonePlayer {
 
   // Track the current note instance to prevent older stop-timers from killing new notes
   private val currentNoteId = AtomicLong(0)
+  private val restartTakePlayback = AtomicBoolean(false)
+
+  @Volatile
+  private var takeSamples: ShortArray? = null
+
+  @Volatile
+  private var takeSampleRate = outputSampleRate
+
+  @Volatile
+  private var takeMix = 0f
+
+  @Volatile
+  private var takePlaybackSelected = false
+
+  @Volatile
+  private var isTakePlaying = false
+
+  private var takePlaybackPosition = 0.0
 
   private fun buildAudioTrack(): AudioTrack? {
     val minBufSize =
@@ -126,7 +146,21 @@ class TonePlayerAndroid : TonePlayer {
               }
 
               for (i in 0 until chunkSize) {
-                buffer[i] = (generator.nextSample() * Short.MAX_VALUE).toInt().toShort()
+                if (restartTakePlayback.getAndSet(false)) takePlaybackPosition = 0.0
+                val take = takeSamples
+                var takeSample = 0f
+                if (isTakePlaying && take != null) {
+                  val index = takePlaybackPosition.toInt()
+                  if (index >= take.size) {
+                    isTakePlaying = false
+                  } else {
+                    takeSample = take[index].toFloat() / Short.MAX_VALUE
+                    takePlaybackPosition += takeSampleRate.toDouble() / outputSampleRate
+                  }
+                }
+                val guideSample = generator.nextSample().toFloat()
+                val mix = if (takePlaybackSelected) takeMix else 0f
+                buffer[i] = (mixTakeAndGuide(guideSample, takeSample, mix) * Short.MAX_VALUE).toInt().toShort()
               }
 
               val written = track.write(buffer, 0, chunkSize, AudioTrack.WRITE_BLOCKING)
@@ -231,6 +265,38 @@ class TonePlayerAndroid : TonePlayer {
 
   override fun stopTone() {
     if (generator.isNoteActive) generator.isNoteActive = false
+  }
+
+  override fun startTakePlayback(
+    take: PerformanceTake,
+    takeMix: Float,
+  ) {
+    takeSamples = take.samples
+    takeSampleRate = take.sampleRate
+    this.takeMix = takeMix.coerceIn(0f, 1f)
+    takePlaybackSelected = true
+    isTakePlaying = true
+    restartTakePlayback.set(true)
+    startAudioThread()
+  }
+
+  override fun setTakeMix(takeMix: Float) {
+    this.takeMix = takeMix.coerceIn(0f, 1f)
+  }
+
+  override fun pauseTakePlayback() {
+    isTakePlaying = false
+  }
+
+  override fun resumeTakePlayback() {
+    if (takeSamples != null) isTakePlaying = true
+  }
+
+  override fun stopTakePlayback() {
+    isTakePlaying = false
+    takePlaybackSelected = false
+    takeSamples = null
+    restartTakePlayback.set(true)
   }
 
   override fun release() {

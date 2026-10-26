@@ -34,7 +34,20 @@ val commonModule =
     singleOf(::ShakuhachiSongDatabase)
     single<ExpectedNoteDetector> { GoertzelNoteDetector() }
     single<PitchDetector> { YinPitchDetector() }
-    factory { HeroViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>(), practiceHistory = getOrNull()) }
+    factory {
+      HeroViewModel(
+        get(),
+        get(),
+        get(),
+        get(),
+        get(),
+        get(),
+        get(),
+        getOrNull<TonePlayer>(),
+        practiceHistory = getOrNull(),
+        performanceTakeStorage = getOrNull(),
+      )
+    }
     factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }

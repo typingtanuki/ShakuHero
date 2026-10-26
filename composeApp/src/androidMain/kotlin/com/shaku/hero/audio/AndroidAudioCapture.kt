@@ -41,11 +41,18 @@ class AndroidAudioCapture(
   private val audioRecordLock = Any()
   override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
 
+  @Volatile
+  private var audioSampleObserver: ((AudioCapture.AudioSample) -> Unit)? = null
+
   private var audioRecord: AudioRecord? = null
   private var captureJob: Job? = null
   private var captureScope: CoroutineScope? = null
   private var bufferSize: Int = 1024
   private var sampleRate: Int = 44100
+
+  override fun setAudioSampleObserver(observer: ((AudioCapture.AudioSample) -> Unit)?) {
+    audioSampleObserver = observer
+  }
 
   override suspend fun startCapture(
     sampleRate: Int,
@@ -248,6 +255,7 @@ class AndroidAudioCapture(
             sampleRate = sampleRate,
             timestamp = timestamp,
           )
+        audioSampleObserver?.invoke(sample)
         _audioSamples.emit(sample)
       }
     }

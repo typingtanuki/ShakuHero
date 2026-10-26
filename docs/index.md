@@ -14,6 +14,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 - [Import a file or notation string](how-to/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
 - [Adjust a practice session](how-to/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
+- [Record and replay a performance](how-to/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
 
 ## Reference
 
@@ -22,7 +23,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — audio transcription and the build-time catalog generator.
-- [Data models](reference/data-models.md) — song, practice-history, and preference data.
+- [Data models](reference/data-models.md) — song, practice-history, recording, and preference data.
 - [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
 - [Kinko-ryū notation](reference/kinko-notation.md) — reading conventions, approximate pitch vocabulary, register, rhythm, and edition-dependent marks.
@@ -58,6 +59,7 @@ No investigation reports are currently published. The reserved [investigations d
 - [Microphone pitch-detection task](tasks/tone-detection-roadmap.md) — current constraints, completed work, and validation criteria.
 - [Playback synchronization task](tasks/playback-synchronization.md) — high-priority work to align visual progress, tones, and rhythm.
 - [Audio transcription pitch-detection task](tasks/audio-transcription-pitch-detection.md) — current behavior and planned accuracy work.
+- [Record/replay implementation scope](tasks/player-recording-replay.md) — completed scope and its timing/retention boundary.
 
 ## For contributors
 

@@ -14,6 +14,6 @@ Let a player record their own performance, replay it with the score cursor in sy
 - Handle pause, stop, song changes, app navigation, and interrupted capture without leaking audio resources or losing a completed take.
 - Add tests for score synchronization, mix endpoints, persistence/deletion, and recording interruption.
 
-## Open behavior detail
+## Implemented behavior
 
-Decide how replay stays aligned when a learner's performance drifts from the guide tempo: preserve the recorded timing and follow it, or offer a corrected/warped replay. Do not silently time-stretch a take.
+Replay stores the score note and within-note progress at recording start, then linearly scales remaining guide timing to the take's total duration. Recorded samples are not time-stretched and the source score is not edited. Individual note attacks are not aligned to local rubato; the replay is a self-practice aid, not a technique assessment.

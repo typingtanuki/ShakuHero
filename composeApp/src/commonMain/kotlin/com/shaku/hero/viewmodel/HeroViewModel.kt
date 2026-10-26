@@ -6,6 +6,7 @@ import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.MonotonicTime
+import com.shaku.hero.audio.PerformanceTakeRecorder
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
@@ -15,6 +16,8 @@ import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.KskPitchCalibration
+import com.shaku.hero.data.PerformanceTake
+import com.shaku.hero.data.PerformanceTakeStorage
 import com.shaku.hero.data.PracticeHistoryStorage
 import com.shaku.hero.data.PracticeSession
 import com.shaku.hero.data.SavedSongLoadIssue
@@ -45,6 +48,7 @@ import com.shaku.hero.ui.components.SongSelectionUiState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +57,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -142,6 +147,13 @@ data class HeroUiState(
   override val showSilentBeatMarkers: Boolean = true,
   val isPieceLearningMode: Boolean = false,
   val pieceLearningStartIndex: Int = 0,
+  override val showPerformanceTakeControls: Boolean = true,
+  override val hasPerformanceTake: Boolean = false,
+  override val isRecordingTake: Boolean = false,
+  override val isSavingPerformanceTake: Boolean = false,
+  override val isPlayingTake: Boolean = false,
+  override val performanceTakeDurationMs: Long = 0L,
+  override val performanceTakeMix: Float = 0.5f,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
   HeroSettingsUiState
@@ -172,6 +184,7 @@ class HeroViewModel(
     GoertzelNoteDetector(volumeThreshold = it, useYinGuard = true)
   },
   private val recoveryWaitScale: Float = 1f,
+  private val performanceTakeStorage: PerformanceTakeStorage? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -194,6 +207,14 @@ class HeroViewModel(
   private var isPaused: Boolean = false
   private var hasPlayedOnce: Boolean = false
   private var playJob: Job? = null
+  private var performanceTakeRecorder: PerformanceTakeRecorder? = null
+  private var pendingPerformanceTakeStart = false
+
+  @Volatile
+  private var activePerformanceTake: PerformanceTake? = null
+  private val unsavedPerformanceTakes = MutableStateFlow<Map<String, PerformanceTake>>(emptyMap())
+  private var isTakeReplayMode = false
+  private var takeReplayTempoScale = 1f
 
   init {
     setupAudioCaptureMonitoring()
@@ -410,6 +431,15 @@ class HeroViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     if (practiceStartedAt != null) stopMicrophone()
+    playJob?.cancel()
+    playJob = null
+    isPaused = false
+    pendingPerformanceTakeStart = false
+    finishPerformanceTakeRecording()
+    tonePlayer?.stopTakePlayback()
+    tonePlayer?.stopTone()
+    activePerformanceTake = null
+    isTakeReplayMode = false
     recoveryJob?.cancel()
     recoveryJob = null
     isRecoveringMistake = false
@@ -417,6 +447,12 @@ class HeroViewModel(
     processingScope.launch {
       tonePlayer?.prepare()
       val songNotes = song.withPhraseBreathPauses().notes
+      val savedTake =
+        unsavedPerformanceTakes.value[song.id]
+          ?: runCatching {
+            performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
+          }.getOrNull()
+      activePerformanceTake = savedTake
       _uiState.value =
         _uiState.value.copy(
           selectedSong = song,
@@ -432,6 +468,10 @@ class HeroViewModel(
           loopEndIndex = null,
           totalNotes = songNotes.size,
           noteCorrectDurationProgress = emptyMap(),
+          hasPerformanceTake = savedTake != null,
+          isRecordingTake = false,
+          isPlayingTake = false,
+          performanceTakeDurationMs = savedTake?.durationMs ?: 0L,
           pieceLearningStartIndex =
             if (_uiState.value.isPieceLearningMode) {
               songNotes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
@@ -453,7 +493,7 @@ class HeroViewModel(
       _uiState.value =
         _uiState.value.copy(
           playbackNoteIndex = currentNoteIndex,
-          playbackProgress = 0f,
+          playbackProgress = if (isTakeReplayMode) activePerformanceTake?.startNoteProgress ?: 0f else 0f,
           isPlaybackInPause = false,
         )
     } else {
@@ -468,6 +508,7 @@ class HeroViewModel(
     }
 
     hasPlayedOnce = true
+    if (resuming && _uiState.value.isRecordingTake) performanceTakeRecorder?.let(::observePerformanceTake)
     playJob?.cancel()
 
     playJob =
@@ -476,7 +517,8 @@ class HeroViewModel(
         val song = sourceSong.withPhraseBreathPauses()
         val notes = song.notes
         val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
-        _uiState.value = _uiState.value.copy(isPlaying = true)
+        if (isTakeReplayMode && resuming) tonePlayer?.resumeTakePlayback()
+        _uiState.value = _uiState.value.copy(isPlaying = true, isPlayingTake = isTakeReplayMode)
 
         val loopRange =
           _uiState.value.loopStartIndex?.let { start ->
@@ -513,7 +555,7 @@ class HeroViewModel(
 
             val fullNoteDurationInSixteenths = song.noteDurationInSixteenths(noteIndex)
             val audibleNoteDurationInSixteenths = song.audibleNoteDurationInSixteenths(noteIndex)
-            val noteDurationMs =
+            val unscaledNoteDurationMs =
               song
                 .durationMsAt(
                   noteStartPositions[noteIndex],
@@ -521,6 +563,7 @@ class HeroViewModel(
                   _uiState.value.bpm.toFloat(),
                   noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
                 ).coerceAtLeast(1L)
+            val noteDurationMs = (unscaledNoteDurationMs * if (isTakeReplayMode) takeReplayTempoScale else 1f).toLong().coerceAtLeast(1L)
             val toneDurationMs =
               if (audibleNoteDurationInSixteenths < fullNoteDurationInSixteenths) {
                 (noteDurationMs * audibleNoteDurationInSixteenths / fullNoteDurationInSixteenths).toLong().coerceAtLeast(1L)
@@ -609,7 +652,8 @@ class HeroViewModel(
             val noteEnd = noteStartPositions[noteIndex] + song.noteDurationInSixteenths(noteIndex)
             if ((loopRange == null || noteIndex < loopRange.last) && nextNoteStart != null && nextNoteStart > noteEnd) {
               val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
-              delay((gapDurationMs * playbackWaitScale).toLong())
+              val replayScale = if (isTakeReplayMode) takeReplayTempoScale else 1f
+              delay((gapDurationMs * replayScale * playbackWaitScale).toLong())
             }
           }
           if (loopRange == null || !_uiState.value.isPlaying) break
@@ -618,8 +662,11 @@ class HeroViewModel(
         _uiState.value =
           _uiState.value.copy(
             isPlaying = false,
+            isPlayingTake = false,
             statusMessage = "Playback finished",
           )
+        if (isTakeReplayMode) tonePlayer?.stopTakePlayback()
+        isTakeReplayMode = false
       }
   }
 
@@ -627,6 +674,9 @@ class HeroViewModel(
     if (practiceStartedAt != null) stopMicrophone()
     playJob?.cancel()
     playJob = null
+    isTakeReplayMode = false
+    takeReplayTempoScale = 1f
+    tonePlayer?.stopTakePlayback()
     audioProcessingJob?.cancel()
     audioProcessingJob = null
     isPaused = false
@@ -639,6 +689,7 @@ class HeroViewModel(
       _uiState.value =
         _uiState.value.copy(
           isPlaying = false,
+          isPlayingTake = false,
           isListening = false,
           isMicrophoneEnabled = false,
           currentNoteIndex = 0,
@@ -668,7 +719,9 @@ class HeroViewModel(
     processingScope.launch {
       playJob?.cancel()
       isPaused = true
-      _uiState.value = _uiState.value.copy(isPlaying = false)
+      _uiState.value = _uiState.value.copy(isPlaying = false, isPlayingTake = false)
+      if (_uiState.value.isRecordingTake) audioCapture.setAudioSampleObserver(null)
+      if (isTakeReplayMode) tonePlayer?.pauseTakePlayback()
       tonePlayer?.stopTone()
     }
   }
@@ -831,12 +884,218 @@ class HeroViewModel(
     }
   }
 
+  fun startPerformanceTake() {
+    if (_uiState.value.isRecordingTake || _uiState.value.isSavingPerformanceTake) return
+    if (performanceTakeStorage == null) {
+      showError("Recording unavailable", "Local performance-take storage is unavailable.")
+      return
+    }
+    if (_uiState.value.isMicrophoneEnabled) {
+      beginPerformanceTakeRecording()
+    } else {
+      pendingPerformanceTakeStart = true
+      startMicrophone()
+    }
+  }
+
+  fun stopPerformanceTake() {
+    if (_uiState.value.isRecordingTake) finishPerformanceTakeRecording()
+  }
+
+  fun setPerformanceTakeMix(takeMix: Float) {
+    val mix = takeMix.coerceIn(0f, 1f)
+    _uiState.update { it.copy(performanceTakeMix = mix) }
+    tonePlayer?.setTakeMix(mix)
+  }
+
+  fun replayPerformanceTake() {
+    val state = _uiState.value
+    if (state.isPlaying || state.isRecordingTake || state.isSavingPerformanceTake) return
+    processingScope.launch {
+      val song = _uiState.value.selectedSong ?: return@launch
+      val take =
+        activePerformanceTake?.takeIf { it.songId == song.id }
+          ?: unsavedPerformanceTakes.value[song.id]
+          ?: performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
+      if (take == null) {
+        showError("Take unavailable", "No saved recording is available for this song.")
+        return@launch
+      }
+      if (practiceStartedAt != null) stopMicrophone()
+      audioCapture.setAudioSampleObserver(null)
+      audioCapture.stopCapture()
+      audioProcessingJob?.cancel()
+      tonePlayer?.stopTone()
+      activePerformanceTake = take
+      val startIndex = take.startNoteIndex.coerceIn(0, (_uiState.value.songNotes.size - 1).coerceAtLeast(0))
+      val startProgress = take.startNoteProgress
+      currentNoteIndex = startIndex
+      takeReplayTempoScale = takeReplayScale(take, song, _uiState.value.bpm)
+      isPaused = false
+      hasPlayedOnce = false
+      isTakeReplayMode = true
+      _uiState.update {
+        it.copy(
+          hasPerformanceTake = true,
+          performanceTakeDurationMs = take.durationMs,
+          isMicrophoneEnabled = false,
+          isListening = false,
+          isPlayingTake = true,
+          currentNoteIndex = startIndex,
+          playbackNoteIndex = startIndex,
+          playbackProgress = startProgress,
+          loopStartIndex = null,
+          loopEndIndex = null,
+        )
+      }
+      tonePlayer?.startTakePlayback(take, _uiState.value.performanceTakeMix)
+      playSongByMachine()
+    }
+  }
+
+  fun deletePerformanceTake() {
+    val songId = _uiState.value.selectedSong?.id ?: return
+    val storage = performanceTakeStorage ?: return
+    if (isTakeReplayMode) stopPlaying()
+    processingScope.launch(Dispatchers.IO) {
+      try {
+        storage.delete(songId)
+        unsavedPerformanceTakes.update { it - songId }
+        if (activePerformanceTake?.songId == songId) activePerformanceTake = null
+        _uiState.update { state ->
+          if (state.selectedSong?.id == songId) {
+            state.copy(
+              hasPerformanceTake = false,
+              isPlayingTake = false,
+              performanceTakeDurationMs = 0L,
+              statusMessage = "Recording deleted",
+            )
+          } else {
+            state
+          }
+        }
+      } catch (error: Exception) {
+        showError("Delete failed", error.message ?: "Could not delete the saved recording.")
+      }
+    }
+  }
+
+  private fun beginPerformanceTakeRecording() {
+    val song = _uiState.value.selectedSong ?: return
+    val state = _uiState.value
+    val startIndex = if (state.isPlaying) state.playbackNoteIndex else state.currentNoteIndex
+    val startProgress = if (state.isPlaying) state.playbackProgress else 0f
+    val recorder =
+      runCatching {
+        PerformanceTakeRecorder(song.id, 44100, startIndex.coerceAtLeast(0), startProgress)
+      }.getOrElse { error ->
+        pendingPerformanceTakeStart = false
+        showError("Recording failed", error.message ?: "Could not start the recording.")
+        return
+      }
+    pendingPerformanceTakeStart = false
+    performanceTakeRecorder = recorder
+    observePerformanceTake(recorder)
+    _uiState.update { it.copy(isRecordingTake = true, statusMessage = "Recording locally; maximum length is five minutes") }
+  }
+
+  private fun observePerformanceTake(recorder: PerformanceTakeRecorder) {
+    audioCapture.setAudioSampleObserver { sample ->
+      if (!recorder.add(sample.samples)) {
+        audioCapture.setAudioSampleObserver(null)
+        processingScope.launch { finishPerformanceTakeRecording() }
+      }
+    }
+  }
+
+  private fun finishPerformanceTakeRecording() {
+    audioCapture.setAudioSampleObserver(null)
+    val recorder = performanceTakeRecorder ?: return
+    performanceTakeRecorder = null
+    val storage = performanceTakeStorage ?: return
+    val songId = _uiState.value.selectedSong?.id
+    _uiState.update { it.copy(isRecordingTake = false, isSavingPerformanceTake = true, statusMessage = "Saving local recording") }
+    val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    saveScope.launch {
+      var take: PerformanceTake? = null
+      try {
+        val completedTake = recorder.finish()
+        if (completedTake == null) {
+          _uiState.update { it.copy(isSavingPerformanceTake = false, statusMessage = "No audio was captured") }
+          return@launch
+        }
+        take = completedTake
+        activePerformanceTake = completedTake
+        unsavedPerformanceTakes.update { it + (completedTake.songId to completedTake) }
+        storage.save(completedTake)
+        unsavedPerformanceTakes.update { it - completedTake.songId }
+        _uiState.update { state ->
+          if (state.selectedSong?.id == completedTake.songId) {
+            state.copy(
+              hasPerformanceTake = true,
+              isSavingPerformanceTake = false,
+              performanceTakeDurationMs = completedTake.durationMs,
+              statusMessage = "Recording saved locally",
+            )
+          } else {
+            state.copy(isSavingPerformanceTake = false)
+          }
+        }
+      } catch (error: Exception) {
+        take?.let { unsavedPerformanceTakes.update { takes -> takes + (it.songId to it) } }
+        _uiState.update { state ->
+          state.copy(
+            hasPerformanceTake = if (state.selectedSong?.id == songId) take != null else state.hasPerformanceTake,
+            isSavingPerformanceTake = false,
+            performanceTakeDurationMs = if (state.selectedSong?.id == songId) take?.durationMs ?: 0L else state.performanceTakeDurationMs,
+            errorTitle = "Recording could not be saved",
+            errorMessage = error.message ?: "The take remains available in memory until this screen closes.",
+          )
+        }
+      } finally {
+        saveScope.cancel()
+      }
+    }
+  }
+
+  private fun takeReplayScale(
+    take: PerformanceTake,
+    song: ShakuhachiSong,
+    bpm: Int,
+  ): Float {
+    val timedSong = song.withPhraseBreathPauses()
+    if (timedSong.notes.isEmpty()) return 1f
+    val firstIndex = take.startNoteIndex.coerceIn(0, timedSong.notes.lastIndex)
+    var scoreDurationMs = 0.0
+    var firstNoteDurationMs = 0.0
+    for (index in firstIndex..timedSong.notes.lastIndex) {
+      val start = timedSong.noteStartInSixteenths(index)
+      val duration = timedSong.noteDurationInSixteenths(index)
+      val noteDurationMs =
+        timedSong.durationMsAt(
+          start,
+          duration,
+          bpm.toFloat(),
+          timedSong.notes[index].measuredDurationMs.takeIf { timedSong.kinkoScoreTiming == null },
+        )
+      scoreDurationMs += noteDurationMs
+      if (index == firstIndex) firstNoteDurationMs = noteDurationMs.toDouble()
+      val noteEnd = start + duration
+      val nextStart = timedSong.noteStartInSixteenths(index + 1)
+      if (nextStart > noteEnd) scoreDurationMs += timedSong.durationMsAt(noteEnd, nextStart - noteEnd, bpm.toFloat())
+    }
+    scoreDurationMs -= firstNoteDurationMs * take.startNoteProgress
+    return if (scoreDurationMs <= 0.0) 1f else (take.durationMs / scoreDurationMs).toFloat()
+  }
+
   private fun startMicrophone() {
     processingScope.launch {
       if (!audioCapture.hasMicrophonePermission()) {
+        pendingPerformanceTakeStart = false
         _uiState.value = _uiState.value.copy(showPermissionDialog = true)
         return@launch
       }
+      if (pendingPerformanceTakeStart) beginPerformanceTakeRecording()
       if (audioCapture.startCapture()) {
         val state = _uiState.value
         val start = state.loopStartIndex
@@ -862,6 +1121,10 @@ class HeroViewModel(
             isPlayAlongInPause = state.songNotes.getOrNull(playAlongStart)?.note == ShakuhachiNote.REST,
           )
         startAudioProcessing()
+      } else {
+        pendingPerformanceTakeStart = false
+        finishPerformanceTakeRecording()
+        _uiState.update { it.copy(isMicrophoneEnabled = false, isListening = false) }
       }
     }
   }
@@ -871,6 +1134,7 @@ class HeroViewModel(
   }
 
   private fun stopMicrophone() {
+    finishPerformanceTakeRecording()
     recoveryJob?.cancel()
     recoveryJob = null
     isRecoveringMistake = false
@@ -919,6 +1183,9 @@ class HeroViewModel(
   }
 
   fun cleanup() {
+    pendingPerformanceTakeStart = false
+    finishPerformanceTakeRecording()
+    tonePlayer?.stopTakePlayback()
     recoveryJob?.cancel()
     recoveryJob = null
     if (practiceStartedAt != null) stopMicrophone()
@@ -943,9 +1210,12 @@ class HeroViewModel(
           }
 
           AudioCapture.CaptureState.ERROR -> {
+            pendingPerformanceTakeStart = false
+            finishPerformanceTakeRecording()
             _uiState.update {
               it.copy(
                 isListening = false,
+                isMicrophoneEnabled = false,
                 showError = true,
                 statusMessage = "Audio capture error",
               )

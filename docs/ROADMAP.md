@@ -5,7 +5,6 @@ Items are ordered by priority: P1 correctness and data safety, P2 learner practi
 ## P2 — Learner practice workflows
 
 - [Add Piece Learning mode](tasks/piece-learning-mode.md) — start at a chosen note; after a mistake, repeat that target three times, pause five seconds, then restart from the selected point.
-- [Record and replay a learner performance](tasks/player-recording-replay.md) — replay a local take with synchronized score progress and a fade between the take and guide tone.
 - [Add a progressive beginner course](tasks/beginner-course.md) — implementation is complete; qualified-teacher review of any school-specific guidance is tracked separately.
 
 ## P3 — Pedagogy, content, and validation

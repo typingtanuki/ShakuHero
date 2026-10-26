@@ -13,6 +13,8 @@ import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.PerformanceTake
+import com.shaku.hero.data.PerformanceTakeStorage
 import com.shaku.hero.data.PracticeGoal
 import com.shaku.hero.data.PracticeHistoryStorage
 import com.shaku.hero.data.PracticeSession
@@ -39,17 +41,34 @@ import kotlin.time.TimeSource
 
 class FakeAudioCapture : AudioCapture {
   var releaseCount = 0
+  var startCount = 0
+  var permissionGranted = true
+  private var sampleObserver: ((AudioCapture.AudioSample) -> Unit)? = null
   override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
   override val audioSamples = MutableStateFlow(AudioCapture.AudioSample(FloatArray(0), 44100, 0L))
+
+  override fun setAudioSampleObserver(observer: ((AudioCapture.AudioSample) -> Unit)?) {
+    sampleObserver = observer
+  }
+
+  fun emitSample(sample: AudioCapture.AudioSample) {
+    sampleObserver?.invoke(sample)
+  }
 
   override suspend fun startCapture(
     sampleRate: Int,
     bufferSize: Int,
-  ) = true
+  ): Boolean {
+    startCount++
+    captureState.value = AudioCapture.CaptureState.CAPTURING
+    return true
+  }
 
-  override suspend fun stopCapture() {}
+  override suspend fun stopCapture() {
+    captureState.value = AudioCapture.CaptureState.IDLE
+  }
 
-  override suspend fun hasMicrophonePermission() = true
+  override suspend fun hasMicrophonePermission() = permissionGranted
 
   override suspend fun requestMicrophonePermission() = true
 
@@ -73,6 +92,10 @@ private class WrongExpectedNoteDetector : ExpectedNoteDetector {
 class FakeTonePlayer : TonePlayer {
   var stopCount = 0
   var outputLatencyMs = 0L
+  var startedTake: PerformanceTake? = null
+  var lastTakeMix = 0f
+  var takePauseCount = 0
+  var takeResumeCount = 0
   val playCallTimes = mutableListOf<TimeMark>()
   val playDurations = mutableListOf<Long>()
 
@@ -101,6 +124,26 @@ class FakeTonePlayer : TonePlayer {
     stopCount++
   }
 
+  override fun startTakePlayback(
+    take: PerformanceTake,
+    takeMix: Float,
+  ) {
+    startedTake = take
+    lastTakeMix = takeMix
+  }
+
+  override fun setTakeMix(takeMix: Float) {
+    lastTakeMix = takeMix
+  }
+
+  override fun pauseTakePlayback() {
+    takePauseCount++
+  }
+
+  override fun resumeTakePlayback() {
+    takeResumeCount++
+  }
+
   override fun getLatencyMs(): Long = outputLatencyMs
 }
 
@@ -112,6 +155,22 @@ class FakeAudioFileReader : AudioFileReader {
   ) {
     onInfo(AudioStreamInfo(sampleRate = 44100, channels = 1, durationMs = 1L))
     onSamples(floatArrayOf(0f, 0.25f, -0.25f, 0f))
+  }
+}
+
+private class FakePerformanceTakeStorage : PerformanceTakeStorage {
+  var take: PerformanceTake? = null
+  var failSave = false
+
+  override fun load(songId: String): PerformanceTake? = take?.takeIf { it.songId == songId }
+
+  override fun save(take: PerformanceTake) {
+    if (failSave) error("storage unavailable")
+    this.take = take
+  }
+
+  override fun delete(songId: String) {
+    if (take?.songId == songId) take = null
   }
 }
 
@@ -155,6 +214,7 @@ class HeroViewModelTest {
     practiceHistory: PracticeHistoryStorage? = null,
     expectedNoteDetector: ExpectedNoteDetector = GoertzelNoteDetector(),
     recoveryWaitScale: Float = 1f,
+    performanceTakeStorage: PerformanceTakeStorage? = null,
   ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
@@ -177,6 +237,7 @@ class HeroViewModelTest {
       practiceHistory = practiceHistory,
       recoveryWaitScale = recoveryWaitScale,
       expectedNoteDetectorFactory = { expectedNoteDetector },
+      performanceTakeStorage = performanceTakeStorage,
     )
   }
 
@@ -547,6 +608,162 @@ class HeroViewModelTest {
     viewModel.setSongStringInput("乙ロツ")
     assertEquals(2, viewModel.uiState.value.notationPreviewNotes.size)
   }
+
+  @Test
+  fun pausingGuideTemporarilyExcludesPausedSamplesFromTheTake() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val storage = FakePerformanceTakeStorage()
+      val takeViewModel = createViewModel(capture, FakeTonePlayer(), 1f, performanceTakeStorage = storage)
+      val song =
+        ShakuhachiSong(
+          id = "paused-take-song",
+          title = "Paused take",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 8)),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+      takeViewModel.startPerformanceTake()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isRecordingTake) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(4410) { 0.2f }, 44100, 1L))
+      takeViewModel.playSongByMachine()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isPlaying) delay(5) }
+      takeViewModel.pausePlaying()
+      withTimeout(1000) { while (takeViewModel.uiState.value.isPlaying) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(4410) { 0.2f }, 44100, 2L))
+      takeViewModel.playSongByMachine()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isPlaying) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(4410) { 0.2f }, 44100, 3L))
+      takeViewModel.stopPerformanceTake()
+      withTimeout(1000) { while (takeViewModel.uiState.value.isSavingPerformanceTake) delay(5) }
+
+      assertEquals(200L, storage.take?.durationMs)
+      takeViewModel.stopPlaying()
+      takeViewModel.cleanup()
+    }
+
+  @Test
+  fun unsavedTakeRemainsReplayableAfterLocalStorageFailure() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val player = FakeTonePlayer()
+      val storage = FakePerformanceTakeStorage().apply { failSave = true }
+      val takeViewModel = createViewModel(capture, player, 0f, performanceTakeStorage = storage)
+      val song =
+        ShakuhachiSong(
+          id = "failed-save-song",
+          title = "Failed save",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+      takeViewModel.startPerformanceTake()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isRecordingTake) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(4410) { 0.2f }, 44100, 1L))
+      takeViewModel.stopPerformanceTake()
+      withTimeout(5000) { while (takeViewModel.uiState.value.errorTitle == null) delay(5) }
+      assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
+      assertEquals(null, storage.take)
+      val otherSong = ShakuhachiSong(id = "other-song", title = "Other", notes = song.notes)
+      takeViewModel.selectSong(otherSong)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != otherSong) delay(5) }
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+      assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
+
+      takeViewModel.replayPerformanceTake()
+      withTimeout(1000) { while (player.startedTake == null) delay(5) }
+      takeViewModel.cleanup()
+    }
+
+  @Test
+  fun deniedPermissionDoesNotLeaveADeferredRecordingRequest() =
+    runBlocking {
+      val capture = FakeAudioCapture().apply { permissionGranted = false }
+      val takeViewModel = createViewModel(capture, FakeTonePlayer(), 1f, performanceTakeStorage = FakePerformanceTakeStorage())
+      val song =
+        ShakuhachiSong(
+          id = "permission-song",
+          title = "Permission",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+
+      takeViewModel.startPerformanceTake()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.showPermissionDialog) delay(5) }
+      capture.permissionGranted = true
+      takeViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+      assertEquals(false, takeViewModel.uiState.value.isRecordingTake)
+
+      takeViewModel.startPerformanceTake()
+      assertTrue(takeViewModel.uiState.value.isRecordingTake)
+      takeViewModel.cleanup()
+    }
+
+  @Test
+  fun recordsOnTheExistingMicrophoneStreamAndReplaysWithoutChangingTheScoreTiming() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val player = FakeTonePlayer()
+      val storage = FakePerformanceTakeStorage()
+      val takeViewModel = createViewModel(capture, player, 0f, performanceTakeStorage = storage)
+      val song =
+        ShakuhachiSong(
+          id = "recorded-song",
+          title = "Recorded",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+
+      takeViewModel.startPerformanceTake()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isRecordingTake) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(4410) { 0.2f }, 44100, 1L))
+      takeViewModel.stopPerformanceTake()
+      withTimeout(1000) { while (takeViewModel.uiState.value.isSavingPerformanceTake) delay(5) }
+
+      assertEquals(1, capture.startCount)
+      assertEquals(0, storage.take?.startNoteIndex)
+      assertEquals(100L, storage.take?.durationMs)
+      assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
+      takeViewModel.setPerformanceTakeMix(0.75f)
+      takeViewModel.replayPerformanceTake()
+      withTimeout(1000) { while (player.startedTake == null) delay(5) }
+      withTimeout(1000) { while (player.playDurations.isEmpty()) delay(5) }
+      assertEquals(0.75f, player.lastTakeMix)
+      assertTrue(player.playDurations.first() in 99L..100L)
+      assertEquals(1, capture.startCount)
+
+      takeViewModel.stopPlaying()
+      takeViewModel.cleanup()
+    }
+
+  @Test
+  fun captureInterruptionFinalizesAndPersistsTheTake() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val storage = FakePerformanceTakeStorage()
+      val takeViewModel = createViewModel(capture, FakeTonePlayer(), 1f, performanceTakeStorage = storage)
+      val song =
+        ShakuhachiSong(
+          id = "interrupted-take-song",
+          title = "Interrupted take",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) { while (takeViewModel.uiState.value.selectedSong != song) delay(5) }
+      takeViewModel.startPerformanceTake()
+      withTimeout(1000) { while (!takeViewModel.uiState.value.isRecordingTake) delay(5) }
+      capture.emitSample(AudioCapture.AudioSample(FloatArray(1024) { 0.2f }, 44100, 1L))
+      capture.captureState.value = AudioCapture.CaptureState.ERROR
+
+      withTimeout(1000) { while (storage.take == null) delay(5) }
+      assertEquals(false, takeViewModel.uiState.value.isRecordingTake)
+      assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
+      takeViewModel.cleanup()
+    }
 
   @Test
   fun cleanupStopsToneAndReleasesCapture() {

@@ -32,14 +32,14 @@ C4Container
     Container(platform, "Platform adapters", "Android and JVM", "Microphone capture, tone output, file/resource readers, preferences, saved-song storage, and sharing")
   }
   System_Ext(microphone, "Device microphone", "Audio input")
-  System_Ext(localFiles, "Local files and app storage", "Selected imports, built-in MIDI, and saved songs")
+  System_Ext(localFiles, "Local files and app storage", "Selected imports, built-in MIDI, saved songs, and learner takes")
   System_Ext(shareTargets, "Share targets", "Android apps or the desktop clipboard")
   Rel(player, ui, "Interacts with")
   Rel(ui, vm, "Sends actions and observes StateFlow")
   Rel(vm, shared, "Uses")
   Rel(vm, platform, "Uses injected interfaces")
   Rel(platform, microphone, "Captures samples")
-  Rel(platform, localFiles, "Reads imports/resources and stores saved songs")
+  Rel(platform, localFiles, "Reads imports/resources and stores saved songs and takes")
   Rel(platform, shareTargets, "Shares portable song text")
   Rel(shared, platform, "Depends on shared interfaces")
 ```
@@ -60,6 +60,8 @@ General tuner targets are theoretical equal-tempered pitches. Meri and dai-meri 
 ### Hero and Challenge practice
 
 `HeroViewModel` and `ChallengeViewModel` own song selection, playback, microphone matching, and progress. `TonePlayer` produces guide tones. The expected-note matcher (`GoertzelNoteDetector`) checks for the current target, separately from the tuner's general-purpose pitch detector. It uses a 45 ms analysis window, weighted fundamental/harmonic energy, and a YIN pitch guard. The ViewModels expose screen state as `StateFlow` to shared Compose UI.
+
+Hero recording attaches a sample observer to the existing `AudioCapture` stream, so pitch matching and recording do not create competing microphone sessions. A bounded common recorder converts captured samples into a mono 16-bit take and stores the score note/progress offset. Android and JVM storage adapters persist one take per song in app-private files. During replay, platform tone players mix the take samples with generated guide audio; guide timing is scaled linearly to the take's duration while its recorded samples remain unchanged. The score and source song are not rewritten.
 
 ### Song inputs
 

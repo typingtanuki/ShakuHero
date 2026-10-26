@@ -43,11 +43,18 @@ class DesktopAudioCapture : AudioCapture {
   private val _captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
   override val captureState: StateFlow<AudioCapture.CaptureState> = _captureState.asStateFlow()
 
+  @Volatile
+  private var audioSampleObserver: ((AudioCapture.AudioSample) -> Unit)? = null
+
   private var audioLine: TargetDataLine? = null
   private var captureJob: Job? = null
   private var captureScope: CoroutineScope? = null
   private var bufferSize: Int = 1024
   private var sampleRate: Int = 44100
+
+  override fun setAudioSampleObserver(observer: ((AudioCapture.AudioSample) -> Unit)?) {
+    audioSampleObserver = observer
+  }
 
   override suspend fun startCapture(
     sampleRate: Int,
@@ -182,6 +189,7 @@ class DesktopAudioCapture : AudioCapture {
             timestamp = timestamp,
           )
 
+        audioSampleObserver?.invoke(sample)
         _audioSamples.emit(sample)
       }
     }

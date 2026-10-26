@@ -8,6 +8,7 @@ This index lists capabilities present in the current Android and desktop applica
 - [Song practice](features/song-practice.md) — timed guide playback, pitch matching, Challenge, and Piece Learning.
 - [Beginner course](features/beginner-course.md) — prerequisite-ordered lessons with local completion tracking.
 - [Practice history and goals](features/practice-history.md) — local session summaries and daily/weekly minute goals.
+- [Learner recordings and replay](features/performance-takes.md) — record a local take, align its replay to the score, and mix it with the guide tone.
 
 ## Music and notation
 

@@ -68,6 +68,9 @@ interface AudioCapture {
    */
   val captureState: Flow<CaptureState>
 
+  /** Registers one low-overhead observer on the existing capture stream. */
+  fun setAudioSampleObserver(observer: ((AudioSample) -> Unit)?) {}
+
   /**
    * Start audio capture
    * @param sampleRate Desired sample rate in Hz

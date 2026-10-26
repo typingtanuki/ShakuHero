@@ -232,6 +232,11 @@ fun HeroScreen(
               onShareSong = viewModel::shareSelectedSong,
               onSaveSong = viewModel::saveSelectedSong,
               onClearError = viewModel::clearError,
+              onStartPerformanceTake = viewModel::startPerformanceTake,
+              onStopPerformanceTake = viewModel::stopPerformanceTake,
+              onReplayPerformanceTake = viewModel::replayPerformanceTake,
+              onDeletePerformanceTake = viewModel::deletePerformanceTake,
+              onPerformanceTakeMixChanged = viewModel::setPerformanceTakeMix,
             )
           }
 

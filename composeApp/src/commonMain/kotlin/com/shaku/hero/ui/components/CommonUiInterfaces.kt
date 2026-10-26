@@ -60,6 +60,13 @@ interface SongPlaybackUiState {
   val countdownSeconds: Int
   val leadInUnits: Int
   val showSilentBeatMarkers: Boolean
+  val showPerformanceTakeControls: Boolean get() = false
+  val hasPerformanceTake: Boolean get() = false
+  val isRecordingTake: Boolean get() = false
+  val isSavingPerformanceTake: Boolean get() = false
+  val isPlayingTake: Boolean get() = false
+  val performanceTakeDurationMs: Long get() = 0L
+  val performanceTakeMix: Float get() = 0.5f
 }
 
 /**

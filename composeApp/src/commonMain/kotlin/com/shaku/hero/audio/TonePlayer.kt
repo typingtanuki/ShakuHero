@@ -1,5 +1,16 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.PerformanceTake
+
+internal fun mixTakeAndGuide(
+  guideSample: Float,
+  takeSample: Float,
+  takeMix: Float,
+): Float {
+  val mix = takeMix.coerceIn(0f, 1f)
+  return (guideSample * (1f - mix) + takeSample * mix).coerceIn(-1f, 1f)
+}
+
 /**
  * Interface for playing a tone of a given frequency and duration.
  * Platform-specific implementations should provide actual sound playback.
@@ -45,6 +56,19 @@ interface TonePlayer {
    * Stop any currently playing tone.
    */
   fun stopTone()
+
+  fun startTakePlayback(
+    take: PerformanceTake,
+    takeMix: Float,
+  ) {}
+
+  fun setTakeMix(takeMix: Float) {}
+
+  fun pauseTakePlayback() {}
+
+  fun resumeTakePlayback() {}
+
+  fun stopTakePlayback() {}
 
   /** Releases any persistent platform playback resources. */
   fun release() {}
