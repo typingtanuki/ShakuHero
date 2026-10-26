@@ -6,8 +6,10 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.BeginnerCourseProgressStorage
 import com.shaku.hero.data.JvmAppPreferences
 import com.shaku.hero.data.JvmAudioFileReader
+import com.shaku.hero.data.JvmBeginnerCourseProgressStorage
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.JvmNotationSettingsRepository
 import com.shaku.hero.data.JvmPracticeHistoryStorage
@@ -27,6 +29,7 @@ actual fun platformModule(): Module =
     single<NotationSettingsRepository> { JvmNotationSettingsRepository() }
     single<SavedSongStorage> { JvmSavedSongStorage() }
     single<PracticeHistoryStorage> { JvmPracticeHistoryStorage() }
+    single<BeginnerCourseProgressStorage> { JvmBeginnerCourseProgressStorage() }
     single<SongShareService> { JvmSongShareService() }
     single<MidiResourceReader> { JvmMidiResourceReader() }
     single<AudioCapture> { DesktopAudioCapture() }

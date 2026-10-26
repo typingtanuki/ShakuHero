@@ -9,6 +9,7 @@ import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
 import com.shaku.hero.viewmodel.PracticeHistoryViewModel
@@ -38,6 +39,7 @@ val commonModule =
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { PracticeHistoryViewModel(get()) }
+    factory { BeginnerCourseViewModel(get()) }
   }
 
 expect fun platformModule(): Module

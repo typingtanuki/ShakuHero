@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -28,6 +29,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.HeroSettingsPopup
 import com.shaku.hero.ui.components.SongPlaybackSection
@@ -46,11 +48,16 @@ import org.koin.compose.viewmodel.koinViewModel
 fun HeroScreen(
   onBack: () -> Unit,
   onRequestMicrophonePermission: () -> Unit = {},
+  initialSong: ShakuhachiSong? = null,
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+
+  LaunchedEffect(initialSong?.id) {
+    initialSong?.let(viewModel::selectSong)
+  }
 
   if (uiState.showPermissionDialog) {
     permissionDialog(

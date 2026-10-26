@@ -29,6 +29,12 @@ object GuidedExerciseCatalog {
           "Match the reference note, then lower the pitch for the meri note. Use the live pitch feedback and fingering chart to find a steady tone.",
       ),
       exercise(
+        id = "guided-first-melody",
+        title = "First melody",
+        notation = "ロリツレチツレリロ",
+        practiceTip = "Play the short melody slowly, keeping an even pulse through each note change.",
+      ),
+      exercise(
         id = "guided-dai-meri-pitch-finder",
         title = "Dai-meri pitch finder",
         notation = "ツ---- ツ大メ---- リ---- リ大メ----",

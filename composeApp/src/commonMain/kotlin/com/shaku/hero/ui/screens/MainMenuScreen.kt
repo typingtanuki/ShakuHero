@@ -45,6 +45,7 @@ fun mainMenuScreen(
   // onNavigateToTranscription: () -> Unit, // Removed - transcription integrated into import
   onNavigateToSettings: () -> Unit,
   onNavigateToPracticeHistory: () -> Unit,
+  onNavigateToBeginnerCourse: () -> Unit,
 ) {
   Column(
     modifier =
@@ -174,8 +175,13 @@ fun mainMenuScreen(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    Button(onClick = onNavigateToPracticeHistory, modifier = Modifier.padding(4.dp)) {
-      Text("Practice history")
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Button(onClick = onNavigateToPracticeHistory, modifier = Modifier.padding(4.dp)) {
+        Text("Practice history")
+      }
+      Button(onClick = onNavigateToBeginnerCourse, modifier = Modifier.padding(4.dp)) {
+        Text("Beginner course")
+      }
     }
 
     // Row 3: Tuner and Settings
