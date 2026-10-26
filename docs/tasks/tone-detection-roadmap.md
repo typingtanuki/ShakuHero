@@ -5,7 +5,7 @@ This is an engineering plan for improving microphone pitch detection in the tune
 ## Current pipeline and observed constraints
 
 - The tuner requests 1024 samples at 44.1 kHz (about 23 ms), but Android may enlarge the capture block to meet its hardware minimum. Its YIN search now uses the selected length, register, and custom tuning range; 80–2500 Hz remains the fallback.
-- Hero and Challenge use a target-frequency Goertzel matcher, followed by a YIN guard. The matcher uses a 45 ms window and 10 ms minimum hop by default, evaluates weighted energy at the target and its first three overtones, and requires harmonic concentration relative to input RMS. The guard searches around the expected pitch or calibrated accepted range. Actual cadence remains limited by microphone callback chunk sizes.
+- Hero and Challenge use a target-frequency Goertzel matcher, followed by a YIN guard. The matcher uses a 45 ms window and 10 ms minimum hop by default, evaluates weighted energy at the target and its first three overtones, and requires harmonic concentration relative to input RMS. The guard searches around the expected pitch or calibrated accepted range. It resets its buffered window when the expected pitch changes. Actual cadence remains limited by microphone callback chunk sizes.
 - WAV/MP3 transcription uses overlapping 2048-sample YIN frames with a 512-sample hop. The selected instrument length bounds the search, and the range is computed once per transcription session. This still favors pitch stability over notes shorter than one frame.
 - Audio imports run `TempoDetector` over a first streaming pass, then transcribe in a second pass using the detected BPM. Confidence below 0.2 falls back to 80 BPM; the CLI's explicit `--bpm` skips detection.
 

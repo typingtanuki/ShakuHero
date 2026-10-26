@@ -134,6 +134,22 @@ class NoteDetectorRangeTest {
   }
 
   @Test
+  fun expectedNoteDetectorAcceptsConsecutivePitchChangesWithoutReusingThePreviousWindow() {
+    val detector = GoertzelNoteDetector(useYinGuard = true)
+    val firstFrequency = 293.66f
+    val nextFrequency = 349.23f
+    val firstSamples = generateSignal(firstFrequency, harmonicAmplitude = 0.2f, noiseAmplitude = 0.01f, seed = 1)
+    val partialNextSamples =
+      generateSignal(nextFrequency, harmonicAmplitude = 0.2f, noiseAmplitude = 0.01f, seed = 2, duration = 0.002f)
+    val nextSamples = generateSignal(nextFrequency, harmonicAmplitude = 0.2f, noiseAmplitude = 0.01f, seed = 3)
+
+    assertTrue(detector.detectExpectedNote(firstSamples, sampleRate, firstFrequency, 0.8f).isExpected)
+    detector.reset()
+    assertFalse(detector.detectExpectedNote(partialNextSamples, sampleRate, nextFrequency, 0.8f).isExpected)
+    assertTrue(detector.detectExpectedNote(nextSamples, sampleRate, nextFrequency, 0.8f).isExpected)
+  }
+
+  @Test
   fun testGoertzelDetectsPureSineAcrossC4toC3At100ms() {
     val detector = GoertzelNoteDetector(windowMs = 100, hopMs = 20)
 
