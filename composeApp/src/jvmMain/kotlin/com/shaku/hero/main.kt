@@ -10,6 +10,7 @@ import com.shaku.hero.ui.shakuHeroApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.painterResource
 import shaku_hero.composeapp.generated.resources.Res
@@ -46,11 +49,20 @@ class DesktopAudioCapture : AudioCapture {
   @Volatile
   private var audioSampleObserver: ((AudioCapture.AudioSample) -> Unit)? = null
 
+  internal var audioLineProvider: (DataLine.Info) -> TargetDataLine? =
+    { info ->
+      if (AudioSystem.isLineSupported(info)) {
+        AudioSystem.getLine(info) as TargetDataLine
+      } else {
+        null
+      }
+    }
   private var audioLine: TargetDataLine? = null
   private var captureJob: Job? = null
   private var captureScope: CoroutineScope? = null
   private var bufferSize: Int = 1024
   private var sampleRate: Int = 44100
+  private val captureLifecycleMutex = Mutex()
 
   override fun setAudioSampleObserver(observer: ((AudioCapture.AudioSample) -> Unit)?) {
     audioSampleObserver = observer
@@ -60,62 +72,63 @@ class DesktopAudioCapture : AudioCapture {
     sampleRate: Int,
     bufferSize: Int,
   ): Boolean {
-    return withContext(Dispatchers.IO) {
-      if (_captureState.value == AudioCapture.CaptureState.ERROR) {
-        stopCapture()
-      }
-      if (_captureState.value != AudioCapture.CaptureState.IDLE) {
-        return@withContext false
-      }
-
-      this@DesktopAudioCapture.sampleRate = sampleRate
-      this@DesktopAudioCapture.bufferSize = bufferSize
-
-      _captureState.value = AudioCapture.CaptureState.STARTING
-
-      try {
-        // Set up audio format
-        val format =
-          AudioFormat(
-            sampleRate.toFloat(),
-            16,
-            1,
-            true,
-            false,
-          )
-
-        // Get audio input
-        val dataLineInfo = DataLine.Info(TargetDataLine::class.java, format)
-
-        if (!AudioSystem.isLineSupported(dataLineInfo)) {
-          _captureState.value = AudioCapture.CaptureState.ERROR
+    return captureLifecycleMutex.withLock {
+      withContext(Dispatchers.IO) {
+        if (_captureState.value == AudioCapture.CaptureState.ERROR) {
+          stopCaptureLocked()
+        }
+        if (_captureState.value != AudioCapture.CaptureState.IDLE) {
           return@withContext false
         }
 
-        audioLine = AudioSystem.getLine(dataLineInfo) as TargetDataLine
-        val bufferSizeBytes = bufferSize * format.frameSize
-        audioLine?.open(format, bufferSizeBytes)
-        audioLine?.start()
+        this@DesktopAudioCapture.sampleRate = sampleRate
+        this@DesktopAudioCapture.bufferSize = bufferSize
 
-        _captureState.value = AudioCapture.CaptureState.CAPTURING
+        _captureState.value = AudioCapture.CaptureState.STARTING
 
-        // Start capture coroutine
-        captureScope = CoroutineScope(Dispatchers.IO)
-        captureJob =
-          captureScope?.launch {
-            captureAudio()
+        try {
+          val format =
+            AudioFormat(
+              sampleRate.toFloat(),
+              16,
+              1,
+              true,
+              false,
+            )
+          val dataLineInfo = DataLine.Info(TargetDataLine::class.java, format)
+          val line = audioLineProvider(dataLineInfo)
+          if (line == null) {
+            _captureState.value = AudioCapture.CaptureState.ERROR
+            return@withContext false
           }
+          audioLine = line
+          val bufferSizeBytes = bufferSize * format.frameSize
+          audioLine?.open(format, bufferSizeBytes)
+          audioLine?.start()
 
-        true
-      } catch (e: Exception) {
-        e.printStackTrace()
-        _captureState.value = AudioCapture.CaptureState.ERROR
-        false
+          _captureState.value = AudioCapture.CaptureState.CAPTURING
+
+          captureScope = CoroutineScope(Dispatchers.IO)
+          captureJob =
+            captureScope?.launch {
+              captureAudio()
+            }
+
+          true
+        } catch (e: Exception) {
+          e.printStackTrace()
+          _captureState.value = AudioCapture.CaptureState.ERROR
+          false
+        }
       }
     }
   }
 
   override suspend fun stopCapture() {
+    captureLifecycleMutex.withLock { stopCaptureLocked() }
+  }
+
+  private suspend fun stopCaptureLocked() {
     withContext(Dispatchers.IO) {
       if (_captureState.value == AudioCapture.CaptureState.IDLE) {
         return@withContext
@@ -123,8 +136,9 @@ class DesktopAudioCapture : AudioCapture {
 
       _captureState.value = AudioCapture.CaptureState.STOPPING
 
-      captureJob?.cancel()
+      val captureJobToJoin = captureJob
       captureJob = null
+      captureJobToJoin?.cancel()
 
       try {
         audioLine?.let { line ->
@@ -139,6 +153,7 @@ class DesktopAudioCapture : AudioCapture {
           } catch (_: Exception) {
           }
         }
+        withContext(NonCancellable) { captureJobToJoin?.join() }
       } finally {
         audioLine = null
         captureScope = null
