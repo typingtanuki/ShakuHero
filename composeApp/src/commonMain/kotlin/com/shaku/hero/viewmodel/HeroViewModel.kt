@@ -159,7 +159,8 @@ data class HeroUiState(
   override val showSilentBeatMarkers: Boolean = true,
   val isPieceLearningMode: Boolean = false,
   val pieceLearningStartIndex: Int = 0,
-  override val showPerformanceTakeControls: Boolean = true,
+  override val canTogglePerformanceTakeControls: Boolean = true,
+  override val showPerformanceTakeControls: Boolean = false,
   override val hasPerformanceTake: Boolean = false,
   override val isRecordingTake: Boolean = false,
   override val isSavingPerformanceTake: Boolean = false,
@@ -971,6 +972,12 @@ class HeroViewModel(
     }
   }
 
+  fun togglePerformanceTakeControls() {
+    val state = _uiState.value
+    if (state.isRecordingTake || state.isSavingPerformanceTake || pendingPerformanceTakeStart) return
+    _uiState.update { it.copy(showPerformanceTakeControls = !it.showPerformanceTakeControls) }
+  }
+
   fun startPerformanceTake() {
     if (_uiState.value.isRecordingTake || _uiState.value.isSavingPerformanceTake) return
     if (performanceTakeStorage == null) {
@@ -1080,10 +1087,10 @@ class HeroViewModel(
         showError("Recording failed", error.message ?: "Could not start the recording.")
         return
       }
-    pendingPerformanceTakeStart = false
     performanceTakeRecorder = recorder
     observePerformanceTake(recorder)
     _uiState.update { it.copy(isRecordingTake = true, statusMessage = "Recording locally; maximum length is five minutes") }
+    pendingPerformanceTakeStart = false
   }
 
   private fun observePerformanceTake(recorder: PerformanceTakeRecorder) {

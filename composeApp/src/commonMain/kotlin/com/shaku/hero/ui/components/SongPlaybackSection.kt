@@ -67,6 +67,7 @@ fun SongPlaybackSection(
   onShareSong: () -> Unit,
   onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
+  onTogglePerformanceTakeControls: () -> Unit = {},
   settingsContent: @Composable () -> Unit = {},
   onStartPerformanceTake: () -> Unit = {},
   onStopPerformanceTake: () -> Unit = {},
@@ -142,6 +143,14 @@ fun SongPlaybackSection(
             contentDescription = "Toggle microphone",
             tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
           )
+        }
+      }
+      if (uiState.canTogglePerformanceTakeControls) {
+        TextButton(
+          onClick = onTogglePerformanceTakeControls,
+          enabled = !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
+        ) {
+          Text("Takes: ${if (uiState.showPerformanceTakeControls) "On" else "Off"}")
         }
       }
     }

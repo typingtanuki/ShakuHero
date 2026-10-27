@@ -64,6 +64,7 @@ interface SongPlaybackUiState {
   val showSilentBeatMarkers: Boolean
   val scoreReviewDraft: PrintedScoreDraft?
   val isAligningAudio: Boolean
+  val canTogglePerformanceTakeControls: Boolean get() = false
   val showPerformanceTakeControls: Boolean get() = false
   val hasPerformanceTake: Boolean get() = false
   val isRecordingTake: Boolean get() = false

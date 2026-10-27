@@ -41,6 +41,7 @@ import kotlin.math.sin
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
@@ -49,6 +50,7 @@ class FakeAudioCapture : AudioCapture {
   var releaseCount = 0
   var startCount = 0
   var permissionGranted = true
+  var permissionGate: CompletableDeferred<Unit>? = null
   private var sampleObserver: ((AudioCapture.AudioSample) -> Unit)? = null
   override val captureState = MutableStateFlow(AudioCapture.CaptureState.IDLE)
   override val audioSamples = MutableStateFlow(AudioCapture.AudioSample(FloatArray(0), 44100, 0L))
@@ -74,7 +76,10 @@ class FakeAudioCapture : AudioCapture {
     captureState.value = AudioCapture.CaptureState.IDLE
   }
 
-  override suspend fun hasMicrophonePermission() = permissionGranted
+  override suspend fun hasMicrophonePermission(): Boolean {
+    permissionGate?.await()
+    return permissionGranted
+  }
 
   override suspend fun requestMicrophonePermission() = true
 
@@ -247,6 +252,64 @@ class HeroViewModelTest {
       performanceTakeStorage = performanceTakeStorage,
     )
   }
+
+  @Test
+  fun takesToolbarStartsHiddenAndCanBeToggled() {
+    assertFalse(viewModel.uiState.value.showPerformanceTakeControls)
+
+    viewModel.togglePerformanceTakeControls()
+
+    assertTrue(viewModel.uiState.value.showPerformanceTakeControls)
+    viewModel.togglePerformanceTakeControls()
+    assertFalse(viewModel.uiState.value.showPerformanceTakeControls)
+  }
+
+  @Test
+  fun takesToolbarCannotBeHiddenWhileMicrophoneStartupIsPending() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      capture.permissionGate = CompletableDeferred()
+      val takeViewModel =
+        createViewModel(
+          capture,
+          FakeTonePlayer(),
+          1f,
+          performanceTakeStorage = FakePerformanceTakeStorage(),
+        )
+      val song =
+        ShakuhachiSong(
+          id = "pending-take",
+          title = "Pending take",
+          notes =
+            listOf(
+              ShakuhachiNoteWithRegister(
+                note = ShakuhachiNote.RO,
+                register = ShakuhachiRegister.OTSU,
+                noteDuration = 4,
+              ),
+            ),
+        )
+      takeViewModel.selectSong(song)
+      withTimeout(1000) {
+        while (
+          takeViewModel.uiState.value.selectedSong
+            ?.id != song.id
+        ) {
+          delay(5)
+        }
+      }
+      takeViewModel.togglePerformanceTakeControls()
+      takeViewModel.startPerformanceTake()
+      takeViewModel.togglePerformanceTakeControls()
+
+      assertTrue(takeViewModel.uiState.value.showPerformanceTakeControls)
+
+      capture.permissionGate?.complete(Unit)
+      withTimeout(1000) {
+        while (!takeViewModel.uiState.value.isRecordingTake) delay(5)
+      }
+      takeViewModel.cleanup()
+    }
 
   @Test
   fun aSlowPreviousSongSelectionCannotOverwriteANewerSelection() =
