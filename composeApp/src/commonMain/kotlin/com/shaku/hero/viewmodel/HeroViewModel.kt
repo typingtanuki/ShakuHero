@@ -317,24 +317,30 @@ class HeroViewModel(
   }
 
   fun setLoopStart() {
-    val index = _uiState.value.currentNoteIndex
-    if (_uiState.value.songNotes
+    setLoopStartAt(_uiState.value.currentNoteIndex)
+  }
+
+  fun setLoopStartAt(index: Int) {
+    val note =
+      _uiState.value
+        .songNotes
         .getOrNull(index)
-        ?.note in setOf(ShakuhachiNote.PHRASE_END, ShakuhachiNote.REST)
-    ) {
-      return
-    }
+        ?.note ?: return
+    if (note == ShakuhachiNote.REST || note == ShakuhachiNote.PHRASE_END) return
     _uiState.update { it.copy(loopStartIndex = index, loopEndIndex = it.loopEndIndex?.takeIf { end -> end >= index }) }
   }
 
   fun setLoopEnd() {
-    val index = _uiState.value.currentNoteIndex
-    if (_uiState.value.songNotes
+    setLoopEndAt(_uiState.value.currentNoteIndex)
+  }
+
+  fun setLoopEndAt(index: Int) {
+    val note =
+      _uiState.value
+        .songNotes
         .getOrNull(index)
-        ?.note in setOf(ShakuhachiNote.PHRASE_END, ShakuhachiNote.REST)
-    ) {
-      return
-    }
+        ?.note ?: return
+    if (note == ShakuhachiNote.REST || note == ShakuhachiNote.PHRASE_END) return
     _uiState.update { it.copy(loopEndIndex = index.takeIf { end -> it.loopStartIndex?.let { start -> end >= start } == true }) }
   }
 

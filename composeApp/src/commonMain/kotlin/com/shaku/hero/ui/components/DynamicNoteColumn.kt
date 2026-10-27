@@ -38,9 +38,10 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)? = null,
 ) {
   NotationScale(uiState.notation) {
-    DynamicNoteColumnContent(uiState, onNoteClick)
+    DynamicNoteColumnContent(uiState, onNoteClick, onNoteLongClick)
   }
 }
 
@@ -48,6 +49,7 @@ fun DynamicNoteColumn(
 private fun DynamicNoteColumnContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)?,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
@@ -216,6 +218,11 @@ private fun DynamicNoteColumnContent(
                 markup = markup,
                 notation = notation,
                 onClick = { if (ni >= 0) onNoteClick(ni) },
+                onLongClick = if (ni >= 0) onNoteLongClick?.let { callback -> { callback(ni) } } else null,
+                isLoopEndpoint =
+                  uiState.loopStartIndex != null &&
+                    uiState.loopEndIndex != null &&
+                    (ni == uiState.loopStartIndex || ni == uiState.loopEndIndex),
                 showPillBackground = true,
                 matchProgress = uiState.noteCorrectDurationProgress[card.cardKey] ?: 0f,
                 length = uiState.selectedLength,

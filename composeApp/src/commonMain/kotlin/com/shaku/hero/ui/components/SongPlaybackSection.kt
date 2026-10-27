@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
 
@@ -75,11 +76,13 @@ fun SongPlaybackSection(
   onReplayPerformanceTake: () -> Unit = {},
   onDeletePerformanceTake: () -> Unit = {},
   onPerformanceTakeMixChanged: (Float) -> Unit = {},
+  onSetLoopStartAt: (Int) -> Unit = {},
+  onSetLoopEndAt: (Int) -> Unit = {},
 ) {
   var showSaveDialog by remember { mutableStateOf(false) }
   var showDeleteTakeDialog by remember { mutableStateOf(false) }
+  var loopMenuNoteIndex by remember { mutableStateOf<Int?>(null) }
   var saveTitle by remember(uiState.selectedSong?.id) { mutableStateOf(uiState.selectedSong?.title.orEmpty()) }
-
   Column(
     modifier = Modifier.fillMaxWidth(),
   ) {
@@ -231,6 +234,7 @@ fun SongPlaybackSection(
     SongNotationDisplay(
       uiState = uiState,
       onNoteClick = onNoteClick,
+      onNoteLongClick = { loopMenuNoteIndex = it },
       modifier = Modifier.weight(1f).fillMaxWidth(),
     )
   }
@@ -247,6 +251,44 @@ fun SongPlaybackSection(
       },
       dismissButton = { TextButton(onClick = { showDeleteTakeDialog = false }) { Text("Cancel") } },
     )
+  }
+  loopMenuNoteIndex?.let { noteIndex ->
+    val note = uiState.songNotes.getOrNull(noteIndex)
+    if (note != null) {
+      val canSelectLoopPoint = !uiState.isPlaying && note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+      AlertDialog(
+        onDismissRequest = { loopMenuNoteIndex = null },
+        title = { Text("Set loop point") },
+        text = { Text("Choose how note ${noteIndex + 1} marks the loop.") },
+        confirmButton = {
+          TextButton(
+            onClick = {
+              onSetLoopStartAt(noteIndex)
+              loopMenuNoteIndex = null
+            },
+            enabled = canSelectLoopPoint,
+          ) { Text("Loop start") }
+        },
+        dismissButton = {
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton(
+              onClick = {
+                onSetLoopEndAt(noteIndex)
+                loopMenuNoteIndex = null
+              },
+              enabled = canSelectLoopPoint && uiState.loopStartIndex?.let { noteIndex >= it } == true,
+            ) { Text("Loop end") }
+            TextButton(
+              onClick = {
+                onClearLoop()
+                loopMenuNoteIndex = null
+              },
+              enabled = uiState.loopStartIndex != null || uiState.loopEndIndex != null,
+            ) { Text("Clear loop") }
+          }
+        },
+      )
+    }
   }
 
   if (showSaveDialog) {
@@ -306,13 +348,17 @@ fun SongNotationDisplay(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   modifier: Modifier = Modifier,
+  onNoteLongClick: ((Int) -> Unit)? = null,
 ) {
   Row(modifier = modifier) {
     Box(modifier = Modifier.weight(1f)) {
       when (uiState.notation.layout) {
-        NoteLayout.DYNAMIC -> DynamicNoteColumn(uiState = uiState, onNoteClick = onNoteClick)
-        NoteLayout.WESTERN -> WesternNoteSheet(uiState = uiState, onNoteClick = onNoteClick)
-        NoteLayout.CARD -> NoteColumnsRightToLeft(uiState = uiState, onNoteClick = onNoteClick)
+        NoteLayout.DYNAMIC ->
+          DynamicNoteColumn(uiState = uiState, onNoteClick = onNoteClick, onNoteLongClick = onNoteLongClick)
+        NoteLayout.WESTERN ->
+          WesternNoteSheet(uiState = uiState, onNoteClick = onNoteClick, onNoteLongClick = onNoteLongClick)
+        NoteLayout.CARD ->
+          NoteColumnsRightToLeft(uiState = uiState, onNoteClick = onNoteClick, onNoteLongClick = onNoteLongClick)
       }
     }
 

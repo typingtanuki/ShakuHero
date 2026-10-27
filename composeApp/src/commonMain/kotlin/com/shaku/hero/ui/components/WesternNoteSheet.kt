@@ -1,7 +1,8 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -68,9 +69,10 @@ private data class WesternElementInfo(
 fun WesternNoteSheet(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)? = null,
 ) {
   NotationScale(uiState.notation) {
-    WesternNoteSheetContent(uiState, onNoteClick)
+    WesternNoteSheetContent(uiState, onNoteClick, onNoteLongClick)
   }
 }
 
@@ -78,6 +80,7 @@ fun WesternNoteSheet(
 private fun WesternNoteSheetContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)?,
 ) {
   val notationFontFamily = LocalNotationFontFamily.current
   val songNotes = uiState.songNotes
@@ -232,8 +235,20 @@ private fun WesternNoteSheetContent(
                   } else {
                     0f
                   }
+                val isLoopEndpoint =
+                  uiState.loopStartIndex != null &&
+                    uiState.loopEndIndex != null &&
+                    (ni == uiState.loopStartIndex || ni == uiState.loopEndIndex)
 
-                Box(modifier = Modifier.width(info.width).fillMaxHeight()) {
+                Box(
+                  modifier =
+                    Modifier
+                      .width(info.width)
+                      .fillMaxHeight()
+                      .background(
+                        if (isLoopEndpoint) MaterialTheme.colors.secondary.copy(alpha = 0.16f) else Color.Transparent,
+                      ),
+                ) {
                   when {
                     info.note.note == ShakuhachiNote.PHRASE_END ->
                       PhraseEndLine(modifier = Modifier.fillMaxSize(), hasBreathPause = info.note.noteDuration > 0)
@@ -246,6 +261,7 @@ private fun WesternNoteSheetContent(
                         playAlongProgress = paProg,
                         isPlayed = isPlayed,
                         onClick = { onNoteClick(ni) },
+                        onLongClick = onNoteLongClick?.let { callback -> { callback(ni) } },
                         modifier = Modifier.fillMaxSize(),
                       )
 
@@ -273,6 +289,7 @@ private fun WesternNoteSheetContent(
                           isPlayed = isPlayed,
                           hasTie = !info.isLastSegment,
                           onClick = { onNoteClick(ni) },
+                          onLongClick = onNoteLongClick?.let { callback -> { callback(ni) } },
                           modifier = Modifier.width(symbolWidth).fillMaxHeight(),
                           fontFamily = notationFontFamily,
                         )
@@ -394,6 +411,7 @@ private fun PauseOnStaff(
   playAlongProgress: Float,
   isPlayed: Boolean,
   onClick: () -> Unit,
+  onLongClick: (() -> Unit)?,
   modifier: Modifier,
 ) {
   val color =
@@ -408,7 +426,7 @@ private fun PauseOnStaff(
     modifier =
       modifier
         .hoverable(interactionSource = interactionSource)
-        .clickable { onClick() },
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),
@@ -471,6 +489,7 @@ private fun NoteSymbol(
   isPlayed: Boolean,
   hasTie: Boolean = false,
   onClick: () -> Unit,
+  onLongClick: (() -> Unit)?,
   modifier: Modifier,
   fontFamily: FontFamily,
 ) {
@@ -490,7 +509,7 @@ private fun NoteSymbol(
     modifier =
       modifier
         .hoverable(interactionSource = interactionSource)
-        .clickable { onClick() },
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),

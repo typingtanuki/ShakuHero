@@ -43,9 +43,10 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)? = null,
 ) {
   NotationScale(uiState.notation) {
-    NoteColumnsRightToLeftContent(uiState, onNoteClick)
+    NoteColumnsRightToLeftContent(uiState, onNoteClick, onNoteLongClick)
   }
 }
 
@@ -53,6 +54,7 @@ fun NoteColumnsRightToLeft(
 private fun NoteColumnsRightToLeftContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
+  onNoteLongClick: ((Int) -> Unit)?,
 ) {
   val songNotes = uiState.songNotes
 
@@ -368,11 +370,16 @@ private fun NoteColumnsRightToLeftContent(
                       isCurrent = (ni == currentNoteIndex),
                       isPlayed = (ni < currentNoteIndex),
                       playbackProgress = pbProg,
-                      playAlongProgress = paProg,
                       isRepeat = notation.useRepeatGlyph() && ni >= 0 && isRep[ni] && card.type == CardType.NOTE,
                       markup = markup,
                       notation = notation,
+                      playAlongProgress = paProg,
                       onClick = { if (ni >= 0) onNoteClick(ni) },
+                      onLongClick = if (ni >= 0) onNoteLongClick?.let { callback -> { callback(ni) } } else null,
+                      isLoopEndpoint =
+                        uiState.loopStartIndex != null &&
+                          uiState.loopEndIndex != null &&
+                          (ni == uiState.loopStartIndex || ni == uiState.loopEndIndex),
                       length = uiState.selectedLength,
                       hyoshiSenAtEnd =
                         isTozan &&

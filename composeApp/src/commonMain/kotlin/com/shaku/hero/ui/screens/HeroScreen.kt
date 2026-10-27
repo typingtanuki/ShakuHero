@@ -199,6 +199,8 @@ fun HeroScreen(
               },
               onSetLoopStart = viewModel::setLoopStart,
               onSetLoopEnd = viewModel::setLoopEnd,
+              onSetLoopStartAt = viewModel::setLoopStartAt,
+              onSetLoopEndAt = viewModel::setLoopEndAt,
               onClearLoop = viewModel::clearLoop,
               settingsContent = {
                 HeroSettingsPopup(

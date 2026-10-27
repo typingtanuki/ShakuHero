@@ -1,7 +1,7 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -80,6 +80,8 @@ fun NoteColumnCard(
   markup: DurationMarkup,
   notation: ShakuhachiNotation,
   onClick: () -> Unit = {},
+  isLoopEndpoint: Boolean = false,
+  onLongClick: (() -> Unit)? = null,
   showPillBackground: Boolean = false,
   matchProgress: Float = 0f,
   length: ShakuhachiLength? = null,
@@ -108,15 +110,14 @@ fun NoteColumnCard(
   Box(
     modifier =
       modifier
-        .width(if (showPillBackground) 60.dp else cardWidth)
         .hoverable(interactionSource)
-        .clickable { onClick() },
+        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),
     ) {
       if (type == CardType.GAP) return@Canvas
-
+      if (isLoopEndpoint) drawRect(colors.secondary.copy(alpha = 0.16f))
       if (type == CardType.PHRASE_END) {
         val color = onSurfaceColor.copy(alpha = 0.5f)
         if ((note?.noteDuration ?: 0) > 0) {

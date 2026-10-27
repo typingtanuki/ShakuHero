@@ -578,6 +578,34 @@ class HeroViewModelTest {
     }
 
   @Test
+  fun loopPointsCanBeChosenFromLongPressedNoteIndices() =
+    runBlocking {
+      val notes =
+        listOf(ShakuhachiNote.RO, ShakuhachiNote.REST, ShakuhachiNote.TSU, ShakuhachiNote.PHRASE_END)
+          .map { ShakuhachiNoteWithRegister(it, ShakuhachiRegister.OTSU, noteDuration = 1) }
+      val song = ShakuhachiSong(id = "loop-note-points", title = "Loop note points", notes = notes)
+      viewModel.selectSong(song)
+      withTimeout(1000) {
+        while (viewModel.uiState.value.selectedSong != song) delay(5)
+      }
+
+      viewModel.setLoopStartAt(2)
+      viewModel.setLoopEndAt(2)
+      assertEquals(2, viewModel.uiState.value.loopStartIndex)
+      assertEquals(2, viewModel.uiState.value.loopEndIndex)
+      assertEquals(0, viewModel.uiState.value.currentNoteIndex)
+
+      viewModel.setLoopStartAt(1)
+      viewModel.setLoopEndAt(3)
+      assertEquals(2, viewModel.uiState.value.loopStartIndex)
+      assertEquals(2, viewModel.uiState.value.loopEndIndex)
+
+      viewModel.clearLoop()
+      assertEquals(null, viewModel.uiState.value.loopStartIndex)
+      assertEquals(null, viewModel.uiState.value.loopEndIndex)
+    }
+
+  @Test
   fun playbackRepeatsSelectedLoopAndStopsOnNavigation() =
     runBlocking {
       val notes =
