@@ -85,6 +85,7 @@ class MidiTrackPlaybackTest {
               onSamples: (FloatArray) -> Unit,
             ) = Unit
           },
+        printedScoreImportService = testPrintedScoreImportService(),
         tonePlayer = recorder,
         playbackWaitScale = 0f,
       )

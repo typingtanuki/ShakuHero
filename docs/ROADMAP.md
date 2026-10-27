@@ -11,6 +11,6 @@ Items are ordered by priority: P1 correctness and data safety, P2 learner practi
 
 - [Add teacher-verified shakuhachi demonstrations](tasks/verified-demonstrations.md) — provide permission-cleared, real-instrument examples with source and technique context.
 - [Expand instrument-specific pitch and fingering guidance](tasks/instrument-specific-pitch-fingering.md) — broaden measured targets and verified fingering alternatives while keeping fallbacks explicit.
-- [Import printed scores and align recordings](tasks/score-import-alignment.md) — explore editable score recognition and alignment to audio, with uncertainty visible.
+- [Validate printed-score OCR and recording alignment](tasks/score-import-alignment.md) — test with permission-cleared real score samples and complete external review before claiming edition coverage.
 - [Improve audio transcription pitch detection](tasks/audio-transcription-pitch-detection.md) — establish event-level accuracy and improve boundaries, short-note handling, tempo coherence, and measured performance.
 - [Improve microphone pitch detection](tasks/tone-detection-roadmap.md) — validate tuning and expected-note detection across supported devices and recordings.

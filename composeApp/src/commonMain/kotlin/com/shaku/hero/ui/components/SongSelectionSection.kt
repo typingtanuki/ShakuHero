@@ -73,6 +73,7 @@ fun songSelectionSection(
   notationPreviewState: SongPlaybackUiState,
   notationPreviewError: String?,
   onImportFile: (String, String) -> Unit,
+  onImportScoreImage: (ByteArray, String) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
@@ -83,12 +84,29 @@ fun songSelectionSection(
   var showFilters by remember { mutableStateOf(false) }
   var songSourceFilter by remember { mutableStateOf(SongSourceFilter.ALL) }
   var songToDelete by remember { mutableStateOf<ShakuhachiSong?>(null) }
+  var imageReadError by remember { mutableStateOf<String?>(null) }
 
   val launcher =
     rememberFilePickerLauncher(
       type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
       onResult = { file ->
         file?.path?.let { path -> onImportFile(path, file.name) }
+      },
+    )
+
+  val scoreImageLauncher =
+    rememberFilePickerLauncher(
+      type = PickerType.File(extensions = listOf("jpg", "jpeg", "png")),
+      onResult = { file ->
+        if (file != null) {
+          scope.launch {
+            runCatching { file.readBytes() }
+              .onSuccess { imageBytes ->
+                imageReadError = null
+                onImportScoreImage(imageBytes, file.name)
+              }.onFailure { error -> imageReadError = error.message ?: "Could not read the selected image." }
+          }
+        }
       },
     )
 
@@ -107,6 +125,7 @@ fun songSelectionSection(
                 SongSelectionTab.GUIDED_EXERCISES -> "Guided"
                 SongSelectionTab.IMPORT_STRING -> "String"
                 SongSelectionTab.IMPORT_FILE -> "File"
+                SongSelectionTab.IMPORT_SCORE -> "Score"
               },
             )
           },
@@ -186,6 +205,14 @@ fun songSelectionSection(
           onUseCustomRange = onUseCustomRange,
           hasCustomRange = uiState.customPitchRange != null,
           useCustomRange = uiState.useCustomRange,
+        )
+      }
+
+      SongSelectionTab.IMPORT_SCORE -> {
+        printedScoreImportTab(
+          isRecognizing = uiState.isRecognizingScore,
+          errorMessage = imageReadError,
+          onImportClick = { scoreImageLauncher.launch() },
         )
       }
     }
@@ -475,6 +502,38 @@ private fun importFileTab(
           )
         }
       }
+    }
+  }
+}
+
+@Composable
+private fun printedScoreImportTab(
+  isRecognizing: Boolean,
+  errorMessage: String?,
+  onImportClick: () -> Unit,
+) {
+  Column(
+    modifier = Modifier.fillMaxSize().padding(16.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    Text(
+      "Import a printed vertical Kinko-kana score image. OCR estimates notes and registers only; review them and enter rhythm manually or align a WAV/MP3 recording.",
+      style = MaterialTheme.typography.body2,
+    )
+    Spacer(modifier = Modifier.height(16.dp))
+    if (errorMessage != null) {
+      Text(
+        errorMessage,
+        color = MaterialTheme.colors.error,
+        style = MaterialTheme.typography.caption,
+      )
+    }
+    Button(
+      onClick = onImportClick,
+      enabled = !isRecognizing,
+      modifier = Modifier.fillMaxWidth().height(48.dp),
+    ) {
+      Text(if (isRecognizing) "Recognizing…" else "Choose score image")
     }
   }
 }

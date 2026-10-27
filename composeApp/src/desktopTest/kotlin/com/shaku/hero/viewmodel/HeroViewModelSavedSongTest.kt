@@ -13,6 +13,7 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.data.testPrintedScoreImportService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -42,6 +43,7 @@ class HeroViewModelSavedSongTest {
           audioFileReader = FakeAudioFileReader(),
           savedSongStorage = storage,
           songShareService = shareService,
+          printedScoreImportService = testPrintedScoreImportService(),
         )
 
       try {

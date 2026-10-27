@@ -4,7 +4,7 @@ ShakuHero uses shared Kotlin models in `composeApp/src/commonMain/kotlin/com/sha
 
 ## Songs
 
-`ShakuhachiSong` contains an identifier, title, note events, difficulty, time signature and optional tempo/time-signature changes. Optional source timing (`KinkoScoreTiming`) is separate from note durations. Note events carry pitch/register and playback properties. See [notation conversion](notation-conversion.md), [MIDI technical details](midi-technical-details.md), and [time signatures](time-signatures.md).
+`ShakuhachiSong` contains an identifier, title, note events, difficulty, time signature and optional tempo/time-signature changes. Optional source timing (`KinkoScoreTiming`) is separate from note durations. Printed-score imports may store a `sourceScoreImageRef` for their app-local source image and `scoreAudioAlignment` entries mapping score event indexes to audio event indexes, confidence, and manual-correction status. Note events carry pitch/register and playback properties. See [notation conversion](notation-conversion.md), [MIDI technical details](midi-technical-details.md), and [time signatures](time-signatures.md).
 
 ## Practice history
 

@@ -12,6 +12,7 @@
 - Join desktop microphone reads before allowing capture to restart.
 - Add personal pitch targets and accepted ranges scoped by note, instrument length, and register.
 - Improve short articulated audio transcription and check accent-resolved half-time tempo estimates.
+- Add offline printed vertical Kinko-kana OCR with per-event confidence, editable review, retained source images, and manual-reviewable pitch alignment to recordings.
 
 - Wait for Android microphone reads to stop before releasing the recorder.
 

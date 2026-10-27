@@ -72,6 +72,7 @@ kotlin {
       dependsOn(commonMain)
       dependencies {
         implementation("javazoom:jlayer:1.0.1")
+        implementation("org.bytedeco:tesseract-platform:5.5.0-1.5.11")
       }
     }
 
@@ -85,6 +86,7 @@ kotlin {
       dependencies {
         implementation(libs.androidx.datastore.preferences)
         implementation(libs.koin.android)
+        implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
       }
     }
 

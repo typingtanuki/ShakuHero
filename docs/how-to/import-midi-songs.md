@@ -18,6 +18,16 @@ WAV and MP3 files are transcribed from their audio. Results depend on clear, mos
 
 The review editor shows editable Kinko-style string notation in the upper third and its notation display in the lower two-thirds. Edit the string to update the preview, then select **Use notation** to practice the resulting song. To compose manually, open the **String** tab, enter notation, and use its live preview before selecting **Load Song**.
 
+## Import a printed Kinko score
+
+1. Open **Play Along** or **Challenge Mode**, then open the **Score** tab.
+2. Select an upright JPEG or PNG image of printed vertical Kinko-kana notation. OCR runs offline on Android and desktop.
+3. Review the editable notation before choosing **Use notation**. The editor shows per-event OCR confidence; low-confidence events and unrecognized text need manual correction. Edit the notation string to correct note, register, and rhythm.
+4. Optionally choose **Align recording** and select a WAV or MP3 performance. The app estimates note matches from pitches, displays match confidence and unmatched events, and lets you correct each match or mark it unmatched. Zero-confidence matches do not change score durations unless you manually correct them.
+5. Review the alignment, then choose **Use notation** to apply matched measured audio durations. Save the resulting song from playback to retain it.
+
+The original image is kept in app-local storage with a saved song and deleted when an unsaved import is discarded. Recognition currently supports only vertical printed Kinko-kana text; it does not read Western staff notation or claim support for other schools or specific editions. OCR confidence and audio alignment are estimates, not verification. Image clarity, orientation, printing, and audio quality affect results. Printed score timing is not inferred by OCR; correct rhythm in the editor or align a recording.
+
 ## Load notation text
 
 1. In song selection, open the **String** tab.

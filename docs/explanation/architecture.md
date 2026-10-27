@@ -10,11 +10,11 @@ C4Context
   Person(player, "Player", "Tunes a shakuhachi and practices songs")
   System(shakuHero, "ShakuHero", "Android and desktop practice application")
   System_Ext(microphone, "Device microphone", "Audio input for tuner and pitch matching")
-  System_Ext(files, "Local files", "MIDI, WAV, or MP3 selected for import")
+  System_Ext(files, "Local files", "MIDI, WAV, MP3, or printed score images selected for import")
   System_Ext(shareTargets, "Share targets", "Android apps or the desktop clipboard")
   Rel(player, shakuHero, "Uses")
   Rel(shakuHero, microphone, "Captures audio with permission")
-  Rel(player, files, "Selects a song or recording")
+  Rel(player, files, "Selects a song, recording, or score image")
   Rel(shakuHero, files, "Reads selected file")
   Rel(shakuHero, shareTargets, "Exports portable song text")
 ```
@@ -32,14 +32,14 @@ C4Container
     Container(platform, "Platform adapters", "Android and JVM", "Microphone capture, tone output, file/resource readers, preferences, saved-song storage, and sharing")
   }
   System_Ext(microphone, "Device microphone", "Audio input")
-  System_Ext(localFiles, "Local files and app storage", "Selected imports, built-in MIDI, saved songs, and learner takes")
+  System_Ext(localFiles, "Local files and app storage", "Selected imports, bundled MIDI, saved songs, score images, and learner takes")
   System_Ext(shareTargets, "Share targets", "Android apps or the desktop clipboard")
   Rel(player, ui, "Interacts with")
   Rel(ui, vm, "Sends actions and observes StateFlow")
   Rel(vm, shared, "Uses")
   Rel(vm, platform, "Uses injected interfaces")
   Rel(platform, microphone, "Captures samples")
-  Rel(platform, localFiles, "Reads imports/resources and stores saved songs and takes")
+  Rel(platform, localFiles, "Reads imports/resources and stores songs, score images, and takes")
   Rel(platform, shareTargets, "Shares portable song text")
   Rel(shared, platform, "Depends on shared interfaces")
 ```
@@ -69,6 +69,8 @@ Hero recording attaches a sample observer to the existing `AudioCapture` stream,
 - A user-selected MIDI file passes through `MidiParser`, `MidiTrackParser`, then `MidiShakuConverter` at runtime. Conversion searches instrument lengths using the shared note intervals; pitch fit no longer selects a notation-specific tone mapping.
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`; results enter the notation editor before playback.
 - Manual string entry is parsed by `SongNotationParser` into preview notes on each edit; loading valid text sends the resulting song through the normal selection/playback path.
+- Printed score images pass through the platform Tesseract adapter and bundled Japanese vertical model; `PrintedScoreNotationParser` orders vertical glyphs right-to-left and produces per-event confidence-marked Kinko-kana candidates. The original image is stored in app-private storage. Recognition is limited to vertical printed Kinko-kana and does not infer score rhythm.
+- A user may pass a WAV or MP3 recording alongside the reviewed notes; `ScoreAudioAligner` estimates note matches, and manual corrections are retained with the song before measured durations are applied.
 - MIDI imports remain directly selectable after conversion, and text entered on the String tab can still load directly through `SongNotationParser`.
 - In Hero and Challenge playback, saving a song stores its model under a user-entered title through `SavedSongStorage`; Android and desktop adapters persist individual song files. Saved songs load into the Songs list and can be deleted there.
 - Sharing passes a versioned lossless notation-text representation through `SongShareService`; Android opens the native chooser, while desktop copies the text to the system clipboard.
