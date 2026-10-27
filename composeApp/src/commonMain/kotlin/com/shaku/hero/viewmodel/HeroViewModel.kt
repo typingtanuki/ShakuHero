@@ -15,6 +15,7 @@ import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.PerformanceTake
 import com.shaku.hero.data.PerformanceTakeStorage
@@ -124,6 +125,7 @@ data class HeroUiState(
   override val customPitchRange: CustomPitchRange? = null,
   val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
   val kskPitchCalibration: KskPitchCalibration = KskPitchCalibration(),
+  val instrumentPitchCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
   override val useCustomRange: Boolean = false,
   val statusMessage: String = "Ready to play",
   val showPermissionDialog: Boolean = false,
@@ -283,6 +285,11 @@ class HeroViewModel(
     processingScope.launch {
       preferences.kskPitchCalibration.collectLatest { calibration ->
         _uiState.update { it.copy(kskPitchCalibration = calibration) }
+      }
+    }
+    processingScope.launch {
+      preferences.instrumentPitchCalibration.collectLatest { calibration ->
+        _uiState.update { it.copy(instrumentPitchCalibration = calibration) }
       }
     }
 
@@ -650,6 +657,7 @@ class HeroViewModel(
                   state.tozanPitchCalibration,
                   state.kskPitchCalibration,
                   state.notation.presetId == NotationPresetId.KSK,
+                  state.instrumentPitchCalibration,
                 )
 
               if (pitch != null && tonePlayer != null) {
@@ -823,6 +831,7 @@ class HeroViewModel(
             state.tozanPitchCalibration,
             state.kskPitchCalibration,
             state.notation.presetId == NotationPresetId.KSK,
+            state.instrumentPitchCalibration,
           )
 
         if (pitch != null && tonePlayer != null) {
@@ -1323,6 +1332,7 @@ class HeroViewModel(
             state.tozanPitchCalibration,
             state.kskPitchCalibration,
             state.notation.presetId == NotationPresetId.KSK,
+            state.instrumentPitchCalibration,
           )
         val durationMs = (60000.0 / state.bpm / 4.0 * note.noteDuration).toLong().coerceAtLeast(1L)
         if (pitch != null && tonePlayer != null) {
@@ -1443,6 +1453,7 @@ class HeroViewModel(
                 state.tozanPitchCalibration,
                 state.kskPitchCalibration,
                 state.notation.presetId == NotationPresetId.KSK,
+                state.instrumentPitchCalibration,
               )
 
             if (expectedPitch != null) {

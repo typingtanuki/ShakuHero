@@ -14,6 +14,7 @@ interface AppPreferences {
   val useCustomPitchRange: Flow<Boolean>
   val tozanPitchCalibration: Flow<TozanPitchCalibration>
   val kskPitchCalibration: Flow<KskPitchCalibration>
+  val instrumentPitchCalibration: Flow<InstrumentPitchCalibration>
   val showSilentBeatMarkers: Flow<Boolean>
 
   suspend fun setCustomNotation(notation: NotationSettings)
@@ -33,6 +34,8 @@ interface AppPreferences {
   suspend fun setTozanPitchCalibration(calibration: TozanPitchCalibration)
 
   suspend fun setKskPitchCalibration(calibration: KskPitchCalibration)
+
+  suspend fun setInstrumentPitchCalibration(calibration: InstrumentPitchCalibration)
 
   suspend fun setShakuhachiRegister(register: ShakuhachiRegister)
 

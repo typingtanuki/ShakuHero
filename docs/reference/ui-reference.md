@@ -13,6 +13,7 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **
 - **Start/Stop** controls microphone capture.
 - **Calibrate Tozan Meri / Kari** records an optional pitch center and observed range for a selected base note, modifier, and register. It overrides the shared one-semitone meri/two-semitone dai-meri defaults; kari still requires calibration.
 - With the KSK notation preset active, **Calibrate KSK Tsu-meri / U** records instrument-relative target frequencies and accepted ranges for those KSK notes. U is Otsu-only. These settings do not change Kinko targets.
+- **Measured pitch note** selects a note to calibrate for the selected instrument length and register. **Measure this instrument's pitch target** records a personal center and accepted range; clearing it restores the existing target fallback. These measurements are instrument-specific, not school-wide guidance.
 - The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, the flute, room, and microphone.
 
 ## Play Along (Hero)

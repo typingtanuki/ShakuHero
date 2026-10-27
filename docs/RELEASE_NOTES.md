@@ -10,6 +10,7 @@
 - Prevent slow prior song loads from replacing the most recently selected song and performance take.
 - Honor leading source silence in Hero and Challenge machine playback for MIDI-derived songs.
 - Join desktop microphone reads before allowing capture to restart.
+- Add personal pitch targets and accepted ranges scoped by note, instrument length, and register.
 
 - Wait for Android microphone reads to stop before releasing the recorder.
 

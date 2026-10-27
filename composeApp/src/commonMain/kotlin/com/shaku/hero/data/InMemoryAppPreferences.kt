@@ -25,6 +25,7 @@ class InMemoryAppPreferences(
   override val useCustomPitchRange = MutableStateFlow(false)
   override val tozanPitchCalibration = MutableStateFlow(TozanPitchCalibration())
   override val kskPitchCalibration = MutableStateFlow(KskPitchCalibration())
+  override val instrumentPitchCalibration = MutableStateFlow(InstrumentPitchCalibration.EMPTY)
   override val showSilentBeatMarkers = MutableStateFlow(true)
 
   override suspend fun setNotation(newNotation: NotationSettings) {
@@ -65,6 +66,11 @@ class InMemoryAppPreferences(
   override suspend fun setKskPitchCalibration(calibration: KskPitchCalibration) {
     require(calibration.isValid())
     kskPitchCalibration.value = calibration
+  }
+
+  override suspend fun setInstrumentPitchCalibration(calibration: InstrumentPitchCalibration) {
+    require(calibration.isValid())
+    instrumentPitchCalibration.value = calibration
   }
 
   override suspend fun setShakuhachiRegister(register: ShakuhachiRegister) {

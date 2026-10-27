@@ -19,6 +19,7 @@ class JvmAppPreferences : AppPreferences {
   private val useCustomPitchRangeKey = "use_custom_pitch_range"
   private val tozanPitchCalibrationKey = "tozan_pitch_calibration"
   private val kskPitchCalibrationKey = "ksk_pitch_calibration"
+  private val instrumentPitchCalibrationKey = "instrument_pitch_calibration"
   private val showSilentBeatMarkersKey = "show_silent_beat_markers"
 
   private val prefs = Preferences.userNodeForPackage(JvmAppPreferences::class.java)
@@ -110,6 +111,15 @@ class JvmAppPreferences : AppPreferences {
       }.getOrNull() ?: TozanPitchCalibration(),
     )
 
+  override val instrumentPitchCalibration =
+    MutableStateFlow(
+      runCatching {
+        Json
+          .decodeFromString<InstrumentPitchCalibration>(prefs.get(instrumentPitchCalibrationKey, "{}"))
+          .takeIf { it.isValid() }
+      }.getOrNull() ?: InstrumentPitchCalibration.EMPTY,
+    )
+
   override val showSilentBeatMarkers = MutableStateFlow(prefs.getBoolean(showSilentBeatMarkersKey, true))
 
   override val volumeThreshold =
@@ -163,6 +173,12 @@ class JvmAppPreferences : AppPreferences {
     require(calibration.isValid())
     prefs.put(kskPitchCalibrationKey, Json.encodeToString(calibration))
     kskPitchCalibration.value = calibration
+  }
+
+  override suspend fun setInstrumentPitchCalibration(calibration: InstrumentPitchCalibration) {
+    require(calibration.isValid())
+    prefs.put(instrumentPitchCalibrationKey, Json.encodeToString(calibration))
+    instrumentPitchCalibration.value = calibration
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

@@ -35,14 +35,25 @@ object ShakuhachiPitchDatabase {
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
     includeKskSpecificNotes: Boolean = false,
+    instrumentCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
   ): List<ShakuhachiPitch> {
-    if (customRange == null || register == ShakuhachiRegister.DAI_KAN) {
+    if (register == null ||
+      (instrumentCalibration.entries.isEmpty() && (customRange == null || register == ShakuhachiRegister.DAI_KAN))
+    ) {
       return computePitches(length.value.toDouble(), register, includeKskSpecificNotes)
     }
-    val registers = register?.let(::listOf) ?: listOf(ShakuhachiRegister.OTSU, ShakuhachiRegister.KAN)
+    val registers = listOf(register)
     return registers.flatMap { pitchRegister ->
       computePitches(length.value.toDouble(), pitchRegister, includeKskSpecificNotes).map { pitch ->
-        pitch.copy(frequency = customRange.frequency(pitch.note, pitchRegister))
+        val fallbackFrequency =
+          if (customRange != null && pitchRegister != ShakuhachiRegister.DAI_KAN) {
+            customRange.frequency(pitch.note, pitchRegister)
+          } else {
+            pitch.frequency
+          }
+        val frequency =
+          instrumentCalibration.targetFrequencyFor(pitch.note, length, pitchRegister, fallbackFrequency) ?: fallbackFrequency
+        pitch.copy(frequency = frequency)
       }
     }
   }
@@ -159,6 +170,23 @@ object ShakuhachiPitchDatabase {
     }
   }
 
+  fun matchesPitch(
+    frequency: Float,
+    note: ShakuhachiNote,
+    length: ShakuhachiLength,
+    register: ShakuhachiRegister,
+    customRange: CustomPitchRange? = null,
+    includeKskSpecificNotes: Boolean = false,
+  ): Boolean =
+    findClosestPitch(
+      frequency,
+      length,
+      register,
+      customRange,
+      includeKskSpecificNotes,
+      InstrumentPitchCalibration.EMPTY,
+    )?.pitch?.note == note
+
   /**
    * Get the closest Shakuhachi pitch for a detected frequency
    */
@@ -168,8 +196,9 @@ object ShakuhachiPitchDatabase {
     register: ShakuhachiRegister?,
     customRange: CustomPitchRange? = null,
     includeKskSpecificNotes: Boolean = false,
+    instrumentCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
   ): PitchDetectionResult? {
-    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes)
+    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes, instrumentCalibration)
 
     if (pitches.isEmpty()) return null
 
@@ -220,8 +249,9 @@ object ShakuhachiPitchDatabase {
     register: ShakuhachiRegister,
     customRange: CustomPitchRange? = null,
     includeKskSpecificNotes: Boolean = false,
+    instrumentCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
   ): SurroundingPitches? {
-    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes)
+    val pitches = getPitches(length, register, customRange, includeKskSpecificNotes, instrumentCalibration)
     if (pitches.isEmpty()) return null
 
     // Sort pitches by frequency to find surrounding notes

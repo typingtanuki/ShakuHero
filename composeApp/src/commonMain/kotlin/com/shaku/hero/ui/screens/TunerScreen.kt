@@ -33,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.data.InstrumentPitchCalibrationKey
 import com.shaku.hero.data.KskPitchCalibrationKey
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -295,6 +296,53 @@ fun tunerScreen(
             onSelected = viewModel::setRegister,
             optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
           )
+          val instrumentPitchKey =
+            InstrumentPitchCalibrationKey(uiState.selectedInstrumentPitchNote, uiState.selectedLength, uiState.selectedRegister)
+          val selectedGlyphSet = uiState.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
+          HeroDropdown(
+            label = "Measured pitch note",
+            options =
+              ShakuhachiNote.entries.filter { note ->
+                note != ShakuhachiNote.REST &&
+                  note != ShakuhachiNote.PHRASE_END &&
+                  (
+                    note != ShakuhachiNote.KSK_U ||
+                      (
+                        uiState.notationSettings?.presetId == NotationPresetId.KSK &&
+                          uiState.selectedRegister == ShakuhachiRegister.OTSU
+                      )
+                  )
+              },
+            selected = uiState.selectedInstrumentPitchNote,
+            onSelected = viewModel::setInstrumentPitchNote,
+            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, selectedGlyphSet) },
+          )
+          Button(
+            onClick = viewModel::captureInstrumentPitchTarget,
+            enabled = !uiState.instrumentPitchCaptureActive,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Text("MEASURE THIS INSTRUMENT'S PITCH TARGET")
+          }
+          if (uiState.instrumentPitchCaptureMessage.isNotEmpty()) {
+            Text(uiState.instrumentPitchCaptureMessage)
+          }
+          if (uiState.instrumentPitchCaptureActive) {
+            Button(
+              onClick = viewModel::cancelInstrumentPitchCapture,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("CANCEL PITCH MEASUREMENT")
+            }
+          }
+          if (uiState.instrumentPitchCalibration.entryFor(instrumentPitchKey) != null) {
+            Button(
+              onClick = { viewModel.clearInstrumentPitchTarget(instrumentPitchKey) },
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("Clear personal pitch target")
+            }
+          }
         }
       }
 

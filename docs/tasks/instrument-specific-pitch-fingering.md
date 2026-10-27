@@ -1,13 +1,14 @@
-# Expand instrument-specific pitch and fingering guidance
+# Add per-instrument pitch calibration
 
 ## Goal
 
-Make pitch and fingering practice less dependent on one equal-tempered note/fingering approximation.
+Let learners measure pitch targets for their own instrument without replacing the equal-tempered fallback or school-specific guidance.
 
 ## Acceptance criteria
 
-- Support additional user-measured pitch targets and accepted ranges beyond the currently calibrated school-specific subset, with clear per-length/register scope.
-- Represent verified alternative fingerings separately from note identity, register, and pitch target.
-- Keep equal-tempered targets as explicit fallbacks and preserve current behavior for uncalibrated notes.
-- Record the source/teacher context for any school-specific alternative; do not imply a technique is universal.
-- Add tests for calibration fallback, persistence, unsupported combinations, and alternate-fingering selection.
+- Store measured targets and accepted ranges by note, instrument length, and register.
+- Apply matching measured targets and preserve existing fallbacks for uncalibrated combinations.
+- Persist calibration on desktop and Android.
+- Test fallback, persistence, unsupported combinations, and target selection.
+
+Alternate-fingering selection is tracked separately in bead `shaku-hero-ck7` and remains gated on qualified review.

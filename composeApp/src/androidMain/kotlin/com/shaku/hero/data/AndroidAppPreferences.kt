@@ -29,6 +29,7 @@ class AndroidAppPreferences(
   private val useCustomPitchRangeKey = stringPreferencesKey("use_custom_pitch_range")
   private val tozanPitchCalibrationKey = stringPreferencesKey("tozan_pitch_calibration")
   private val kskPitchCalibrationKey = stringPreferencesKey("ksk_pitch_calibration")
+  private val instrumentPitchCalibrationKey = stringPreferencesKey("instrument_pitch_calibration")
   private val showSilentBeatMarkersKey = stringPreferencesKey("show_silent_beat_markers")
 
   override val shakuhachiLength: Flow<ShakuhachiLength> =
@@ -110,6 +111,15 @@ class AndroidAppPreferences(
       }.getOrNull() ?: TozanPitchCalibration()
     }
 
+  override val instrumentPitchCalibration: Flow<InstrumentPitchCalibration> =
+    context.dataStore.data.map { prefs ->
+      runCatching {
+        prefs[instrumentPitchCalibrationKey]
+          ?.let { Json.decodeFromString<InstrumentPitchCalibration>(it) }
+          ?.takeIf { it.isValid() }
+      }.getOrNull() ?: InstrumentPitchCalibration.EMPTY
+    }
+
   override val showSilentBeatMarkers: Flow<Boolean> =
     context.dataStore.data.map { it[showSilentBeatMarkersKey]?.toBooleanStrictOrNull() ?: true }
 
@@ -153,6 +163,11 @@ class AndroidAppPreferences(
   override suspend fun setKskPitchCalibration(calibration: KskPitchCalibration) {
     require(calibration.isValid())
     context.dataStore.edit { it[kskPitchCalibrationKey] = Json.encodeToString(calibration) }
+  }
+
+  override suspend fun setInstrumentPitchCalibration(calibration: InstrumentPitchCalibration) {
+    require(calibration.isValid())
+    context.dataStore.edit { it[instrumentPitchCalibrationKey] = Json.encodeToString(calibration) }
   }
 
   override suspend fun setVolumeThreshold(threshold: Float) {

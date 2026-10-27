@@ -6,6 +6,8 @@ import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.InstrumentPitchCalibration
+import com.shaku.hero.data.InstrumentPitchCalibrationKey
 import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.KskPitchCalibrationKey
 import com.shaku.hero.data.ShakuhachiLength
@@ -55,6 +57,7 @@ class TunerViewModel(
   private val calibrationFrequencies = mutableListOf<Float>()
   private var pendingTozanPitchKey: TozanPitchCalibrationKey? = null
   private var pendingKskPitchKey: KskPitchCalibrationKey? = null
+  private var pendingInstrumentPitchKey: InstrumentPitchCalibrationKey? = null
   private val tozanCaptureFrequencies = FloatArray(256)
   private var tozanCaptureCount = 0
   private var tozanCaptureStartedAt: Long? = null
@@ -99,7 +102,14 @@ class TunerViewModel(
 
     processingScope.launch {
       preferences.notation.collectLatest { notation ->
-        _uiState.value = _uiState.value.copy(notationSettings = notation)
+        val state = _uiState.value
+        val selectedNote =
+          if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && notation.presetId != NotationPresetId.KSK) {
+            ShakuhachiNote.RO
+          } else {
+            state.selectedInstrumentPitchNote
+          }
+        _uiState.value = state.copy(notationSettings = notation, selectedInstrumentPitchNote = selectedNote)
         updateAvailablePitches()
       }
     }
@@ -113,6 +123,12 @@ class TunerViewModel(
     processingScope.launch {
       preferences.kskPitchCalibration.collectLatest { calibration ->
         _uiState.value = _uiState.value.copy(kskPitchCalibration = calibration)
+      }
+    }
+    processingScope.launch {
+      preferences.instrumentPitchCalibration.collectLatest { calibration ->
+        _uiState.value = _uiState.value.copy(instrumentPitchCalibration = calibration)
+        updateAvailablePitches()
       }
     }
   }
@@ -141,7 +157,7 @@ class TunerViewModel(
     modifier: TozanPitchModifier,
     register: ShakuhachiRegister,
   ) {
-    if (_uiState.value.calibrating) {
+    if (_uiState.value.calibrating || pendingKskPitchKey != null || pendingInstrumentPitchKey != null) {
       _uiState.value = _uiState.value.copy(tozanPitchCaptureMessage = "Finish the custom tuning calibration first")
       return
     }
@@ -155,7 +171,7 @@ class TunerViewModel(
     note: ShakuhachiNote,
     register: ShakuhachiRegister,
   ) {
-    if (_uiState.value.calibrating || pendingTozanPitchKey != null) {
+    if (_uiState.value.calibrating || pendingTozanPitchKey != null || pendingInstrumentPitchKey != null) {
       _uiState.value = _uiState.value.copy(kskPitchCaptureMessage = "Finish the current calibration first")
       return
     }
@@ -192,6 +208,46 @@ class TunerViewModel(
     }
   }
 
+  fun setInstrumentPitchNote(note: ShakuhachiNote) {
+    val state = _uiState.value
+    val key = InstrumentPitchCalibrationKey(note, state.selectedLength, state.selectedRegister)
+    if (!key.isSupported() || (note == ShakuhachiNote.KSK_U && state.notationSettings?.presetId != NotationPresetId.KSK)) return
+    _uiState.value = state.copy(selectedInstrumentPitchNote = note)
+  }
+
+  fun captureInstrumentPitchTarget() {
+    val state = _uiState.value
+    if (state.calibrating || pendingTozanPitchKey != null || pendingKskPitchKey != null || pendingInstrumentPitchKey != null) {
+      _uiState.value = state.copy(instrumentPitchCaptureMessage = "Finish the current calibration first")
+      return
+    }
+    val key = InstrumentPitchCalibrationKey(state.selectedInstrumentPitchNote, state.selectedLength, state.selectedRegister)
+    if (!key.isSupported()) {
+      _uiState.value = state.copy(instrumentPitchCaptureMessage = "This note/register combination is not supported")
+      return
+    }
+    pendingInstrumentPitchKey = key
+    resetTozanPitchCapture()
+    _uiState.value =
+      state.copy(
+        instrumentPitchCaptureActive = true,
+        instrumentPitchCaptureMessage = "Play the selected note steadily",
+      )
+    startTuning()
+  }
+
+  fun cancelInstrumentPitchCapture() {
+    if (pendingInstrumentPitchKey == null) return
+    pendingInstrumentPitchKey = null
+    resetTozanPitchCapture()
+    _uiState.value = _uiState.value.copy(instrumentPitchCaptureActive = false, instrumentPitchCaptureMessage = "Capture cancelled")
+  }
+
+  fun clearInstrumentPitchTarget(key: InstrumentPitchCalibrationKey) {
+    val updated = _uiState.value.instrumentPitchCalibration.withoutEntry(key)
+    processingScope.launch { preferences.setInstrumentPitchCalibration(updated) }
+  }
+
   private fun resetTozanPitchCapture() {
     tozanCaptureCount = 0
     tozanCaptureStartedAt = null
@@ -199,6 +255,10 @@ class TunerViewModel(
   }
 
   fun startCalibration() {
+    if (pendingTozanPitchKey != null || pendingKskPitchKey != null || pendingInstrumentPitchKey != null) {
+      _uiState.value = _uiState.value.copy(statusMessage = "Finish the current calibration first")
+      return
+    }
     calibrationFrequencies.clear()
     resetCalibrationTone()
     _uiState.value = _uiState.value.copy(calibrating = true, calibrationStep = 0, useCustomRange = false)
@@ -212,6 +272,11 @@ class TunerViewModel(
   }
 
   fun setRegister(register: ShakuhachiRegister) {
+    val state = _uiState.value
+    val key = InstrumentPitchCalibrationKey(state.selectedInstrumentPitchNote, state.selectedLength, register)
+    if (!key.isSupported() || (key.note == ShakuhachiNote.KSK_U && state.notationSettings?.presetId != NotationPresetId.KSK)) {
+      _uiState.value = state.copy(selectedInstrumentPitchNote = ShakuhachiNote.RO)
+    }
     processingScope.launch {
       preferences.setShakuhachiRegister(register)
     }
@@ -269,6 +334,7 @@ class TunerViewModel(
       audioCapture.stopCapture()
       pendingTozanPitchKey = null
       pendingKskPitchKey = null
+      pendingInstrumentPitchKey = null
       resetTozanPitchCapture()
 
       _uiState.value =
@@ -286,6 +352,7 @@ class TunerViewModel(
           currentNote = null,
           lowerNote = null,
           clarity = 0.0f,
+          instrumentPitchCaptureActive = false,
         )
     }
   }
@@ -439,6 +506,10 @@ class TunerViewModel(
       processKskPitchCapture(rawPitch, rms, pitchResult.confidence, now)
       return
     }
+    if (pendingInstrumentPitchKey != null) {
+      processInstrumentPitchCapture(rawPitch, rms, pitchResult.confidence, now)
+      return
+    }
 
     if (rawPitch != null) {
       // Find closest Shakuhachi pitch
@@ -449,6 +520,7 @@ class TunerViewModel(
           _uiState.value.selectedRegister,
           _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
           _uiState.value.notationSettings?.presetId == NotationPresetId.KSK,
+          _uiState.value.instrumentPitchCalibration,
         )
 
       if (closestResult != null) {
@@ -460,6 +532,7 @@ class TunerViewModel(
             _uiState.value.selectedRegister,
             _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
             _uiState.value.notationSettings?.presetId == NotationPresetId.KSK,
+            _uiState.value.instrumentPitchCalibration,
           )
 
         val glyphSet = _uiState.value.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
@@ -671,6 +744,97 @@ class TunerViewModel(
     processingScope.launch { preferences.setKskPitchCalibration(updated) }
   }
 
+  private fun processInstrumentPitchCapture(
+    rawPitch: Float?,
+    rms: Float,
+    confidence: Float,
+    now: Long,
+  ) {
+    val key = pendingInstrumentPitchKey ?: return
+    if (rawPitch == null || rms <= 0.005f || confidence < 0.8f) {
+      resetTozanPitchCapture()
+      _uiState.value = _uiState.value.copy(instrumentPitchCaptureMessage = "Play the selected note steadily")
+      return
+    }
+
+    val average = if (tozanCaptureCount == 0) rawPitch else tozanCaptureFrequencySum / tozanCaptureCount
+    val startedAt = tozanCaptureStartedAt
+    if (startedAt == null || kotlin.math.abs(rawPitch - average) / average > 0.02f) {
+      resetTozanPitchCapture()
+      tozanCaptureStartedAt = now
+    }
+    if (tozanCaptureCount < tozanCaptureFrequencies.size) {
+      tozanCaptureFrequencies[tozanCaptureCount++] = rawPitch
+      tozanCaptureFrequencySum += rawPitch
+    }
+
+    val captureStart = tozanCaptureStartedAt ?: now
+    if (now - captureStart < 2000L || tozanCaptureCount < 2) return
+
+    val state = _uiState.value
+    val fallbackFrequency =
+      ShakuhachiPitchDatabase
+        .getPitches(
+          key.length,
+          key.register,
+          state.customPitchRange.takeIf { state.useCustomRange },
+          includeKskSpecificNotes = state.notationSettings?.presetId == NotationPresetId.KSK,
+        ).find { it.note == key.note }
+        ?.frequency
+    if (fallbackFrequency == null) {
+      pendingInstrumentPitchKey = null
+      _uiState.value =
+        state.copy(instrumentPitchCaptureActive = false, instrumentPitchCaptureMessage = "Could not find the fallback pitch")
+      return
+    }
+    val capturedFrequency = tozanCaptureFrequencySum / tozanCaptureCount
+    if (
+      !ShakuhachiPitchDatabase.matchesPitch(
+        capturedFrequency,
+        key.note,
+        key.length,
+        key.register,
+        state.customPitchRange.takeIf { state.useCustomRange },
+        state.notationSettings?.presetId == NotationPresetId.KSK,
+      )
+    ) {
+      pendingInstrumentPitchKey = null
+      resetTozanPitchCapture()
+      _uiState.value =
+        state.copy(
+          instrumentPitchCaptureActive = false,
+          instrumentPitchCaptureMessage = "Detected pitch does not match the selected note",
+        )
+      return
+    }
+    val entry =
+      runCatching {
+        InstrumentPitchCalibration.capture(
+          key,
+          fallbackFrequency,
+          tozanCaptureFrequencies.take(tozanCaptureCount).toList(),
+        )
+      }.getOrElse {
+        pendingInstrumentPitchKey = null
+        _uiState.value =
+          state.copy(
+            instrumentPitchCaptureActive = false,
+            instrumentPitchCaptureMessage = "Captured pitch is outside the supported range",
+          )
+        return
+      }
+    val updated = state.instrumentPitchCalibration.withEntry(entry)
+    pendingInstrumentPitchKey = null
+    _uiState.value =
+      state.copy(
+        instrumentPitchCalibration = updated,
+        instrumentPitchCaptureActive = false,
+        instrumentPitchCaptureMessage = "Instrument pitch target saved",
+      )
+    updateAvailablePitches()
+    processingScope.launch { preferences.setInstrumentPitchCalibration(updated) }
+  }
+
   private fun updateAvailablePitches() {
     val state = _uiState.value
     val pitches =
@@ -679,6 +843,7 @@ class TunerViewModel(
         state.selectedRegister,
         state.customPitchRange.takeIf { state.useCustomRange },
         state.notationSettings?.presetId == NotationPresetId.KSK,
+        state.instrumentPitchCalibration,
       )
     _uiState.value =
       state.copy(
@@ -737,4 +902,8 @@ data class TunerUiState(
   val kskPitchCalibration: KskPitchCalibration = KskPitchCalibration(),
   val kskPitchCaptureActive: Boolean = false,
   val kskPitchCaptureMessage: String = "",
+  val instrumentPitchCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
+  val selectedInstrumentPitchNote: ShakuhachiNote = ShakuhachiNote.RO,
+  val instrumentPitchCaptureActive: Boolean = false,
+  val instrumentPitchCaptureMessage: String = "",
 )

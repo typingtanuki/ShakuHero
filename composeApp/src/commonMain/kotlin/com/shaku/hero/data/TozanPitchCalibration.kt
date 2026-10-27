@@ -153,14 +153,18 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   calibration: TozanPitchCalibration,
   kskCalibration: KskPitchCalibration = KskPitchCalibration(),
   useKskTargets: Boolean = false,
+  instrumentCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
 ): NotePitchTarget? {
   val pitchNote = note.note.unmodifiedBaseNote()
   val pitch =
     getPitches(length, note.register, customRange, includeKskSpecificNotes = useKskTargets)
       .find { it.note == pitchNote } ?: return null
+  val interval = note.note.intervalFromRo - pitchNote.intervalFromRo
+  val fallbackFrequency = (pitch.frequency * 2.0.pow(interval / 12.0)).toFloat()
+  val instrumentTarget = instrumentCalibration.targetFor(note.note, length, note.register, fallbackFrequency)
+  if (instrumentTarget != null) return instrumentTarget
   if (useKskTargets && (note.note == ShakuhachiNote.TSU_M || note.note == ShakuhachiNote.KSK_U)) {
-    val kskFallbackFrequency =
-      (pitch.frequency * 2.0.pow((note.note.intervalFromRo - pitchNote.intervalFromRo) / 12.0)).toFloat()
+    val kskFallbackFrequency = fallbackFrequency
     val key = KskPitchCalibrationKey(note.note, note.register)
     return kskCalibration.targetFor(key, kskFallbackFrequency) ?: NotePitchTarget(kskFallbackFrequency, null)
   }
@@ -168,8 +172,6 @@ fun ShakuhachiPitchDatabase.resolvePitchTarget(
   if (target != null) return NotePitchTarget(target.centerFrequency, target.frequencyRange())
   if (note.kari) return null
 
-  val interval = note.note.intervalFromRo - pitchNote.intervalFromRo
-  val fallbackFrequency = (pitch.frequency * 2.0.pow(interval / 12.0)).toFloat()
   return NotePitchTarget(fallbackFrequency, null)
 }
 
