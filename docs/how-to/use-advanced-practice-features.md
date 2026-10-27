@@ -35,7 +35,7 @@ Open **Beginner course** from the main menu to follow short lessons with prerequ
 
 ## Use Piece Learning mode
 
-On a song's playback screen, enable **Piece Learning**. It starts microphone practice at the first playable note by default. Tap a note to select it, then choose **Use selected note** to make that the restart point. Three consecutive confident pitch detections outside the configured match range trigger three synthesized target repeats; microphone input is ignored during the repeats and five-second pause before practice restarts at the selected note. Stop or leave the song to cancel recovery.
+On a song's playback screen, use **Piece Learning: On** in the playback toolbar to enable Piece Learning. It starts microphone practice at the first playable note by default. While enabled, tap a note and choose **Use selected note** in the toolbar to make that the restart point. Three consecutive confident pitch detections outside the configured match range trigger three synthesized target repeats; microphone input is ignored during the repeats and five-second pause before practice restarts at the selected note. Turn Piece Learning off, stop, or leave the song to cancel recovery.
 
 ## Review practice history and set a goal
 

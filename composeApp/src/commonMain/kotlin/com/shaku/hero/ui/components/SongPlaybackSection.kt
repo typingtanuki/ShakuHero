@@ -69,6 +69,7 @@ fun SongPlaybackSection(
   onClearError: () -> Unit,
   onTogglePerformanceTakeControls: () -> Unit = {},
   settingsContent: @Composable () -> Unit = {},
+  toolbarContent: @Composable () -> Unit = {},
   onStartPerformanceTake: () -> Unit = {},
   onStopPerformanceTake: () -> Unit = {},
   onReplayPerformanceTake: () -> Unit = {},
@@ -154,6 +155,7 @@ fun SongPlaybackSection(
         }
       }
     }
+    toolbarContent()
 
     if (uiState.showPerformanceTakeControls) {
       Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {

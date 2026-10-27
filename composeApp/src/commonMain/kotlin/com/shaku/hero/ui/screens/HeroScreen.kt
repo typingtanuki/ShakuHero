@@ -176,19 +176,6 @@ fun HeroScreen(
 
         uiState.showSongPlayback && uiState.selectedSong != null -> {
           Column {
-            Row(
-              modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
-                Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
-              }
-              if (uiState.isPieceLearningMode) {
-                Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
-                  Text("Use selected note (${uiState.currentNoteIndex + 1})")
-                }
-              }
-            }
             SongPlaybackSection(
               uiState = uiState,
               onBackToSelection = {
@@ -225,6 +212,21 @@ fun HeroScreen(
                   onSongToneStyleChanged = viewModel::setSongToneStyle,
                   onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
                 )
+              },
+              toolbarContent = {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
+                    Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
+                  }
+                  if (uiState.isPieceLearningMode) {
+                    Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
+                      Text("Use selected note (${uiState.currentNoteIndex + 1})")
+                    }
+                  }
+                }
               },
               onCopySong = {
                 val songString = viewModel.getSongNotationString()
