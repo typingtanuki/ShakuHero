@@ -6,7 +6,7 @@
 - Add a playback-toolbar toggle for take-management controls.
 - Move the Piece Learning toggle and its active-only start-point control into the playback toolbar.
 - Add long-press loop-point selection with endpoint highlighting.
-- Track local microphone practice summaries, daily/weekly minute goals, and session deletion without storing audio.
+- Remove Practice history, its session storage, and its daily/weekly goals.
 - Add Piece Learning start-point selection and bounded mistake recovery with three target repeats and a five-second restart pause.
 - Add a prerequisite-ordered beginner course with repeatable practice passages and local completion tracking; general lesson text is pending qualified teacher review.
 - Distinguish saved-song file read errors from invalid song data in the Songs list.

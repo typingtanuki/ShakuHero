@@ -19,8 +19,6 @@ import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.PerformanceTake
 import com.shaku.hero.data.PerformanceTakeStorage
-import com.shaku.hero.data.PracticeHistoryStorage
-import com.shaku.hero.data.PracticeSession
 import com.shaku.hero.data.PrintedScoreDraft
 import com.shaku.hero.data.PrintedScoreImportService
 import com.shaku.hero.data.SavedSongLoadIssue
@@ -193,7 +191,6 @@ class HeroViewModel(
   private val printedScoreImportService: PrintedScoreImportService,
   private val tonePlayer: TonePlayer? = null,
   private val playbackWaitScale: Float = 1f,
-  private val practiceHistory: PracticeHistoryStorage? = null,
   private val expectedNoteDetectorFactory: (Float) -> ExpectedNoteDetector = {
     GoertzelNoteDetector(volumeThreshold = it, useYinGuard = true)
   },
@@ -212,9 +209,7 @@ class HeroViewModel(
   private var useCustomRangePreference = false
   private var lastExpectedFrequency: Float? = null
   private var activeNoteDetector: ExpectedNoteDetector = expectedNoteDetector
-  private var practiceStartedAt: Long? = null
-  private var practiceAttempts = IntArray(0)
-  private var practiceMatches = IntArray(0)
+  private var isMicrophonePracticeActive = false
   private var wrongDetectionStreak = 0
   private var recoveryJob: Job? = null
   private var isRecoveringMistake = false
@@ -466,7 +461,7 @@ class HeroViewModel(
     val generation = ++songSelectionGeneration
     deleteUnsavedScoreImage(_uiState.value.selectedSong, song.sourceScoreImageRef)
     songSelectionJob?.cancel()
-    if (practiceStartedAt != null) stopMicrophone()
+    if (isMicrophonePracticeActive) stopMicrophone()
     playJob?.cancel()
     playJob = null
     isPaused = false
@@ -764,7 +759,7 @@ class HeroViewModel(
   }
 
   fun stopPlaying() {
-    if (practiceStartedAt != null) stopMicrophone()
+    if (isMicrophonePracticeActive) stopMicrophone()
     playJob?.cancel()
     playJob = null
     isTakeReplayMode = false
@@ -1021,7 +1016,7 @@ class HeroViewModel(
         showError("Take unavailable", "No saved recording is available for this song.")
         return@launch
       }
-      if (practiceStartedAt != null) stopMicrophone()
+      if (isMicrophonePracticeActive) stopMicrophone()
       audioCapture.setAudioSampleObserver(null)
       audioCapture.stopCapture()
       audioProcessingJob?.cancel()
@@ -1208,10 +1203,8 @@ class HeroViewModel(
           } else {
             currentNoteIndex
           }
-        practiceStartedAt = MonotonicTime.nowMs()
+        isMicrophonePracticeActive = true
         wrongDetectionStreak = 0
-        practiceAttempts = IntArray(state.songNotes.size)
-        practiceMatches = IntArray(state.songNotes.size)
         _uiState.value =
           state.copy(
             isMicrophoneEnabled = true,
@@ -1239,40 +1232,7 @@ class HeroViewModel(
     recoveryJob = null
     isRecoveringMistake = false
     tonePlayer?.stopTone()
-    val startedAt = practiceStartedAt
-    practiceStartedAt = null
-    val sessionState = _uiState.value
-    val history = practiceHistory
-    val accuracy =
-      practiceAttempts.indices
-        .mapNotNull { index ->
-          val attempts = practiceAttempts[index]
-          if (attempts == 0) null else index to (practiceMatches[index].toFloat() / attempts)
-        }.toMap()
-    if (startedAt != null && history != null) {
-      val duration = (MonotonicTime.nowMs() - startedAt).coerceAtLeast(0L)
-      if (duration > 0 && sessionState.selectedSong != null) {
-        runCatching {
-          history.saveSession(
-            PracticeSession(
-              id = "practice_${MonotonicTime.nowMs()}",
-              songTitle = sessionState.selectedSong.title,
-              completedAtEpochMs = System.currentTimeMillis(),
-              durationMs = duration,
-              tempoBpm = sessionState.bpm,
-              perNoteAccuracy = accuracy,
-            ),
-          )
-        }.onFailure { error ->
-          _uiState.update {
-            it.copy(
-              errorTitle = "Practice history could not be saved",
-              errorMessage = error.message ?: "The completed practice session was not saved.",
-            )
-          }
-        }
-      }
-    }
+    isMicrophonePracticeActive = false
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
@@ -1288,7 +1248,7 @@ class HeroViewModel(
     tonePlayer?.stopTakePlayback()
     recoveryJob?.cancel()
     recoveryJob = null
-    if (practiceStartedAt != null) stopMicrophone()
+    if (isMicrophonePracticeActive) stopMicrophone()
     playJob?.cancel()
     playJob = null
     audioProcessingJob?.cancel()
@@ -1501,10 +1461,6 @@ class HeroViewModel(
                   pitchMatchPrecision,
                   expectedPitch.acceptedFrequencyRange,
                 )
-              if (currentIndex in practiceAttempts.indices) {
-                practiceAttempts[currentIndex]++
-                if (detection.isExpected && detection.confidence > 0.2f) practiceMatches[currentIndex]++
-              }
 
               if (state.isPieceLearningMode && !isRecoveringMistake) {
                 if (detection.detectedFrequency != null && !detection.isExpected && detection.confidence > 0.2f) {

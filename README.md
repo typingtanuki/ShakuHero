@@ -1,6 +1,6 @@
 # ShakuHero
 
-ShakuHero is a Kotlin Multiplatform shakuhachi practice app for Android and desktop (JVM). It provides microphone tuning, timed song practice with optional pitch matching, Challenge and Piece Learning modes, a progressive beginner course, local practice history and goals, and MIDI/audio/notation-string imports.
+ShakuHero is a Kotlin Multiplatform shakuhachi practice app for Android and desktop (JVM). It provides microphone tuning, timed song practice with optional pitch matching, Challenge and Piece Learning modes, a progressive beginner course, and MIDI/audio/notation-string imports.
 
 ## Documentation
 

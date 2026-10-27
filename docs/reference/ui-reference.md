@@ -4,7 +4,7 @@ This page describes the user-facing screens and controls currently present in Sh
 
 ## Main menu
 
-The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **Practice history**, **Beginner course**, and **Settings**.
+The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **Beginner course**, and **Settings**.
 
 ## Tuner
 
@@ -46,9 +46,6 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 
 The course lists prerequisite-ordered lessons with objectives, instructions, and repeatable passages. A lesson can be practiced in Play Along when its prerequisites are complete; completion is saved locally. Completion is not a technique certification. School-specific guidance remains subject to qualified-teacher review.
 
-## Practice history
-
-The screen lists locally stored microphone-practice session summaries and current practice goals. Users can set or dismiss a daily/weekly minute goal and delete a saved session. Session history stores summaries, not audio.
 
 ## Challenge Mode
 

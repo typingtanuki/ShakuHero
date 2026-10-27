@@ -14,7 +14,6 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
-import com.shaku.hero.ui.screens.PracticeHistoryScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
@@ -28,7 +27,6 @@ enum class AppRoute {
   HERO,
   CHALLENGE,
   SETTINGS,
-  PRACTICE_HISTORY,
   BEGINNER_COURSE,
 }
 
@@ -50,7 +48,6 @@ fun commonNavigation() {
           onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
           // onNavigateToTranscription removed - transcription now integrated into import
           onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
-          onNavigateToPracticeHistory = { currentRoute = AppRoute.PRACTICE_HISTORY },
           onNavigateToBeginnerCourse = { currentRoute = AppRoute.BEGINNER_COURSE },
         )
 
@@ -83,9 +80,6 @@ fun commonNavigation() {
             currentRoute = AppRoute.MAIN_MENU
           },
         )
-
-      AppRoute.PRACTICE_HISTORY ->
-        PracticeHistoryScreen(onBack = { currentRoute = AppRoute.MAIN_MENU })
 
       AppRoute.BEGINNER_COURSE ->
         BeginnerCourseScreen(

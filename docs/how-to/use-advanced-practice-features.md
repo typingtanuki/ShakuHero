@@ -37,9 +37,6 @@ Open **Beginner course** from the main menu to follow short lessons with prerequ
 
 On a song's playback screen, use **Piece Learning: On** in the playback toolbar to enable Piece Learning. It starts microphone practice at the first playable note by default. While enabled, tap a note and choose **Use selected note** in the toolbar to make that the restart point. Three consecutive confident pitch detections outside the configured match range trigger three synthesized target repeats; microphone input is ignored during the repeats and five-second pause before practice restarts at the selected note. Turn Piece Learning off, stop, or leave the song to cancel recovery.
 
-## Review practice history and set a goal
-
-Open **Practice history** from the main menu to see completed microphone practice sessions, their saved durations and tempos, and whether pitch-match data was available. The app stores session summaries locally; it does not save microphone audio as part of history. Use **Daily** or **Weekly** to set a practice-minute goal, **Dismiss** to remove it, or the delete control to remove a session.
 
 ## Challenge mode
 

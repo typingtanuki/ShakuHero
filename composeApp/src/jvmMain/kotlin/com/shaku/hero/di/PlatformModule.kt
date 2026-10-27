@@ -13,7 +13,6 @@ import com.shaku.hero.data.JvmBeginnerCourseProgressStorage
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.JvmNotationSettingsRepository
 import com.shaku.hero.data.JvmPerformanceTakeStorage
-import com.shaku.hero.data.JvmPracticeHistoryStorage
 import com.shaku.hero.data.JvmPrintedScoreOcr
 import com.shaku.hero.data.JvmSavedSongStorage
 import com.shaku.hero.data.JvmScoreImageStorage
@@ -21,7 +20,6 @@ import com.shaku.hero.data.JvmSongShareService
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationSettingsRepository
 import com.shaku.hero.data.PerformanceTakeStorage
-import com.shaku.hero.data.PracticeHistoryStorage
 import com.shaku.hero.data.PrintedScoreOcr
 import com.shaku.hero.data.SavedSongStorage
 import com.shaku.hero.data.ScoreImageStorage
@@ -34,7 +32,6 @@ actual fun platformModule(): Module =
     single<AppPreferences> { JvmAppPreferences() }
     single<NotationSettingsRepository> { JvmNotationSettingsRepository() }
     single<SavedSongStorage> { JvmSavedSongStorage() }
-    single<PracticeHistoryStorage> { JvmPracticeHistoryStorage() }
     single<BeginnerCourseProgressStorage> { JvmBeginnerCourseProgressStorage() }
     single<PerformanceTakeStorage> { JvmPerformanceTakeStorage() }
     single<SongShareService> { JvmSongShareService() }
