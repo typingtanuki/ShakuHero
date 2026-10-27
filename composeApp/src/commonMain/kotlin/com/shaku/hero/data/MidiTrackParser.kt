@@ -113,12 +113,16 @@ class MidiTrackParser(
       val startTimeMs = tickToMilliseconds(active.startTime, activeTempoChanges)
       val endTimeMs = tickToMilliseconds(endTime, activeTempoChanges)
       val durationMs = endTimeMs - startTimeMs
+      val roundedDurationMs = round(durationMs.toDouble())
+      require(roundedDurationMs >= 0.0 && roundedDurationMs <= Int.MAX_VALUE.toDouble()) {
+        "MIDI note duration is outside the supported 0..${Int.MAX_VALUE} ms range: $roundedDurationMs"
+      }
 
       val note =
         MidiNote(
           midiNumber = active.noteNumber,
           startTimeMs = startTimeMs,
-          durationMs = round(durationMs.toDouble()).toInt(),
+          durationMs = roundedDurationMs.toInt(),
           velocity = active.velocity.toFloat() / 127.0f,
           releaseVelocity = releaseVelocity.toFloat() / 127.0f,
           pitchBend = active.pitchBend,

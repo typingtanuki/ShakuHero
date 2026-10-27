@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 
 class MidiTrackParserTest {
@@ -37,6 +38,22 @@ class MidiTrackParserTest {
     // formula: (ticks * tempo) / (division * 1000)
     // (240 * 500,000) / (480 * 1000) = 120,000,000 / 480,000 = 12000 / 48 = 250ms.
     assertEquals(250, notes[0].durationMs)
+  }
+
+  @Test
+  fun rejectsNoteDurationsExceedingIntMilliseconds() {
+    val bytes = mutableListOf<Byte>()
+    bytes.addAll(byteArrayOf(0x00, 0x90.toByte(), 0x3C, 0x40).toList())
+    repeat(9) {
+      bytes.addAll(byteArrayOf(0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0x7F).toList())
+      bytes.addAll(byteArrayOf(0x00, 0xFF.toByte(), 0x01, 0x00).toList())
+    }
+    bytes.addAll(byteArrayOf(0x00, 0x80.toByte(), 0x3C, 0x00).toList())
+    bytes.addAll(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00).toList())
+
+    assertFailsWith<IllegalArgumentException> {
+      MidiTrackParser(MidiByteReader(bytes.toByteArray()), 480).parse(0, bytes.size)
+    }
   }
 
   @Test

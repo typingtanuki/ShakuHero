@@ -8,6 +8,8 @@ This page describes the current MIDI file path. The app imports Standard MIDI fi
 
 Each note stores its start and duration in milliseconds and, for PPQ timing, in sixteenth-note units. Tempo events are collected across tracks and used to convert tick positions to elapsed time, including tempo changes during a note. Files using SMPTE time division are rejected with an unsupported-format error; only PPQ timing is currently accepted.
 
+Rounded note durations outside the nonnegative `Int` millisecond range are rejected during parsing rather than narrowed to invalid timing.
+
 Track and channel note groups are converted independently. A track with no notes is omitted. The time signature is taken from its parsed metadata; files without it default to 4/4.
 
 ## Track selection and conversion

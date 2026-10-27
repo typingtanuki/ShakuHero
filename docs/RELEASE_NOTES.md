@@ -6,6 +6,7 @@
 - Add Piece Learning start-point selection and bounded mistake recovery with three target repeats and a five-second restart pause.
 - Add a prerequisite-ordered beginner course with repeatable practice passages and local completion tracking; general lesson text is pending qualified teacher review.
 - Distinguish saved-song file read errors from invalid song data in the Songs list.
+- Reject MIDI notes whose rounded duration exceeds the supported millisecond range rather than narrowing them to invalid timing.
 - Prevent slow prior song loads from replacing the most recently selected song and performance take.
 
 - Wait for Android microphone reads to stop before releasing the recorder.
