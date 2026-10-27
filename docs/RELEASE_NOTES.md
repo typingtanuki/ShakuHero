@@ -11,6 +11,7 @@
 - Honor leading source silence in Hero and Challenge machine playback for MIDI-derived songs.
 - Join desktop microphone reads before allowing capture to restart.
 - Add personal pitch targets and accepted ranges scoped by note, instrument length, and register.
+- Improve short articulated audio transcription and check accent-resolved half-time tempo estimates.
 
 - Wait for Android microphone reads to stop before releasing the recorder.
 

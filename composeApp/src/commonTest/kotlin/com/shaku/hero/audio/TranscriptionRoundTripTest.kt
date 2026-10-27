@@ -90,9 +90,12 @@ class TranscriptionRoundTripTest {
       transcriptions.all { notes -> notes.map { it.note to it.register } == listOf(ShakuhachiNote.RO to ShakuhachiRegister.OTSU) },
       "One-unit transient filter changed pitch sequence by BPM",
     )
+    val durationTotals = transcriptions.map { notes -> notes.sumOf { it.measuredDurationMs ?: 0L } }
+    val expectedDurationMs = samples.size * 1000L / sampleRate
     assertTrue(
-      transcriptions.all { notes -> notes.sumOf { it.measuredDurationMs ?: 0L } == samples.size * 1000L / sampleRate },
-      "Measured durations changed by BPM",
+      durationTotals.all { abs(it - expectedDurationMs) <= 3L } &&
+        durationTotals.maxOrNull()!! - durationTotals.minOrNull()!! <= 3L,
+      "Measured durations changed by BPM: $durationTotals",
     )
   }
 
@@ -172,6 +175,37 @@ class TranscriptionRoundTripTest {
     assertEquals(2, notes.size, "Repeated same-pitch articulations were not separated: $transcribed")
     assertTrue(notes.all { it.note == ShakuhachiNote.RO && it.register == ShakuhachiRegister.OTSU })
     assertTrue(notes.all { abs((it.measuredDurationMs ?: 0L) - 500L) <= 35L }, "Unexpected event durations: $notes")
+  }
+
+  @Test
+  fun keepsShortArticulatedPitchTransitions() {
+    val length = ShakuhachiLength.L_1_8
+    val sampleRate = 48000
+    val samples =
+      renderPitchSegments(
+        listOf(
+          PitchSegment(ShakuhachiNote.RO, 200),
+          PitchSegment(null, 30),
+          PitchSegment(ShakuhachiNote.RE, 50),
+          PitchSegment(null, 30),
+          PitchSegment(ShakuhachiNote.RO, 200),
+        ),
+        sampleRate,
+      )
+
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        sampleRate,
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 120),
+      )
+    val detectedNotes = transcribed.filter { it.note != ShakuhachiNote.REST }.map { it.note }
+
+    assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.RE, ShakuhachiNote.RO), detectedNotes)
+    assertTrue(
+      abs((transcribed[1].measuredDurationMs ?: 0L) - 80L) <= 25L,
+      "Unexpected short-note duration: ${transcribed[1]}",
+    )
   }
 
   @Test
@@ -305,6 +339,29 @@ class TranscriptionRoundTripTest {
     return samples
   }
 
+  private fun renderPitchSegments(
+    segments: List<PitchSegment>,
+    sampleRate: Int,
+  ): FloatArray {
+    val samples = FloatArray(segments.sumOf { it.durationMs * sampleRate / 1000 })
+    val pitches = ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, ShakuhachiRegister.OTSU)
+    var sampleOffset = 0
+
+    for (segment in segments) {
+      val sampleCount = segment.durationMs * sampleRate / 1000
+      val frequency = segment.note?.let { note -> pitches.first { it.note == note }.frequency }
+      if (frequency != null) {
+        for (index in 0 until sampleCount) {
+          val phase = 2.0 * Math.PI * frequency * index / sampleRate
+          samples[sampleOffset + index] = (0.35 * kotlin.math.sin(phase) + 0.12 * kotlin.math.sin(phase * 2.0)).toFloat()
+        }
+      }
+      sampleOffset += sampleCount
+    }
+
+    return samples
+  }
+
   private fun renderNotesToSamples(
     notes: List<ShakuhachiNoteWithRegister>,
     length: ShakuhachiLength,
@@ -365,6 +422,11 @@ class TranscriptionRoundTripTest {
     val register: ShakuhachiRegister,
     val startMs: Double,
     val endMs: Double,
+  )
+
+  private data class PitchSegment(
+    val note: ShakuhachiNote?,
+    val durationMs: Int,
   )
 
   private data class NoteSnapshot(

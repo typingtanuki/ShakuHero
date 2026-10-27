@@ -18,8 +18,7 @@ class FluteTranscriptionEngine(
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
 ) {
-  // shortcut: this confirmation can drop real pitch events shorter than about 80 ms; upgrade with onset evidence.
-  private val minimumStableFrames = 8
+  private val minimumStableFrames = 6
 
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
