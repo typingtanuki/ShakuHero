@@ -27,6 +27,7 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -240,6 +241,48 @@ class HeroViewModelTest {
       performanceTakeStorage = performanceTakeStorage,
     )
   }
+
+  @Test
+  fun aSlowPreviousSongSelectionCannotOverwriteANewerSelection() =
+    runBlocking {
+      val loadStarted = CompletableDeferred<Unit>()
+      val storage =
+        object : PerformanceTakeStorage {
+          override fun load(songId: String): PerformanceTake? {
+            if (songId == "slow-song") {
+              runBlocking {
+                loadStarted.complete(Unit)
+                delay(200)
+              }
+            }
+            return PerformanceTake(songId, 1000, 0, 0f, ShortArray(if (songId == "slow-song") 900 else 300))
+          }
+
+          override fun save(take: PerformanceTake) = Unit
+
+          override fun delete(songId: String) = Unit
+        }
+      val selectionViewModel = createViewModel(FakeAudioCapture(), FakeTonePlayer(), 1f, performanceTakeStorage = storage)
+      val slowSong =
+        ShakuhachiSong(
+          id = "slow-song",
+          title = "Slow",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+      val newerSong = slowSong.copy(id = "newer-song", title = "Newer")
+
+      selectionViewModel.selectSong(slowSong)
+      withTimeout(1000) { loadStarted.await() }
+      selectionViewModel.selectSong(newerSong)
+      withTimeout(1000) {
+        while (selectionViewModel.uiState.value.selectedSong != newerSong) delay(5)
+      }
+      delay(250)
+
+      assertEquals(newerSong, selectionViewModel.uiState.value.selectedSong)
+      assertEquals(300L, selectionViewModel.uiState.value.performanceTakeDurationMs)
+      selectionViewModel.cleanup()
+    }
 
   @Test
   fun stoppingMicrophonePracticeSavesSessionAndNoActiveSessionDoesNotSave() =

@@ -50,7 +50,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -190,6 +192,8 @@ class HeroViewModel(
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
 
   private var audioProcessingJob: Job? = null
+  private var songSelectionJob: Job? = null
+  private var songSelectionGeneration = 0L
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
   private var volumeThreshold: Float = 5.0f
@@ -430,6 +434,8 @@ class HeroViewModel(
   }
 
   fun selectSong(song: ShakuhachiSong) {
+    val generation = ++songSelectionGeneration
+    songSelectionJob?.cancel()
     if (practiceStartedAt != null) stopMicrophone()
     playJob?.cancel()
     playJob = null
@@ -444,44 +450,58 @@ class HeroViewModel(
     recoveryJob = null
     isRecoveringMistake = false
     println("Selecting song: ${song.title}")
-    processingScope.launch {
-      tonePlayer?.prepare()
-      val songNotes = song.withPhraseBreathPauses().notes
-      val savedTake =
-        unsavedPerformanceTakes.value[song.id]
-          ?: runCatching {
-            performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
-          }.getOrNull()
-      activePerformanceTake = savedTake
-      _uiState.value =
-        _uiState.value.copy(
-          selectedSong = song,
-          showSongSelection = false,
-          showSongPlayback = true,
-          showNotationEditor = false,
-          isPlaying = false,
-          songNotes = songNotes,
-          currentNoteIndex = 0,
-          playbackNoteIndex = 0,
-          playAlongNoteIndex = -1,
-          loopStartIndex = null,
-          loopEndIndex = null,
-          totalNotes = songNotes.size,
-          noteCorrectDurationProgress = emptyMap(),
-          hasPerformanceTake = savedTake != null,
-          isRecordingTake = false,
-          isPlayingTake = false,
-          performanceTakeDurationMs = savedTake?.durationMs ?: 0L,
-          pieceLearningStartIndex =
-            if (_uiState.value.isPieceLearningMode) {
-              songNotes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
-            } else {
-              0
-            },
-        )
-      currentNoteIndex = 0
-      hasPlayedOnce = false
-    }
+    songSelectionJob =
+      processingScope.launch {
+        tonePlayer?.prepare()
+        val songNotes = song.withPhraseBreathPauses().notes
+        val savedTake =
+          unsavedPerformanceTakes.value[song.id]
+            ?: runCatching {
+              performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
+            }.getOrNull()
+        currentCoroutineContext().ensureActive()
+        withContext(Dispatchers.Main.immediate) {
+          if (generation == songSelectionGeneration) {
+            applySongSelection(song, songNotes, savedTake)
+          }
+        }
+      }
+  }
+
+  private fun applySongSelection(
+    song: ShakuhachiSong,
+    songNotes: List<ShakuhachiNoteWithRegister>,
+    savedTake: PerformanceTake?,
+  ) {
+    activePerformanceTake = savedTake
+    _uiState.value =
+      _uiState.value.copy(
+        selectedSong = song,
+        showSongSelection = false,
+        showSongPlayback = true,
+        showNotationEditor = false,
+        isPlaying = false,
+        songNotes = songNotes,
+        currentNoteIndex = 0,
+        playbackNoteIndex = 0,
+        playAlongNoteIndex = -1,
+        loopStartIndex = null,
+        loopEndIndex = null,
+        totalNotes = songNotes.size,
+        noteCorrectDurationProgress = emptyMap(),
+        hasPerformanceTake = savedTake != null,
+        isRecordingTake = false,
+        isPlayingTake = false,
+        performanceTakeDurationMs = savedTake?.durationMs ?: 0L,
+        pieceLearningStartIndex =
+          if (_uiState.value.isPieceLearningMode) {
+            songNotes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
+          } else {
+            0
+          },
+      )
+    currentNoteIndex = 0
+    hasPlayedOnce = false
   }
 
   fun playSongByMachine() {
