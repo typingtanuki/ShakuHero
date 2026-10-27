@@ -552,6 +552,48 @@ class HeroViewModel(
           } else {
             if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex
           }
+        val leadingSilenceInSixteenths =
+          if (playbackStart == 0 && (!resuming || _uiState.value.playbackNoteIndex < 0)) {
+            noteStartPositions.firstOrNull()?.coerceAtLeast(0.0) ?: 0.0
+          } else {
+            0.0
+          }
+        val leadingSilenceMs =
+          (
+            song.durationMsAt(0.0, leadingSilenceInSixteenths, _uiState.value.bpm.toFloat()) *
+              (if (isTakeReplayMode) takeReplayTempoScale else 1f) *
+              playbackWaitScale
+          ).toLong()
+        if (leadingSilenceMs > 0L) {
+          val leadingSilenceProgress =
+            if (resuming && _uiState.value.playbackNoteIndex < 0 && _uiState.value.isPlaybackInPause) {
+              _uiState.value.playbackProgress
+            } else {
+              0f
+            }
+          val remainingLeadingSilenceMs = (leadingSilenceMs * (1f - leadingSilenceProgress)).toLong()
+          _uiState.value =
+            _uiState.value.copy(
+              currentNoteIndex = 0,
+              playbackNoteIndex = -1,
+              isPlaybackInPause = true,
+              playbackProgress = leadingSilenceProgress,
+            )
+          val leadingSilenceStartTime = MonotonicTime.nowMs()
+          val leadingSilenceEndTime = leadingSilenceStartTime + remainingLeadingSilenceMs
+          while (MonotonicTime.nowMs() < leadingSilenceEndTime && _uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
+            val elapsedMs = MonotonicTime.nowMs() - leadingSilenceStartTime
+            _uiState.value =
+              _uiState.value.copy(
+                playbackProgress = (leadingSilenceProgress + elapsedMs.toFloat() / leadingSilenceMs).coerceAtMost(1f),
+              )
+            delay(16)
+          }
+          if (_uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
+            _uiState.value =
+              _uiState.value.copy(playbackNoteIndex = 0, isPlaybackInPause = false, playbackProgress = 0f)
+          }
+        }
         while (_uiState.value.isPlaying || _uiState.value.playbackNoteIndex == playbackStart) {
           for (noteIndex in playbackStart..(loopRange?.last ?: notes.lastIndex)) {
             val noteWithRegister = notes[noteIndex]

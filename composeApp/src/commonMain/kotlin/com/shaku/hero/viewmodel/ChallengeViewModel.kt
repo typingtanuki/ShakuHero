@@ -141,6 +141,7 @@ class ChallengeViewModel(
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
   private var hasPlayedOnce: Boolean = false
+  private var leadingSilenceWaitInProgress = false
   private var playJob: Job? = null
 
   init {
@@ -307,6 +308,7 @@ class ChallengeViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     processingScope.launch {
+      leadingSilenceWaitInProgress = false
       tonePlayer?.prepare()
       val songNotes = song.withPhraseBreathPauses().notes
       _uiState.value =
@@ -330,6 +332,7 @@ class ChallengeViewModel(
   }
 
   fun playSongByMachine() {
+    val resuming = isPaused
     if (isPaused) {
       isPaused = false
     } else if (!hasPlayedOnce) {
@@ -366,7 +369,7 @@ class ChallengeViewModel(
         val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
         // Countdown for Challenge Mode
-        if (_uiState.value.playbackNoteIndex == -1) {
+        if (_uiState.value.playbackNoteIndex == -1 && !(resuming && leadingSilenceWaitInProgress)) {
           val countdownMs = 5000L
           val leadInUnits = (countdownMs / msPer16th).toInt().coerceAtLeast(1)
           _uiState.value = _uiState.value.copy(leadInUnits = leadInUnits)
@@ -388,6 +391,48 @@ class ChallengeViewModel(
         _uiState.value = _uiState.value.copy(isPlaying = true)
         startMicrophone()
 
+        val playbackStart = if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex
+        val leadingSilenceInSixteenths =
+          if (playbackStart == 0 && (!resuming || _uiState.value.playbackNoteIndex < 0)) {
+            noteStartPositions.firstOrNull()?.coerceAtLeast(0.0) ?: 0.0
+          } else {
+            0.0
+          }
+        val leadingSilenceMs =
+          song.durationMsAt(0.0, leadingSilenceInSixteenths, _uiState.value.bpm.toFloat()).coerceAtLeast(0L)
+        if (leadingSilenceMs > 0L) {
+          leadingSilenceWaitInProgress = true
+          val leadingSilenceProgress =
+            if (resuming && _uiState.value.playbackNoteIndex < 0 && _uiState.value.isPlaybackInPause) {
+              _uiState.value.playbackProgress
+            } else {
+              0f
+            }
+          val remainingLeadingSilenceMs = (leadingSilenceMs * (1f - leadingSilenceProgress)).toLong()
+          _uiState.value =
+            _uiState.value.copy(
+              currentNoteIndex = 0,
+              playbackNoteIndex = -1,
+              isPlaybackInPause = true,
+              playbackProgress = leadingSilenceProgress,
+            )
+          val leadingSilenceStartTime = MonotonicTime.nowMs()
+          val leadingSilenceEndTime = leadingSilenceStartTime + remainingLeadingSilenceMs
+          while (MonotonicTime.nowMs() < leadingSilenceEndTime && _uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
+            val elapsedMs = MonotonicTime.nowMs() - leadingSilenceStartTime
+            _uiState.value =
+              _uiState.value.copy(
+                playbackProgress = (leadingSilenceProgress + elapsedMs.toFloat() / leadingSilenceMs).coerceAtMost(1f),
+              )
+            delay(16)
+          }
+          if (_uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
+            _uiState.value =
+              _uiState.value.copy(playbackNoteIndex = 0, isPlaybackInPause = false, playbackProgress = 0f)
+            leadingSilenceWaitInProgress = false
+          }
+        }
+        if (!_uiState.value.isPlaying) return@launch
         for (noteIndex in (if (_uiState.value.playbackNoteIndex < 0) 0 else _uiState.value.playbackNoteIndex) until notes.size) {
           val noteWithRegister = notes[noteIndex]
           val isPhraseEnd = noteWithRegister.note == ShakuhachiNote.PHRASE_END
@@ -526,6 +571,7 @@ class ChallengeViewModel(
       audioProcessingJob?.cancel()
       audioProcessingJob = null
       isPaused = false
+      leadingSilenceWaitInProgress = false
       audioCapture.stopCapture()
       expectedNoteDetector.reset()
       lastExpectedFrequency = null
@@ -790,6 +836,10 @@ class ChallengeViewModel(
           val isRest = currentNote?.note == ShakuhachiNote.REST
           val msPer16th = 60000.0 / state.bpm / 4.0
 
+          if (currentIndex == -1 && state.isPlaybackInPause) {
+            lastExpectedFrequency = null
+            return@collect
+          }
           if (currentIndex == -1 || isRest) {
             lastExpectedFrequency = null
             // Compare with internal threshold (volumeThreshold / 1000f)

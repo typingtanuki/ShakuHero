@@ -22,6 +22,8 @@ For each candidate track, the converter:
 4. Maps MIDI semitone intervals onto the app's Ro-to-Hi notes and Otsu/Kan/Dai-kan register model. Meri and dai-meri use the same one- and two-semitone intervals as other app notation views. The converter scores fingering changes, partial-hole use, meri variants, and register changes to choose a low-cost mapping, and tests instrument lengths using those shared intervals; it does not infer a school-specific tone mapping.
 5. Quantizes playable note durations to the nearest supported sixteenth-unit duration: 1, 2, 3, 4, 6, 8, 12, 16, or 24. Gaps can become rests. Converted event onsets and durations are also retained on the sixteenth-unit grid for source-timed playback and notation; sub-sixteenth positions are rounded, and very short events occupy at least one unit.
 
+Hero and Challenge machine playback wait through leading silence before the first source-timed MIDI note, as well as gaps between later notes.
+
 When instrument names are present, track candidates are prioritized in this order: Shakuhachi; Japanese instruments such as Shamisen or Koto; wind instruments; synths; then other eligible tracks. If a higher-priority group is present, lower-priority groups are not offered. Imported results are listed for the user to select.
 
 This conversion preserves a playable contour where possible, not the original instrument's fingering or every aspect of a polyphonic arrangement. The resulting note/register assignment is an approximation.

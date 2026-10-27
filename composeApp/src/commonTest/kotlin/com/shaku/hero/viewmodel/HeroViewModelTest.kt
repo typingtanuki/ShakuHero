@@ -10,6 +10,8 @@ import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
 import com.shaku.hero.data.InMemorySavedSongStorage
 import com.shaku.hero.data.InMemorySongShareService
+import com.shaku.hero.data.KinkoNoteTiming
+import com.shaku.hero.data.KinkoScoreTiming
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
@@ -32,7 +34,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -614,6 +618,113 @@ class HeroViewModelTest {
         } finally {
           playbackViewModel.cleanup()
         }
+      }
+    }
+
+  @Test
+  fun heroMachinePlaybackWaitsForLeadingSourceSilence() =
+    runBlocking {
+      val leadingSilenceSong =
+        ShakuhachiSong(
+          id = "leading-silence",
+          title = "Leading silence",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 4)),
+          kinkoScoreTiming = KinkoScoreTiming(listOf(KinkoNoteTiming(4, 4)), emptyList()),
+        )
+      val player = FakeTonePlayer()
+      val playbackViewModel = createViewModel(FakeAudioCapture(), player, 1f)
+      val playbackStartedAt = TimeSource.Monotonic.markNow()
+
+      try {
+        playbackViewModel.selectSong(leadingSilenceSong)
+        withTimeout(1000) {
+          while (playbackViewModel.uiState.value.selectedSong != leadingSilenceSong) delay(5)
+        }
+        playbackViewModel.playSongByMachine()
+        withTimeout(2000) {
+          while (!playbackViewModel.uiState.value.isPlaybackInPause || playbackViewModel.uiState.value.playbackProgress <= 0f) delay(5)
+        }
+        assertTrue(player.playCallTimes.isEmpty())
+        withTimeout(2000) {
+          while (player.playCallTimes.isEmpty()) delay(5)
+        }
+
+        assertTrue(playbackStartedAt.elapsedNow().inWholeMilliseconds >= 650L)
+      } finally {
+        playbackViewModel.cleanup()
+      }
+    }
+
+  @Test
+  fun challengeMachinePlaybackWaitsForLeadingSourceSilenceAfterCountdown() =
+    runBlocking {
+      val leadingSilenceSong =
+        ShakuhachiSong(
+          id = "challenge-leading-silence",
+          title = "Challenge leading silence",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 4)),
+          kinkoScoreTiming = KinkoScoreTiming(listOf(KinkoNoteTiming(4, 4)), emptyList()),
+        )
+      val player = FakeTonePlayer()
+      val capture = FakeAudioCapture()
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            if (filePath == "bundled-songs.json") "[]".encodeToByteArray() else ByteArray(0)
+        }
+      val challengeViewModel =
+        ChallengeViewModel(
+          capture,
+          GoertzelNoteDetector(),
+          InMemoryAppPreferences(),
+          ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          FakeAudioFileReader(),
+          InMemorySavedSongStorage(),
+          InMemorySongShareService(),
+          player,
+        )
+      val playbackStartedAt = TimeSource.Monotonic.markNow()
+
+      try {
+        challengeViewModel.selectSong(leadingSilenceSong)
+        withTimeout(3000) {
+          while (challengeViewModel.uiState.value.selectedSong != leadingSilenceSong) delay(5)
+        }
+        challengeViewModel.playSongByMachine()
+        withTimeout(7000) {
+          while (!challengeViewModel.uiState.value.isPlaybackInPause || challengeViewModel.uiState.value.playbackProgress < 0.4f) delay(5)
+        }
+        val pausedProgress = challengeViewModel.uiState.value.playbackProgress
+        challengeViewModel.pausePlaying()
+        withTimeout(1000) {
+          while (challengeViewModel.uiState.value.isPlaying || capture.captureState.value != AudioCapture.CaptureState.IDLE) delay(5)
+        }
+        assertTrue(player.playCallTimes.isEmpty())
+        val resumedAt = TimeSource.Monotonic.markNow()
+        challengeViewModel.playSongByMachine()
+        withTimeout(2000) {
+          while (challengeViewModel.uiState.value.playbackProgress <= pausedProgress) delay(5)
+        }
+        assertEquals(0, challengeViewModel.uiState.value.countdownSeconds)
+        withTimeout(1000) { while (capture.startCount < 2) delay(5) }
+        capture.audioSamples.value =
+          AudioCapture.AudioSample(
+            FloatArray(4096) { index -> 0.25f * sin(2.0 * PI * 293.66 * index / 44100.0).toFloat() },
+            44100,
+            1L,
+          )
+        delay(50)
+        assertTrue(0 !in challengeViewModel.uiState.value.noteCorrectDurationProgress)
+        withTimeout(2000) {
+          while (player.playCallTimes.isEmpty()) delay(5)
+        }
+
+        assertTrue(playbackStartedAt.elapsedNow().inWholeMilliseconds >= 5500L)
+        assertTrue(resumedAt.elapsedNow().inWholeMilliseconds in 200L..700L)
+      } finally {
+        challengeViewModel.cleanup()
       }
     }
 
