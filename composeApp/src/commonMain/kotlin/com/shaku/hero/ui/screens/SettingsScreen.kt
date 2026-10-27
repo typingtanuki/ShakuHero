@@ -123,7 +123,7 @@ fun SettingsScreen(
           options = NotationFont.entries,
           selected = customNotation.notationFont,
           onSelected = viewModel::updateNotationFont,
-          optionToText = { if (it == NotationFont.READABLE) "Readable" else "Classical handwritten" },
+          optionToText = { if (it == NotationFont.READABLE) "Modern" else "Classic" },
         )
 
         Text("Notation size: ${(customNotation.notationFontScale * 100).toInt()}%")

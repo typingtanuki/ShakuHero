@@ -59,7 +59,7 @@
 - Save MIDI- and notation-string imports under a user-entered title, filter the Songs list by bundled or user-created source, and delete manually saved songs.
 - Share selected songs as lossless notation text with Android's native share chooser and desktop clipboard export.
 - Preserve MIDI channel-volume and expression changes through playback and show dynamic changes in notation tremolo-line amplitude.
-- Add persistent notation font and size controls, including readable and platform cursive choices and synchronized scaling across notation views.
+- Add persistent notation font and size controls, including Modern and Classic font choices and synchronized scaling across notation views.
 - Preserve MIDI breath-controller, pitch-bend-range, and fine-tuning data; validate unsupported performance features in bundled MIDI while allowing user imports to skip unsupported events.
 - Incorporate the June 2026 KSK beginner-guide lessons into Kinko exercise documentation, add source-based parser regression fixtures, and split verified implementation gaps into linked roadmap tasks.
 - Parse Kinko 々 repeat marks as repeated note events and simulate their brief interruption without introducing an intermediate pitch.
@@ -76,7 +76,7 @@
 - Add selectable passage looping in Play Along and lower the guide tempo floor to 20 BPM for slow practice.
 - Use monotonic time for playback, tuner calibration, and microphone progress so wall-clock changes do not disrupt active practice.
 - Make microphone pitch matching repeat selected passage loops, including their final-note-to-first-note transition.
-- Use the bundled Nagayama Kai typeface for Classical handwritten notation on Android and desktop; retain the default font for Readable notation.
+- Use the bundled Nagayama Kai typeface for Classic notation on Android and desktop; retain the default font for Modern notation.
 - Keep bundled MIDI source files out of Android and desktop packages; ship the generated song catalog while preserving runtime user imports.
 - Record, replay, mix, and delete local learner takes in Play Along, synchronizing guide playback to the take without changing its audio or the source score.
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
