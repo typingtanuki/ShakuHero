@@ -186,10 +186,6 @@ fun SongPlaybackSection(
             Text("Take", style = MaterialTheme.typography.caption)
           }
         }
-        Text(
-          "Takes are stored in app storage until deleted or replaced. Android system backup may retain a copy. One take per song; maximum five minutes.",
-          style = MaterialTheme.typography.caption,
-        )
       }
     }
 
@@ -232,7 +228,6 @@ fun SongPlaybackSection(
     AlertDialog(
       onDismissRequest = { showDeleteTakeDialog = false },
       title = { Text("Delete recording?") },
-      text = { Text("This removes the take from app storage. Android system backup copies, if any, follow Android's retention settings.") },
       confirmButton = {
         TextButton(onClick = {
           onDeletePerformanceTake()

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Remove takes-storage explanations from the playback UI.
 - Track local microphone practice summaries, daily/weekly minute goals, and session deletion without storing audio.
 - Add Piece Learning start-point selection and bounded mistake recovery with three target repeats and a five-second restart pause.
 - Add a prerequisite-ordered beginner course with repeatable practice passages and local completion tracking; general lesson text is pending qualified teacher review.
