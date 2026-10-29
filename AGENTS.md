@@ -201,3 +201,11 @@ bd prime                # Refresh Beads context
 
 **Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/core-concepts/sync-concepts.md for details and anti-patterns.
 <!-- END BEADS CODEX SETUP -->
+
+<!-- BEGIN SOURCE-WIKI MANAGED INSTRUCTIONS -->
+## Source Wiki
+
+Run `source-wiki init` to initialize the local database, then run `source-wiki prime` before answering project questions. Use `source-wiki list` and `source-wiki read` to inspect pages. Manage page and section content only through `source-wiki add`, `update-page`, `delete`, `create-section`, `update-section`, and `delete-section`; read first and pass the current revision.
+
+Run `source-wiki generate` to render all Source Wiki pages under `docs/` (Diataxis folders: `tutorials/`, `how-tos/`, `reference/`, `explanations/`). Never directly create, edit, rename, or delete generated Markdown files or frontmatter. `source-wiki update [docs-directory]` is only for initial seeding from existing docs or an explicit request to import externally edited Markdown; it is not the normal authoring workflow.
+<!-- END SOURCE-WIKI MANAGED INSTRUCTIONS -->
