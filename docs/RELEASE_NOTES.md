@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Source Wiki how-to and repository-map pages, and replace the legacy architecture page with a current C4 system/context overview linked from the documentation index.
+
 - Remove takes-storage explanations from the playback UI.
 - Add a playback-toolbar toggle for take-management controls.
 - Move the Piece Learning toggle and its active-only start-point control into the playback toolbar.

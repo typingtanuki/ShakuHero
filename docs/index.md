@@ -16,10 +16,12 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Adjust a practice session](how-to/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
 - [Record and replay a performance](how-to/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
 - [Import a printed Kinko score](how-to/import-midi-songs.md#import-a-printed-kinko-score) — use offline OCR, correct the notation, and optionally align a recording.
+- [Build and test ShakuHero](how-tos/build-and-test.md) — build Android and desktop targets, run tests, check style, and install a debug build.
 
 ## Reference
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
+- [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
@@ -43,7 +45,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Explanation
 
-- [Architecture](explanation/architecture.md) — system boundaries, shared components, and data flows.
+- [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
 - [Playback logic](explanation/playback-logic.md) — how timed playback and pitch-following practice differ.
 - [Time signatures and measures](explanation/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
 - [Current engineering limits](explanation/project-review.md) — known implementation constraints and validation gaps.
