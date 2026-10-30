@@ -12,10 +12,10 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## How-to guides
 
-- [Import a file or notation string](how-to/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
-- [Adjust a practice session](how-to/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
-- [Record and replay a performance](how-to/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
-- [Import a printed Kinko score](how-to/import-midi-songs.md#import-a-printed-kinko-score) — use offline OCR, correct the notation, and optionally align a recording.
+- [Import a file or notation string](how-tos/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
+- [Adjust a practice session](how-tos/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
+- [Record and replay a performance](how-tos/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
+- [Import a printed Kinko score](how-tos/import-midi-songs.md#import-a-printed-kinko-score) — use offline OCR, correct the notation, and optionally align a recording.
 - [Build and test ShakuHero](how-tos/build-and-test.md) — build Android and desktop targets, run tests, check style, and install a debug build.
 
 ## Reference
@@ -43,13 +43,13 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
 - [Shakuhachi sound-model prototype](reference/shakuhachi-sound-model.md) — behavior and validation limits of the experimental shared sample generator.
 
-## Explanation
+## Explanations
 
 - [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
-- [Playback logic](explanation/playback-logic.md) — how timed playback and pitch-following practice differ.
-- [Time signatures and measures](explanation/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
-- [Current engineering limits](explanation/project-review.md) — known implementation constraints and validation gaps.
-- [Feature list](explanation/feature-list.md) — verified shipped capabilities with detail pages.
+- [Playback logic](explanations/playback-logic.md) — how timed playback and pitch-following practice differ.
+- [Time signatures and measures](explanations/time-signatures-and-measures.md) — how duration units relate to measure boundaries.
+- [Current engineering limits](explanations/project-review.md) — known implementation constraints and validation gaps.
+- [Feature list](explanations/feature-list.md) — verified shipped capabilities with detail pages.
 
 ## Investigations
 

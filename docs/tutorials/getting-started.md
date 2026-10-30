@@ -25,6 +25,6 @@ Hero mode plays the guide sequence at the selected tempo. Pitch matching is a se
 
 ## Next steps
 
-- [Import a MIDI or audio file, or paste notation](../how-to/import-midi-songs.md)
-- [Adjust tempo, notation, and song filters](../how-to/use-advanced-practice-features.md)
+- [Import a MIDI or audio file, or paste notation](../how-tos/import-midi-songs.md)
+- [Adjust tempo, notation, and song filters](../how-tos/use-advanced-practice-features.md)
 - [Understand supported notation and its limits](../reference/notation-fidelity.md)

@@ -9,7 +9,7 @@ ShakuHero uses shared Kotlin models in `composeApp/src/commonMain/kotlin/com/sha
 
 ## Learner performance takes
 
-`PerformanceTake` stores mono PCM samples as 16-bit values, the sample rate, the song identifier, and the note index and within-note progress where recording began. Android and desktop store one take per song in app-local storage; each recording is limited to five minutes. It remains in app storage until deleted or replaced. Android system backup may retain a copy according to the device's backup settings. See [record and replay](../how-to/record-and-replay-take.md).
+`PerformanceTake` stores mono PCM samples as 16-bit values, the sample rate, the song identifier, and the note index and within-note progress where recording began. Android and desktop store one take per song in app-local storage; each recording is limited to five minutes. It remains in app storage until deleted or replaced. Android system backup may retain a copy according to the device's backup settings. See [record and replay](../how-tos/record-and-replay-take.md).
 
 ## Preferences and local songs
 

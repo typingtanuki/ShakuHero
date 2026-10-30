@@ -78,9 +78,9 @@
 * Treat `docs/index.md` as the documentation table of contents and keep README documentation links in sync with it.
 * Classify new and moved content using [Diátaxis](https://diataxis.fr/):
     * `docs/tutorials/`: a guided, successful first learning experience.
-    * `docs/how-tos/`: guided steps for a specific goal; existing manually maintained pages may remain in `docs/how-to/`.
+    * `docs/how-tos/`: task-oriented steps for accomplishing a specific goal.
     * `docs/reference/`: factual descriptions of implemented UI, formats, rules, and limits.
-    * `docs/explanations/`: context and reasoning about architecture or behavior; existing manually maintained pages may remain in `docs/explanation/`.
+    * `docs/explanations/`: context and reasoning about architecture or behavior.
 * Before editing docs, inspect the relevant implementation and links/callers; code is the source of truth. Remove or merge superseded pages and fix every inbound link rather than leaving stale duplicate instructions.
 * Do not claim a platform, feature, notation convention, file format, or behavior that is not implemented. Call out approximations and unverified real-instrument or school-specific behavior explicitly. Avoid release snapshots, TODOs, and future-feature promises in user documentation.
 * Use Mermaid `C4Context`/`C4Container` diagrams in Markdown for system or architecture diagrams. Keep them consistent with the current module and platform boundaries; do not use hand-drawn ASCII architecture diagrams.
