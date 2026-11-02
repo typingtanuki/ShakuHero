@@ -324,8 +324,15 @@ private fun songListTab(
             }
           }
         }
-        if (schoolOptions.isNotEmpty()) {
-          Text("School", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Text("School", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        if (schoolOptions.isEmpty()) {
+          Text(
+            "No school metadata",
+            style = MaterialTheme.typography.caption,
+            color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+          )
+        } else {
           schoolOptions.forEach { school ->
             HeroFilterCheckboxItem(school, school in selectedSchools) { checked ->
               selectedSchools =

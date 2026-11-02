@@ -33,6 +33,13 @@ fun songItem(
   showRecommendedLength: Boolean = true,
 ) {
   val displayedDifficulty = displayDifficulty.coerceAtMost(5)
+  val provenance =
+    listOfNotNull(
+      song.school?.takeIf { it.isNotBlank() }?.let { "School: $it" },
+      song.catalog?.takeIf { it.isNotBlank() }?.let { "Catalog: $it" },
+      song.artist?.takeIf { it.isNotBlank() }?.let { "Artist: $it" },
+      song.century?.takeIf { it.isNotBlank() }?.let { "Century: $it" },
+    ).joinToString(" · ")
 
   Surface(
     color =
@@ -57,6 +64,13 @@ fun songItem(
           displayTitle,
           style = MaterialTheme.typography.body1,
         )
+        if (provenance.isNotEmpty()) {
+          Text(
+            provenance,
+            style = MaterialTheme.typography.caption,
+            color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
+          )
+        }
         if (showRecommendedLength && song.recommendedLength != null) {
           Text(
             "Best fit length: ${song.recommendedLength.value} shaku",
@@ -81,6 +95,7 @@ fun songItem(
         "★".repeat(displayedDifficulty),
         style = MaterialTheme.typography.caption,
         color = Color(0xFFFFD700),
+        modifier = Modifier.align(Alignment.Top),
       )
     }
   }
