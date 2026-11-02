@@ -35,6 +35,7 @@ import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.applyScoreAudioDurations
+import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.data.newSavedSongId
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationPresetId
@@ -914,8 +915,7 @@ class HeroViewModel(
     val filteredSongs =
       allSongs.filter { song ->
         val matchesFilters = !shouldFilterSong(song.notes, currentFilters)
-        val matchesSearch = query.isEmpty() || song.title.lowercase().contains(query)
-        matchesFilters && matchesSearch
+        matchesFilters && song.matchesSearchQuery(query)
       }
     _uiState.update { it.copy(availableSongs = filteredSongs) }
   }

@@ -41,6 +41,7 @@ import com.shaku.hero.data.GuidedExerciseCatalog
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.DifficultyFilters
 import com.shaku.hero.viewmodel.SongSelectionTab
@@ -273,6 +274,10 @@ private fun songListTab(
   onShowFiltersChanged: (Boolean) -> Unit,
 ) {
   var selectedVersionGroup by remember { mutableStateOf<SongVersionGroup?>(null) }
+  var selectedCatalogs by remember { mutableStateOf(emptySet<String>()) }
+  var selectedSchools by remember { mutableStateOf(emptySet<String>()) }
+  val catalogOptions = ((songs + savedSongs).mapNotNull { it.catalog } + selectedCatalogs).distinct().sorted()
+  val schoolOptions = ((songs + savedSongs).mapNotNull { it.school } + selectedSchools).distinct().sorted()
   Column(modifier = Modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -293,6 +298,7 @@ private fun songListTab(
         expanded = showFilters,
         onExpandedChange = onShowFiltersChanged,
       ) {
+        Text("Difficulty", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         HeroFilterCheckboxItem("meri notes", filters.enableMeriFilter) {
           onFiltersChanged(filters.copy(enableMeriFilter = it))
         }
@@ -304,6 +310,32 @@ private fun songListTab(
         }
         HeroFilterCheckboxItem("dai kan register", filters.enableDaiKanFilter) {
           onFiltersChanged(filters.copy(enableDaiKanFilter = it))
+        }
+        if (catalogOptions.isNotEmpty()) {
+          Text("Catalog", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+          catalogOptions.forEach { catalog ->
+            HeroFilterCheckboxItem(catalog, catalog in selectedCatalogs) { checked ->
+              selectedCatalogs =
+                if (checked) {
+                  selectedCatalogs + catalog
+                } else {
+                  selectedCatalogs - catalog
+                }
+            }
+          }
+        }
+        if (schoolOptions.isNotEmpty()) {
+          Text("School", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+          schoolOptions.forEach { school ->
+            HeroFilterCheckboxItem(school, school in selectedSchools) { checked ->
+              selectedSchools =
+                if (checked) {
+                  selectedSchools + school
+                } else {
+                  selectedSchools - school
+                }
+            }
+          }
         }
       }
     }
@@ -321,7 +353,7 @@ private fun songListTab(
       value = searchQuery,
       onValueChange = onSearchQueryChanged,
       modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-      placeholder = { Text("Search by title...") },
+      placeholder = { Text("Search by title, artist, catalog, or century...") },
       leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
       singleLine = true,
     )
@@ -330,12 +362,29 @@ private fun songListTab(
 
     val visibleSavedSongs =
       if (sourceFilter.includesUserCreated) {
-        savedSongs.filter { searchQuery.isBlank() || it.title.contains(searchQuery, ignoreCase = true) }
+        savedSongs.filter { song ->
+          (searchQuery.isBlank() || song.matchesSearchQuery(searchQuery)) &&
+            song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
+        }
       } else {
         emptyList()
       }
     val visibleBundledSongGroups =
-      groupSongsByTitle(if (sourceFilter.includesBundled) songs else emptyList())
+      if (sourceFilter.includesBundled) {
+        groupSongsByTitle(songs).mapNotNull { group ->
+          val matchingVersions =
+            group.versions.filter { song ->
+              song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
+            }
+          if (matchingVersions.isEmpty()) {
+            null
+          } else {
+            group.copy(versions = matchingVersions)
+          }
+        }
+      } else {
+        emptyList()
+      }
     LazyColumn(
       modifier =
         Modifier

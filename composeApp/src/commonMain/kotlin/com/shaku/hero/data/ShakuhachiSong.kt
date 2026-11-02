@@ -20,6 +20,7 @@ private const val BREATH_CUTOFF_IN_SIXTEENTHS = 1.0
  * @property versionLabel Track or instrument label for choosing among same-title versions.
  * @property japaneseTitle Japanese display title when supplied by the bundled catalog.
  * @property catalog Source collection or repertoire catalog when known.
+ * @property school Shakuhachi school when identified by the bundled catalog.
  * @property century Historical period or date supplied by the catalog.
  * @property artist Composer, arranger, or attribution supplied by the catalog.
  */
@@ -43,6 +44,7 @@ data class ShakuhachiSong(
   val versionLabel: String? = null,
   val japaneseTitle: String? = null,
   val catalog: String? = null,
+  val school: String? = null,
   val century: String? = null,
   val artist: String? = null,
 ) {
@@ -116,4 +118,11 @@ data class ShakuhachiSong(
 
   fun timeSignatureAt(positionInSixteenths: Double): TimeSignature =
     timeSignatureChanges.lastOrNull { it.positionInSixteenths <= positionInSixteenths }?.timeSignature ?: timeSignature
+}
+
+fun ShakuhachiSong.matchesSearchQuery(query: String): Boolean {
+  if (query.isBlank()) return true
+  val normalizedQuery = query.trim().lowercase()
+  return listOfNotNull(title, japaneseTitle, artist, catalog, school, century)
+    .any { value -> normalizedQuery in value.lowercase() }
 }

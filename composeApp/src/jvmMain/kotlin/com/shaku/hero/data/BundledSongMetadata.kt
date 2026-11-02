@@ -30,6 +30,7 @@ internal fun applyBundledSongMetadata(
       title = metadata.englishTitle,
       japaneseTitle = metadata.japaneseTitle,
       catalog = metadata.catalog,
+      school = metadata.catalog.takeIf { it.startsWith("Kinko-ryū") }?.substringBefore(" Honkyoku"),
       century = metadata.century,
       artist = metadata.artist,
     )

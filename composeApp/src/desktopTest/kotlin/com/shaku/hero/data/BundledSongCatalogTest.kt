@@ -40,6 +40,10 @@ class BundledSongCatalogTest {
       },
       "Every bundled song needs its source catalog metadata",
     )
+    assertTrue(kojoNoTsuki.matchesSearchQuery("Rentarō Taki"))
+    assertTrue(kojoNoTsuki.matchesSearchQuery("Japanese Popular Music Collection"))
+    assertTrue(kojoNoTsuki.matchesSearchQuery("1901"))
+
     val yuuyakeVersions = packagedSongs.filter { it.title == "Yuuyake Koyake" }
     assertEquals(3, yuuyakeVersions.size)
     assertEquals(
@@ -62,6 +66,18 @@ class BundledSongCatalogTest {
       val versionLabels = versions.mapNotNull { it.versionLabel }.toSet()
       assertEquals(versions.size, versionLabels.size, "Versions of ${versions.first().title} need unique labels")
     }
+  }
+
+  @Test
+  fun schoolMetadataCanBeUsedBySchoolFilters() {
+    val song =
+      applyBundledSongMetadata(
+        listOf(ShakuhachiSong(id = "hifumi", title = "Hifumi Hachigaeshi no Shirabe", notes = emptyList())),
+        File("../shakuhachi_and_catalog_tunes_v2.csv"),
+      ).single()
+
+    assertEquals("Kinko-ryū", song.school)
+    assertTrue(song.matchesSearchQuery("Kinko-ryū"))
   }
 
   @Test
