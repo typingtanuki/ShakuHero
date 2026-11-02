@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 class DetectorDesktopMeasurementTest {
   @Test
   fun reportsShortestKojoReferenceDurations() {
-    val data = MidiParser(JvmMidiResourceReader()).parseMidiFile("kojo_no_tsuki.mid")
+    val data = MidiParser(JvmMidiResourceReader()).parseMidiFile("Kojo No Tsuki.mid")
     val notes =
       data.tracks
         .first { it.instrumentName == "Shakuhachi" }

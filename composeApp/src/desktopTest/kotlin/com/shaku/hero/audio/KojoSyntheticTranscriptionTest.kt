@@ -17,7 +17,7 @@ class KojoSyntheticTranscriptionTest {
   fun generatedKojoNotesAreDetectedExactlyAtStandardOnePointEightPitches() {
     val song =
       MidiShakuConverter(MidiParser(JvmMidiResourceReader()))
-        .processFile("kojo_no_tsuki.mid")
+        .processFile("Kojo No Tsuki.mid")
         .firstOrNull()
     assertTrue(song != null && song.notes.isNotEmpty(), "Kojo MIDI produced no reference notes")
 

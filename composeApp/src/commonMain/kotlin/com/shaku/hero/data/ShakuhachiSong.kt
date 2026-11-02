@@ -18,6 +18,10 @@ private const val BREATH_CUTOFF_IN_SIXTEENTHS = 1.0
  * @property timeSignature The time signature defining the musical meter (default: 4/4).
  * @property kinkoScoreTiming Optional source-grid timing and beat points, independent of note durations.
  * @property versionLabel Track or instrument label for choosing among same-title versions.
+ * @property japaneseTitle Japanese display title when supplied by the bundled catalog.
+ * @property catalog Source collection or repertoire catalog when known.
+ * @property century Historical period or date supplied by the catalog.
+ * @property artist Composer, arranger, or attribution supplied by the catalog.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -37,6 +41,10 @@ data class ShakuhachiSong(
   val sourceScoreImageRef: String? = null,
   val scoreAudioAlignment: List<ScoreAudioAlignment> = emptyList(),
   val versionLabel: String? = null,
+  val japaneseTitle: String? = null,
+  val catalog: String? = null,
+  val century: String? = null,
+  val artist: String? = null,
 ) {
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {

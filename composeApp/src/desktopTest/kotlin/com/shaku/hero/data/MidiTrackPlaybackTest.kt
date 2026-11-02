@@ -19,12 +19,12 @@ class MidiTrackPlaybackTest {
     val parser = MidiParser(JvmMidiResourceReader())
     val fileNames =
       listOf(
-        "Matsuri-Bayashi.mid",
-        "KoitoUtatote.mid",
-        "Sakura-Piano.mid",
+        "Matsuri Bayashi.mid",
+        "Koito Utatote 2.mid",
+        "Sakura Piano.mid",
         "Dokkoisho.mid",
-        "Ha-Uta.mid",
-        "Jizuki-Uta-Piano.mid",
+        "Ha Uta.mid",
+        "Jizuki Uta Piano.mid",
       )
 
     fileNames.forEach { fileName ->
@@ -41,7 +41,7 @@ class MidiTrackPlaybackTest {
   @Test
   fun playsEntireFirstImportableAsadoyaYuntaTrackAtMidiTempo() =
     runBlocking {
-      assertTrackPlayback("Asadoya_Yunta.mid")
+      assertTrackPlayback("Asadoya Yunta.mid")
     }
 
   private suspend fun assertTrackPlayback(fileName: String) {

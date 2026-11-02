@@ -141,6 +141,8 @@ tasks.register<JavaExec>("generateBundledSongs") {
   description = "Convert bundled MIDI resources into the runtime song catalog"
   dependsOn("compileKotlinDesktop")
   inputs.dir(layout.projectDirectory.dir("src/commonMain/resources/midi"))
+  val songMetadataFile = rootProject.file("shakuhachi_and_catalog_tunes_v2.csv")
+  inputs.file(songMetadataFile)
   val desktopCompilation = kotlin.targets["desktop"].compilations["main"]
   classpath =
     files(
@@ -150,7 +152,7 @@ tasks.register<JavaExec>("generateBundledSongs") {
     )
   mainClass.set("com.shaku.hero.cli.GenerateBundledSongsCli")
   val outputFile = generatedBundledSongs.get().file("midi/bundled-songs.json").asFile
-  args(outputFile.absolutePath)
+  args(outputFile.absolutePath, songMetadataFile.absolutePath)
   outputs.file(outputFile)
 }
 

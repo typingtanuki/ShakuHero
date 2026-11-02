@@ -20,11 +20,42 @@ class BundledSongCatalogTest {
 
         override fun readFileAsBytes(filePath: String): ByteArray = jvmReader.readFileAsBytes(filePath)
       }
-    val convertedSongs = MidiShakuConverter(MidiParser(sourceMidiReader)).loadMidiSongsFromMidi()
+    val convertedMidiSongs = MidiShakuConverter(MidiParser(sourceMidiReader)).loadMidiSongsFromMidi()
+    val convertedSongs =
+      applyBundledSongMetadata(
+        convertedMidiSongs,
+        File("../shakuhachi_and_catalog_tunes_v2.csv"),
+      )
     val packagedSongs = MidiShakuConverter(MidiParser(jvmReader)).loadMidiSongs()
 
     assertTrue(convertedSongs.isNotEmpty())
     assertEquals(convertedSongs, packagedSongs)
+    val kojoNoTsuki = packagedSongs.single { it.title == "Kojo No Tsuki" }
+    assertEquals("荒城の月", kojoNoTsuki.japaneseTitle)
+    assertEquals("Rentarō Taki", kojoNoTsuki.artist)
+    assertEquals("20th century (1901)", kojoNoTsuki.century)
+    assertTrue(
+      packagedSongs.all {
+        !it.japaneseTitle.isNullOrBlank() && !it.catalog.isNullOrBlank() && !it.century.isNullOrBlank()
+      },
+      "Every bundled song needs its source catalog metadata",
+    )
+    val yuuyakeVersions = packagedSongs.filter { it.title == "Yuuyake Koyake" }
+    assertEquals(3, yuuyakeVersions.size)
+    assertEquals(
+      listOf(
+        "Modern Instrumental Arrangements",
+        "Japanese Popular Music Collection (Seiyō Gakufu Nihon Zokkyokushū)",
+        "Japanese Popular Music Collection (Seiyō Gakufu Nihon Zokkyokushū)",
+      ),
+      yuuyakeVersions.map { it.catalog },
+    )
+    assertEquals(
+      listOf("Shin Kusakawa / Uryū Takano", "Traditional / Anonymous", "Shin Kusakawa"),
+      yuuyakeVersions.map { it.artist },
+    )
+    val kokirikoVersions = packagedSongs.filter { it.title == "Kokiriko Bushi" }
+    assertEquals(listOf("こきりこ節 - ハーモニカ 1", "こきりこ節 - ハーモニカ 2"), kokirikoVersions.map { it.japaneseTitle })
     val duplicateTitleGroups = packagedSongs.groupBy { it.title }.values.filter { it.size > 1 }
     assertTrue(duplicateTitleGroups.isNotEmpty(), "Expected bundled MIDI songs with multiple versions")
     duplicateTitleGroups.forEach { versions ->

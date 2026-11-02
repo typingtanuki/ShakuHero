@@ -93,7 +93,7 @@ class ShakuhachiCorpusTest {
   @Test
   fun compareKojoRecordingTranscriptionWithMidiReference() {
     val midiParser = MidiParser(JvmMidiResourceReader())
-    val midiData = midiParser.parseMidiFile("kojo_no_tsuki.mid")
+    val midiData = midiParser.parseMidiFile("Kojo No Tsuki.mid")
     val referenceTrack = midiData.tracks.firstOrNull { it.instrumentName == "Shakuhachi" }
     assertTrue(referenceTrack != null, "Kojo no Tsuki MIDI has no Shakuhachi track")
     println(
@@ -146,7 +146,7 @@ class ShakuhachiCorpusTest {
       val referencePitches = midiMappings.map { it.second.pitch.frequency }.collapseAdjacentPitches()
       val convertedNotes =
         MidiShakuConverter(midiParser, length)
-          .processFile("kojo_no_tsuki.mid")
+          .processFile("Kojo No Tsuki.mid")
           .firstOrNull()
           ?.notes
           .orEmpty()
