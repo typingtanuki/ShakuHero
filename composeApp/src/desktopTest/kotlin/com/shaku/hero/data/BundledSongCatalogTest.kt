@@ -25,6 +25,12 @@ class BundledSongCatalogTest {
 
     assertTrue(convertedSongs.isNotEmpty())
     assertEquals(convertedSongs, packagedSongs)
+    val duplicateTitleGroups = packagedSongs.groupBy { it.title }.values.filter { it.size > 1 }
+    assertTrue(duplicateTitleGroups.isNotEmpty(), "Expected bundled MIDI songs with multiple versions")
+    duplicateTitleGroups.forEach { versions ->
+      val versionLabels = versions.mapNotNull { it.versionLabel }.toSet()
+      assertEquals(versions.size, versionLabels.size, "Versions of ${versions.first().title} need unique labels")
+    }
   }
 
   @Test

@@ -382,30 +382,16 @@ class MidiShakuConverter(
 
       val trackNames =
         parsedTrack.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
-      val trackNameCounts = trackNames.groupingBy { it }.eachCount()
-      val trackNameIndices = mutableMapOf<String, Int>()
 
       parsedTrack.forEachIndexed { index, trackInfo ->
-        val rawTrackName = trackNames[index]
-        val isSingleTrack = parsedTrack.size == 1
-
-        val title =
-          when {
-            isSingleTrack || rawTrackName.isBlank() -> songName
-            trackNameCounts[rawTrackName]!! > 1 -> {
-              val idx = trackNameIndices.getOrPut(rawTrackName) { 0 } + 1
-              trackNameIndices[rawTrackName] = idx
-              "$songName - $rawTrackName $idx"
-            }
-
-            else -> "$songName - $rawTrackName"
-          }
+        val versionLabel = trackNames[index].ifBlank { "Track ${index + 1}" }
 
         songs.add(
           ShakuhachiSong(
             id = "midi_${fileName}_track${index + 1}",
-            title = title,
+            title = songName,
             notes = trackInfo.notes,
+            versionLabel = versionLabel,
             difficulty = computeSongComplexity(trackInfo.notes),
             timeSignature = trackInfo.track.timeSignature,
             recommendedLength = trackInfo.recommendedLength,
@@ -460,17 +446,22 @@ class MidiShakuConverter(
         processFile("$file.mid")
       }
 
-    val result = mutableListOf<ShakuhachiSong>()
-    allSongs.groupBy { it.title }.forEach { (_, songsWithTitle) ->
-      if (songsWithTitle.size > 1) {
-        songsWithTitle.forEachIndexed { index, song ->
-          result.add(song.copy(title = "${song.title} ${index + 1}"))
-        }
+    val labelCountsByTitle =
+      allSongs
+        .groupBy { it.title }
+        .mapValues { (_, versions) -> versions.groupingBy { it.versionLabel }.eachCount() }
+    val labelIndices = mutableMapOf<Pair<String, String?>, Int>()
+    return allSongs.map { song ->
+      val labelCount = labelCountsByTitle[song.title]?.get(song.versionLabel) ?: 0
+      if (labelCount <= 1) {
+        song
       } else {
-        result.addAll(songsWithTitle)
+        val key = song.title to song.versionLabel
+        val nextIndex = (labelIndices[key] ?: 0) + 1
+        labelIndices[key] = nextIndex
+        song.copy(versionLabel = "${song.versionLabel} $nextIndex")
       }
     }
-    return result
   }
 
   fun convertMidiToShakuhachiNotes(

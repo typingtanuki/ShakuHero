@@ -28,8 +28,11 @@ fun songItem(
   isSelected: Boolean,
   onClick: () -> Unit,
   onDelete: (() -> Unit)? = null,
+  displayTitle: String = song.title,
+  displayDifficulty: Int = song.difficulty,
+  showRecommendedLength: Boolean = true,
 ) {
-  val displayedDifficulty = song.difficulty.coerceAtMost(5)
+  val displayedDifficulty = displayDifficulty.coerceAtMost(5)
 
   Surface(
     color =
@@ -51,10 +54,10 @@ fun songItem(
     ) {
       Column(modifier = Modifier.weight(1f)) {
         Text(
-          song.title,
+          displayTitle,
           style = MaterialTheme.typography.body1,
         )
-        if (song.recommendedLength != null) {
+        if (showRecommendedLength && song.recommendedLength != null) {
           Text(
             "Best fit length: ${song.recommendedLength.value} shaku",
             style = MaterialTheme.typography.caption,

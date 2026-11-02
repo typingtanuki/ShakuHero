@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -271,6 +272,7 @@ private fun songListTab(
   showFilters: Boolean,
   onShowFiltersChanged: (Boolean) -> Unit,
 ) {
+  var selectedVersionGroup by remember { mutableStateOf<SongVersionGroup?>(null) }
   Column(modifier = Modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -332,7 +334,8 @@ private fun songListTab(
       } else {
         emptyList()
       }
-    val visibleBundledSongs = if (sourceFilter.includesBundled) songs else emptyList()
+    val visibleBundledSongGroups =
+      groupSongsByTitle(if (sourceFilter.includesBundled) songs else emptyList())
     LazyColumn(
       modifier =
         Modifier
@@ -348,7 +351,7 @@ private fun songListTab(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
           )
         }
-        items(visibleSavedSongs) { song ->
+        items(visibleSavedSongs, key = { it.id }) { song ->
           songItem(
             song = song,
             isSelected = song == selectedSong,
@@ -357,14 +360,51 @@ private fun songListTab(
           )
         }
       }
-      items(visibleBundledSongs) { song ->
+      items(visibleBundledSongGroups, key = { "bundled:${it.title}" }) { group ->
+        val onlyVersion = group.versions.singleOrNull()
         songItem(
-          song = song,
-          isSelected = song == selectedSong,
-          onClick = { onSongSelected(song) },
+          song = group.versions.first(),
+          isSelected = selectedSong != null && selectedSong in group.versions,
+          onClick = {
+            if (onlyVersion == null) {
+              selectedVersionGroup = group
+            } else {
+              onSongSelected(onlyVersion)
+            }
+          },
+          displayTitle = group.title,
+          displayDifficulty = group.lowestDifficulty,
+          showRecommendedLength = false,
         )
       }
     }
+  }
+  selectedVersionGroup?.let { group ->
+    AlertDialog(
+      onDismissRequest = { selectedVersionGroup = null },
+      title = { Text("Select version: ${group.title}") },
+      text = {
+        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+          items(group.versions, key = { it.id }) { version ->
+            songItem(
+              song = version,
+              isSelected = version == selectedSong,
+              onClick = {
+                onSongSelected(version)
+                selectedVersionGroup = null
+              },
+              displayTitle = version.versionLabel ?: "Version",
+              showRecommendedLength = false,
+            )
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { selectedVersionGroup = null }) {
+          Text("Cancel")
+        }
+      },
+    )
   }
 }
 
