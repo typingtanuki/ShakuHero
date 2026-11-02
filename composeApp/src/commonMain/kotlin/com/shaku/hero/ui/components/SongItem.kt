@@ -37,7 +37,7 @@ fun songItem(
     listOfNotNull(
       song.school?.takeIf { it.isNotBlank() }?.let { "School: $it" },
       song.catalog?.takeIf { it.isNotBlank() }?.let { "Catalog: $it" },
-      song.artist?.takeIf { it.isNotBlank() }?.let { "Artist: $it" },
+      song.artist?.takeIf { it.isNotBlank() && it != "Traditional / Anonymous" }?.let { "Artist: $it" },
       song.century?.takeIf { it.isNotBlank() }?.let { "Century: $it" },
     ).joinToString(" · ")
 
