@@ -34,4 +34,20 @@ class JvmPrintedScoreOcrTest {
     println("Raw OCR text for review:\n${draft.notationText}")
     println("Unrecognized OCR text: ${draft.unrecognizedText.joinToString()}")
   }
+
+  @Test
+  fun exportsAkitaSugagakiFirstPageAsKinkoText() {
+    val recognizedText =
+      JvmPrintedScoreOcr().recognize(File("../media/shakuhachi-akita-sugagaki-mujuan-page1.png").readBytes())
+    val draft = PrintedScoreNotationParser.parseKinkoVertical(recognizedText)
+    val notation =
+      SongNotationParser.toNotationString(
+        draft.candidates.map { it.note },
+        songName = null,
+      )
+
+    println("Akita Sugagaki notation export from parsed notes:\n${notation.ifBlank { "<no parsed notes>" }}")
+    println("Raw OCR text for review:\n${draft.notationText}")
+    println("Unrecognized OCR text: ${draft.unrecognizedText.joinToString()}")
+  }
 }
