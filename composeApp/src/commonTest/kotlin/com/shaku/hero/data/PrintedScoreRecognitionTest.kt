@@ -32,4 +32,20 @@ class PrintedScoreRecognitionTest {
     assertEquals(listOf("漢"), draft.unrecognizedText)
     assertTrue(draft.requiresReview)
   }
+
+  @Test
+  fun recoversKinkoNotesAfterUnrecognizedTitleText() {
+    val draft =
+      PrintedScoreNotationParser.parseKinkoVertical(
+        listOf(
+          RecognizedScoreText("漢", 0.9f, left = 200, top = 10, width = 24, height = 24),
+          RecognizedScoreText("ロ", 0.9f, left = 100, top = 10, width = 24, height = 24),
+          RecognizedScoreText("ツ", 0.9f, left = 100, top = 40, width = 24, height = 24),
+        ),
+      )
+
+    assertEquals("漢ロツ", draft.notationText)
+    assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU), draft.candidates.map { it.note.note })
+    assertEquals(listOf("漢"), draft.unrecognizedText)
+  }
 }

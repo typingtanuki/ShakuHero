@@ -58,6 +58,7 @@ object PrintedScoreNotationParser {
 
     val orderedSymbols = columns.flatMap { column -> column.sortedBy { symbol -> symbol.top } }
     val notation = StringBuilder()
+    val parseableNotation = StringBuilder()
     val pendingSource = StringBuilder()
     val candidates = mutableListOf<ScoreNoteCandidate>()
     val unrecognized = mutableListOf<String>()
@@ -67,14 +68,17 @@ object PrintedScoreNotationParser {
       val text = symbol.text.filterNot(Char::isWhitespace)
       if (text.isEmpty()) continue
       notation.append(text)
-      pendingSource.append(text)
-      pendingConfidence = minOf(pendingConfidence, symbol.confidence.coerceIn(0f, 1f))
+      val previousParseableLength = parseableNotation.length
+      parseableNotation.append(text)
       val parsedResult =
-        runCatching { SongNotationParser.parseNotation(notation.toString(), NoteGlyphSet.KINKO_KANA).second }
+        runCatching { SongNotationParser.parseNotation(parseableNotation.toString(), NoteGlyphSet.KINKO_KANA).second }
       if (parsedResult.isFailure) {
+        parseableNotation.setLength(previousParseableLength)
         unrecognized += text
         continue
       }
+      pendingSource.append(text)
+      pendingConfidence = minOf(pendingConfidence, symbol.confidence.coerceIn(0f, 1f))
       val parsed = parsedResult.getOrThrow()
 
       val existingCount = minOf(candidates.size, parsed.size)

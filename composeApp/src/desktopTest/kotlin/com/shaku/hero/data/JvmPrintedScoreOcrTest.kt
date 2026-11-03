@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class JvmPrintedScoreOcrTest {
@@ -45,6 +46,7 @@ class JvmPrintedScoreOcrTest {
         draft.candidates.map { it.note },
         songName = null,
       )
+    assertEquals("乙ロロ--ロ---ロロロ--ロ-", notation)
 
     println("Akita Sugagaki notation export from parsed notes:\n${notation.ifBlank { "<no parsed notes>" }}")
     println("Raw OCR text for review:\n${draft.notationText}")
