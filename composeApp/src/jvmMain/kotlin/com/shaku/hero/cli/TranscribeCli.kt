@@ -6,6 +6,9 @@ import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
+import com.shaku.hero.data.JvmMidiResourceReader
+import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationParser
 
@@ -17,14 +20,17 @@ object TranscribeCli {
 
   private fun run(args: Array<String>): Int {
     if (args.isEmpty()) {
-      printUsageAndExit("Missing audio file path.")
+      printUsageAndExit("Missing input file path.")
     }
 
     val parsed = parseArgs(args)
-    val inputPath = parsed.audioPath ?: printUsageAndExit("Missing audio file path.")
+    val inputPath = parsed.inputPath ?: printUsageAndExit("Missing input file path.")
     val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
+    if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
+      return transcribeMidi(path, target)
+    }
     val engine = FluteTranscriptionEngine()
     val audioFileReader = JvmAudioFileReader()
     var streamInfo: AudioStreamInfo? = null
@@ -73,15 +79,10 @@ object TranscribeCli {
     }
 
     val notes = finalSession.finish()
-    val notation = SongNotationParser.toNotationString(notes, null)
-    try {
-      java.io.File(target).writeText(notation)
-    } catch (e: Exception) {
-      System.err.println("Failed to write notation: ${e.message}")
-      return 1
-    }
-
     val confidence = finalSession.meanDetectedPitchConfidence
+    val notation = SongNotationParser.toNotationString(notes, null)
+    if (!writeNotation(target, notation)) return 1
+
     println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", confidence * 100f))
     if (notes.isEmpty()) {
       System.err.println("No notes detected in the recording.")
@@ -89,12 +90,41 @@ object TranscribeCli {
     return if (confidence < MINIMUM_TRANSCRIPTION_CONFIDENCE) 1 else 0
   }
 
+  private fun transcribeMidi(
+    inputPath: String,
+    outputPath: String,
+  ): Int {
+    val songs = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
+    val song =
+      songs.firstOrNull() ?: run {
+        System.err.println("No shakuhachi-compatible tracks could be converted from the MIDI file.")
+        return 1
+      }
+    val notation = SongNotationParser.toNotationString(song.notes, null)
+    if (!writeNotation(outputPath, notation)) return 1
+
+    println("Transcription confidence: N/A (MIDI conversion does not use pitch detection).")
+    return 0
+  }
+
+  private fun writeNotation(
+    outputPath: String,
+    notation: String,
+  ): Boolean =
+    try {
+      java.io.File(outputPath).writeText(notation)
+      true
+    } catch (e: Exception) {
+      System.err.println("Failed to write notation: ${e.message}")
+      false
+    }
+
   private const val MINIMUM_TRANSCRIPTION_CONFIDENCE = 0.8f
 
   private fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
-    var audioPath: String? = null
+    var inputPath: String? = null
     var outputPath: String? = null
 
     var i = 0
@@ -127,8 +157,8 @@ object TranscribeCli {
         }
 
         else -> {
-          if (audioPath == null) {
-            audioPath = arg
+          if (inputPath == null) {
+            inputPath = arg
           } else if (outputPath == null) {
             outputPath = arg
           } else {
@@ -139,7 +169,7 @@ object TranscribeCli {
       }
     }
 
-    return ParsedArgs(audioPath = audioPath, outputPath = outputPath, bpm = bpm, length = length)
+    return ParsedArgs(inputPath = inputPath, outputPath = outputPath, bpm = bpm, length = length)
   }
 
   private fun printUsageAndExit(error: String?): Nothing {
@@ -150,15 +180,19 @@ object TranscribeCli {
     System.err.println(
       """
       Usage:
-        transcribe <audio-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
+        transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
 
       Examples:
         transcribe some/file.mp3 some/output.txt
         transcribe some/file.wav some/output.txt --bpm 90 --length L_1_8
+        transcribe some/file.mid some/output.txt
 
       Notes:
-        - BPM is detected automatically unless --bpm is supplied; values are limited to 40..120 BPM and low-confidence detection falls back to 80 BPM
-        - Supported formats on JVM: WAV, MP3
+        - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
+        - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
+        - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
+        - The 80% confidence gate applies only to audio.
+        - Supported formats on JVM: WAV, MP3, MIDI
         - ShakuhachiLength values: ${ShakuhachiLength.entries.joinToString(", ") { it.name }}
       """.trimIndent(),
     )
@@ -166,7 +200,7 @@ object TranscribeCli {
   }
 
   private data class ParsedArgs(
-    val audioPath: String?,
+    val inputPath: String?,
     val outputPath: String?,
     val bpm: Int?,
     val length: ShakuhachiLength,

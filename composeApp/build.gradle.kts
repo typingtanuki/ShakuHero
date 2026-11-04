@@ -168,7 +168,7 @@ tasks.matching { it.name == "processAndroidMainJavaRes" }.configureEach {
 
 tasks.register<JavaExec>("transcribe") {
   group = "application"
-  description = "Run audio transcription CLI"
+  description = "Convert desktop audio or MIDI files to shakuhachi notation"
   dependsOn("compileKotlinDesktop")
 
   classpath =
