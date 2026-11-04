@@ -12,13 +12,19 @@ import com.shaku.hero.data.SongNotationParser
 object TranscribeCli {
   @JvmStatic
   fun main(args: Array<String>) {
+    kotlin.system.exitProcess(run(args))
+  }
+
+  private fun run(args: Array<String>): Int {
     if (args.isEmpty()) {
       printUsageAndExit("Missing audio file path.")
     }
 
     val parsed = parseArgs(args)
-    val rawPath = parsed.path ?: printUsageAndExit("Missing audio file path.")
-    val path = rawPath.replaceFirst("~", System.getProperty("user.home"))
+    val inputPath = parsed.audioPath ?: printUsageAndExit("Missing audio file path.")
+    val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
+    val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
+    val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     val engine = FluteTranscriptionEngine()
     val audioFileReader = JvmAudioFileReader()
     var streamInfo: AudioStreamInfo? = null
@@ -57,29 +63,39 @@ object TranscribeCli {
       )
     } catch (e: Exception) {
       System.err.println("Failed to decode audio: ${e.message}")
-      return
+      return 1
     }
 
     val finalSession = session
     if (finalSession == null || streamInfo == null) {
       System.err.println("Failed to initialize audio decoder.")
-      return
+      return 1
     }
 
     val notes = finalSession.finish()
-    if (notes.isEmpty()) {
-      System.err.println("No notes detected in the recording.")
-      return
+    val notation = SongNotationParser.toNotationString(notes, null)
+    try {
+      java.io.File(target).writeText(notation)
+    } catch (e: Exception) {
+      System.err.println("Failed to write notation: ${e.message}")
+      return 1
     }
 
-    val notation = SongNotationParser.toNotationString(notes, null)
-    println(notation)
+    val confidence = finalSession.meanDetectedPitchConfidence
+    println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", confidence * 100f))
+    if (notes.isEmpty()) {
+      System.err.println("No notes detected in the recording.")
+    }
+    return if (confidence < MINIMUM_TRANSCRIPTION_CONFIDENCE) 1 else 0
   }
+
+  private const val MINIMUM_TRANSCRIPTION_CONFIDENCE = 0.8f
 
   private fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
-    var path: String? = null
+    var audioPath: String? = null
+    var outputPath: String? = null
 
     var i = 0
     while (i < args.size) {
@@ -111,8 +127,10 @@ object TranscribeCli {
         }
 
         else -> {
-          if (path == null) {
-            path = arg
+          if (audioPath == null) {
+            audioPath = arg
+          } else if (outputPath == null) {
+            outputPath = arg
           } else {
             printUsageAndExit("Unexpected argument: $arg")
           }
@@ -121,7 +139,7 @@ object TranscribeCli {
       }
     }
 
-    return ParsedArgs(path = path, bpm = bpm, length = length)
+    return ParsedArgs(audioPath = audioPath, outputPath = outputPath, bpm = bpm, length = length)
   }
 
   private fun printUsageAndExit(error: String?): Nothing {
@@ -132,11 +150,11 @@ object TranscribeCli {
     System.err.println(
       """
       Usage:
-        transcribe <audio-file> [--bpm <int>] [--length <ShakuhachiLength>]
+        transcribe <audio-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
 
       Examples:
-        transcribe some/file.mp3
-        transcribe some/file.wav --bpm 90 --length L_1_8
+        transcribe some/file.mp3 some/output.txt
+        transcribe some/file.wav some/output.txt --bpm 90 --length L_1_8
 
       Notes:
         - BPM is detected automatically unless --bpm is supplied; values are limited to 40..120 BPM and low-confidence detection falls back to 80 BPM
@@ -148,7 +166,8 @@ object TranscribeCli {
   }
 
   private data class ParsedArgs(
-    val path: String?,
+    val audioPath: String?,
+    val outputPath: String?,
     val bpm: Int?,
     val length: ShakuhachiLength,
   )

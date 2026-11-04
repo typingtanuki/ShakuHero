@@ -76,6 +76,16 @@ class FluteTranscriptionEngine(
     private val frame = FloatArray(safeFrameSize)
     private var head = 0
     private var count = 0
+    private var detectedPitchConfidenceTotal = 0.0
+    private var detectedPitchFrameCount = 0
+
+    val meanDetectedPitchConfidence: Float
+      get() =
+        if (detectedPitchFrameCount == 0) {
+          0f
+        } else {
+          (detectedPitchConfidenceTotal / detectedPitchFrameCount).toFloat()
+        }
 
     init {
       pitchDetector.reset()
@@ -121,6 +131,10 @@ class FluteTranscriptionEngine(
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
         val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
+        if (blockNote.note != ShakuhachiNote.REST) {
+          detectedPitchConfidenceTotal += result.confidence.coerceIn(0f, 1f).toDouble()
+          detectedPitchFrameCount++
+        }
         val onsetTimeMs =
           if (onsetPending && blockNote.note != ShakuhachiNote.REST) {
             onsetPending = false

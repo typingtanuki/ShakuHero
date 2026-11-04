@@ -184,8 +184,12 @@ tasks.register<JavaExec>("transcribe") {
   val audioFile =
     project.findProperty("audioFile")?.toString()
       ?: project.findProperty("file")?.toString()
+  val notationOutputFile = project.findProperty("outputFile")?.toString()
   if (!audioFile.isNullOrBlank()) {
     argsList.add(audioFile)
+    if (!notationOutputFile.isNullOrBlank()) {
+      argsList.add(notationOutputFile)
+    }
   }
   val bpm = project.findProperty("bpm")?.toString()
   if (!bpm.isNullOrBlank()) {
