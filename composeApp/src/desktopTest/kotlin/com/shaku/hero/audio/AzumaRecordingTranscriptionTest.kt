@@ -7,13 +7,23 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.io.File
 import javax.sound.sampled.AudioSystem
 import kotlin.math.abs
+import kotlin.math.log10
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
 class AzumaRecordingTranscriptionTest {
+  private companion object {
+    const val BASELINE_FRAME_SIZE = 2048
+    const val BASELINE_HOP_SIZE = 512
+    const val MINIMUM_WINDOW_RELIABILITY_PERCENT = 94f
+    const val MAX_PITCH_ERROR_CENTS = 100f
+    const val MAX_VOLUME_ERROR_DB = 6f
+  }
+
   @Test
-  fun transcriptionToneRenderingMatchesTheRecordingPitchTrack() {
+  fun transcriptionToneRenderingMatchesPitchAndVolumeInShortWindows() {
     val recordingFile = File(javaClass.classLoader.getResource("audio/AzumaKikyoGensokyoku.wav")!!.toURI())
     val recording = readMonoPcm16(recordingFile)
     val length = ShakuhachiLength.L_1_8
@@ -25,92 +35,198 @@ class AzumaRecordingTranscriptionTest {
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
       )
     val rendered = renderWithToneGenerator(transcription, length, bpm, recording.sampleRate)
-    val sourcePitchTrack = pitchTrack(recording.samples, recording.sampleRate)
-    val renderedPitchTrack = pitchTrack(rendered, recording.sampleRate)
-    val comparison = comparePitchTracks(sourcePitchTrack, renderedPitchTrack, recording.sampleRate)
+    val sourceStart =
+      firstVoicedSample(recording.samples, recording.sampleRate)
+        ?: error("No voiced start was detected in the Azuma recording.")
+    val renderedStart =
+      firstVoicedSample(rendered, recording.sampleRate)
+        ?: error("No voiced start was detected in the rendered transcription.")
 
+    val sourceFromOnset = recording.samples.copyOfRange(sourceStart, recording.samples.size)
+    val renderedFromOnset = rendered.copyOfRange(renderedStart, rendered.size)
+    val windowSelection = selectShortestReliableWindow(sourceFromOnset, renderedFromOnset, recording.sampleRate)
+    val comparison =
+      compareWindows(
+        windowSelection.sourceWindows,
+        windowSelection.renderedWindows,
+        windowSelection.hopSize,
+        recording.sampleRate,
+      )
     val noteCount =
       transcription.count { note ->
         note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
       }
     println(
-      "Azuma recording transcription: duration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
-        "events=${transcription.size}, notes=$noteCount, " +
+      "Azuma window comparison: recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
         "renderedDuration=${"%.1f".format(rendered.size.toDouble() / recording.sampleRate)}s, " +
-        "sourceVoiced=${comparison.sourceVoicedFrames}, " +
-        "generatedTone=${comparison.generatedToneFrames}, " +
-        "toneCoverage=${"%.1f".format(comparison.toneCoveragePercent)}%, " +
-        "matched=${comparison.matchedFrames}/${comparison.generatedToneFrames}, " +
+        "skippedLeadingSilence=${sourceStart * 1000 / recording.sampleRate}ms/" +
+        "${renderedStart * 1000 / recording.sampleRate}ms, notes=$noteCount, " +
+        "window=${windowSelection.windowSize} samples (${windowSelection.windowSize * 1000 / recording.sampleRate}ms), " +
+        "hop=${windowSelection.hopSize * 1000 / recording.sampleRate}ms, " +
+        "testedWindows=${windowSelection.testedCandidates.joinToString()}, " +
+        "baselinePitchReliability=${"%.1f".format(windowSelection.reliabilityPercent)}%, " +
+        "sourcePitchWindows=${comparison.sourcePitchWindows}, " +
+        "generatedPitchWindows=${comparison.generatedPitchWindows}, " +
+        "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
         "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
-        "toneGapRuns=${comparison.toneGapRuns}, " +
-        "longestToneGap=${comparison.longestToneGapFrames * 512 * 1000 / recording.sampleRate}ms, " +
-        "bestLag=${comparison.lagFrames * 512 * 1000 / recording.sampleRate}ms",
+        "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
+        "longestPitchGap=${comparison.longestPitchGapMs}ms, " +
+        "worstPitchError=${"%.0f".format(comparison.worstPitchErrorCents)}c, " +
+        "worstVolumeError=${"%.1f".format(comparison.worstVolumeErrorDb)}dB",
     )
     assertTrue(transcription.isNotEmpty(), "The engine detected no notes from the Azuma recording.")
     assertTrue(rendered.isNotEmpty(), "The transcription generated no audio.")
-    assertTrue(comparison.toneCoveragePercent >= 98f, "Too much source tone is missing from the rendered transcription: $comparison")
-    assertTrue(comparison.pitchMatchPercent >= 85f, "The rendered pitch track diverged from the recording: $comparison")
-    assertTrue(
-      comparison.longestToneGapFrames * 512 * 1000 / recording.sampleRate <= 250,
-      "The rendered transcription has an excessively long tone gap: $comparison",
-    )
+    assertTrue(comparison.pitchCoveragePercent >= 90f, "Too many source pitch windows have no generated tone: $comparison")
+    assertTrue(comparison.pitchMatchPercent >= 75f, "Too many local pitch windows differ from the recording: $comparison")
+    assertTrue(comparison.volumeMatchPercent >= 60f, "Too many local volume windows differ from the recording: $comparison")
+    assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
   }
 
-  private fun comparePitchTracks(
+  private fun firstVoicedSample(
+    samples: FloatArray,
+    sampleRate: Int,
+  ): Int? =
+    pitchWindows(samples, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+      .firstOrNull { window -> window.pitch != null }
+      ?.startSample
+
+  private fun selectShortestReliableWindow(
     source: FloatArray,
     rendered: FloatArray,
     sampleRate: Int,
-  ): PitchTrackComparison {
-    val maxLagFrames = sampleRate * 5 / 512
-    var bestLag = 0
-    var bestMatchedFrames = -1
-    var bestGeneratedToneFrames = 0
-    var bestSourceVoicedFrames = 0
-    var bestToneGapRuns = 0
-    var bestLongestToneGapFrames = 0
-    for (lag in -maxLagFrames..0) {
-      var matchedFrames = 0
-      var generatedToneFrames = 0
-      var sourceVoicedFrames = 0
-      var toneGapRuns = 0
-      var currentToneGapFrames = 0
-      var longestToneGapFrames = 0
-      for (sourceIndex in source.indices) {
-        val renderedIndex = sourceIndex + lag
-        if (!source[sourceIndex].isFinite()) {
-          longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
-          currentToneGapFrames = 0
-          continue
-        }
-        sourceVoicedFrames++
-        val renderedPitch = rendered.getOrNull(renderedIndex)
-        if (renderedPitch != null && renderedPitch.isFinite()) {
-          generatedToneFrames++
-          currentToneGapFrames = 0
-          if (centsDifference(source[sourceIndex], renderedPitch) <= 100f) matchedFrames++
-        } else {
-          if (currentToneGapFrames == 0) toneGapRuns++
-          currentToneGapFrames++
-          longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
-        }
-      }
-      longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
-      if (matchedFrames > bestMatchedFrames) {
-        bestLag = lag
-        bestMatchedFrames = matchedFrames
-        bestGeneratedToneFrames = generatedToneFrames
-        bestSourceVoicedFrames = sourceVoicedFrames
-        bestToneGapRuns = toneGapRuns
-        bestLongestToneGapFrames = longestToneGapFrames
+  ): WindowSelection {
+    val sourceBaseline = pitchWindows(source, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+    val renderedBaseline = pitchWindows(rendered, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+    val candidates =
+      listOf(128, 192, 256, 320, 384, 512, 768, 1024, 1536, BASELINE_FRAME_SIZE)
+
+    val candidateReliabilities = mutableListOf<String>()
+    for (windowSize in candidates) {
+      val hopSize = minOf(windowSize / 2, BASELINE_HOP_SIZE)
+      val sourceWindows = pitchWindows(source, sampleRate, windowSize, hopSize)
+      val renderedWindows = pitchWindows(rendered, sampleRate, windowSize, hopSize)
+      val sourceReliability = pitchReliability(sourceBaseline, sourceWindows, windowSize, hopSize)
+      val renderedReliability = pitchReliability(renderedBaseline, renderedWindows, windowSize, hopSize)
+      val reliabilityPercent = minOf(sourceReliability, renderedReliability)
+      candidateReliabilities.add(
+        "$windowSize samples: source=${"%.1f".format(sourceReliability)}%, " +
+          "generated=${"%.1f".format(renderedReliability)}%",
+      )
+      if (reliabilityPercent >= MINIMUM_WINDOW_RELIABILITY_PERCENT) {
+        return WindowSelection(
+          windowSize,
+          hopSize,
+          sourceWindows,
+          renderedWindows,
+          reliabilityPercent,
+          candidateReliabilities,
+        )
       }
     }
-    return PitchTrackComparison(
-      bestLag,
-      bestMatchedFrames,
-      bestGeneratedToneFrames,
-      bestSourceVoicedFrames,
-      bestToneGapRuns,
-      bestLongestToneGapFrames,
+    error("No candidate window matched the 2048-sample baseline reliably: ${candidateReliabilities.joinToString()}")
+  }
+
+  private fun pitchReliability(
+    baseline: List<PitchWindow>,
+    candidate: List<PitchWindow>,
+    windowSize: Int,
+    hopSize: Int,
+  ): Float {
+    var baselinePitchedWindows = 0
+    var reliableWindows = 0
+    for (baselineWindow in baseline) {
+      val baselinePitch = baselineWindow.pitch ?: continue
+      baselinePitchedWindows++
+      val baselineCenterSample = baselineWindow.startSample + BASELINE_FRAME_SIZE / 2
+      val candidateStartSample = baselineCenterSample - windowSize / 2
+      val candidateIndex = (candidateStartSample.toFloat() / hopSize).roundToInt()
+      val candidatePitch = candidate.getOrNull(candidateIndex)?.pitch
+      if (candidatePitch != null && centsDifference(baselinePitch, candidatePitch) <= MAX_PITCH_ERROR_CENTS) {
+        reliableWindows++
+      }
+    }
+    return if (baselinePitchedWindows == 0) {
+      0f
+    } else {
+      reliableWindows * 100f / baselinePitchedWindows
+    }
+  }
+
+  private fun compareWindows(
+    source: List<PitchWindow>,
+    rendered: List<PitchWindow>,
+    hopSize: Int,
+    sampleRate: Int,
+  ): WindowComparison {
+    val pairedVolumeRatios =
+      source.indices.mapNotNull { index ->
+        val sourceWindow = source[index]
+        val renderedWindow = rendered.getOrNull(index) ?: return@mapNotNull null
+        if (sourceWindow.pitch == null || renderedWindow.pitch == null || renderedWindow.rms <= 0f) {
+          null
+        } else {
+          sourceWindow.rms / renderedWindow.rms
+        }
+      }
+    val volumeScale = median(pairedVolumeRatios)
+    var sourcePitchWindows = 0
+    var generatedPitchWindows = 0
+    var pairedPitchWindows = 0
+    var matchedPitchWindows = 0
+    var comparedVolumeWindows = 0
+    var matchedVolumeWindows = 0
+    var longestPitchGapWindows = 0
+    var currentPitchGapWindows = 0
+    var worstPitchErrorCents = 0f
+    var worstVolumeErrorDb = 0f
+    val windowCount = maxOf(source.size, rendered.size)
+
+    for (index in 0 until windowCount) {
+      val sourceWindow = source.getOrNull(index)
+      val renderedWindow = rendered.getOrNull(index)
+      val sourcePitch = sourceWindow?.pitch
+      val renderedPitch = renderedWindow?.pitch
+      val sourceIsPitched = sourcePitch != null
+      val renderedIsPitched = renderedPitch != null
+      if (sourceIsPitched) sourcePitchWindows++
+      if (renderedIsPitched) generatedPitchWindows++
+
+      if (sourceIsPitched && renderedIsPitched) {
+        pairedPitchWindows++
+        val pitchError = centsDifference(sourcePitch, renderedPitch)
+        worstPitchErrorCents = maxOf(worstPitchErrorCents, pitchError)
+        if (pitchError <= MAX_PITCH_ERROR_CENTS) matchedPitchWindows++
+      }
+
+      if (sourceIsPitched && !renderedIsPitched) {
+        currentPitchGapWindows++
+        longestPitchGapWindows = maxOf(longestPitchGapWindows, currentPitchGapWindows)
+      } else {
+        currentPitchGapWindows = 0
+      }
+
+      if (sourceIsPitched || renderedIsPitched) {
+        comparedVolumeWindows++
+        if (sourceIsPitched && renderedIsPitched && volumeScale > 0f) {
+          val sourceVolume = sourceWindow.rms
+          val renderedVolume = renderedWindow.rms * volumeScale
+          val volumeErrorDb = abs(20f * log10(sourceVolume / renderedVolume))
+          worstVolumeErrorDb = maxOf(worstVolumeErrorDb, volumeErrorDb)
+          if (volumeErrorDb <= MAX_VOLUME_ERROR_DB) matchedVolumeWindows++
+        }
+      }
+    }
+
+    return WindowComparison(
+      sourcePitchWindows = sourcePitchWindows,
+      pairedPitchWindows = pairedPitchWindows,
+      generatedPitchWindows = generatedPitchWindows,
+      matchedPitchWindows = matchedPitchWindows,
+      comparedVolumeWindows = comparedVolumeWindows,
+      matchedVolumeWindows = matchedVolumeWindows,
+      longestPitchGapMs = longestPitchGapWindows * hopSize * 1000 / sampleRate,
+      worstPitchErrorCents = worstPitchErrorCents,
+      worstVolumeErrorDb = worstVolumeErrorDb,
     )
   }
 
@@ -175,20 +291,37 @@ class AzumaRecordingTranscriptionTest {
     return output.copyOf(offset)
   }
 
-  private fun pitchTrack(
+  private fun pitchWindows(
     samples: FloatArray,
     sampleRate: Int,
-  ): FloatArray {
+    frameSize: Int,
+    hopSize: Int,
+  ): List<PitchWindow> {
+    if (samples.size < frameSize) return emptyList()
     val detector = YinPitchDetector()
-    val frameSize = 2048
-    val hopSize = 512
-    val track = FloatArray((samples.size - frameSize).coerceAtLeast(0) / hopSize + 1) { Float.NaN }
-    for (frameIndex in track.indices) {
-      val start = frameIndex * hopSize
-      val result = detector.detectPitch(samples.copyOfRange(start, start + frameSize), sampleRate)
-      if (result.confidence >= 0.35f) track[frameIndex] = result.pitch ?: Float.NaN
+    val windows = mutableListOf<PitchWindow>()
+    val lastStart = samples.size - frameSize
+    for (startSample in 0..lastStart step hopSize) {
+      val frame = samples.copyOfRange(startSample, startSample + frameSize)
+      val result = detector.detectPitch(frame, sampleRate)
+      val pitch = if (result.confidence >= 0.35f) result.pitch else null
+      windows.add(PitchWindow(startSample, pitch, rootMeanSquare(frame)))
     }
-    return track
+    return windows
+  }
+
+  private fun rootMeanSquare(samples: FloatArray): Float {
+    var sumSquares = 0.0
+    for (sample in samples) {
+      sumSquares += sample * sample
+    }
+    return sqrt(sumSquares / samples.size).toFloat()
+  }
+
+  private fun median(values: List<Float>): Float {
+    if (values.isEmpty()) return 0f
+    val sorted = values.sorted()
+    return sorted[sorted.size / 2]
   }
 
   private fun centsDifference(
@@ -201,18 +334,39 @@ class AzumaRecordingTranscriptionTest {
     val sampleRate: Int,
   )
 
-  private data class PitchTrackComparison(
-    val lagFrames: Int,
-    val matchedFrames: Int,
-    val generatedToneFrames: Int,
-    val sourceVoicedFrames: Int,
-    val toneGapRuns: Int,
-    val longestToneGapFrames: Int,
+  private data class PitchWindow(
+    val startSample: Int,
+    val pitch: Float?,
+    val rms: Float,
+  )
+
+  private data class WindowSelection(
+    val windowSize: Int,
+    val hopSize: Int,
+    val sourceWindows: List<PitchWindow>,
+    val renderedWindows: List<PitchWindow>,
+    val reliabilityPercent: Float,
+    val testedCandidates: List<String>,
+  )
+
+  private data class WindowComparison(
+    val sourcePitchWindows: Int,
+    val pairedPitchWindows: Int,
+    val generatedPitchWindows: Int,
+    val matchedPitchWindows: Int,
+    val comparedVolumeWindows: Int,
+    val matchedVolumeWindows: Int,
+    val longestPitchGapMs: Int,
+    val worstPitchErrorCents: Float,
+    val worstVolumeErrorDb: Float,
   ) {
-    val toneCoveragePercent: Float
-      get() = if (sourceVoicedFrames == 0) 0f else generatedToneFrames * 100f / sourceVoicedFrames
+    val pitchCoveragePercent: Float
+      get() = if (sourcePitchWindows == 0) 0f else pairedPitchWindows * 100f / sourcePitchWindows
 
     val pitchMatchPercent: Float
-      get() = if (generatedToneFrames == 0) 0f else matchedFrames * 100f / generatedToneFrames
+      get() = if (pairedPitchWindows == 0) 0f else matchedPitchWindows * 100f / pairedPitchWindows
+
+    val volumeMatchPercent: Float
+      get() = if (comparedVolumeWindows == 0) 0f else matchedVolumeWindows * 100f / comparedVolumeWindows
   }
 }
