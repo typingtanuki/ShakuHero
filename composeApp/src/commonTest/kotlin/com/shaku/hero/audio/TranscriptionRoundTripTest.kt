@@ -265,7 +265,7 @@ class TranscriptionRoundTripTest {
     val sampleRate = 48000
 
     val (_, parsedNotes) = SongNotationParser.parseNotation(notation)
-    val samples = renderNotesToSamples(parsedNotes, length, bpm, sampleRate)
+    val samples = ToneGeneratorTestRenderer.renderNotation(notation, length, bpm, sampleRate)
 
     // Create a WAV file in memory from samples, then parse it back to simulate real input
     val wavBytes = encodeWav16BitMono(samples, sampleRate)
@@ -367,55 +367,7 @@ class TranscriptionRoundTripTest {
     length: ShakuhachiLength,
     bpm: Int,
     sampleRate: Int,
-  ): FloatArray {
-    val generator = ToneGenerator(sampleRate.toFloat())
-    val msPer16th = 60000.0 / bpm.toDouble() / 4.0
-
-    val out = ArrayList<Float>(notes.size * sampleRate)
-    for (note in notes) {
-      if (note.note == ShakuhachiNote.PHRASE_END) {
-        continue
-      }
-
-      val durationMs = note.noteDuration * msPer16th
-      val sampleCount = (durationMs * sampleRate / 1000.0).roundToInt().coerceAtLeast(1)
-
-      val pitch =
-        if (note.note == ShakuhachiNote.REST) {
-          null
-        } else {
-          ShakuhachiPitchDatabase
-            .getPitches(length, note.register)
-            .find { it.note == note.note }
-        }
-
-      if (pitch != null) {
-        generator.targetFrequency = pitch.frequency
-        generator.targetVolume = 1.0f
-        generator.attackStrength = note.attackStrength
-        generator.releaseStrength = note.releaseStrength
-        generator.vibratoDepth = note.vibrato
-        generator.tremoloAmplitude = note.tremoloAmplitude
-        generator.pitchBendSemitones = note.pitchBend
-        generator.decayRate = note.decay
-        generator.expression = note.expression
-        generator.brightness = note.brightness
-        generator.aftertouch = note.aftertouch
-        generator.portamentoEnabled = note.portamento
-        generator.isNoteActive = true
-      } else {
-        generator.targetVolume = 0f
-        generator.isNoteActive = false
-      }
-
-      repeat(sampleCount) {
-        val sample = generator.nextSample().toFloat()
-        out.add(sample)
-      }
-    }
-
-    return out.toFloatArray()
-  }
+  ): FloatArray = ToneGeneratorTestRenderer.renderNotes(notes, length, bpm, sampleRate)
 
   private data class TimedNoteEvent(
     val note: ShakuhachiNote,

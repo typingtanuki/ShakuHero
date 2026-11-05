@@ -35,7 +35,7 @@ class AzumaRecordingTranscriptionTest {
         recording.sampleRate,
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
       )
-    val rendered = renderWithToneGenerator(transcription, length, bpm, recording.sampleRate)
+    val rendered = ToneGeneratorTestRenderer.renderNotes(transcription, length, bpm, recording.sampleRate)
     val sourceStart =
       firstVoicedSample(recording.samples, recording.sampleRate)
         ?: error("No voiced start was detected in the Azuma recording.")
@@ -328,53 +328,6 @@ class AzumaRecordingTranscriptionTest {
         ((high shl 8) or low).toShort() / 32768f
       }
     return Recording(samples, format.sampleRate.toInt())
-  }
-
-  private fun renderWithToneGenerator(
-    notes: List<ShakuhachiNoteWithRegister>,
-    length: ShakuhachiLength,
-    bpm: Int,
-    sampleRate: Int,
-  ): FloatArray {
-    val msPerSixteenth = 15_000.0 / bpm
-    val totalDurationMs = notes.sumOf { note -> note.measuredDurationMs ?: (note.noteDuration * msPerSixteenth).toLong() }
-    val output = FloatArray((totalDurationMs * sampleRate / 1000.0).roundToInt())
-    val generator = ToneGenerator(sampleRate.toFloat())
-    var offset = 0
-
-    for (note in notes) {
-      val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPerSixteenth
-      val sampleCount = (durationMs * sampleRate / 1000.0).roundToInt().coerceAtMost(output.size - offset)
-      val pitch =
-        if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) {
-          null
-        } else {
-          ShakuhachiPitchDatabase
-            .getPitches(
-              length,
-              note.register,
-              includeKskSpecificNotes = true,
-            ).firstOrNull { candidate -> candidate.note == note.note }
-        }
-
-      generator.targetFrequency = pitch?.frequency ?: 0f
-      generator.targetVolume = if (pitch == null) 0f else 1f
-      generator.attackStrength = note.attackStrength
-      generator.releaseStrength = note.releaseStrength
-      generator.vibratoDepth = note.vibrato
-      generator.tremoloAmplitude = note.tremoloAmplitude
-      generator.pitchBendSemitones = note.pitchBend
-      generator.decayRate = note.decay
-      generator.expression = note.expression
-      generator.brightness = note.brightness
-      generator.aftertouch = note.aftertouch
-      generator.portamentoEnabled = note.portamento
-      generator.isNoteActive = pitch != null
-      repeat(sampleCount) {
-        output[offset++] = generator.nextSample().toFloat()
-      }
-    }
-    return output.copyOf(offset)
   }
 
   private fun pitchWindows(

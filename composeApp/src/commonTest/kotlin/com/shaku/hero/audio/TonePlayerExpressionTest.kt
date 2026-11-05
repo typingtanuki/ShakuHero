@@ -1,6 +1,7 @@
 package com.shaku.hero.audio
 
 import com.shaku.hero.data.NoteExpressionPoint
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -43,52 +44,42 @@ class TonePlayerExpressionTest {
     }
 
   @Test
-  fun notationVolumeFadeRendersAsLinearAmplitudeRamp() =
-    runBlocking {
-      val note =
-        ShakuhachiNoteWithRegister(
-          note = ShakuhachiNote.RO,
-          register = ShakuhachiRegister.OTSU,
-          noteDuration = 8,
-          volumeFadeCount = 2,
+  fun parsedNotationVolumeFadeRendersAsLinearAmplitudeRamp() {
+    val sampleRate = 22_050
+    val bpm = 200
+    val faded =
+      ToneGeneratorTestRenderer.renderNotation(
+        "乙ロvv",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+    val baseline =
+      ToneGeneratorTestRenderer.renderNotation(
+        "乙ロ",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+
+    for (startMs in listOf(50, 150, 250)) {
+      val endMs = startMs + 10
+      val startSample = startMs * sampleRate / 1000
+      val endSample = endMs * sampleRate / 1000
+      val fadedRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> faded[index].toDouble() * faded[index] } /
+            (endSample - startSample),
         )
-      val faded = RenderingTonePlayer()
-      val baseline = RenderingTonePlayer()
-      val song = ShakuhachiSong(id = "fade", title = "Fade", notes = listOf(note))
-
-      faded.playNoteWithExpressionCurve(
-        frequency = 293.66f,
-        note = note,
-        song = song,
-        noteStartInSixteenths = 0.0,
-        bpm = 80,
-        durationMs = 300,
-        startProgress = 0f,
-        waitScale = 0f,
-      )
-      baseline.playNoteWithExpressionCurve(
-        frequency = 293.66f,
-        note = note.copy(volumeFadeCount = 0),
-        song = song,
-        noteStartInSixteenths = 0.0,
-        bpm = 80,
-        durationMs = 300,
-        startProgress = 0f,
-        waitScale = 0f,
-      )
-
-      for (startMs in listOf(50, 150, 250)) {
-        val endMs = startMs + 10
-        val startSample = (startMs * RenderingTonePlayer.SAMPLE_RATE / 1000f).toInt()
-        val endSample = (endMs * RenderingTonePlayer.SAMPLE_RATE / 1000f).toInt()
-        val fadedRms =
-          sqrt(faded.samples.subList(startSample, endSample).sumOf { it * it } / (endSample - startSample))
-        val baselineRms =
-          sqrt(baseline.samples.subList(startSample, endSample).sumOf { it * it } / (endSample - startSample))
-        val expected = 1.0 - 0.5 * ((startMs + endMs) / 2.0 / 300.0)
-        assertEquals(expected, fadedRms / baselineRms, 0.03)
-      }
+      val baselineRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> baseline[index].toDouble() * baseline[index] } /
+            (endSample - startSample),
+        )
+      val expected = 1.0 - 0.5 * ((startMs + endMs) / 2.0 / 300.0)
+      assertEquals(expected, fadedRms / baselineRms, 0.03)
     }
+  }
 
   @Test
   fun neutralAndInterpretiveSongRenderingAreDistinct() =
@@ -272,53 +263,6 @@ class TonePlayerExpressionTest {
     }
 
     override fun stopTone() = Unit
-  }
-
-  private class RenderingTonePlayer : TonePlayer {
-    private val generator = ToneGenerator(SAMPLE_RATE)
-    val samples = mutableListOf<Double>()
-
-    override fun playTone(
-      frequency: Float,
-      durationMs: Long,
-      volume: Float,
-      attackStrength: Float,
-      releaseStrength: Float,
-      vibrato: Float,
-      tremoloAmplitude: Float,
-      pitchBend: Float,
-      decay: Float,
-      expression: Float,
-      brightness: Float,
-      aftertouch: Float,
-      portamento: Boolean,
-      repeatArticulation: Boolean,
-      endVolume: Float,
-    ) {
-      generator.targetFrequency = frequency
-      generator.setVolumeRamp(volume, endVolume, durationMs)
-      generator.attackStrength = attackStrength
-      generator.releaseStrength = releaseStrength
-      generator.vibratoDepth = vibrato
-      generator.tremoloAmplitude = tremoloAmplitude
-      generator.pitchBendSemitones = pitchBend
-      generator.decayRate = decay
-      generator.expression = expression
-      generator.brightness = brightness
-      generator.aftertouch = aftertouch
-      generator.portamentoEnabled = portamento
-      if (repeatArticulation) generator.triggerRepeatArticulation()
-      generator.isNoteActive = true
-      val sampleCount = (durationMs * SAMPLE_RATE / 1000f).toInt()
-      repeat(sampleCount) { samples.add(generator.nextSample()) }
-      generator.isNoteActive = false
-    }
-
-    override fun stopTone() = Unit
-
-    companion object {
-      const val SAMPLE_RATE = 22_050f
-    }
   }
 
   private data class ToneCall(

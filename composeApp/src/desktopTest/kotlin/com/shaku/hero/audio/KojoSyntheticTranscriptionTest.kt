@@ -5,9 +5,7 @@ import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,35 +38,7 @@ class KojoSyntheticTranscriptionTest {
     notes: List<ShakuhachiNoteWithRegister>,
     sampleRate: Int,
     bpm: Int,
-  ): FloatArray {
-    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
-    val generator = ToneGenerator(sampleRate.toFloat())
-    val samplesPer16th = 60000.0 / bpm / 4.0 * sampleRate / 1000.0
-    val samples = FloatArray(notes.sumOf { (it.noteDuration * samplesPer16th).roundToInt() })
-    var sampleOffset = 0
-
-    for (note in notes) {
-      val durationSamples = (note.noteDuration * samplesPer16th).roundToInt()
-      val pitch =
-        if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) {
-          null
-        } else {
-          pitches.firstOrNull { it.note == note.note && it.register == note.register }
-        }
-      if (pitch == null) {
-        generator.isNoteActive = false
-        generator.targetVolume = 0f
-      } else {
-        generator.targetFrequency = pitch.frequency
-        generator.targetVolume = 1f
-        generator.isNoteActive = true
-      }
-      repeat(durationSamples) {
-        samples[sampleOffset++] = generator.nextSample().toFloat()
-      }
-    }
-    return samples.copyOf(sampleOffset)
-  }
+  ): FloatArray = ToneGeneratorTestRenderer.renderNotes(notes, ShakuhachiLength.L_1_8, bpm, sampleRate)
 
   private fun collapseRepeatedNotes(notes: List<ShakuhachiNoteWithRegister>): List<NotePitch> =
     notes
