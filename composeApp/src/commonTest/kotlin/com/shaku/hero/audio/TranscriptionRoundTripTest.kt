@@ -7,8 +7,11 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.WavFileParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -27,6 +30,62 @@ class TranscriptionRoundTripTest {
       assertFailsWith<IllegalArgumentException> {
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm)
       }
+    }
+  }
+
+  @Test
+  fun transcribesPitchesWithinToleranceBeyondDatabaseRangeEdges() {
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val lowerTarget = pitches.minBy { pitch -> pitch.frequency }
+    val upperTarget = pitches.maxBy { pitch -> pitch.frequency }
+    val sampleRate = 44100
+
+    for (useLowerEdge in listOf(true, false)) {
+      val target = if (useLowerEdge) lowerTarget else upperTarget
+      val cents = if (useLowerEdge) -18.0 else 18.0
+      val frequency =
+        target.frequency * 2.0.pow(cents / 1200.0).toFloat()
+      val transcription =
+        FluteTranscriptionEngine().transcribe(
+          renderSineWave(frequency, sampleRate, durationMs = 500),
+          sampleRate,
+          FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 80),
+        )
+      val detectedNotes = transcription.filter { note -> note.note != ShakuhachiNote.REST }
+
+      assertTrue(detectedNotes.isNotEmpty(), "No pitch detected $cents cents from ${target.frequency} Hz")
+      assertTrue(
+        detectedNotes.all { note -> note.note == target.note && note.register == target.register },
+        "Unexpected pitch outside the supported range: $transcription",
+      )
+    }
+  }
+
+  @Test
+  fun rejectsPitchesBeyondClassifierToleranceOutsideDatabaseRange() {
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val lowerTarget = pitches.minBy { pitch -> pitch.frequency }
+    val upperTarget = pitches.maxBy { pitch -> pitch.frequency }
+    val sampleRate = 44100
+
+    for (useLowerEdge in listOf(true, false)) {
+      val target = if (useLowerEdge) lowerTarget else upperTarget
+      val cents = if (useLowerEdge) -100.0 else 100.0
+      val frequency =
+        target.frequency * 2.0.pow(cents / 1200.0).toFloat()
+      val transcription =
+        FluteTranscriptionEngine().transcribe(
+          renderSineWave(frequency, sampleRate, durationMs = 500),
+          sampleRate,
+          FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 80),
+        )
+
+      assertTrue(
+        transcription.none { note -> note.note != ShakuhachiNote.REST },
+        "Pitch outside classifier tolerance was transcribed: $transcription",
+      )
     }
   }
 
@@ -475,6 +534,17 @@ class TranscriptionRoundTripTest {
     notes
       .filter { it.note != ShakuhachiNote.PHRASE_END }
       .sumOf { it.noteDuration }
+
+  private fun renderSineWave(
+    frequencyHz: Float,
+    sampleRate: Int,
+    durationMs: Int,
+  ): FloatArray {
+    val sampleCount = sampleRate * durationMs / 1000
+    return FloatArray(sampleCount) { index ->
+      (0.5 * sin(2.0 * PI * frequencyHz * index / sampleRate)).toFloat()
+    }
+  }
 
   private fun encodeWav16BitMono(
     samples: FloatArray,

@@ -8,6 +8,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -64,6 +65,9 @@ class FluteTranscriptionEngine(
     private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length)
     private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
     private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
+    private val pitchToleranceRatio = 2.0.pow(maxCentsDeviation.toDouble() / 1200.0).toFloat()
+    private val minimumDetectionFrequency = minimumPitchFrequency / pitchToleranceRatio
+    private val maximumDetectionFrequency = maximumPitchFrequency * pitchToleranceRatio
     private val msPer16th = 60000.0 / config.bpm.toDouble() / 4.0
     private val observations = mutableListOf<Observation>()
     private var totalSamples: Long = 0L
@@ -239,8 +243,8 @@ class FluteTranscriptionEngine(
           pitchDetector.detectPitch(
             frame,
             sampleRate,
-            minimumPitchFrequency,
-            maximumPitchFrequency,
+            minimumDetectionFrequency,
+            maximumDetectionFrequency,
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
         val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
