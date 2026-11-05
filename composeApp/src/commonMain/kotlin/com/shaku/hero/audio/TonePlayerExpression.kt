@@ -28,12 +28,18 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   var elapsedMs = (durationMs * startProgress).toLong()
   var firstSegment = true
   val volumeDrop =
-    if (note.volumeFadeCount == 0 && style == SongToneStyle.INTERPRETIVE && note.noteDuration > 16) {
+    if (
+      note.volumeFadeCount == 0 &&
+      note.volumeCrescendoCount == 0 &&
+      style == SongToneStyle.INTERPRETIVE &&
+      note.noteDuration > 16
+    ) {
       ((note.noteDuration - 16) / 48f).coerceAtMost(1f) / 3f
     } else {
       0f
     }
-  val noteVolumeFade = note.volumeFadeCount * 0.25f
+  val fadeMultiplier = 1f - note.volumeFadeCount * 0.25f
+  val crescendoChange = note.volumeCrescendoCount * 0.25f
   val generatedExpression =
     if (style == SongToneStyle.INTERPRETIVE && note.noteDuration >= 8) {
       buildList {
@@ -56,7 +62,13 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
 
     fun volumeAt(elapsed: Long): Float {
       val progress = (elapsed.toFloat() / durationMs).coerceIn(0f, 1f)
-      return (1f - volumeDrop * progress) * (1f - noteVolumeFade * progress)
+      val noteVolume =
+        if (note.volumeFadeCount > 0) {
+          note.volume * (1f - (1f - fadeMultiplier) * progress)
+        } else {
+          note.volume + crescendoChange * progress
+        }
+      return (noteVolume * (1f - volumeDrop * progress)).coerceIn(0f, 1f)
     }
     playTone(
       frequency = frequency,

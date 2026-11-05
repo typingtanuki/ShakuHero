@@ -103,7 +103,120 @@ class FluteTranscriptionEngine(
       processFrames()
       if (observations.isEmpty()) return emptyList()
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
-      return trimRests(mergeBriefPitchExcursions(merged))
+      val filtered = mergeBriefPitchExcursions(merged)
+      val trimmed = trimRests(filtered)
+      return applyAudioVolumeDynamics(filtered, trimmed)
+    }
+
+    private fun applyAudioVolumeDynamics(
+      sourceNotes: List<ShakuhachiNoteWithRegister>,
+      notes: List<ShakuhachiNoteWithRegister>,
+    ): List<ShakuhachiNoteWithRegister> {
+      if (notes.isEmpty()) return notes
+      val firstNoteIndex = sourceNotes.indexOfFirst { it.note != ShakuhachiNote.REST }
+      if (firstNoteIndex < 0) return notes
+
+      var cursorMs =
+        sourceNotes
+          .take(firstNoteIndex)
+          .sumOf { note -> note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th }
+      val estimates = ArrayList<VolumeEstimate?>(notes.size)
+      for (note in notes) {
+        val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th
+        estimates.add(
+          if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) {
+            null
+          } else {
+            estimateVolume(note, cursorMs, durationMs)
+          },
+        )
+        cursorMs += durationMs
+      }
+
+      val loudestStart = estimates.filterNotNull().maxOfOrNull { it.startRms } ?: return notes
+      if (loudestStart <= 0f) return notes
+      return notes.mapIndexed { index, note ->
+        val estimate = estimates[index] ?: return@mapIndexed note
+        val startVolume = (estimate.startRms / loudestStart).coerceIn(0f, 1f)
+        val volumeChange = (estimate.endRms - estimate.startRms) / loudestStart
+        val changeCount =
+          if (note.noteDuration >= 4 && estimate.linearTrend && abs(volumeChange) >= 0.125f) {
+            (abs(volumeChange) / 0.25f).roundToInt().coerceIn(1, 4)
+          } else {
+            0
+          }
+        note.copy(
+          volume = startVolume,
+          volumeFadeCount = if (changeCount > 0 && volumeChange < 0f) changeCount else 0,
+          volumeCrescendoCount = if (changeCount > 0 && volumeChange > 0f) changeCount else 0,
+        )
+      }
+    }
+
+    private fun estimateVolume(
+      note: ShakuhachiNoteWithRegister,
+      startMs: Double,
+      durationMs: Double,
+    ): VolumeEstimate {
+      var total = 0f
+      var totalCount = 0
+      var earlyTotal = 0f
+      var earlyCount = 0
+      var lateTotal = 0f
+      var lateCount = 0
+      val earlyStartMs = startMs + durationMs * 0.2
+      val earlyEndMs = startMs + durationMs * 0.4
+      val lateStartMs = startMs + durationMs * 0.6
+      val lateEndMs = startMs + durationMs * 0.8
+      for (observation in observations) {
+        if (
+          observation.timeMs < startMs ||
+          observation.timeMs >= startMs + durationMs ||
+          observation.note.note != note.note ||
+          observation.note.register != note.register
+        ) {
+          continue
+        }
+        total += observation.rms
+        totalCount++
+        if (observation.timeMs in earlyStartMs..<earlyEndMs) {
+          earlyTotal += observation.rms
+          earlyCount++
+        } else if (observation.timeMs in lateStartMs..<lateEndMs) {
+          lateTotal += observation.rms
+          lateCount++
+        }
+      }
+      if (totalCount == 0) return VolumeEstimate(0f, 0f, false)
+
+      val mean = total / totalCount
+      if (durationMs < 300.0 || earlyCount == 0 || lateCount == 0) return VolumeEstimate(mean, mean, false)
+      val early = earlyTotal / earlyCount
+      val late = lateTotal / lateCount
+      val earlyCenterMs = startMs + durationMs * 0.3
+      val lateCenterMs = startMs + durationMs * 0.7
+      val tolerance = maxOf(maxOf(early, late) * 0.15f, 0.015f)
+      var linearTrend = true
+      for (observation in observations) {
+        if (
+          observation.timeMs !in earlyStartMs..<lateEndMs ||
+          observation.note.note != note.note ||
+          observation.note.register != note.register
+        ) {
+          continue
+        }
+        val progress = ((observation.timeMs - earlyCenterMs) / (lateCenterMs - earlyCenterMs)).toFloat()
+        val expected = early + (late - early) * progress
+        if (abs(observation.rms - expected) > tolerance) {
+          linearTrend = false
+          break
+        }
+      }
+      if (!linearTrend) return VolumeEstimate(mean, mean, false)
+      val earlyToLateChange = late - early
+      val estimatedStart = (early - earlyToLateChange * 0.75f).coerceAtLeast(0f)
+      val estimatedEnd = (late + earlyToLateChange * 0.75f).coerceAtLeast(0f)
+      return VolumeEstimate(estimatedStart, estimatedEnd, linearTrend)
     }
 
     private fun processFrames() {
@@ -142,7 +255,7 @@ class FluteTranscriptionEngine(
           } else {
             null
           }
-        observations.add(Observation(timeMs, blockNote, onsetTimeMs))
+        observations.add(Observation(timeMs, blockNote, onsetTimeMs, shortRms))
 
         head = (head + safeHopSize) % buffer.size
         count -= safeHopSize
@@ -267,6 +380,13 @@ class FluteTranscriptionEngine(
     val timeMs: Double,
     val note: BlockNote,
     val onsetTimeMs: Double?,
+    val rms: Float,
+  )
+
+  private data class VolumeEstimate(
+    val startRms: Float,
+    val endRms: Float,
+    val linearTrend: Boolean,
   )
 
   private data class BlockNote(

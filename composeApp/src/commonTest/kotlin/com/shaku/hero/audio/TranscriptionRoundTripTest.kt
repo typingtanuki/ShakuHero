@@ -321,6 +321,41 @@ class TranscriptionRoundTripTest {
     )
   }
 
+  @Test
+  fun transcriptionRetainsMidiStyleStartingVolumesAndCrescendoNotation() {
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 8, volume = 0.5f),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 8, volume = 1f),
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RE,
+          ShakuhachiRegister.OTSU,
+          8,
+          volume = 0.4f,
+          volumeCrescendoCount = 2,
+        ),
+      )
+    val sampleRate = 48_000
+    val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, bpm = 120, sampleRate = sampleRate)
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        sampleRate,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120),
+      )
+
+    assertEquals(expected.map { it.note }, transcribed.map { it.note })
+    assertTrue(abs(transcribed[0].volume - 0.5f) < 0.15f, "First note volume: ${transcribed[0].volume}")
+    assertTrue(abs(transcribed[1].volume - 1f) < 0.15f, "Loudest note volume: ${transcribed[1].volume}")
+    assertTrue(abs(transcribed[2].volume - 0.4f) < 0.2f, "Crescendo starting volume: ${transcribed[2].volume}")
+    assertEquals(2, transcribed[2].volumeCrescendoCount)
+
+    val notation = SongNotationParser.toNotationString(transcribed, null)
+    val reparsed = SongNotationParser.parseNotation(notation).second
+    assertEquals(transcribed.map { (it.volume * 10f).roundToInt() / 10f }, reparsed.map { it.volume })
+    assertEquals(transcribed.map { it.volumeCrescendoCount }, reparsed.map { it.volumeCrescendoCount })
+  }
+
   private fun renderSamePitchWithShortGap(
     frequency: Float,
     sampleRate: Int,

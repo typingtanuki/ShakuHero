@@ -10,6 +10,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * Metadata values supported by a notation front matter header.
@@ -196,9 +197,23 @@ object SongNotationParser {
     val notes = mutableListOf<ShakuhachiNoteWithRegister>()
     var i = 0
     var activeRegister = ShakuhachiRegister.OTSU
+    var pendingVolume: Float? = null
 
     while (i < notationToParse.length) {
       if (notationToParse[i].isWhitespace()) {
+        i++
+        continue
+      }
+      if (pendingVolume != null) {
+        require(startsVolumePrefixTarget(notationToParse, i, glyphSet, notePatterns)) {
+          "Volume prefix must be followed by a note"
+        }
+      }
+
+      val currentCharacter = notationToParse[i]
+      if (currentCharacter in '1'..'9') {
+        require(pendingVolume == null) { "A note can have only one numeric volume prefix" }
+        pendingVolume = currentCharacter.digitToInt() / 10f
         i++
         continue
       }
@@ -224,18 +239,32 @@ object SongNotationParser {
           "Repeat marker must follow a note"
         }
         var volumeFadeCount = 0
+        var volumeCrescendoCount = 0
         i++
-        while (i < notationToParse.length && notationToParse[i] == 'v') {
-          volumeFadeCount++
+        while (i < notationToParse.length && (notationToParse[i] == 'v' || notationToParse[i] == '^')) {
+          if (notationToParse[i] == 'v') {
+            volumeFadeCount++
+          } else {
+            volumeCrescendoCount++
+          }
           i++
         }
         require(volumeFadeCount <= 4) { "Volume fade may contain at most four v markers" }
+        require(volumeCrescendoCount <= 4) { "Volume crescendo may contain at most four ^ markers" }
+        require(volumeFadeCount == 0 || volumeCrescendoCount == 0) { "A note cannot mix v and ^ volume markers" }
+        val hasVolumeSuffix = volumeFadeCount > 0 || volumeCrescendoCount > 0
+        require(!hasVolumeSuffix || previous.noteDuration >= 4) {
+          "Volume changes require a full note (four sixteenths) or longer"
+        }
         notes.add(
           previous.copy(
             repeatArticulation = true,
-            volumeFadeCount = if (volumeFadeCount > 0) volumeFadeCount else previous.volumeFadeCount,
+            volume = pendingVolume ?: previous.volume,
+            volumeFadeCount = if (hasVolumeSuffix) volumeFadeCount else previous.volumeFadeCount,
+            volumeCrescendoCount = if (hasVolumeSuffix) volumeCrescendoCount else previous.volumeCrescendoCount,
           ),
         )
+        pendingVolume = null
         continue
       }
 
@@ -483,14 +512,25 @@ object SongNotationParser {
       }
 
       var volumeFadeCount = 0
-      while (i < notationToParse.length && notationToParse[i] == 'v') {
-        volumeFadeCount++
+      var volumeCrescendoCount = 0
+      while (i < notationToParse.length && (notationToParse[i] == 'v' || notationToParse[i] == '^')) {
+        if (notationToParse[i] == 'v') {
+          volumeFadeCount++
+        } else {
+          volumeCrescendoCount++
+        }
         i++
       }
       require(volumeFadeCount <= 4) { "Volume fade may contain at most four v markers" }
-      require(!isRest || volumeFadeCount == 0) { "Rests cannot have a volume fade" }
-
+      require(volumeCrescendoCount <= 4) { "Volume crescendo may contain at most four ^ markers" }
+      require(volumeFadeCount == 0 || volumeCrescendoCount == 0) { "A note cannot mix v and ^ volume markers" }
+      require(!isRest || (volumeFadeCount == 0 && volumeCrescendoCount == 0)) {
+        "Rests cannot have volume changes"
+      }
       val noteDuration = duration
+      require(volumeFadeCount == 0 && volumeCrescendoCount == 0 || noteDuration >= 4) {
+        "Volume changes require a full note (four sixteenths) or longer"
+      }
       require(np?.note != ShakuhachiNote.KSK_U || activeRegister == ShakuhachiRegister.OTSU) {
         "KSK U is only supported in Otsu"
       }
@@ -524,11 +564,15 @@ object SongNotationParser {
           yuri = yuriValue,
           dynamicSwell = dynamicSwellValue,
           oshimeri = oshimeriValue,
+          volume = pendingVolume ?: 1f,
           volumeFadeCount = volumeFadeCount,
+          volumeCrescendoCount = volumeCrescendoCount,
         )
       notes.add(parsedNote)
+      pendingVolume = null
     }
 
+    require(pendingVolume == null) { "Volume prefix must be followed by a note" }
     return Pair(songName, notes)
   }
 
@@ -576,6 +620,7 @@ object SongNotationParser {
         continue
       }
 
+      appendVolumePrefix(sb, note)
       if (note.register != currentRegister && note.note != ShakuhachiNote.REST) {
         if (glyphSet.isMyoan() && note.register == ShakuhachiRegister.OTSU) {
           if (currentRegister != null) sb.append('乙')
@@ -594,7 +639,7 @@ object SongNotationParser {
         (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)
       ) {
         sb.append('々')
-        appendVolumeFadeSuffix(sb, notationVolumeFadeCount(note))
+        appendVolumeSuffixes(sb, notationVolumeSuffixCounts(note))
         continue
       }
 
@@ -645,7 +690,7 @@ object SongNotationParser {
         if (note.oshimeri) sb.append('↓')
       }
       appendSuffixes(sb, note.noteDuration, note.tremoloAmplitude > 0f)
-      if (note.note != ShakuhachiNote.REST) appendVolumeFadeSuffix(sb, notationVolumeFadeCount(note))
+      if (note.note != ShakuhachiNote.REST) appendVolumeSuffixes(sb, notationVolumeSuffixCounts(note))
     }
     return sb.toString()
   }
@@ -719,43 +764,97 @@ object SongNotationParser {
     return false
   }
 
-  private fun appendVolumeFadeSuffix(
+  private fun appendVolumeSuffixes(
     sb: StringBuilder,
-    volumeFadeCount: Int,
+    suffixes: VolumeSuffixCounts,
   ) {
-    repeat(volumeFadeCount) { sb.append('v') }
+    repeat(suffixes.fadeCount) { sb.append('v') }
+    repeat(suffixes.crescendoCount) { sb.append('^') }
   }
 
-  private fun notationVolumeFadeCount(note: ShakuhachiNoteWithRegister): Int {
-    if (note.volumeFadeCount > 0) return note.volumeFadeCount
-    if (note.noteDuration <= 0) return 0
+  private fun appendVolumePrefix(
+    sb: StringBuilder,
+    note: ShakuhachiNoteWithRegister,
+  ) {
+    if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) return
+    val level = (notationStartingAmplitude(note) * 10f).roundToInt().coerceIn(1, 10)
+    if (level < 10) sb.append(level)
+  }
+
+  private fun notationStartingAmplitude(note: ShakuhachiNoteWithRegister): Float {
+    val startingExpression =
+      note.expressionCurve
+        .firstOrNull { it.positionInSixteenths == 0.0 && it.expression != null }
+        ?.expression ?: note.expression
+    return (note.volume * startingExpression).coerceIn(0f, 1f)
+  }
+
+  private fun notationVolumeSuffixCounts(note: ShakuhachiNoteWithRegister): VolumeSuffixCounts {
+    if (note.volumeFadeCount > 0 || note.volumeCrescendoCount > 0) {
+      return VolumeSuffixCounts(note.volumeFadeCount, note.volumeCrescendoCount)
+    }
+    if (note.noteDuration < 4) return VolumeSuffixCounts()
 
     val expressionPoints = note.expressionCurve.filter { it.expression != null }
-    if (expressionPoints.isEmpty()) return 0
+    if (expressionPoints.isEmpty()) return VolumeSuffixCounts()
 
     val startingExpression =
       expressionPoints.firstOrNull { it.positionInSixteenths == 0.0 }?.expression ?: note.expression
     val endingPoint = expressionPoints.last()
-    val endingExpression = endingPoint.expression ?: return 0
-    if (startingExpression <= 0f || endingExpression >= startingExpression) return 0
+    val endingExpression = endingPoint.expression ?: return VolumeSuffixCounts()
+    val startingAmplitude = (note.volume * startingExpression).coerceIn(0f, 1f)
+    val endingAmplitude = (note.volume * endingExpression).coerceIn(0f, 1f)
+    val amplitudeChange = endingAmplitude - startingAmplitude
+    if (endingPoint.positionInSixteenths < note.noteDuration - 0.5) {
+      return VolumeSuffixCounts()
+    }
 
-    val ratio = endingExpression / startingExpression
-    val matchingFade =
-      listOf(0.75f, 0.5f, 0.25f, 0f)
-        .mapIndexed { index, targetRatio -> index + 1 to targetRatio }
-        .minByOrNull { (_, targetRatio) -> abs(ratio - targetRatio) }
-        ?: return 0
-    if (abs(ratio - matchingFade.second) > 0.02f) return 0
+    if (abs(amplitudeChange) < 0.125f) return VolumeSuffixCounts()
+
+    val matchingCount = (abs(amplitudeChange) / 0.25f).roundToInt().coerceIn(1, 4)
+    if (abs(abs(amplitudeChange) - matchingCount * 0.25f) > 0.125f) return VolumeSuffixCounts()
 
     val duration = note.noteDuration.toDouble()
-    if (endingPoint.positionInSixteenths < duration - 0.5) return 0
     for (point in expressionPoints) {
       val progress = (point.positionInSixteenths / duration).toFloat().coerceIn(0f, 1f)
       val expectedExpression = startingExpression + (endingExpression - startingExpression) * progress
-      if (abs((point.expression ?: startingExpression) - expectedExpression) > 0.03f) return 0
+      if (abs((point.expression ?: startingExpression) - expectedExpression) > 0.03f) return VolumeSuffixCounts()
     }
-    return matchingFade.first
+    return if (amplitudeChange < 0f) {
+      VolumeSuffixCounts(fadeCount = matchingCount)
+    } else {
+      VolumeSuffixCounts(crescendoCount = matchingCount)
+    }
   }
+
+  private fun startsVolumePrefixTarget(
+    notation: String,
+    index: Int,
+    glyphSet: NoteGlyphSet,
+    notePatterns: List<NotationPattern>,
+  ): Boolean {
+    if (index >= notation.length) return false
+    val registerGlyphSet = if (glyphSet.isMyoan()) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI
+    if (
+      ShakuhachiRegisterNotationConverter.matchAt(notation, index, registerGlyphSet) != null ||
+      (glyphSet.isMyoan() && ShakuhachiRegisterNotationConverter.matchAt(notation, index, RegisterGlyphSet.KANJI) != null) ||
+      notePatterns.any { notation.startsWith(it.pattern, index) }
+    ) {
+      return true
+    }
+    return when (notation[index]) {
+      '"', '>', '⌒' -> true
+      '.' -> glyphSet.isMyoan()
+      '△' -> !glyphSet.isMyoan() && glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA
+      '々' -> glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI
+      else -> false
+    }
+  }
+
+  private data class VolumeSuffixCounts(
+    val fadeCount: Int = 0,
+    val crescendoCount: Int = 0,
+  )
 
   private fun getAbsoluteSemitone(
     note: ShakuhachiNote,

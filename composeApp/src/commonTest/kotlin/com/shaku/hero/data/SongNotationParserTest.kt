@@ -37,6 +37,63 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun numericVolumePrefixesAndCrescendosRoundTrip() {
+    val notation = "乙ロ1ロ2ロ3ロ4ロ5ロ6ロ7ロ8ロ9ロロ"
+    val notes = SongNotationParser.parseNotation(notation).second
+
+    assertEquals(listOf(1f) + (1..9).map { it / 10f } + 1f, notes.map { it.volume })
+    val zeroVolumeNote =
+      ShakuhachiNoteWithRegister(
+        note = ShakuhachiNote.RO,
+        register = ShakuhachiRegister.OTSU,
+        noteDuration = 4,
+        volume = 0f,
+      )
+    val lowestVolumeNotation = SongNotationParser.toNotationString(listOf(zeroVolumeNote), null)
+    assertEquals("1乙ロ", lowestVolumeNotation)
+    val parsedLowestVolume = SongNotationParser.parseNotation(lowestVolumeNotation).second.single()
+    assertEquals(0.1f, parsedLowestVolume.volume)
+    assertEquals(notation, SongNotationParser.toNotationString(notes, null))
+    assertEquals(notes, SongNotationParser.parseNotation(SongNotationParser.toNotationString(notes, null)).second)
+    val restThenNote = SongNotationParser.parseNotation("0乙ロ").second
+    assertEquals(listOf(ShakuhachiNote.REST, ShakuhachiNote.RO), restThenNote.map { it.note })
+    assertEquals("0乙ロ", SongNotationParser.toNotationString(restThenNote, null))
+
+    val crescendoNotation = "乙ロ^ツ^^レ^^^チ^^^^"
+    val crescendoNotes = SongNotationParser.parseNotation(crescendoNotation).second
+    assertEquals(listOf(1, 2, 3, 4), crescendoNotes.map { it.volumeCrescendoCount })
+    assertEquals(crescendoNotation, SongNotationParser.toNotationString(crescendoNotes, null))
+    assertEquals(crescendoNotes, SongNotationParser.parseNotation(SongNotationParser.toNotationString(crescendoNotes, null)).second)
+  }
+
+  @Test
+  fun volumePrefixesAndCrescendosRejectInvalidForms() {
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("9") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロ^^^^^") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロv^") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロ^v") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロ|v") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロ|^") }
+    assertFailsWith<IllegalArgumentException> {
+      ShakuhachiNoteWithRegister(
+        note = ShakuhachiNote.RO,
+        register = ShakuhachiRegister.OTSU,
+        noteDuration = 2,
+        volumeFadeCount = 1,
+      )
+    }
+    assertFailsWith<IllegalArgumentException> {
+      ShakuhachiNoteWithRegister(
+        note = ShakuhachiNote.RO,
+        register = ShakuhachiRegister.OTSU,
+        noteDuration = 4,
+        volumeFadeCount = 1,
+        volumeCrescendoCount = 1,
+      )
+    }
+  }
+
+  @Test
   fun volumeFadeSuffixesRejectUnsupportedNotesAndCounts() {
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロvvvvv") }
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0v") }
@@ -44,7 +101,7 @@ class SongNotationParserTest {
 
   @Test
   fun repeatMarkerCanOverrideTheRepeatedNotesVolumeFade() {
-    val notation = "乙ロ|v々vv"
+    val notation = "乙ロv々vv"
     val notes = SongNotationParser.parseNotation(notation).second
 
     assertEquals(listOf(1, 2), notes.map { it.volumeFadeCount })

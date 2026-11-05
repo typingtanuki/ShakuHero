@@ -158,6 +158,80 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun midiLinearVolumeCrescendoExportsAsNotationCrescendo() {
+    val midiNotes =
+      listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi ->
+          val curve =
+            if (index == 0) {
+              listOf(
+                NoteExpressionPoint(0.0, expression = 0.25f),
+                NoteExpressionPoint(2.0, expression = 0.5f),
+                NoteExpressionPoint(4.0, expression = 0.75f),
+              )
+            } else {
+              emptyList()
+            }
+          MidiNote(midi, index * 500L, 500, expression = 0.25f, expressionCurve = curve)
+        }
+    val converted = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    assertNull(converted.error)
+
+    val notation = SongNotationParser.toNotationString(listOf(converted.notes.first()), null)
+    val reparsedNote = SongNotationParser.parseNotation(notation).second.single()
+
+    assertEquals(2, reparsedNote.volumeCrescendoCount)
+  }
+
+  @Test
+  fun midiExpressionCurveOnShortNoteDoesNotBecomeVolumeSuffix() {
+    val midiNotes =
+      listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi ->
+          val curve =
+            if (index == 0) {
+              listOf(
+                NoteExpressionPoint(0.0, expression = 0.5f),
+                NoteExpressionPoint(1.0, expression = 0.75f),
+                NoteExpressionPoint(2.0, expression = 1f),
+              )
+            } else {
+              emptyList()
+            }
+          MidiNote(midi, index * 250L, 250, expression = 0.5f, expressionCurve = curve)
+        }
+    val converted = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    assertNull(converted.error)
+
+    val notation = SongNotationParser.toNotationString(listOf(converted.notes.first()), null)
+    val reparsedNote = SongNotationParser.parseNotation(notation).second.single()
+
+    assertEquals(2, reparsedNote.noteDuration)
+    assertEquals(0, reparsedNote.volumeCrescendoCount)
+  }
+
+  @Test
+  fun midiVelocityIsNormalizedAndPreservedByNotationExport() {
+    val midiNotes =
+      listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi ->
+          MidiNote(
+            midiNumber = midi,
+            startTimeMs = index * 500L,
+            durationMs = 500,
+            velocity = if (index == 1) 0.8f else 1f,
+          )
+        }
+    val converted = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    assertNull(converted.error)
+    val notation = SongNotationParser.toNotationString(converted.notes.take(2), null)
+    val reparsed = SongNotationParser.parseNotation(notation).second
+
+    assertEquals(1f, reparsed[0].volume)
+    assertEquals(0.8f, reparsed[1].volume)
+  }
+
+  @Test
   fun overlappingNoteSelectionUsesPitchBendDistance() {
     val midiPitches = listOf(62, 64, 65, 67, 69, 72, 74, 74, 72, 69, 67)
     val overlappingLine =

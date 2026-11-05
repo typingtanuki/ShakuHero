@@ -39,12 +39,23 @@ data class ShakuhachiNoteWithRegister(
   val oshimeri: Boolean = false,
   val repeatArticulation: Boolean = false,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
-  /** Number of trailing `v` markers, each lowering the note's ending volume by 25%. */
+  /** Note's starting amplitude, normalized to the loudest available amplitude. */
+  val volume: Float = 1f,
+  /** Number of `v` markers, each lowering amplitude by 25 percentage points. */
   val volumeFadeCount: Int = 0,
+  /** Number of `^` markers, each raising amplitude by 25 percentage points. */
+  val volumeCrescendoCount: Int = 0,
   val measuredDurationMs: Long? = null,
 ) {
   init {
+    require(volume.isFinite() && volume in 0f..1f) { "Volume must be between 0 and 1" }
     require(volumeFadeCount in 0..4) { "Volume fade count must be between 0 and 4" }
+    require(volumeCrescendoCount in 0..4) { "Volume crescendo count must be between 0 and 4" }
+    require(volumeFadeCount == 0 || volumeCrescendoCount == 0) { "A note cannot mix v and ^ volume markers" }
+    require(
+      (volumeFadeCount == 0 && volumeCrescendoCount == 0) ||
+        (note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END && noteDuration >= 4),
+    ) { "Volume changes require a full note (four sixteenths) or longer" }
   }
 
   fun expressionAt(positionInSixteenths: Double): Float {

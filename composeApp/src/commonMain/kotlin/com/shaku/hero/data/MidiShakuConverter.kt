@@ -664,6 +664,7 @@ class MidiShakuConverter(
             noteDuration = noteDuration16th,
             vibrato = initialExpression?.vibrato ?: currentMidi.vibrato,
             tremoloAmplitude = initialExpression?.tremoloAmplitude ?: currentMidi.tremoloAmplitude,
+            volume = currentMidi.velocity,
             attackStrength = currentMidi.velocity,
             releaseStrength = currentMidi.releaseVelocity,
             decay = initialExpression?.decay ?: currentMidi.decay,

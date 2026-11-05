@@ -82,6 +82,71 @@ class TonePlayerExpressionTest {
   }
 
   @Test
+  fun numericVolumeAndCrescendoNotationReachTheToneGenerator() {
+    val sampleRate = 22_050
+    val bpm = 200
+    val baseline =
+      ToneGeneratorTestRenderer.renderNotation(
+        "乙ロ",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+    val quiet =
+      ToneGeneratorTestRenderer.renderNotation(
+        "9乙ロ",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+    val crescendo =
+      ToneGeneratorTestRenderer.renderNotation(
+        "1乙ロ^^",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+    val partialFade =
+      ToneGeneratorTestRenderer.renderNotation(
+        "5乙ロv",
+        ShakuhachiLength.L_1_8,
+        bpm,
+        sampleRate,
+      )
+
+    for (startMs in listOf(50, 150, 250)) {
+      val endMs = startMs + 10
+      val startSample = startMs * sampleRate / 1000
+      val endSample = endMs * sampleRate / 1000
+      val baselineRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> baseline[index].toDouble() * baseline[index] } /
+            (endSample - startSample),
+        )
+      val quietRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> quiet[index].toDouble() * quiet[index] } /
+            (endSample - startSample),
+        )
+      val crescendoRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> crescendo[index].toDouble() * crescendo[index] } /
+            (endSample - startSample),
+        )
+      val partialFadeRms =
+        sqrt(
+          (startSample until endSample).sumOf { index -> partialFade[index].toDouble() * partialFade[index] } /
+            (endSample - startSample),
+        )
+      val midpointProgress = (startMs + endMs) / 2.0 / 300.0
+
+      assertEquals(0.9, quietRms / baselineRms, 0.03)
+      assertEquals(0.1 + 0.5 * midpointProgress, crescendoRms / baselineRms, 0.03)
+      assertEquals(0.5 * (1.0 - 0.25 * midpointProgress), partialFadeRms / baselineRms, 0.03)
+    }
+  }
+
+  @Test
   fun neutralAndInterpretiveSongRenderingAreDistinct() =
     runBlocking {
       val note =

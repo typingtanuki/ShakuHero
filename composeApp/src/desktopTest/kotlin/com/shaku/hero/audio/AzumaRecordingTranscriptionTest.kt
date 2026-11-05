@@ -36,6 +36,20 @@ class AzumaRecordingTranscriptionTest {
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
       )
     val rendered = ToneGeneratorTestRenderer.renderNotes(transcription, length, bpm, recording.sampleRate)
+    val flatRendered =
+      ToneGeneratorTestRenderer.renderNotes(
+        transcription.map { note -> note.copy(volume = 1f, volumeFadeCount = 0, volumeCrescendoCount = 0) },
+        length,
+        bpm,
+        recording.sampleRate,
+      )
+    val startingVolumeRendered =
+      ToneGeneratorTestRenderer.renderNotes(
+        transcription.map { note -> note.copy(volumeFadeCount = 0, volumeCrescendoCount = 0) },
+        length,
+        bpm,
+        recording.sampleRate,
+      )
     val sourceStart =
       firstVoicedSample(recording.samples, recording.sampleRate)
         ?: error("No voiced start was detected in the Azuma recording.")
@@ -54,6 +68,42 @@ class AzumaRecordingTranscriptionTest {
       compareWindows(
         windowSelection.sourceWindows,
         windowSelection.renderedWindows,
+        windowSelection.hopSize,
+        recording.sampleRate,
+      )
+    val flatRenderedStart =
+      firstVoicedSample(flatRendered, recording.sampleRate)
+        ?: error("No voiced start was detected in the flat-volume transcription.")
+    val flatRenderedFromOnset = flatRendered.copyOfRange(flatRenderedStart, flatRendered.size)
+    val flatWindows =
+      pitchWindows(
+        flatRenderedFromOnset,
+        recording.sampleRate,
+        windowSelection.windowSize,
+        windowSelection.hopSize,
+      )
+    val flatComparison =
+      compareWindows(
+        windowSelection.sourceWindows,
+        flatWindows,
+        windowSelection.hopSize,
+        recording.sampleRate,
+      )
+    val startingVolumeStart =
+      firstVoicedSample(startingVolumeRendered, recording.sampleRate)
+        ?: error("No voiced start was detected in the starting-volume transcription.")
+    val startingVolumeFromOnset = startingVolumeRendered.copyOfRange(startingVolumeStart, startingVolumeRendered.size)
+    val startingVolumeWindows =
+      pitchWindows(
+        startingVolumeFromOnset,
+        recording.sampleRate,
+        windowSelection.windowSize,
+        windowSelection.hopSize,
+      )
+    val startingVolumeComparison =
+      compareWindows(
+        windowSelection.sourceWindows,
+        startingVolumeWindows,
         windowSelection.hopSize,
         recording.sampleRate,
       )
@@ -106,7 +156,9 @@ class AzumaRecordingTranscriptionTest {
         "generatedPitchWindows=${comparison.generatedPitchWindows}, " +
         "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
         "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
-        "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
+        "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}% " +
+        "(starting-volume=${"%.1f".format(startingVolumeComparison.volumeMatchPercent)}%, " +
+        "flat-volume=${"%.1f".format(flatComparison.volumeMatchPercent)}%), " +
         "longestPitchGap=${comparison.longestPitchGapMs}ms at ${gapStartMs.roundToInt()}ms after onset, " +
         "sourcePitch=${"%.1f".format(comparison.longestPitchGapSourcePitch)}Hz, events=$gapEvents, " +
         "baselineGapPitch=${baselineGapPitch?.let { pitch -> "%.1f".format(pitch) } ?: "none"}, " +
