@@ -124,6 +124,40 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun midiLinearVolumeFadeExportsAsNotationFade() {
+    val midiNotes =
+      listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi ->
+          val curve =
+            if (index == 0) {
+              listOf(
+                NoteExpressionPoint(0.0, expression = 1f),
+                NoteExpressionPoint(2.0, expression = 0.875f),
+                NoteExpressionPoint(4.0, expression = 0.75f),
+              )
+            } else {
+              emptyList()
+            }
+          MidiNote(midi, index * 500L, 500, expression = 1f, expressionCurve = curve)
+        }
+
+    val converted = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    assertNull(converted.error)
+
+    val notation = SongNotationParser.toNotationString(listOf(converted.notes.first()), null)
+    val reparsedNote = SongNotationParser.parseNotation(notation).second.single()
+    val convertedInitialExpression =
+      converted.notes
+        .first()
+        .expressionCurve
+        .first()
+        .expression
+
+    assertEquals(1, reparsedNote.volumeFadeCount)
+    assertEquals(1f, convertedInitialExpression)
+  }
+
+  @Test
   fun overlappingNoteSelectionUsesPitchBendDistance() {
     val midiPitches = listOf(62, 64, 65, 67, 69, 72, 74, 74, 72, 69, 67)
     val overlappingLine =

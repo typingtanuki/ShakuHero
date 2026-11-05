@@ -28,11 +28,12 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   var elapsedMs = (durationMs * startProgress).toLong()
   var firstSegment = true
   val volumeDrop =
-    if (style == SongToneStyle.INTERPRETIVE && note.noteDuration > 16) {
+    if (note.volumeFadeCount == 0 && style == SongToneStyle.INTERPRETIVE && note.noteDuration > 16) {
       ((note.noteDuration - 16) / 48f).coerceAtMost(1f) / 3f
     } else {
       0f
     }
+  val noteVolumeFade = note.volumeFadeCount * 0.25f
   val generatedExpression =
     if (style == SongToneStyle.INTERPRETIVE && note.noteDuration >= 8) {
       buildList {
@@ -52,14 +53,16 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
 
   fun playSegment(segmentDurationMs: Long) {
     if (segmentDurationMs <= 0L) return
+
+    fun volumeAt(elapsed: Long): Float {
+      val progress = (elapsed.toFloat() / durationMs).coerceIn(0f, 1f)
+      return (1f - volumeDrop * progress) * (1f - noteVolumeFade * progress)
+    }
     playTone(
       frequency = frequency,
       durationMs = segmentDurationMs,
-      volume = 1f - volumeDrop * (elapsedMs.toFloat() / durationMs).coerceIn(0f, 1f),
-      endVolume =
-        1f -
-          volumeDrop *
-          ((elapsedMs + segmentDurationMs).toFloat() / durationMs).coerceIn(0f, 1f),
+      volume = volumeAt(elapsedMs),
+      endVolume = volumeAt(elapsedMs + segmentDurationMs),
       attackStrength = note.attackStrength,
       releaseStrength = note.releaseStrength,
       vibrato = vibrato,

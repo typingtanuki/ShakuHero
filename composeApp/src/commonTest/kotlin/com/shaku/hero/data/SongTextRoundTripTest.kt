@@ -24,6 +24,7 @@ class SongTextRoundTripTest {
                   NoteExpressionPoint(0.0, pitchBend = 0f, expression = 0.8f),
                   NoteExpressionPoint(3.5, pitchBend = 0.25f, expression = 0.4f, vibrato = 0.7f),
                 ),
+              volumeFadeCount = 3,
             ),
           ),
         timeSignature = TimeSignature.COMMON_TIME,

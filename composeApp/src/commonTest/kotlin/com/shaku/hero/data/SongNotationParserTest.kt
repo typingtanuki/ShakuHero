@@ -22,6 +22,37 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun volumeFadeSuffixesRoundTripAtAllFourLevelsAndAfterDuration() {
+    val notation = "乙ロvツvvレvvvチvvvv"
+    val notes = SongNotationParser.parseNotation(notation).second
+
+    assertEquals(listOf(1, 2, 3, 4), notes.map { it.volumeFadeCount })
+    assertEquals(notation, SongNotationParser.toNotationString(notes, null))
+    assertEquals(notes, SongNotationParser.parseNotation(SongNotationParser.toNotationString(notes, null)).second)
+
+    val longNote = SongNotationParser.parseNotation("乙ロ-vv").second.single()
+    assertEquals(8, longNote.noteDuration)
+    assertEquals(2, longNote.volumeFadeCount)
+    assertEquals("乙ロ-vv", SongNotationParser.toNotationString(listOf(longNote), null))
+  }
+
+  @Test
+  fun volumeFadeSuffixesRejectUnsupportedNotesAndCounts() {
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロvvvvv") }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0v") }
+  }
+
+  @Test
+  fun repeatMarkerCanOverrideTheRepeatedNotesVolumeFade() {
+    val notation = "乙ロ|v々vv"
+    val notes = SongNotationParser.parseNotation(notation).second
+
+    assertEquals(listOf(1, 2), notes.map { it.volumeFadeCount })
+    assertEquals(notation, SongNotationParser.toNotationString(notes, null))
+    assertEquals(notes, SongNotationParser.parseNotation(SongNotationParser.toNotationString(notes, null)).second)
+  }
+
+  @Test
   fun kinkoRepeatMarkerRequiresAPrecedingPlayableNote() {
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("々") }
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0々") }

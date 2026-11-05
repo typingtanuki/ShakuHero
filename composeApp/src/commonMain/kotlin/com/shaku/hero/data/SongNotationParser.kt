@@ -9,6 +9,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlin.math.abs
 
 /**
  * Metadata values supported by a notation front matter header.
@@ -222,8 +223,19 @@ object SongNotationParser {
         require(previous != null && previous.note != ShakuhachiNote.REST && previous.note != ShakuhachiNote.PHRASE_END) {
           "Repeat marker must follow a note"
         }
-        notes.add(previous.copy(repeatArticulation = true))
+        var volumeFadeCount = 0
         i++
+        while (i < notationToParse.length && notationToParse[i] == 'v') {
+          volumeFadeCount++
+          i++
+        }
+        require(volumeFadeCount <= 4) { "Volume fade may contain at most four v markers" }
+        notes.add(
+          previous.copy(
+            repeatArticulation = true,
+            volumeFadeCount = if (volumeFadeCount > 0) volumeFadeCount else previous.volumeFadeCount,
+          ),
+        )
         continue
       }
 
@@ -470,6 +482,14 @@ object SongNotationParser {
         }
       }
 
+      var volumeFadeCount = 0
+      while (i < notationToParse.length && notationToParse[i] == 'v') {
+        volumeFadeCount++
+        i++
+      }
+      require(volumeFadeCount <= 4) { "Volume fade may contain at most four v markers" }
+      require(!isRest || volumeFadeCount == 0) { "Rests cannot have a volume fade" }
+
       val noteDuration = duration
       require(np?.note != ShakuhachiNote.KSK_U || activeRegister == ShakuhachiRegister.OTSU) {
         "KSK U is only supported in Otsu"
@@ -504,6 +524,7 @@ object SongNotationParser {
           yuri = yuriValue,
           dynamicSwell = dynamicSwellValue,
           oshimeri = oshimeriValue,
+          volumeFadeCount = volumeFadeCount,
         )
       notes.add(parsedNote)
     }
@@ -573,6 +594,7 @@ object SongNotationParser {
         (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)
       ) {
         sb.append('々')
+        appendVolumeFadeSuffix(sb, notationVolumeFadeCount(note))
         continue
       }
 
@@ -623,6 +645,7 @@ object SongNotationParser {
         if (note.oshimeri) sb.append('↓')
       }
       appendSuffixes(sb, note.noteDuration, note.tremoloAmplitude > 0f)
+      if (note.note != ShakuhachiNote.REST) appendVolumeFadeSuffix(sb, notationVolumeFadeCount(note))
     }
     return sb.toString()
   }
@@ -694,6 +717,44 @@ object SongNotationParser {
       }
     }
     return false
+  }
+
+  private fun appendVolumeFadeSuffix(
+    sb: StringBuilder,
+    volumeFadeCount: Int,
+  ) {
+    repeat(volumeFadeCount) { sb.append('v') }
+  }
+
+  private fun notationVolumeFadeCount(note: ShakuhachiNoteWithRegister): Int {
+    if (note.volumeFadeCount > 0) return note.volumeFadeCount
+    if (note.noteDuration <= 0) return 0
+
+    val expressionPoints = note.expressionCurve.filter { it.expression != null }
+    if (expressionPoints.isEmpty()) return 0
+
+    val startingExpression =
+      expressionPoints.firstOrNull { it.positionInSixteenths == 0.0 }?.expression ?: note.expression
+    val endingPoint = expressionPoints.last()
+    val endingExpression = endingPoint.expression ?: return 0
+    if (startingExpression <= 0f || endingExpression >= startingExpression) return 0
+
+    val ratio = endingExpression / startingExpression
+    val matchingFade =
+      listOf(0.75f, 0.5f, 0.25f, 0f)
+        .mapIndexed { index, targetRatio -> index + 1 to targetRatio }
+        .minByOrNull { (_, targetRatio) -> abs(ratio - targetRatio) }
+        ?: return 0
+    if (abs(ratio - matchingFade.second) > 0.02f) return 0
+
+    val duration = note.noteDuration.toDouble()
+    if (endingPoint.positionInSixteenths < duration - 0.5) return 0
+    for (point in expressionPoints) {
+      val progress = (point.positionInSixteenths / duration).toFloat().coerceIn(0f, 1f)
+      val expectedExpression = startingExpression + (endingExpression - startingExpression) * progress
+      if (abs((point.expression ?: startingExpression) - expectedExpression) > 0.03f) return 0
+    }
+    return matchingFade.first
   }
 
   private fun getAbsoluteSemitone(

@@ -39,8 +39,14 @@ data class ShakuhachiNoteWithRegister(
   val oshimeri: Boolean = false,
   val repeatArticulation: Boolean = false,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
+  /** Number of trailing `v` markers, each lowering the note's ending volume by 25%. */
+  val volumeFadeCount: Int = 0,
   val measuredDurationMs: Long? = null,
 ) {
+  init {
+    require(volumeFadeCount in 0..4) { "Volume fade count must be between 0 and 4" }
+  }
+
   fun expressionAt(positionInSixteenths: Double): Float {
     var previousPosition = 0.0
     var previousExpression = expression
