@@ -57,6 +57,37 @@ class AzumaRecordingTranscriptionTest {
         windowSelection.hopSize,
         recording.sampleRate,
       )
+    val gapStartMs = comparison.longestPitchGapStartSample * 1000.0 / recording.sampleRate
+    val gapEndMs = gapStartMs + comparison.longestPitchGapMs
+    val gapEvents = transcriptionEventsOverlapping(transcription, gapStartMs, gapEndMs, bpm)
+    val baselineGapWindows =
+      pitchWindows(sourceFromOnset, recording.sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+    val baselineGapIndex =
+      (comparison.longestPitchGapStartSample.toFloat() / BASELINE_HOP_SIZE).roundToInt()
+    val baselineGapPitch = baselineGapWindows.getOrNull(baselineGapIndex)?.pitch
+    val closestGapTarget =
+      ShakuhachiPitchDatabase
+        .findClosestPitchWithRegister(comparison.longestPitchGapSourcePitch, length)
+        ?.pitch
+    val closestGapTargetDescription =
+      closestGapTarget?.let { pitch ->
+        "${pitch.note}/${pitch.register} @ ${"%.1f".format(pitch.frequency)} Hz " +
+          "(${"%.0f".format(centsDifference(comparison.longestPitchGapSourcePitch, pitch.frequency))}c)"
+      } ?: "none"
+    val gapWindowEndSample =
+      comparison.longestPitchGapStartSample +
+        comparison.longestPitchGapMs * recording.sampleRate / 1000
+    val sourceGapRms =
+      median(
+        windowSelection.sourceWindows
+          .filter { window ->
+            window.startSample >= comparison.longestPitchGapStartSample &&
+              window.startSample < gapWindowEndSample
+          }.map { window -> window.rms },
+      )
+    val medianSourcePitchRms =
+      median(windowSelection.sourceWindows.filter { window -> window.pitch != null }.map { window -> window.rms })
+    val gapLevelVsMedianPitchDb = 20f * log10(sourceGapRms / medianSourcePitchRms)
     val noteCount =
       transcription.count { note ->
         note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
@@ -76,7 +107,11 @@ class AzumaRecordingTranscriptionTest {
         "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
         "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
         "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
-        "longestPitchGap=${comparison.longestPitchGapMs}ms, " +
+        "longestPitchGap=${comparison.longestPitchGapMs}ms at ${gapStartMs.roundToInt()}ms after onset, " +
+        "sourcePitch=${"%.1f".format(comparison.longestPitchGapSourcePitch)}Hz, events=$gapEvents, " +
+        "baselineGapPitch=${baselineGapPitch?.let { pitch -> "%.1f".format(pitch) } ?: "none"}, " +
+        "closestGapTarget=$closestGapTargetDescription, " +
+        "gapLevel=${"%.1f".format(gapLevelVsMedianPitchDb)}dB vs median pitched window, " +
         "worstPitchError=${"%.0f".format(comparison.worstPitchErrorCents)}c, " +
         "worstVolumeError=${"%.1f".format(comparison.worstVolumeErrorDb)}dB",
     )
@@ -107,6 +142,26 @@ class AzumaRecordingTranscriptionTest {
         ?: return sampleCount * 1000 / sampleRate
     val lastAudibleSample = lastAudibleWindow.startSample + frameSize
     return (sampleCount - lastAudibleSample) * 1000 / sampleRate
+  }
+
+  private fun transcriptionEventsOverlapping(
+    notes: List<ShakuhachiNoteWithRegister>,
+    startMs: Double,
+    endMs: Double,
+    bpm: Int,
+  ): String {
+    var elapsedMs = 0.0
+    val overlappingEvents = mutableListOf<String>()
+    for (index in notes.indices) {
+      val note = notes[index]
+      val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+      val noteEndMs = elapsedMs + durationMs
+      if (elapsedMs < endMs && noteEndMs > startMs) {
+        overlappingEvents.add("$index:${note.note}/${note.register}(${durationMs.roundToInt()}ms)")
+      }
+      elapsedMs = noteEndMs
+    }
+    return overlappingEvents.joinToString()
   }
 
   private fun selectShortestReliableWindow(
@@ -196,6 +251,9 @@ class AzumaRecordingTranscriptionTest {
     var matchedVolumeWindows = 0
     var longestPitchGapWindows = 0
     var currentPitchGapWindows = 0
+    var currentPitchGapStartSample = 0
+    var longestPitchGapStartSample = 0
+    var longestPitchGapSourcePitch = 0f
     var worstPitchErrorCents = 0f
     var worstVolumeErrorDb = 0f
     val windowCount = maxOf(source.size, rendered.size)
@@ -218,8 +276,15 @@ class AzumaRecordingTranscriptionTest {
       }
 
       if (sourceIsPitched && !renderedIsPitched) {
+        if (currentPitchGapWindows == 0) {
+          currentPitchGapStartSample = sourceWindow.startSample
+        }
         currentPitchGapWindows++
-        longestPitchGapWindows = maxOf(longestPitchGapWindows, currentPitchGapWindows)
+        if (currentPitchGapWindows > longestPitchGapWindows) {
+          longestPitchGapWindows = currentPitchGapWindows
+          longestPitchGapStartSample = currentPitchGapStartSample
+          longestPitchGapSourcePitch = sourcePitch
+        }
       } else {
         currentPitchGapWindows = 0
       }
@@ -244,6 +309,8 @@ class AzumaRecordingTranscriptionTest {
       comparedVolumeWindows = comparedVolumeWindows,
       matchedVolumeWindows = matchedVolumeWindows,
       longestPitchGapMs = longestPitchGapWindows * hopSize * 1000 / sampleRate,
+      longestPitchGapStartSample = longestPitchGapStartSample,
+      longestPitchGapSourcePitch = longestPitchGapSourcePitch,
       worstPitchErrorCents = worstPitchErrorCents,
       worstVolumeErrorDb = worstVolumeErrorDb,
     )
@@ -376,6 +443,8 @@ class AzumaRecordingTranscriptionTest {
     val comparedVolumeWindows: Int,
     val matchedVolumeWindows: Int,
     val longestPitchGapMs: Int,
+    val longestPitchGapStartSample: Int,
+    val longestPitchGapSourcePitch: Float,
     val worstPitchErrorCents: Float,
     val worstVolumeErrorDb: Float,
   ) {
