@@ -220,3 +220,29 @@ tasks.register<JavaExec>("transcribe") {
   }
   args = argsList
 }
+
+tasks.register<JavaExec>("playNotation") {
+  group = "application"
+  description = "Replay a shakuhachi notation file through the desktop tone generator"
+  dependsOn("compileKotlinDesktop")
+
+  classpath =
+    files(
+      kotlin.targets["desktop"].compilations["main"].runtimeDependencyFiles,
+      kotlin.targets["desktop"]
+        .compilations["main"]
+        .output.allOutputs,
+    )
+  mainClass.set("com.shaku.hero.cli.PlayNotationCli")
+
+  val argsList = mutableListOf<String>()
+  val notationFile = project.findProperty("notationFile")?.toString()
+  if (!notationFile.isNullOrBlank()) argsList.add(notationFile)
+
+  val length = project.findProperty("length")?.toString()
+  if (!length.isNullOrBlank()) {
+    argsList.add("--length")
+    argsList.add(length)
+  }
+  args = argsList
+}

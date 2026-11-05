@@ -1,0 +1,78 @@
+package com.shaku.hero.cli
+
+import com.shaku.hero.audio.TonePlayerJvm
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.SongNotationParser
+import kotlinx.coroutines.runBlocking
+import java.io.File
+import kotlin.system.exitProcess
+
+object PlayNotationCli {
+  private const val USAGE = "Usage: play-notation <notation-file> [--length <shaku>]"
+
+  @JvmStatic
+  fun main(args: Array<String>) {
+    exitProcess(run(args))
+  }
+
+  internal fun run(args: Array<String>): Int {
+    if (args.any { it == "--help" || it == "-h" }) {
+      println("$USAGE\nFlute length defaults to 1.8 shakuhachi.")
+      return 0
+    }
+
+    var notationPath: String? = null
+    var length = ShakuhachiLength.L_1_8
+    var index = 0
+    while (index < args.size) {
+      when (val argument = args[index]) {
+        "--length" -> {
+          val value = args.getOrNull(index + 1)
+          if (value == null) return printUsage("Missing value for --length.")
+          length = parseLength(value) ?: return printUsage("Unsupported shakuhachi length: $value")
+          index += 2
+        }
+
+        else -> {
+          if (argument.startsWith('-')) return printUsage("Unknown option: $argument")
+          if (notationPath != null) return printUsage("Unexpected argument: $argument")
+          notationPath = argument
+          index++
+        }
+      }
+    }
+
+    val sourcePath = notationPath ?: return printUsage("Missing notation file path.")
+    val song =
+      try {
+        SongNotationParser.parseSongText(File(sourcePath).readText())
+      } catch (exception: Exception) {
+        System.err.println("Failed to read notation: ${exception.message}")
+        return 1
+      }
+
+    println("Playing ${song.title} on a ${length.value} shakuhachi.")
+    return try {
+      runBlocking {
+        NotationSongPlayer.play(song, length, TonePlayerJvm())
+      }
+      0
+    } catch (exception: Exception) {
+      System.err.println("Playback failed: ${exception.message}")
+      1
+    }
+  }
+
+  private fun parseLength(value: String): ShakuhachiLength? {
+    val numericLength = value.toFloatOrNull()
+    return ShakuhachiLength.entries.firstOrNull { length ->
+      length.name.equals(value, ignoreCase = true) || length.value == numericLength
+    }
+  }
+
+  private fun printUsage(error: String): Int {
+    System.err.println(error)
+    System.err.println(USAGE)
+    return 1
+  }
+}
