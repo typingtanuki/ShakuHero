@@ -142,7 +142,13 @@ class FluteTranscriptionEngine(
       return notes.mapIndexed { index, note ->
         val estimate = estimates[index] ?: return@mapIndexed note
         val startVolume = (estimate.startRms / loudestStart).coerceIn(0f, 1f)
-        val volumeChange = (estimate.endRms - estimate.startRms) / loudestStart
+        val absoluteVolumeChange = estimate.endRms - estimate.startRms
+        // Fades scale with this note's starting volume; crescendo steps use 25% of peak volume.
+        val volumeChange =
+          when {
+            absoluteVolumeChange < 0f && estimate.startRms > 0f -> absoluteVolumeChange / estimate.startRms
+            else -> absoluteVolumeChange / loudestStart
+          }
         val changeCount =
           if (note.noteDuration >= 4 && estimate.linearTrend && abs(volumeChange) >= 0.125f) {
             (abs(volumeChange) / 0.25f).roundToInt().coerceIn(1, 4)

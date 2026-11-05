@@ -393,6 +393,15 @@ class TranscriptionRoundTripTest {
           volume = 0.4f,
           volumeCrescendoCount = 2,
         ),
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.CHI,
+          ShakuhachiRegister.OTSU,
+          8,
+          volume = 0.2f,
+          volumeFadeCount = 2,
+        ),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 8, volume = 1f),
       )
     val sampleRate = 48_000
     val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, bpm = 120, sampleRate = sampleRate)
@@ -407,11 +416,14 @@ class TranscriptionRoundTripTest {
     assertTrue(abs(transcribed[0].volume - 0.5f) < 0.15f, "First note volume: ${transcribed[0].volume}")
     assertTrue(abs(transcribed[1].volume - 1f) < 0.15f, "Loudest note volume: ${transcribed[1].volume}")
     assertTrue(abs(transcribed[2].volume - 0.4f) < 0.2f, "Crescendo starting volume: ${transcribed[2].volume}")
+    assertTrue(abs(transcribed[3].volume - 0.2f) < 0.15f, "Fade starting volume: ${transcribed[3].volume}")
     assertEquals(2, transcribed[2].volumeCrescendoCount)
+    assertEquals(2, transcribed[3].volumeFadeCount)
 
     val notation = SongNotationParser.toNotationString(transcribed, null)
     val reparsed = SongNotationParser.parseNotation(notation).second
     assertEquals(transcribed.map { (it.volume * 10f).roundToInt() / 10f }, reparsed.map { it.volume })
+    assertEquals(transcribed.map { it.volumeFadeCount }, reparsed.map { it.volumeFadeCount })
     assertEquals(transcribed.map { it.volumeCrescendoCount }, reparsed.map { it.volumeCrescendoCount })
   }
 
