@@ -37,16 +37,81 @@ class AzumaRecordingTranscriptionTest {
       "Azuma recording transcription: duration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
         "events=${transcription.size}, notes=$noteCount, " +
         "renderedDuration=${"%.1f".format(rendered.size.toDouble() / recording.sampleRate)}s, " +
-        "sourceVoiced=${comparison.sourceVoicedTotal}, " +
-        "matched=${comparison.matchedFrames}/${comparison.sourceVoicedFrames}, " +
-        "coverage=${"%.1f".format(comparison.coveragePercent)}%, " +
-        "bestLag=${comparison.lagFrames * 512 * 1000 / recording.sampleRate}ms, " +
-        "pitchMatch=${"%.1f".format(comparison.matchPercent)}%",
+        "sourceVoiced=${comparison.sourceVoicedFrames}, " +
+        "generatedTone=${comparison.generatedToneFrames}, " +
+        "toneCoverage=${"%.1f".format(comparison.toneCoveragePercent)}%, " +
+        "matched=${comparison.matchedFrames}/${comparison.generatedToneFrames}, " +
+        "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
+        "toneGapRuns=${comparison.toneGapRuns}, " +
+        "longestToneGap=${comparison.longestToneGapFrames * 512 * 1000 / recording.sampleRate}ms, " +
+        "bestLag=${comparison.lagFrames * 512 * 1000 / recording.sampleRate}ms",
     )
     assertTrue(transcription.isNotEmpty(), "The engine detected no notes from the Azuma recording.")
     assertTrue(rendered.isNotEmpty(), "The transcription generated no audio.")
-    assertTrue(comparison.coveragePercent >= 95f, "The rendering omitted source notes: $comparison")
-    assertTrue(comparison.matchPercent >= 85f, "The rendered pitch track diverged from the recording: $comparison")
+    assertTrue(comparison.toneCoveragePercent >= 98f, "Too much source tone is missing from the rendered transcription: $comparison")
+    assertTrue(comparison.pitchMatchPercent >= 85f, "The rendered pitch track diverged from the recording: $comparison")
+    assertTrue(
+      comparison.longestToneGapFrames * 512 * 1000 / recording.sampleRate <= 250,
+      "The rendered transcription has an excessively long tone gap: $comparison",
+    )
+  }
+
+  private fun comparePitchTracks(
+    source: FloatArray,
+    rendered: FloatArray,
+    sampleRate: Int,
+  ): PitchTrackComparison {
+    val maxLagFrames = sampleRate * 5 / 512
+    var bestLag = 0
+    var bestMatchedFrames = -1
+    var bestGeneratedToneFrames = 0
+    var bestSourceVoicedFrames = 0
+    var bestToneGapRuns = 0
+    var bestLongestToneGapFrames = 0
+    for (lag in -maxLagFrames..0) {
+      var matchedFrames = 0
+      var generatedToneFrames = 0
+      var sourceVoicedFrames = 0
+      var toneGapRuns = 0
+      var currentToneGapFrames = 0
+      var longestToneGapFrames = 0
+      for (sourceIndex in source.indices) {
+        val renderedIndex = sourceIndex + lag
+        if (!source[sourceIndex].isFinite()) {
+          longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
+          currentToneGapFrames = 0
+          continue
+        }
+        sourceVoicedFrames++
+        val renderedPitch = rendered.getOrNull(renderedIndex)
+        if (renderedPitch != null && renderedPitch.isFinite()) {
+          generatedToneFrames++
+          currentToneGapFrames = 0
+          if (centsDifference(source[sourceIndex], renderedPitch) <= 100f) matchedFrames++
+        } else {
+          if (currentToneGapFrames == 0) toneGapRuns++
+          currentToneGapFrames++
+          longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
+        }
+      }
+      longestToneGapFrames = maxOf(longestToneGapFrames, currentToneGapFrames)
+      if (matchedFrames > bestMatchedFrames) {
+        bestLag = lag
+        bestMatchedFrames = matchedFrames
+        bestGeneratedToneFrames = generatedToneFrames
+        bestSourceVoicedFrames = sourceVoicedFrames
+        bestToneGapRuns = toneGapRuns
+        bestLongestToneGapFrames = longestToneGapFrames
+      }
+    }
+    return PitchTrackComparison(
+      bestLag,
+      bestMatchedFrames,
+      bestGeneratedToneFrames,
+      bestSourceVoicedFrames,
+      bestToneGapRuns,
+      bestLongestToneGapFrames,
+    )
   }
 
   private fun readMonoPcm16(file: File): Recording {
@@ -126,43 +191,6 @@ class AzumaRecordingTranscriptionTest {
     return track
   }
 
-  private fun comparePitchTracks(
-    source: FloatArray,
-    rendered: FloatArray,
-    sampleRate: Int,
-  ): PitchTrackComparison {
-    val maxLagFrames = sampleRate * 5 / 512
-    var bestLag = 0
-    var bestMatched = 0
-    var bestSourceVoiced = 0
-    for (lag in -maxLagFrames..0) {
-      var matched = 0
-      var sourceVoiced = 0
-      for (sourceIndex in source.indices) {
-        val renderedIndex = sourceIndex + lag
-        if (renderedIndex !in rendered.indices || !source[sourceIndex].isFinite()) continue
-        sourceVoiced++
-        if (rendered[renderedIndex].isFinite() && centsDifference(source[sourceIndex], rendered[renderedIndex]) <= 100f) {
-          matched++
-        }
-      }
-      if (
-        sourceVoiced > 0 &&
-        (bestSourceVoiced == 0 || matched.toFloat() / sourceVoiced > bestMatched.toFloat() / bestSourceVoiced)
-      ) {
-        bestLag = lag
-        bestMatched = matched
-        bestSourceVoiced = sourceVoiced
-      }
-    }
-    return PitchTrackComparison(
-      bestLag,
-      bestMatched,
-      bestSourceVoiced,
-      source.count { it.isFinite() },
-    )
-  }
-
   private fun centsDifference(
     first: Float,
     second: Float,
@@ -176,13 +204,15 @@ class AzumaRecordingTranscriptionTest {
   private data class PitchTrackComparison(
     val lagFrames: Int,
     val matchedFrames: Int,
+    val generatedToneFrames: Int,
     val sourceVoicedFrames: Int,
-    val sourceVoicedTotal: Int,
+    val toneGapRuns: Int,
+    val longestToneGapFrames: Int,
   ) {
-    val matchPercent: Float
-      get() = if (sourceVoicedFrames == 0) 0f else matchedFrames * 100f / sourceVoicedFrames
+    val toneCoveragePercent: Float
+      get() = if (sourceVoicedFrames == 0) 0f else generatedToneFrames * 100f / sourceVoicedFrames
 
-    val coveragePercent: Float
-      get() = if (sourceVoicedTotal == 0) 0f else sourceVoicedFrames * 100f / sourceVoicedTotal
+    val pitchMatchPercent: Float
+      get() = if (generatedToneFrames == 0) 0f else matchedFrames * 100f / generatedToneFrames
   }
 }
