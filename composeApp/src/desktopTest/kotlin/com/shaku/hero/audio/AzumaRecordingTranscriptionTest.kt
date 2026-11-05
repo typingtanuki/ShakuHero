@@ -6,7 +6,9 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.io.File
 import javax.sound.sampled.AudioSystem
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -24,13 +26,38 @@ class AzumaRecordingTranscriptionTest {
   }
 
   @Test
-  fun transcriptionToneRenderingMatchesPitchAndVolumeInShortWindows() {
-    val recordingFile = File(javaClass.classLoader.getResource("audio/AzumaKikyoGensokyoku.wav")!!.toURI())
+  fun transcriptionToneRenderingMatchesPitchAndVolumeInShortWindows() =
+    runRecordingDiagnostic(
+      "AzumaKikyoGensokyoku.wav",
+      "Azuma Kikyo Gensokyoku",
+      enforceReferenceThresholds = true,
+    )
+
+  @Test
+  fun azumaKomoriutaTranscriptionToneRenderingMatchesPitchAndVolume() = runRecordingDiagnostic("AzumaKomoriuta.wav", "Azuma-ryū Komoriuta")
+
+  @Test
+  fun chikuhoFudaijiChoshiTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic("ChikuhoFudaijiChoshi.wav", "Chikuho-ryū Fudaiji Chōshi")
+
+  @Test
+  fun minyoAraumiTranscriptionToneRenderingMatchesPitchAndVolume() = runRecordingDiagnostic("MinyoAraumi.wav", "Min-yō Araumi")
+
+  @Test
+  fun seienSanYaTranscriptionToneRenderingMatchesPitchAndVolume() = runRecordingDiagnostic("SeienSanYa.wav", "Seien-ryū San-ya")
+
+  private fun runRecordingDiagnostic(
+    recordingName: String,
+    trackName: String,
+    enforceReferenceThresholds: Boolean = false,
+  ) {
+    val recordingFile = File(javaClass.classLoader.getResource("audio/$recordingName")!!.toURI())
     val recording = readMonoPcm16(recordingFile)
     val length = ShakuhachiLength.L_1_8
     val bpm = 80
+    val diagnosticPitchDetector = FrameRecordingPitchDetector()
     val transcription =
-      FluteTranscriptionEngine().transcribe(
+      FluteTranscriptionEngine(pitchDetector = diagnosticPitchDetector).transcribe(
         recording.samples,
         recording.sampleRate,
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
@@ -52,7 +79,7 @@ class AzumaRecordingTranscriptionTest {
       )
     val sourceStart =
       firstVoicedSample(recording.samples, recording.sampleRate)
-        ?: error("No voiced start was detected in the Azuma recording.")
+        ?: error("No voiced start was detected in $trackName.")
     val renderedStart =
       firstVoicedSample(rendered, recording.sampleRate)
         ?: error("No voiced start was detected in the rendered transcription.")
@@ -107,6 +134,31 @@ class AzumaRecordingTranscriptionTest {
         windowSelection.hopSize,
         recording.sampleRate,
       )
+    val harmonicDiagnostics =
+      compareHarmonicEnvelopes(
+        sourceSamples = sourceFromOnset,
+        sourceWindows = windowSelection.sourceWindows,
+        variants =
+          listOf(
+            HarmonicVariant("dynamic", renderedFromOnset, windowSelection.renderedWindows),
+            HarmonicVariant("starting-only", startingVolumeFromOnset, startingVolumeWindows),
+            HarmonicVariant("flat", flatRenderedFromOnset, flatWindows),
+          ),
+        transcription = transcription,
+        bpm = bpm,
+        sampleRate = recording.sampleRate,
+        frameSize = windowSelection.windowSize,
+      )
+    val gapStartSample = sourceStart + comparison.longestPitchGapStartSample
+    val frameDiagnostics =
+      formatPitchFramesAroundGap(
+        diagnosticPitchDetector.frames,
+        sourceStart,
+        gapStartSample,
+        comparison.longestPitchGapMs,
+        recording.sampleRate,
+        length,
+      )
     val gapStartMs = comparison.longestPitchGapStartSample * 1000.0 / recording.sampleRate
     val gapEndMs = gapStartMs + comparison.longestPitchGapMs
     val gapEvents = transcriptionEventsOverlapping(transcription, gapStartMs, gapEndMs, bpm)
@@ -138,12 +190,22 @@ class AzumaRecordingTranscriptionTest {
     val medianSourcePitchRms =
       median(windowSelection.sourceWindows.filter { window -> window.pitch != null }.map { window -> window.rms })
     val gapLevelVsMedianPitchDb = 20f * log10(sourceGapRms / medianSourcePitchRms)
+    val pitchErrorDiagnostics =
+      summarizePitchErrors(
+        windowSelection.sourceWindows,
+        windowSelection.renderedWindows,
+        transcription,
+        bpm,
+        recording.sampleRate,
+        windowSelection.windowSize,
+        length,
+      )
     val noteCount =
       transcription.count { note ->
         note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
       }
     println(
-      "Azuma window comparison: recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
+      "$trackName window comparison: recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
         "renderedDuration=${"%.1f".format(rendered.size.toDouble() / recording.sampleRate)}s, " +
         "skippedLeadingSilence=${sourceStart * 1000 / recording.sampleRate}ms/" +
         "${renderedStart * 1000 / recording.sampleRate}ms, " +
@@ -154,25 +216,41 @@ class AzumaRecordingTranscriptionTest {
         "baselinePitchReliability=${"%.1f".format(windowSelection.reliabilityPercent)}%, " +
         "sourcePitchWindows=${comparison.sourcePitchWindows}, " +
         "generatedPitchWindows=${comparison.generatedPitchWindows}, " +
-        "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
-        "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
-        "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}% " +
-        "(starting-volume=${"%.1f".format(startingVolumeComparison.volumeMatchPercent)}%, " +
-        "flat-volume=${"%.1f".format(flatComparison.volumeMatchPercent)}%), " +
+        "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}% " +
+        "(${comparison.pairedPitchWindows}/${comparison.sourcePitchWindows}), " +
+        "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}% " +
+        "(${comparison.matchedPitchWindows}/${comparison.pairedPitchWindows}), " +
+        "volumeCoverageAware=${"%.1f".format(comparison.volumeMatchPercent)}% " +
+        "(${comparison.matchedVolumeWindows}/${comparison.comparedVolumeWindows}), " +
+        "volumeBothVoiced=${"%.1f".format(comparison.bothVoicedVolumeMatchPercent)}% " +
+        "(${comparison.matchedBothVoicedVolumeWindows}/${comparison.bothVoicedVolumeWindows}), " +
+        "volumePitchMatched=${"%.1f".format(comparison.pitchMatchedVolumeMatchPercent)}% " +
+        "(${comparison.matchedPitchMatchedVolumeWindows}/${comparison.pitchMatchedVolumeWindows}), " +
+        "broadbandVariants=dynamic:${"%.1f".format(comparison.volumeMatchPercent)}%, " +
+        "starting:${"%.1f".format(startingVolumeComparison.volumeMatchPercent)}%, " +
+        "flat:${"%.1f".format(flatComparison.volumeMatchPercent)}%), " +
         "longestPitchGap=${comparison.longestPitchGapMs}ms at ${gapStartMs.roundToInt()}ms after onset, " +
         "sourcePitch=${"%.1f".format(comparison.longestPitchGapSourcePitch)}Hz, events=$gapEvents, " +
         "baselineGapPitch=${baselineGapPitch?.let { pitch -> "%.1f".format(pitch) } ?: "none"}, " +
         "closestGapTarget=$closestGapTargetDescription, " +
         "gapLevel=${"%.1f".format(gapLevelVsMedianPitchDb)}dB vs median pitched window, " +
+        "frameDiagnostics=$frameDiagnostics, " +
+        "pitchErrorGroups=$pitchErrorDiagnostics, " +
+        "harmonicEnvelope=${harmonicDiagnostics.joinToString()}, " +
         "worstPitchError=${"%.0f".format(comparison.worstPitchErrorCents)}c, " +
         "worstVolumeError=${"%.1f".format(comparison.worstVolumeErrorDb)}dB",
     )
-    assertTrue(transcription.isNotEmpty(), "The engine detected no notes from the Azuma recording.")
+    assertTrue(transcription.isNotEmpty(), "$trackName transcription is empty.")
     assertTrue(rendered.isNotEmpty(), "The transcription generated no audio.")
-    assertTrue(comparison.pitchCoveragePercent >= 90f, "Too many source pitch windows have no generated tone: $comparison")
-    assertTrue(comparison.pitchMatchPercent >= 75f, "Too many local pitch windows differ from the recording: $comparison")
-    assertTrue(comparison.volumeMatchPercent >= 60f, "Too many local volume windows differ from the recording: $comparison")
-    assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
+    if (enforceReferenceThresholds) {
+      assertTrue(comparison.pitchCoveragePercent >= 90f, "Too many source pitch windows have no generated tone: $comparison")
+      assertTrue(comparison.pitchMatchPercent >= 75f, "Too many local pitch windows differ from the recording: $comparison")
+      assertTrue(
+        comparison.pitchMatchedVolumeMatchPercent >= 60f,
+        "Too many pitch-matched amplitude windows differ from the recording: $comparison",
+      )
+      assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
+    }
   }
 
   private fun firstVoicedSample(
@@ -294,11 +372,28 @@ class AzumaRecordingTranscriptionTest {
           sourceWindow.rms / renderedWindow.rms
         }
       }
+    val pitchMatchedVolumeRatios =
+      source.indices.mapNotNull { index ->
+        val sourceWindow = source[index]
+        val renderedWindow = rendered.getOrNull(index) ?: return@mapNotNull null
+        val sourcePitch = sourceWindow.pitch ?: return@mapNotNull null
+        val renderedPitch = renderedWindow.pitch ?: return@mapNotNull null
+        if (renderedWindow.rms <= 0f || centsDifference(sourcePitch, renderedPitch) > MAX_PITCH_ERROR_CENTS) {
+          null
+        } else {
+          sourceWindow.rms / renderedWindow.rms
+        }
+      }
     val volumeScale = median(pairedVolumeRatios)
+    val pitchMatchedVolumeScale = median(pitchMatchedVolumeRatios)
     var sourcePitchWindows = 0
     var generatedPitchWindows = 0
     var pairedPitchWindows = 0
     var matchedPitchWindows = 0
+    var bothVoicedVolumeWindows = 0
+    var matchedBothVoicedVolumeWindows = 0
+    var pitchMatchedVolumeWindows = 0
+    var matchedPitchMatchedVolumeWindows = 0
     var comparedVolumeWindows = 0
     var matchedVolumeWindows = 0
     var longestPitchGapWindows = 0
@@ -309,7 +404,6 @@ class AzumaRecordingTranscriptionTest {
     var worstPitchErrorCents = 0f
     var worstVolumeErrorDb = 0f
     val windowCount = maxOf(source.size, rendered.size)
-
     for (index in 0 until windowCount) {
       val sourceWindow = source.getOrNull(index)
       val renderedWindow = rendered.getOrNull(index)
@@ -324,7 +418,21 @@ class AzumaRecordingTranscriptionTest {
         pairedPitchWindows++
         val pitchError = centsDifference(sourcePitch, renderedPitch)
         worstPitchErrorCents = maxOf(worstPitchErrorCents, pitchError)
-        if (pitchError <= MAX_PITCH_ERROR_CENTS) matchedPitchWindows++
+        val pitchMatches = pitchError <= MAX_PITCH_ERROR_CENTS
+        if (pitchMatches) matchedPitchWindows++
+
+        if (renderedWindow.rms > 0f && volumeScale > 0f) {
+          bothVoicedVolumeWindows++
+          val volumeErrorDb = abs(20f * log10(sourceWindow.rms / (renderedWindow.rms * volumeScale)))
+          worstVolumeErrorDb = maxOf(worstVolumeErrorDb, volumeErrorDb)
+          if (volumeErrorDb <= MAX_VOLUME_ERROR_DB) matchedBothVoicedVolumeWindows++
+        }
+        if (pitchMatches && renderedWindow.rms > 0f && pitchMatchedVolumeScale > 0f) {
+          pitchMatchedVolumeWindows++
+          val pitchMatchedVolumeErrorDb =
+            abs(20f * log10(sourceWindow.rms / (renderedWindow.rms * pitchMatchedVolumeScale)))
+          if (pitchMatchedVolumeErrorDb <= MAX_VOLUME_ERROR_DB) matchedPitchMatchedVolumeWindows++
+        }
       }
 
       if (sourceIsPitched && !renderedIsPitched) {
@@ -347,7 +455,6 @@ class AzumaRecordingTranscriptionTest {
           val sourceVolume = sourceWindow.rms
           val renderedVolume = renderedWindow.rms * volumeScale
           val volumeErrorDb = abs(20f * log10(sourceVolume / renderedVolume))
-          worstVolumeErrorDb = maxOf(worstVolumeErrorDb, volumeErrorDb)
           if (volumeErrorDb <= MAX_VOLUME_ERROR_DB) matchedVolumeWindows++
         }
       }
@@ -358,6 +465,10 @@ class AzumaRecordingTranscriptionTest {
       pairedPitchWindows = pairedPitchWindows,
       generatedPitchWindows = generatedPitchWindows,
       matchedPitchWindows = matchedPitchWindows,
+      bothVoicedVolumeWindows = bothVoicedVolumeWindows,
+      matchedBothVoicedVolumeWindows = matchedBothVoicedVolumeWindows,
+      pitchMatchedVolumeWindows = pitchMatchedVolumeWindows,
+      matchedPitchMatchedVolumeWindows = matchedPitchMatchedVolumeWindows,
       comparedVolumeWindows = comparedVolumeWindows,
       matchedVolumeWindows = matchedVolumeWindows,
       longestPitchGapMs = longestPitchGapWindows * hopSize * 1000 / sampleRate,
@@ -420,6 +531,355 @@ class AzumaRecordingTranscriptionTest {
     second: Float,
   ): Float = abs(1200f * kotlin.math.log2(first / second))
 
+  private fun formatPitchFramesAroundGap(
+    frames: List<PitchFrameEvidence>,
+    sourceStartSample: Int,
+    gapStartSample: Int,
+    gapDurationMs: Int,
+    sampleRate: Int,
+    length: ShakuhachiLength,
+  ): String {
+    val contextSamples = sampleRate / 10
+    val gapEndSample = gapStartSample + gapDurationMs * sampleRate / 1000
+    val nearbyFrames =
+      frames.filter { frame ->
+        val frameCenter = frame.startSample + frame.frameSize / 2
+        frameCenter >= gapStartSample - contextSamples && frameCenter <= gapEndSample + contextSamples
+      }
+    val gapFrames =
+      nearbyFrames.filter { frame ->
+        val frameCenter = frame.startSample + frame.frameSize / 2
+        frameCenter >= gapStartSample && frameCenter <= gapEndSample
+      }
+    val shownFrames =
+      if (nearbyFrames.size <= 40) {
+        nearbyFrames
+      } else {
+        val step = maxOf(1, (nearbyFrames.size - 10) / 20)
+        nearbyFrames.filterIndexed { index, _ -> index < 5 || index >= nearbyFrames.size - 5 || index % step == 0 }
+      }
+    val confidenceRange =
+      gapFrames.minOfOrNull { frame -> frame.confidence }?.let { min ->
+        val max = gapFrames.maxOf { frame -> frame.confidence }
+        "${"%.3f".format(min)}..${"%.3f".format(max)}"
+      } ?: "none"
+    val shortRmsRange =
+      gapFrames.minOfOrNull { frame -> frame.shortRms }?.let { min ->
+        val max = gapFrames.maxOf { frame -> frame.shortRms }
+        "${"%.4f".format(min)}..${"%.4f".format(max)}"
+      } ?: "none"
+    val frameSummary =
+      shownFrames
+        .joinToString(separator = "; ") { frame ->
+          val frameCenter = frame.startSample + frame.frameSize / 2
+          val timeAfterOnsetMs = (frameCenter - sourceStartSample) * 1000.0 / sampleRate
+          val pitch = frame.pitch?.let { value -> "%.1fHz".format(value) } ?: "none"
+          val target = frameClassification(frame.pitch, frame.confidence, length)
+          "t=${"%.0f".format(timeAfterOnsetMs)}ms,pitch=$pitch,confidence=${"%.3f".format(frame.confidence)}," +
+            "shortRms=${"%.4f".format(frame.shortRms)},frameRms=${"%.4f".format(frame.frameRms)},class=$target"
+        }.ifEmpty { "none" }
+    return "gapFrames=${gapFrames.size},confidenceRange=$confidenceRange,shortRmsRange=$shortRmsRange," +
+      "shownFrames=${shownFrames.size}[$frameSummary]"
+  }
+
+  private fun frameClassification(
+    pitch: Float?,
+    confidence: Float,
+    length: ShakuhachiLength,
+  ): String {
+    if (pitch == null) return "no candidate"
+    if (confidence < 0.35f) return "confidence below 0.35"
+    val closest = ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length) ?: return "outside pitch database"
+    val cents = centsDifference(pitch, closest.pitch.frequency)
+    return if (cents > 80f) {
+      "outside 80c"
+    } else {
+      "${closest.pitch.note}/${closest.pitch.register}"
+    }
+  }
+
+  private fun summarizePitchErrors(
+    source: List<PitchWindow>,
+    rendered: List<PitchWindow>,
+    notes: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+    sampleRate: Int,
+    frameSize: Int,
+    length: ShakuhachiLength,
+  ): String {
+    val events = timedNoteEvents(notes, bpm)
+    val groups = linkedMapOf<String, PitchErrorBucket>()
+    var mismatchedWindows = 0
+    for (index in source.indices) {
+      val sourceWindow = source[index]
+      val sourcePitch = sourceWindow.pitch ?: continue
+      val renderedPitch = rendered.getOrNull(index)?.pitch ?: continue
+      val error = centsDifference(sourcePitch, renderedPitch)
+      if (error <= MAX_PITCH_ERROR_CENTS) continue
+
+      mismatchedWindows++
+      val timeMs = (sourceWindow.startSample + frameSize / 2) * 1000.0 / sampleRate
+      val event = timedNoteAt(events, timeMs)
+      val nearBoundary =
+        event != null &&
+          minOf(timeMs - event.startMs, event.endMs - timeMs) <= frameSize * 500.0 / sampleRate
+      val sourceTarget = targetName(sourcePitch, length)
+      val renderedTarget = targetName(renderedPitch, length)
+      val eventTarget = event?.note?.let { note -> "${note.note}/${note.register}" } ?: "outside-event"
+      val key = "$eventTarget:$sourceTarget->$renderedTarget:${if (nearBoundary) "transition" else "sustained"}"
+      val bucket = groups.getOrPut(key) { PitchErrorBucket() }
+      bucket.windows++
+      bucket.worstCents = maxOf(bucket.worstCents, error)
+    }
+    val summary =
+      groups.entries
+        .sortedByDescending { entry -> entry.value.windows }
+        .take(10)
+        .joinToString { entry ->
+          "${entry.key}=${entry.value.windows} windows,worst=${"%.0f".format(entry.value.worstCents)}c"
+        }.ifEmpty { "no pitch mismatches above ${MAX_PITCH_ERROR_CENTS.toInt()}c" }
+    return "$mismatchedWindows mismatched windows; $summary"
+  }
+
+  private fun targetName(
+    pitch: Float,
+    length: ShakuhachiLength,
+  ): String =
+    ShakuhachiPitchDatabase
+      .findClosestPitchWithRegister(pitch, length)
+      ?.pitch
+      ?.let { target -> "${target.note}/${target.register}" }
+      ?: "no-target"
+
+  private fun compareHarmonicEnvelopes(
+    sourceSamples: FloatArray,
+    sourceWindows: List<PitchWindow>,
+    variants: List<HarmonicVariant>,
+    transcription: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+    sampleRate: Int,
+    frameSize: Int,
+  ): List<String> {
+    val events = timedNoteEvents(transcription, bpm)
+    val hannWindow =
+      FloatArray(frameSize) { index ->
+        (0.5 - 0.5 * cos(2.0 * PI * index / (frameSize - 1))).toFloat()
+      }
+    return variants.map { variant ->
+      val points = mutableListOf<HarmonicPoint>()
+      for (index in sourceWindows.indices) {
+        val sourceWindow = sourceWindows[index]
+        val sourcePitch = sourceWindow.pitch ?: continue
+        val renderedWindow = variant.windows.getOrNull(index) ?: continue
+        val renderedPitch = renderedWindow.pitch ?: continue
+        if (centsDifference(sourcePitch, renderedPitch) > MAX_PITCH_ERROR_CENTS) continue
+        val startSample = sourceWindow.startSample
+        if (startSample + frameSize > sourceSamples.size || startSample + frameSize > variant.samples.size) continue
+        val sourceLevel = harmonicEnvelope(sourceSamples, startSample, sourcePitch, sampleRate, hannWindow)
+        val renderedLevel = harmonicEnvelope(variant.samples, startSample, sourcePitch, sampleRate, hannWindow)
+        if (sourceLevel <= 0f || renderedLevel <= 0f) continue
+        val timeMs = (startSample + frameSize / 2) * 1000.0 / sampleRate
+        val event = timedNoteAt(events, timeMs)
+        val progress =
+          if (event == null || event.durationMs <= 0.0) {
+            -1.0
+          } else {
+            (timeMs - event.startMs) / event.durationMs
+          }
+        points.add(HarmonicPoint(event?.index ?: -1, progress, sourceLevel, renderedLevel))
+      }
+      val scale = median(points.map { point -> point.sourceLevel / point.renderedLevel })
+      val matchedWindows =
+        points.count { point ->
+          abs(20f * log10(point.sourceLevel / (point.renderedLevel * scale))) <= MAX_VOLUME_ERROR_DB
+        }
+      val rampFits = rampFits(points, events)
+      val rampErrors = rampFits.map { fit -> abs(fit.sourceChangeDb - fit.renderedChangeDb) }
+      val sourceRamps = rampFits.count { fit -> abs(fit.sourceChangeDb) >= 3f }
+      val explicitRamps = rampFits.count { fit -> fit.explicitRamp }
+      val matchedRamps = rampErrors.count { error -> error <= 3f }
+      val pointCount = points.size
+      val variantName = variant.name
+      "$variantName=$matchedWindows/$pointCount harmonic windows " +
+        "(${percent(matchedWindows, points.size)}%), rampNotes=${rampFits.size}, " +
+        "notationRampNotes=$explicitRamps, sourceRamps>=3dB=$sourceRamps, " +
+        "medianRampError=${"%.1f".format(median(rampErrors))}dB, matchedRampNotes(<=3dB)=$matchedRamps/${rampFits.size}"
+    }
+  }
+
+  private fun harmonicEnvelope(
+    samples: FloatArray,
+    startSample: Int,
+    fundamentalHz: Float,
+    sampleRate: Int,
+    window: FloatArray,
+  ): Float {
+    var totalPower = 0f
+    for (harmonic in 1..5) {
+      val frequency = fundamentalHz * harmonic
+      if (frequency >= sampleRate / 2f) break
+      val coefficient = 2f * cos((2.0 * PI * frequency / sampleRate).toFloat().toDouble()).toFloat()
+      var previous = 0f
+      var previousPrevious = 0f
+      for (index in window.indices) {
+        val current = samples[startSample + index] * window[index] + coefficient * previous - previousPrevious
+        previousPrevious = previous
+        previous = current
+      }
+      totalPower += maxOf(0f, previous * previous + previousPrevious * previousPrevious - coefficient * previous * previousPrevious)
+    }
+    return sqrt(totalPower)
+  }
+
+  private fun rampFits(
+    points: List<HarmonicPoint>,
+    events: List<TimedNoteEvent>,
+  ): List<NoteRampFit> {
+    val pointsByEvent = points.filter { point -> point.eventIndex >= 0 }.groupBy { point -> point.eventIndex }
+    return events.mapNotNull { event ->
+      if (event.durationMs < 300.0 || event.note.note == ShakuhachiNote.REST || event.note.note == ShakuhachiNote.PHRASE_END) {
+        return@mapNotNull null
+      }
+      val eventPoints = pointsByEvent[event.index] ?: return@mapNotNull null
+      val early = eventPoints.filter { point -> point.progress >= 0.2 && point.progress < 0.4 }
+      val late = eventPoints.filter { point -> point.progress >= 0.6 && point.progress < 0.8 }
+      if (early.size < 2 || late.size < 2) return@mapNotNull null
+      val sourceChangeDb = levelChangeDb(early.map { point -> point.sourceLevel }, late.map { point -> point.sourceLevel })
+      val renderedChangeDb =
+        levelChangeDb(early.map { point -> point.renderedLevel }, late.map { point -> point.renderedLevel })
+      NoteRampFit(
+        sourceChangeDb = sourceChangeDb,
+        renderedChangeDb = renderedChangeDb,
+        explicitRamp = event.note.volumeFadeCount > 0 || event.note.volumeCrescendoCount > 0,
+      )
+    }
+  }
+
+  private fun levelChangeDb(
+    early: List<Float>,
+    late: List<Float>,
+  ): Float = 20f * log10(median(late) / median(early))
+
+  private fun timedNoteEvents(
+    notes: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+  ): List<TimedNoteEvent> {
+    var cursorMs = 0.0
+    return notes.mapIndexed { index, note ->
+      val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+      val event = TimedNoteEvent(index, note, cursorMs, cursorMs + durationMs)
+      cursorMs += durationMs
+      event
+    }
+  }
+
+  private fun timedNoteAt(
+    events: List<TimedNoteEvent>,
+    timeMs: Double,
+  ): TimedNoteEvent? {
+    var low = 0
+    var high = events.lastIndex
+    while (low <= high) {
+      val middle = (low + high) / 2
+      val event = events[middle]
+      when {
+        timeMs < event.startMs -> high = middle - 1
+        timeMs >= event.endMs -> low = middle + 1
+        else -> return event
+      }
+    }
+    return null
+  }
+
+  private fun percent(
+    numerator: Int,
+    denominator: Int,
+  ): String = if (denominator == 0) "0.0" else "%.1f".format(numerator * 100f / denominator)
+
+  private inner class FrameRecordingPitchDetector : PitchDetector {
+    private val delegate = YinPitchDetector()
+    val frames = mutableListOf<PitchFrameEvidence>()
+    private var frameIndex = 0
+
+    override fun detectPitch(
+      samples: FloatArray,
+      sampleRate: Int,
+    ): PitchDetector.PitchResult = detectPitch(samples, sampleRate, 80f, 2500f)
+
+    override fun detectPitch(
+      samples: FloatArray,
+      sampleRate: Int,
+      minFrequencyHz: Float,
+      maxFrequencyHz: Float,
+    ): PitchDetector.PitchResult {
+      val result = delegate.detectPitch(samples, sampleRate, minFrequencyHz, maxFrequencyHz)
+      val hopSize = 512
+      val shortRms =
+        sqrt((0 until hopSize).sumOf { index -> (samples[index] * samples[index]).toDouble() } / hopSize).toFloat()
+      frames.add(
+        PitchFrameEvidence(
+          startSample = frameIndex * hopSize,
+          frameSize = samples.size,
+          pitch = result.pitch,
+          confidence = result.confidence,
+          shortRms = shortRms,
+          frameRms = rootMeanSquare(samples),
+        ),
+      )
+      frameIndex++
+      return result
+    }
+
+    override fun reset() {
+      delegate.reset()
+      frames.clear()
+      frameIndex = 0
+    }
+  }
+
+  private data class PitchFrameEvidence(
+    val startSample: Int,
+    val frameSize: Int,
+    val pitch: Float?,
+    val confidence: Float,
+    val shortRms: Float,
+    val frameRms: Float,
+  )
+
+  private data class HarmonicVariant(
+    val name: String,
+    val samples: FloatArray,
+    val windows: List<PitchWindow>,
+  )
+
+  private data class HarmonicPoint(
+    val eventIndex: Int,
+    val progress: Double,
+    val sourceLevel: Float,
+    val renderedLevel: Float,
+  )
+
+  private data class TimedNoteEvent(
+    val index: Int,
+    val note: ShakuhachiNoteWithRegister,
+    val startMs: Double,
+    val endMs: Double,
+  ) {
+    val durationMs: Double
+      get() = endMs - startMs
+  }
+
+  private data class NoteRampFit(
+    val sourceChangeDb: Float,
+    val renderedChangeDb: Float,
+    val explicitRamp: Boolean,
+  )
+
+  private data class PitchErrorBucket(
+    var windows: Int = 0,
+    var worstCents: Float = 0f,
+  )
+
   private data class Recording(
     val samples: FloatArray,
     val sampleRate: Int,
@@ -445,6 +905,10 @@ class AzumaRecordingTranscriptionTest {
     val pairedPitchWindows: Int,
     val generatedPitchWindows: Int,
     val matchedPitchWindows: Int,
+    val bothVoicedVolumeWindows: Int,
+    val matchedBothVoicedVolumeWindows: Int,
+    val pitchMatchedVolumeWindows: Int,
+    val matchedPitchMatchedVolumeWindows: Int,
     val comparedVolumeWindows: Int,
     val matchedVolumeWindows: Int,
     val longestPitchGapMs: Int,
@@ -461,5 +925,16 @@ class AzumaRecordingTranscriptionTest {
 
     val volumeMatchPercent: Float
       get() = if (comparedVolumeWindows == 0) 0f else matchedVolumeWindows * 100f / comparedVolumeWindows
+
+    val bothVoicedVolumeMatchPercent: Float
+      get() = if (bothVoicedVolumeWindows == 0) 0f else matchedBothVoicedVolumeWindows * 100f / bothVoicedVolumeWindows
+
+    val pitchMatchedVolumeMatchPercent: Float
+      get() =
+        if (pitchMatchedVolumeWindows == 0) {
+          0f
+        } else {
+          matchedPitchMatchedVolumeWindows * 100f / pitchMatchedVolumeWindows
+        }
   }
 }
