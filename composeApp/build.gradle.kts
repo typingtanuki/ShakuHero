@@ -246,3 +246,31 @@ tasks.register<JavaExec>("playNotation") {
   }
   args = argsList
 }
+tasks.register<JavaExec>("renderNotationPng") {
+  group = "application"
+  description = "Render a notation file as a PNG using a selected notation pattern"
+  dependsOn("compileKotlinDesktop")
+
+  classpath =
+    files(
+      kotlin.targets["desktop"].compilations["main"].runtimeDependencyFiles,
+      kotlin.targets["desktop"]
+        .compilations["main"]
+        .output.allOutputs,
+    )
+  mainClass.set("com.shaku.hero.cli.RenderNotationPngCli")
+
+  val argsList = mutableListOf<String>()
+  val notationFile = project.findProperty("notationFile")?.toString()
+  if (!notationFile.isNullOrBlank()) argsList.add(notationFile)
+
+  val pattern = project.findProperty("pattern")?.toString()
+  if (!pattern.isNullOrBlank()) argsList.add(pattern)
+
+  val outputFile = project.findProperty("outputFile")?.toString()
+  if (!outputFile.isNullOrBlank()) {
+    argsList.add("--output")
+    argsList.add(outputFile)
+  }
+  args = argsList
+}
