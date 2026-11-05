@@ -9,8 +9,38 @@ import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.time.TimeSource
 
 class TonePlayerExpressionTest {
+  @Test
+  fun playbackWaitsForTheFinalToneSegment() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.RO,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = 1,
+        )
+      val player = RecordingTonePlayer()
+      val song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note))
+      val startedAt = TimeSource.Monotonic.markNow()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = note,
+        song = song,
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 50,
+        startProgress = 0f,
+        waitScale = 1f,
+        style = SongToneStyle.NEUTRAL,
+      )
+
+      assertTrue(startedAt.elapsedNow().inWholeMilliseconds >= 40, "Playback returned before its note duration elapsed.")
+      assertEquals(50L, player.calls.single().durationMs)
+    }
+
   @Test
   fun neutralAndInterpretiveSongRenderingAreDistinct() =
     runBlocking {

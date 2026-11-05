@@ -96,5 +96,7 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
     point.aftertouch?.let { aftertouch = it }
     point.portamento?.let { portamento = it }
   }
-  playSegment(durationMs - elapsedMs)
+  val finalSegmentDurationMs = (durationMs - elapsedMs).coerceAtLeast(0L)
+  playSegment(finalSegmentDurationMs)
+  delay((finalSegmentDurationMs * waitScale).toLong())
 }
