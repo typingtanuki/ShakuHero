@@ -11,6 +11,52 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
+ * Metadata values supported by a notation front matter header.
+ */
+data class SongNotationMetadata(
+  val school: String? = null,
+  val englishTitle: String? = null,
+  val japaneseTitle: String? = null,
+  val history: String? = null,
+  val catalog: String? = null,
+  val century: String? = null,
+  val artist: String? = null,
+) {
+  internal fun hasValues(): Boolean =
+    !school.isNullOrBlank() ||
+      !englishTitle.isNullOrBlank() ||
+      !japaneseTitle.isNullOrBlank() ||
+      !history.isNullOrBlank() ||
+      !catalog.isNullOrBlank() ||
+      !century.isNullOrBlank() ||
+      !artist.isNullOrBlank()
+
+  internal fun withFallback(fallback: SongNotationMetadata): SongNotationMetadata =
+    SongNotationMetadata(
+      school = school ?: fallback.school,
+      englishTitle = englishTitle ?: fallback.englishTitle,
+      japaneseTitle = japaneseTitle ?: fallback.japaneseTitle,
+      history = history ?: fallback.history,
+      catalog = catalog ?: fallback.catalog,
+      century = century ?: fallback.century,
+      artist = artist ?: fallback.artist,
+    )
+
+  companion object {
+    fun fromSong(song: ShakuhachiSong): SongNotationMetadata =
+      SongNotationMetadata(
+        school = song.school,
+        englishTitle = song.title,
+        japaneseTitle = song.japaneseTitle,
+        history = song.history,
+        catalog = song.catalog,
+        century = song.century,
+        artist = song.artist,
+      )
+  }
+}
+
+/**
  * Utility for parsing song notation
  */
 object SongNotationParser {
@@ -20,7 +66,16 @@ object SongNotationParser {
   fun toSongText(
     song: ShakuhachiSong,
     glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
-  ): String = "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(song)}\n${toNotationString(song.notes, song.title, glyphSet)}"
+  ): String {
+    val notation =
+      toNotationString(
+        song.notes,
+        song.title,
+        glyphSet,
+        metadata = SongNotationMetadata.fromSong(song),
+      )
+    return "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(song)}\n$notation"
+  }
 
   fun parseSongText(
     text: String,
@@ -30,15 +85,83 @@ object SongNotationParser {
       val json = text.substringAfter('\n').substringBefore('\n')
       return losslessJson.decodeFromString(json)
     }
-    val parsed = parseNotation(text, glyphSet)
+    val parsedText = parseMetadataHeader(text)
+    val parsed = parseNotation(parsedText.notation, glyphSet)
     require(parsed.second.isNotEmpty()) { "No valid notes found in the input string." }
+    val metadata = parsedText.metadata
     return ShakuhachiSong(
       id = "imported_${System.currentTimeMillis()}",
-      title = parsed.first ?: "Imported Song",
+      title = metadata?.englishTitle?.takeIf { it.isNotBlank() } ?: parsed.first ?: "Imported Song",
       notes = parsed.second,
       difficulty = MidiShakuConverter.computeSongComplexity(parsed.second),
+      japaneseTitle = metadata?.japaneseTitle,
+      school = metadata?.school,
+      history = metadata?.history,
+      catalog = metadata?.catalog,
+      century = metadata?.century,
+      artist = metadata?.artist,
     )
   }
+
+  private data class ParsedNotationText(
+    val metadata: SongNotationMetadata?,
+    val notation: String,
+  )
+
+  private fun parseMetadataHeader(text: String): ParsedNotationText {
+    if (text.substringBefore('\n').removeSuffix("\r") != "---") {
+      return ParsedNotationText(metadata = null, notation = text)
+    }
+    val lines = text.split('\n')
+    val closingDelimiterIndex =
+      lines.indices.firstOrNull { index -> index > 0 && lines[index].removeSuffix("\r") == "---" } ?: -1
+    require(closingDelimiterIndex >= 0) { "Metadata header is missing its closing --- delimiter." }
+
+    var school: String? = null
+    var englishTitle: String? = null
+    var japaneseTitle: String? = null
+    var history: String? = null
+    var catalog: String? = null
+    var century: String? = null
+    var artist: String? = null
+    for (index in 1 until closingDelimiterIndex) {
+      val line = lines[index].removeSuffix("\r")
+      if (line.isBlank()) continue
+      val separatorIndex = line.indexOf(':')
+      require(separatorIndex > 0) { "Invalid notation metadata line: $line" }
+      val key = line.substring(0, separatorIndex).trim().lowercase()
+      val rawValue = line.substring(separatorIndex + 1).trim()
+      when (key) {
+        "school" -> school = decodeMetadataValue(rawValue)
+        "song (english)" -> englishTitle = decodeMetadataValue(rawValue)
+        "song (japanese)" -> japaneseTitle = decodeMetadataValue(rawValue)
+        "history" -> history = decodeMetadataValue(rawValue)
+        "catalog" -> catalog = decodeMetadataValue(rawValue)
+        "century" -> century = decodeMetadataValue(rawValue)
+        "artist / composer" -> artist = decodeMetadataValue(rawValue)
+      }
+    }
+    return ParsedNotationText(
+      metadata =
+        SongNotationMetadata(
+          school = school,
+          englishTitle = englishTitle,
+          japaneseTitle = japaneseTitle,
+          history = history,
+          catalog = catalog,
+          century = century,
+          artist = artist,
+        ),
+      notation = lines.drop(closingDelimiterIndex + 1).joinToString("\n"),
+    )
+  }
+
+  private fun decodeMetadataValue(rawValue: String): String =
+    if (rawValue.startsWith('"')) {
+      losslessJson.decodeFromString(rawValue)
+    } else {
+      rawValue
+    }
 
   /**
    * Parse song notation into individual notes
@@ -59,13 +182,13 @@ object SongNotationParser {
 
     // Extract song name if present at the beginning within [square brackets]
     var songName: String? = null
-    var notationToParse = notation
+    var notationToParse = parseMetadataHeader(notation).notation
 
-    if (notation.startsWith('[')) {
-      val endBracketIndex = notation.indexOf(']')
+    if (notationToParse.startsWith('[')) {
+      val endBracketIndex = notationToParse.indexOf(']')
       if (endBracketIndex > 0) {
-        songName = notation.substring(1, endBracketIndex).trim()
-        notationToParse = notation.substring(endBracketIndex + 1).trim()
+        songName = notationToParse.substring(1, endBracketIndex).trim()
+        notationToParse = notationToParse.substring(endBracketIndex + 1).trim()
       }
     }
 
@@ -395,11 +518,17 @@ object SongNotationParser {
     notes: List<ShakuhachiNoteWithRegister>,
     songName: String?,
     glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
+    metadata: SongNotationMetadata? = null,
   ): String {
     val sb = StringBuilder()
     var currentRegister: ShakuhachiRegister? = null
-
-    if (!songName.isNullOrEmpty()) {
+    val exportMetadata =
+      metadata?.let { value ->
+        value.copy(englishTitle = value.englishTitle?.takeIf { it.isNotBlank() } ?: songName)
+      }
+    if (exportMetadata != null && exportMetadata.hasValues()) {
+      appendMetadataHeader(sb, exportMetadata)
+    } else if (!songName.isNullOrEmpty()) {
       sb.append('[').append(songName).append("] ")
     }
 
@@ -496,6 +625,40 @@ object SongNotationParser {
       appendSuffixes(sb, note.noteDuration, note.tremoloAmplitude > 0f)
     }
     return sb.toString()
+  }
+
+  private fun appendMetadataHeader(
+    sb: StringBuilder,
+    metadata: SongNotationMetadata,
+  ) {
+    sb.append("---\n")
+    appendMetadataField(sb, "school", metadata.school)
+    appendMetadataField(sb, "song (english)", metadata.englishTitle)
+    appendMetadataField(sb, "song (japanese)", metadata.japaneseTitle)
+    appendMetadataField(sb, "history", metadata.history)
+    appendMetadataField(sb, "Catalog", metadata.catalog)
+    appendMetadataField(sb, "Century", metadata.century)
+    appendMetadataField(sb, "Artist / Composer", metadata.artist)
+    sb.append("---\n")
+  }
+
+  private fun appendMetadataField(
+    sb: StringBuilder,
+    key: String,
+    value: String?,
+  ) {
+    if (value.isNullOrBlank()) return
+    val encodedValue =
+      if ('\n' in value || '\r' in value || value != value.trim()) {
+        losslessJson.encodeToString(value)
+      } else {
+        value
+      }
+    sb
+      .append(key)
+      .append(": ")
+      .append(encodedValue)
+      .append('\n')
   }
 
   private fun appendSuffixes(

@@ -23,6 +23,7 @@ private const val BREATH_CUTOFF_IN_SIXTEENTHS = 1.0
  * @property school Shakuhachi school when identified by the bundled catalog.
  * @property century Historical period or date supplied by the catalog.
  * @property artist Composer, arranger, or attribution supplied by the catalog.
+ * @property history Historical or descriptive context for the song.
  */
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
@@ -47,6 +48,7 @@ data class ShakuhachiSong(
   val school: String? = null,
   val century: String? = null,
   val artist: String? = null,
+  val history: String? = null,
 ) {
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {

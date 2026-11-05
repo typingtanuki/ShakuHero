@@ -44,6 +44,20 @@ class BundledSongCatalogTest {
     assertTrue(kojoNoTsuki.matchesSearchQuery("Japanese Popular Music Collection"))
     assertTrue(kojoNoTsuki.matchesSearchQuery("1901"))
 
+    val notation =
+      SongNotationParser.toNotationString(
+        kojoNoTsuki.notes,
+        kojoNoTsuki.title,
+        metadata = SongNotationMetadata.fromSong(kojoNoTsuki),
+      )
+    val importedNotation = SongNotationParser.parseSongText(notation)
+    assertEquals(kojoNoTsuki.title, importedNotation.title)
+    assertEquals(kojoNoTsuki.japaneseTitle, importedNotation.japaneseTitle)
+    assertEquals(kojoNoTsuki.school, importedNotation.school)
+    assertEquals(kojoNoTsuki.catalog, importedNotation.catalog)
+    assertEquals(kojoNoTsuki.century, importedNotation.century)
+    assertEquals(kojoNoTsuki.artist, importedNotation.artist)
+
     val yuuyakeVersions = packagedSongs.filter { it.title == "Yuuyake Koyake" }
     assertEquals(3, yuuyakeVersions.size)
     assertEquals(

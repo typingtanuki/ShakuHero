@@ -30,10 +30,18 @@ class SongTextRoundTripTest {
         initialTempoBpm = 120f,
         tempoChanges = listOf(SongTempoChange(8.0, 72f)),
         timeSignatureChanges = listOf(SongTimeSignatureChange(16.0, TimeSignature.SIX_EIGHT)),
+        japaneseTitle = "ラウンドトリップ",
+        school = "Kinko-ryū",
+        history = "First line\nSecond line",
+        catalog = "Test Catalog",
+        century = "20th century",
+        artist = "Test Artist",
       )
     val text = SongNotationParser.toSongText(song)
 
     assertTrue(text.startsWith("@ShakuHeroSong/1\n"))
+    assertTrue(text.contains("Artist / Composer: Test Artist"))
+    assertTrue(text.contains("history: \"First line\\nSecond line\""))
     assertEquals(song, SongNotationParser.parseSongText(text))
   }
 }

@@ -31,6 +31,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.TozanPitchCalibration
@@ -1560,7 +1561,13 @@ class HeroViewModel(
         selectedSong = song,
         scoreReviewDraft = scoreReviewDraft,
         isAligningAudio = false,
-        songStringInput = SongNotationParser.toNotationString(song.notes, song.title, _uiState.value.notation.noteGlyphSet),
+        songStringInput =
+          SongNotationParser.toNotationString(
+            song.notes,
+            song.title,
+            _uiState.value.notation.noteGlyphSet,
+            metadata = SongNotationMetadata.fromSong(song),
+          ),
         notationPreviewNotes = song.notes,
         notationEditorError = null,
       )
@@ -1609,14 +1616,22 @@ class HeroViewModel(
         scoreDraft?.audioNotes.orEmpty(),
         alignment,
       )
-    selectSong(
-      sourceSong?.copy(
-        title = editedSong.title,
-        notes = notes,
-        kinkoScoreTiming = null,
-        scoreAudioAlignment = alignment,
-      ) ?: editedSong.copy(notes = notes, kinkoScoreTiming = null, scoreAudioAlignment = alignment),
-    )
+    val updatedSong =
+      sourceSong?.let { currentSong ->
+        currentSong.copy(
+          title = editedSong.title,
+          notes = notes,
+          kinkoScoreTiming = null,
+          scoreAudioAlignment = alignment,
+          japaneseTitle = editedSong.japaneseTitle ?: currentSong.japaneseTitle,
+          school = editedSong.school ?: currentSong.school,
+          history = editedSong.history ?: currentSong.history,
+          catalog = editedSong.catalog ?: currentSong.catalog,
+          century = editedSong.century ?: currentSong.century,
+          artist = editedSong.artist ?: currentSong.artist,
+        )
+      } ?: editedSong.copy(notes = notes, kinkoScoreTiming = null, scoreAudioAlignment = alignment)
+    selectSong(updatedSong)
   }
 
   fun importSongString() {

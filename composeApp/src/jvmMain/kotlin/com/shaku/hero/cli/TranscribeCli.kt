@@ -10,6 +10,7 @@ import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
 
 object TranscribeCli {
@@ -29,7 +30,7 @@ object TranscribeCli {
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
-      return transcribeMidi(path, target)
+      return transcribeMidi(path, target, parsed.metadata)
     }
     val engine = FluteTranscriptionEngine()
     val audioFileReader = JvmAudioFileReader()
@@ -80,7 +81,12 @@ object TranscribeCli {
 
     val notes = finalSession.finish()
     val confidence = finalSession.meanDetectedPitchConfidence
-    val notation = SongNotationParser.toNotationString(notes, null)
+    val notation =
+      SongNotationParser.toNotationString(
+        notes,
+        parsed.metadata?.englishTitle,
+        metadata = parsed.metadata,
+      )
     if (!writeNotation(target, notation)) return 1
 
     println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", confidence * 100f))
@@ -93,6 +99,7 @@ object TranscribeCli {
   private fun transcribeMidi(
     inputPath: String,
     outputPath: String,
+    metadataOverrides: SongNotationMetadata?,
   ): Int {
     val songs = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
     val song =
@@ -100,7 +107,14 @@ object TranscribeCli {
         System.err.println("No shakuhachi-compatible tracks could be converted from the MIDI file.")
         return 1
       }
-    val notation = SongNotationParser.toNotationString(song.notes, null)
+    val metadata =
+      (metadataOverrides ?: SongNotationMetadata()).withFallback(SongNotationMetadata.fromSong(song))
+    val notation =
+      SongNotationParser.toNotationString(
+        song.notes,
+        song.title,
+        metadata = metadata,
+      )
     if (!writeNotation(outputPath, notation)) return 1
 
     println("Transcription confidence: N/A (MIDI conversion does not use pitch detection).")
@@ -124,12 +138,52 @@ object TranscribeCli {
   private fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
+    var school: String? = null
+    var englishTitle: String? = null
+    var japaneseTitle: String? = null
+    var history: String? = null
+    var catalog: String? = null
+    var century: String? = null
+    var artist: String? = null
     var inputPath: String? = null
     var outputPath: String? = null
 
     var i = 0
     while (i < args.size) {
       when (val arg = args[i]) {
+        "--school" -> {
+          school = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --school")
+          i += 2
+        }
+        "--song" -> {
+          englishTitle = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --song")
+          i += 2
+        }
+
+        "--song-japanese" -> {
+          japaneseTitle = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --song-japanese")
+          i += 2
+        }
+
+        "--history" -> {
+          history = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --history")
+          i += 2
+        }
+
+        "--catalog" -> {
+          catalog = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --catalog")
+          i += 2
+        }
+
+        "--century" -> {
+          century = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --century")
+          i += 2
+        }
+
+        "--artist" -> {
+          artist = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --artist")
+          i += 2
+        }
         "--bpm" -> {
           val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --bpm")
           val parsedBpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")
@@ -169,7 +223,34 @@ object TranscribeCli {
       }
     }
 
-    return ParsedArgs(inputPath = inputPath, outputPath = outputPath, bpm = bpm, length = length)
+    return ParsedArgs(
+      inputPath = inputPath,
+      outputPath = outputPath,
+      bpm = bpm,
+      length = length,
+      metadata =
+        if (
+          school != null ||
+          englishTitle != null ||
+          japaneseTitle != null ||
+          history != null ||
+          catalog != null ||
+          century != null ||
+          artist != null
+        ) {
+          SongNotationMetadata(
+            school = school,
+            englishTitle = englishTitle,
+            japaneseTitle = japaneseTitle,
+            history = history,
+            catalog = catalog,
+            century = century,
+            artist = artist,
+          )
+        } else {
+          null
+        },
+    )
   }
 
   private fun printUsageAndExit(error: String?): Nothing {
@@ -181,6 +262,8 @@ object TranscribeCli {
       """
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
+          [--school <value>] [--song <value>] [--song-japanese <value>]
+          [--history <text>] [--catalog <value>] [--century <value>] [--artist <value>]
 
       Examples:
         transcribe some/file.mp3 some/output.txt
@@ -192,6 +275,8 @@ object TranscribeCli {
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
         - The 80% confidence gate applies only to audio.
+        - Metadata flags populate the notation header; explicit values override MIDI metadata
+        - Multiline metadata values are JSON-quoted in the notation header
         - Supported formats on JVM: WAV, MP3, MIDI
         - ShakuhachiLength values: ${ShakuhachiLength.entries.joinToString(", ") { it.name }}
       """.trimIndent(),
@@ -204,5 +289,6 @@ object TranscribeCli {
     val outputPath: String?,
     val bpm: Int?,
     val length: ShakuhachiLength,
+    val metadata: SongNotationMetadata?,
   )
 }

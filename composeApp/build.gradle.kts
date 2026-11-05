@@ -201,5 +201,22 @@ tasks.register<JavaExec>("transcribe") {
     argsList.add("--length")
     argsList.add(length)
   }
+  val metadataOptions =
+    listOf(
+      "--school" to "school",
+      "--song" to "song",
+      "--song-japanese" to "songJapanese",
+      "--history" to "history",
+      "--catalog" to "catalog",
+      "--century" to "century",
+      "--artist" to "artist",
+    )
+  metadataOptions.forEach { option ->
+    val value = project.findProperty(option.second)?.toString()
+    if (!value.isNullOrBlank()) {
+      argsList.add(option.first)
+      argsList.add(value)
+    }
+  }
   args = argsList
 }
