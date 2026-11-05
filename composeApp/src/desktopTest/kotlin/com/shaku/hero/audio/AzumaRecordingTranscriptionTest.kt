@@ -46,12 +46,57 @@ class AzumaRecordingTranscriptionTest {
   @Test
   fun seienSanYaTranscriptionToneRenderingMatchesPitchAndVolume() = runRecordingDiagnostic("SeienSanYa.wav", "Seien-ryū San-ya")
 
+  @Test
+  fun taizanKyushuReiboTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic(
+      "Taizan-ha-対山派-Kyūshū_Reibo-Taizan_Ha.wav",
+      "Taizan-ha Kyūshū Reibo",
+    )
+
+  @Test
+  fun tozanAsaKazeTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic(
+      "Tozan-ryū-都山流-Asa_Kaze.wav",
+      "Tozan-ryū Asa Kaze",
+    )
+
+  @Test
+  fun tozanUmibeNoYubaeTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic(
+      "Tozan-ryū-都山流-Umibe_no_Yubae.wav",
+      "Tozan-ryū Umibe no Yubae",
+    )
+
+  @Test
+  fun tozanZuikoTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic(
+      "Tozan-ryū-都山流-Zuiko.wav",
+      "Tozan-ryū Zuiko",
+    )
+
+  @Test
+  fun uedaOchibaTranscriptionToneRenderingMatchesPitchAndVolume() =
+    runRecordingDiagnostic(
+      "Ueda-ryū-Ochiba-Ueda_Ryu.wav",
+      "Ueda-ryū Ochiba",
+    )
+
   private fun runRecordingDiagnostic(
     recordingName: String,
     trackName: String,
     enforceReferenceThresholds: Boolean = false,
+  ) = runRecordingDiagnostic(
+    File("../media/test_data/$recordingName"),
+    trackName,
+    enforceReferenceThresholds,
+  )
+
+  private fun runRecordingDiagnostic(
+    recordingFile: File,
+    trackName: String,
+    enforceReferenceThresholds: Boolean = false,
   ) {
-    val recordingFile = File(javaClass.classLoader.getResource("audio/$recordingName")!!.toURI())
+    assertTrue(recordingFile.isFile, "Missing test recording: ${recordingFile.path}")
     val recording = readMonoPcm16(recordingFile)
     val length = ShakuhachiLength.L_1_8
     val bpm = 80
