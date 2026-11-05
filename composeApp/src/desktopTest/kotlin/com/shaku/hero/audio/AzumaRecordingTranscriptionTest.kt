@@ -20,6 +20,7 @@ class AzumaRecordingTranscriptionTest {
     const val MINIMUM_WINDOW_RELIABILITY_PERCENT = 94f
     const val MAX_PITCH_ERROR_CENTS = 100f
     const val MAX_VOLUME_ERROR_DB = 6f
+    const val MIN_POWER_THRESHOLD = 0.005f
   }
 
   @Test
@@ -45,6 +46,10 @@ class AzumaRecordingTranscriptionTest {
     val sourceFromOnset = recording.samples.copyOfRange(sourceStart, recording.samples.size)
     val renderedFromOnset = rendered.copyOfRange(renderedStart, rendered.size)
     val windowSelection = selectShortestReliableWindow(sourceFromOnset, renderedFromOnset, recording.sampleRate)
+    val sourceTrailingSilenceMs =
+      trailingLowVolumeMs(windowSelection.sourceWindows, sourceFromOnset.size, windowSelection.windowSize, recording.sampleRate)
+    val renderedTrailingSilenceMs =
+      trailingLowVolumeMs(windowSelection.renderedWindows, renderedFromOnset.size, windowSelection.windowSize, recording.sampleRate)
     val comparison =
       compareWindows(
         windowSelection.sourceWindows,
@@ -60,7 +65,8 @@ class AzumaRecordingTranscriptionTest {
       "Azuma window comparison: recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
         "renderedDuration=${"%.1f".format(rendered.size.toDouble() / recording.sampleRate)}s, " +
         "skippedLeadingSilence=${sourceStart * 1000 / recording.sampleRate}ms/" +
-        "${renderedStart * 1000 / recording.sampleRate}ms, notes=$noteCount, " +
+        "${renderedStart * 1000 / recording.sampleRate}ms, " +
+        "trailingLowVolume=${sourceTrailingSilenceMs}ms/${renderedTrailingSilenceMs}ms, notes=$noteCount, " +
         "window=${windowSelection.windowSize} samples (${windowSelection.windowSize * 1000 / recording.sampleRate}ms), " +
         "hop=${windowSelection.hopSize * 1000 / recording.sampleRate}ms, " +
         "testedWindows=${windowSelection.testedCandidates.joinToString()}, " +
@@ -89,6 +95,19 @@ class AzumaRecordingTranscriptionTest {
     pitchWindows(samples, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
       .firstOrNull { window -> window.pitch != null }
       ?.startSample
+
+  private fun trailingLowVolumeMs(
+    windows: List<PitchWindow>,
+    sampleCount: Int,
+    frameSize: Int,
+    sampleRate: Int,
+  ): Int {
+    val lastAudibleWindow =
+      windows.lastOrNull { window -> window.rms >= MIN_POWER_THRESHOLD }
+        ?: return sampleCount * 1000 / sampleRate
+    val lastAudibleSample = lastAudibleWindow.startSample + frameSize
+    return (sampleCount - lastAudibleSample) * 1000 / sampleRate
+  }
 
   private fun selectShortestReliableWindow(
     source: FloatArray,
