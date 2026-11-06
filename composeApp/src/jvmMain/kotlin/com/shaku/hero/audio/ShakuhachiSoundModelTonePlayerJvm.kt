@@ -2,6 +2,7 @@ package com.shaku.hero.audio
 
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
+import javax.sound.sampled.DataLine
 import javax.sound.sampled.SourceDataLine
 import kotlin.math.pow
 
@@ -37,9 +38,7 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
     synchronized(lifecycleLock) {
       if (audioThread?.isAlive == true) return
       val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, 2, true, false)
-      val line = AudioSystem.getSourceDataLine(format)
-      line.open(format, SAMPLES_PER_CHUNK * 4 * 8)
-      line.start()
+      val line = openOutputLine(format, SAMPLES_PER_CHUNK * 4 * 8)
       activeLine = line
       isRunning = true
       audioThread =
@@ -89,6 +88,38 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
         audioThread.also { audioThread = null }
       }
     worker?.takeIf { it !== Thread.currentThread() }?.join()
+  }
+
+  private fun openOutputLine(
+    format: AudioFormat,
+    bufferSize: Int,
+  ): SourceDataLine {
+    val lineInfo = DataLine.Info(SourceDataLine::class.java, format)
+    var lastFailure: Exception? = null
+    for (mixerInfo in AudioSystem.getMixerInfo()) {
+      var line: SourceDataLine? = null
+      try {
+        val mixer = AudioSystem.getMixer(mixerInfo)
+        if (!mixer.isLineSupported(lineInfo)) continue
+        line = mixer.getLine(lineInfo) as SourceDataLine
+        line.open(format, bufferSize)
+        line.start()
+        return line
+      } catch (exception: Exception) {
+        lastFailure = exception
+        line?.close()
+      }
+    }
+
+    try {
+      return AudioSystem.getSourceDataLine(format).apply {
+        open(format, bufferSize)
+        start()
+      }
+    } catch (exception: Exception) {
+      lastFailure?.let(exception::addSuppressed)
+      throw exception
+    }
   }
 
   private fun streamAudio(line: SourceDataLine) {

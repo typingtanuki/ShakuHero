@@ -244,6 +244,9 @@ tasks.register<JavaExec>("playNotation") {
     argsList.add("--length")
     argsList.add(length)
   }
+  if (project.findProperty("realistic")?.toString()?.toBoolean() == true) {
+    argsList.add("--realistic")
+  }
   args = argsList
 }
 tasks.register<JavaExec>("renderNotationPng") {
