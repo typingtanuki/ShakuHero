@@ -218,6 +218,10 @@ tasks.register<JavaExec>("transcribe") {
       argsList.add(value)
     }
   }
+
+  if (project.findProperty("disableVolume")?.toString()?.toBoolean() == true) {
+    argsList.add("--disable-volume")
+  }
   args = argsList
 }
 

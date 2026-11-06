@@ -12,6 +12,7 @@ import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
 object TranscribeCli {
   @JvmStatic
@@ -30,7 +31,7 @@ object TranscribeCli {
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
-      return transcribeMidi(path, target, parsed.metadata)
+      return transcribeMidi(path, target, parsed.metadata, parsed.disableVolume)
     }
     val engine = FluteTranscriptionEngine()
     val audioFileReader = JvmAudioFileReader()
@@ -82,10 +83,11 @@ object TranscribeCli {
     val notes = finalSession.finish()
     val confidence = finalSession.meanDetectedPitchConfidence
     val notation =
-      SongNotationParser.toNotationString(
+      notationForOutput(
         notes,
         parsed.metadata?.englishTitle,
-        metadata = parsed.metadata,
+        parsed.metadata,
+        parsed.disableVolume,
       )
     if (!writeNotation(target, notation)) return 1
 
@@ -100,6 +102,7 @@ object TranscribeCli {
     inputPath: String,
     outputPath: String,
     metadataOverrides: SongNotationMetadata?,
+    disableVolume: Boolean,
   ): Int {
     val songs = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
     val song =
@@ -109,16 +112,34 @@ object TranscribeCli {
       }
     val metadata =
       (metadataOverrides ?: SongNotationMetadata()).withFallback(SongNotationMetadata.fromSong(song))
-    val notation =
-      SongNotationParser.toNotationString(
-        song.notes,
-        song.title,
-        metadata = metadata,
-      )
+    val notation = notationForOutput(song.notes, song.title, metadata, disableVolume)
     if (!writeNotation(outputPath, notation)) return 1
 
     println("Transcription confidence: N/A (MIDI conversion does not use pitch detection).")
     return 0
+  }
+
+  internal fun notationForOutput(
+    notes: List<ShakuhachiNoteWithRegister>,
+    songName: String?,
+    metadata: SongNotationMetadata?,
+    disableVolume: Boolean,
+  ): String {
+    val exportNotes =
+      if (disableVolume) {
+        notes.map { note ->
+          note.copy(
+            volume = 1f,
+            expression = 1f,
+            expressionCurve = emptyList(),
+            volumeFadeCount = 0,
+            volumeCrescendoCount = 0,
+          )
+        }
+      } else {
+        notes
+      }
+    return SongNotationParser.toNotationString(exportNotes, songName, metadata = metadata)
   }
 
   private fun writeNotation(
@@ -135,7 +156,7 @@ object TranscribeCli {
 
   private const val MINIMUM_TRANSCRIPTION_CONFIDENCE = 0.8f
 
-  private fun parseArgs(args: Array<String>): ParsedArgs {
+  internal fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
     var school: String? = null
@@ -145,6 +166,7 @@ object TranscribeCli {
     var catalog: String? = null
     var century: String? = null
     var artist: String? = null
+    var disableVolume = false
     var inputPath: String? = null
     var outputPath: String? = null
 
@@ -184,6 +206,11 @@ object TranscribeCli {
           artist = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --artist")
           i += 2
         }
+        "--disable-volume" -> {
+          disableVolume = true
+          i += 1
+        }
+
         "--bpm" -> {
           val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --bpm")
           val parsedBpm = value.toIntOrNull() ?: printUsageAndExit("Invalid bpm: $value")
@@ -228,6 +255,7 @@ object TranscribeCli {
       outputPath = outputPath,
       bpm = bpm,
       length = length,
+      disableVolume = disableVolume,
       metadata =
         if (
           school != null ||
@@ -264,6 +292,7 @@ object TranscribeCli {
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
           [--school <value>] [--song <value>] [--song-japanese <value>]
           [--history <text>] [--catalog <value>] [--century <value>] [--artist <value>]
+          [--disable-volume]
 
       Examples:
         transcribe some/file.mp3 some/output.txt
@@ -271,6 +300,7 @@ object TranscribeCli {
         transcribe some/file.mid some/output.txt
 
       Notes:
+        - --disable-volume omits starting volume levels and fade/crescendo markers from notation output
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
@@ -284,11 +314,12 @@ object TranscribeCli {
     kotlin.system.exitProcess(1)
   }
 
-  private data class ParsedArgs(
+  internal data class ParsedArgs(
     val inputPath: String?,
     val outputPath: String?,
     val bpm: Int?,
     val length: ShakuhachiLength,
+    val disableVolume: Boolean,
     val metadata: SongNotationMetadata?,
   )
 }
