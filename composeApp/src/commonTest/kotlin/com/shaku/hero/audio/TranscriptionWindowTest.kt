@@ -1,0 +1,144 @@
+package com.shaku.hero.audio
+
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class TranscriptionWindowTest {
+  @Test
+  fun lowConfidenceDetectionMatchingPreviousPitchContinuesTheNote() {
+    val length = ShakuhachiLength.L_1_8
+    val previousPitch = pitchFor(ShakuhachiNote.RO)
+    val detector =
+      ScriptedPitchDetector(
+        pitchAtFrame = { previousPitch },
+        confidenceAtFrame = { frame -> if (frame in 5..9) 0.2f else 0.9f },
+      )
+    val frameCount = 15
+    val samples = FloatArray(FRAME_SIZE + HOP_SIZE * (frameCount - 1))
+
+    val notes =
+      FluteTranscriptionEngine(pitchDetector = detector).transcribe(
+        samples,
+        SAMPLE_RATE,
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 120),
+      )
+
+    assertEquals(listOf(ShakuhachiNote.RO), notes.map { note -> note.note })
+  }
+
+  @Test
+  fun lowConfidenceDetectionOfDifferentPitchDoesNotContinuePreviousNote() {
+    val length = ShakuhachiLength.L_1_8
+    val previousPitch = pitchFor(ShakuhachiNote.RO)
+    val differentPitch = pitchFor(ShakuhachiNote.TSU)
+    val detector =
+      ScriptedPitchDetector(
+        pitchAtFrame = { frame -> if (frame in 5..9) differentPitch else previousPitch },
+        confidenceAtFrame = { frame -> if (frame in 5..9) 0.2f else 0.9f },
+      )
+    val frameCount = 16
+    val samples = FloatArray(FRAME_SIZE + HOP_SIZE * (frameCount - 1))
+
+    val notes =
+      FluteTranscriptionEngine(pitchDetector = detector).transcribe(
+        samples,
+        SAMPLE_RATE,
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 120),
+      )
+
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.REST, ShakuhachiNote.RO),
+      notes.map { note -> note.note },
+    )
+  }
+
+  @Test
+  fun volumeEstimateUsesTheFullPitchAnalysisFrame() {
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val firstPitch =
+      pitches.first { pitch ->
+        pitch.note == ShakuhachiNote.RO &&
+          pitch.register == ShakuhachiRegister.OTSU
+      }
+    val secondPitch =
+      pitches.first { pitch ->
+        pitch.note == ShakuhachiNote.TSU &&
+          pitch.register == ShakuhachiRegister.OTSU
+      }
+    val firstNoteSamples = SAMPLE_RATE
+    val samples = FloatArray(firstNoteSamples * 2)
+    for (sampleIndex in samples.indices) {
+      val firstNote = sampleIndex < firstNoteSamples
+      val frequency = if (firstNote) firstPitch.frequency else secondPitch.frequency
+      val frameOffset = sampleIndex % FRAME_SIZE
+      val amplitude = if (firstNote && frameOffset < HOP_SIZE) 0f else 0.5f
+      samples[sampleIndex] = (amplitude * sin(2.0 * PI * frequency * sampleIndex / SAMPLE_RATE)).toFloat()
+    }
+    val detector =
+      ScriptedPitchDetector(
+        pitchAtFrame = { frame ->
+          val frameCenter = frame * HOP_SIZE + FRAME_SIZE / 2
+          if (frameCenter < firstNoteSamples) firstPitch.frequency else secondPitch.frequency
+        },
+        confidenceAtFrame = { 0.9f },
+      )
+
+    val notes =
+      FluteTranscriptionEngine(pitchDetector = detector).transcribe(
+        samples,
+        SAMPLE_RATE,
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 120),
+      )
+
+    assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU), notes.map { note -> note.note })
+    assertTrue(
+      notes.first().volume > 0.82f,
+      "Expected volume from the complete frame, got ${notes.first().volume}",
+    )
+  }
+
+  private fun pitchFor(note: ShakuhachiNote): Float =
+    ShakuhachiPitchDatabase
+      .getPitchesWithRegister(ShakuhachiLength.L_1_8)
+      .first { pitch -> pitch.note == note && pitch.register == ShakuhachiRegister.OTSU }
+      .frequency
+
+  private class ScriptedPitchDetector(
+    private val pitchAtFrame: (Int) -> Float,
+    private val confidenceAtFrame: (Int) -> Float,
+  ) : PitchDetector {
+    private var frame = 0
+
+    override fun detectPitch(
+      samples: FloatArray,
+      sampleRate: Int,
+    ): PitchDetector.PitchResult {
+      val result =
+        PitchDetector.PitchResult(
+          pitch = pitchAtFrame(frame),
+          confidence = confidenceAtFrame(frame),
+          timestamp = 0L,
+        )
+      frame++
+      return result
+    }
+
+    override fun reset() {
+      frame = 0
+    }
+  }
+
+  private companion object {
+    const val SAMPLE_RATE = 48_000
+    const val FRAME_SIZE = 2048
+    const val HOP_SIZE = 512
+  }
+}

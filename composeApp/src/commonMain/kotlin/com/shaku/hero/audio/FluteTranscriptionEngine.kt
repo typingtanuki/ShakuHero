@@ -236,6 +236,7 @@ class FluteTranscriptionEngine(
         }
 
         val shortRms = calculateRms(frame, safeHopSize)
+        val frameRms = calculateRms(frame, safeFrameSize)
         val quietThreshold = maxOf(0.005f, recentPeakRms * 0.2f)
         if (shortRms < quietThreshold) {
           quietHopCount++
@@ -253,7 +254,14 @@ class FluteTranscriptionEngine(
             maximumDetectionFrequency,
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
-        val blockNote = classifyPitch(result.pitch, result.confidence, config.length)
+        val confidentBlockNote = classifyPitch(result.pitch, result.confidence, config.length)
+        val blockNote =
+          if (confidentBlockNote.note == ShakuhachiNote.REST && result.confidence < minConfidence) {
+            val continuationCandidate = classifyPitch(result.pitch, minConfidence, config.length)
+            if (continuationCandidate == observations.lastOrNull()?.note) continuationCandidate else confidentBlockNote
+          } else {
+            confidentBlockNote
+          }
         if (blockNote.note != ShakuhachiNote.REST) {
           detectedPitchConfidenceTotal += result.confidence.coerceIn(0f, 1f).toDouble()
           detectedPitchFrameCount++
@@ -265,7 +273,7 @@ class FluteTranscriptionEngine(
           } else {
             null
           }
-        observations.add(Observation(timeMs, blockNote, onsetTimeMs, shortRms))
+        observations.add(Observation(timeMs, blockNote, onsetTimeMs, frameRms))
 
         head = (head + safeHopSize) % buffer.size
         count -= safeHopSize
