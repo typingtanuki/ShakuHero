@@ -43,6 +43,8 @@ class TonePlayerJvm : TonePlayer {
     private var isTakePlaying = false
 
     private var takePlaybackPosition = 0.0
+
+    @Volatile
     private var activeLine: SourceDataLine? = null
 
     private val audioThread =

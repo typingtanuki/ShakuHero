@@ -5,6 +5,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationParser
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.io.File
 import kotlin.system.exitProcess
@@ -64,6 +65,7 @@ object PlayNotationCli {
     return try {
       runBlocking {
         NotationSongPlayer.play(song, length, tonePlayer)
+        awaitAudioOutput(tonePlayer.getLatencyMs())
       }
       0
     } catch (exception: Exception) {
@@ -92,4 +94,8 @@ object PlayNotationCli {
     System.err.println(USAGE)
     return 1
   }
+}
+
+internal suspend fun awaitAudioOutput(latencyMs: Long) {
+  if (latencyMs > 0L) delay(latencyMs)
 }

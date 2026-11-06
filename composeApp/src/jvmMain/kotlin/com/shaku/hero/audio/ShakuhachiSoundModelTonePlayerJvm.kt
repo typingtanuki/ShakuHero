@@ -90,6 +90,12 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
     worker?.takeIf { it !== Thread.currentThread() }?.join()
   }
 
+  override fun getLatencyMs(): Long {
+    val line = activeLine ?: return 0L
+    val format = line.format
+    return (line.bufferSize.toLong() * 1000L) / (format.frameSize * format.frameRate).toLong()
+  }
+
   private fun openOutputLine(
     format: AudioFormat,
     bufferSize: Int,
