@@ -1,5 +1,9 @@
 package com.shaku.hero.audio
 
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -22,5 +26,34 @@ class ShakuhachiSoundModelTest {
     val transitionedSample = closedFingering.nextSample(330f, 0.8f, 0.5f)
     assertTrue(kotlin.math.abs(transitionedSample - previousSample) < 0.1f)
     assertTrue(fingeringDifference > 1f, "Fingering openness should alter harmonic balance")
+  }
+
+  @Test
+  fun realisticToneContainsDeeperHarmonics() {
+    val sampleRate = 44_100f
+    val frequency = 220f
+    val model = ShakuhachiSoundModel(sampleRate)
+    repeat(3_000) { model.nextSample(frequency, 0.8f, 0.5f) }
+    val samples = FloatArray(8_192) { model.nextSample(frequency, 0.8f, 0.5f) }
+    val fundamental = harmonicAmplitude(samples, sampleRate, frequency)
+
+    assertTrue(harmonicAmplitude(samples, sampleRate, frequency * 6) / fundamental > 0.005)
+    assertTrue(harmonicAmplitude(samples, sampleRate, frequency * 8) / fundamental > 0.002)
+  }
+
+  private fun harmonicAmplitude(
+    samples: FloatArray,
+    sampleRate: Float,
+    frequency: Float,
+  ): Double {
+    var real = 0.0
+    var imaginary = 0.0
+    for (index in samples.indices) {
+      val window = 0.5 - 0.5 * cos(2.0 * PI * index / (samples.size - 1))
+      val phase = 2.0 * PI * frequency * index / sampleRate
+      real += samples[index] * window * cos(phase)
+      imaginary -= samples[index] * window * sin(phase)
+    }
+    return sqrt(real * real + imaginary * imaginary)
   }
 }

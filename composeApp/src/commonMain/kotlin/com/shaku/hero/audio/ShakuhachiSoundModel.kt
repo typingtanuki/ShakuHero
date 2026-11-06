@@ -34,9 +34,23 @@ class ShakuhachiSoundModel(
     val secondHarmonic = sin(phase * 2.0).toFloat() * (0.07f + openness * 0.15f)
     val thirdHarmonic = sin(phase * 3.0).toFloat() * (0.02f + openness * 0.09f)
     val fourthHarmonic = sin(phase * 4.0).toFloat() * (0.01f + openness * 0.04f)
+    val fifthHarmonic = sin(phase * 5.0).toFloat() * (0.01f + openness * 0.035f)
+    val sixthHarmonic = sin(phase * 6.0).toFloat() * (0.006f + openness * 0.025f)
+    val seventhHarmonic = sin(phase * 7.0).toFloat() * (0.004f + openness * 0.018f)
+    val eighthHarmonic = sin(phase * 8.0).toFloat() * (0.003f + openness * 0.014f)
     noiseState = noiseState * 1_664_525 + 1_013_904_223
-    val breathNoise = (noiseState shr 16) / 32768f
-    val signal = (fundamental + secondHarmonic + thirdHarmonic + fourthHarmonic) * 0.72f + breathNoise * 0.008f
+    val breathNoise = (noiseState shr 16) / 32768f * (0.003f + pressure * openness * 0.01f)
+    val signal =
+      (
+        fundamental +
+          secondHarmonic +
+          thirdHarmonic +
+          fourthHarmonic +
+          fifthHarmonic +
+          sixthHarmonic +
+          seventhHarmonic +
+          eighthHarmonic
+      ) * 0.68f + breathNoise
 
     phase += 2.0 * PI * currentFrequency / sampleRate
     if (phase >= 2.0 * PI) phase -= 2.0 * PI
