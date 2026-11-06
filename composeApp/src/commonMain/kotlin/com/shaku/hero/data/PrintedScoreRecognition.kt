@@ -69,7 +69,7 @@ object PrintedScoreNotationParser {
       if (text.isEmpty()) continue
       notation.append(text)
       val previousParseableLength = parseableNotation.length
-      parseableNotation.append(text)
+      parseableNotation.append(normalizeKinkoOcrSymbol(text))
       val parsedResult =
         runCatching { SongNotationParser.parseNotation(parseableNotation.toString(), NoteGlyphSet.KINKO_KANA).second }
       if (parsedResult.isFailure) {
@@ -109,4 +109,15 @@ object PrintedScoreNotationParser {
       unrecognizedText = unrecognized,
     )
   }
+
+  private fun normalizeKinkoOcrSymbol(text: String): String =
+    when (text) {
+      "ヘ", "へ" -> "チメ"
+      "ウ", "ゥ", "ウ大メ" -> "ツ大メ"
+      "ハ" -> "レメ"
+      "ラ" -> "ヒメ"
+      "エ" -> "レメ"
+      "五" -> "ロ"
+      else -> text
+    }
 }
