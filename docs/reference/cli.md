@@ -29,6 +29,17 @@ The CLI supports JVM WAV and MP3 decoding and prints detected notes as a Kinko-s
 
 `./gradlew :composeApp:generateBundledSongs` converts supported bundled MIDI resources into the runtime song catalog under the build directory. The Gradle task calls `GenerateBundledSongsCli` with one output-file path; this generator is a build implementation detail, not an end-user interface.
 
+## Desktop notation playback
+
+Play a notation file with the desktop tone generator:
+
+```bash
+./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt
+```
+
+Pass `-Prealistic=true` to select the shakuhachi sound model. The Gradle task translates this property to the CLI's `--realistic` flag.
+
+
 ## Other CLIs
 
 No separate Android app-control CLI is provided. Standard Gradle tasks documented in the repository README are build and test commands, not app runtime interfaces.
