@@ -9,6 +9,7 @@ import android.os.Process
 import com.shaku.hero.data.PerformanceTake
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.abs
 import kotlin.math.max
 
 class TonePlayerAndroid : TonePlayer {
@@ -33,6 +34,12 @@ class TonePlayerAndroid : TonePlayer {
   // Track the current note instance to prevent older stop-timers from killing new notes
   private val currentNoteId = AtomicLong(0)
   private val restartTakePlayback = AtomicBoolean(false)
+
+  @Volatile
+  private var lastFrequency = -1f
+
+  @Volatile
+  private var lastStopTime = 0L
 
   @Volatile
   private var takeSamples: ShortArray? = null
@@ -236,6 +243,12 @@ class TonePlayerAndroid : TonePlayer {
 
     val myNoteId = currentNoteId.incrementAndGet()
 
+    val now = MonotonicTime.nowMs()
+    if (abs(frequency - lastFrequency) < 0.1f && (generator.isNoteActive || now - lastStopTime < 300L)) {
+      generator.triggerAtari()
+    }
+    lastFrequency = frequency
+
     if (repeatArticulation) generator.triggerRepeatArticulation()
 
     generator.targetFrequency = frequency
@@ -264,7 +277,10 @@ class TonePlayerAndroid : TonePlayer {
   }
 
   override fun stopTone() {
-    if (generator.isNoteActive) generator.isNoteActive = false
+    if (generator.isNoteActive) {
+      lastStopTime = MonotonicTime.nowMs()
+      generator.isNoteActive = false
+    }
   }
 
   override fun startTakePlayback(

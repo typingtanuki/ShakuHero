@@ -12,7 +12,6 @@ class ShakuhachiSoundModel(
   private var phase = 0.0
   private var currentFrequency = 440f
   private var envelope = 0f
-  private var noiseState = 1
 
   init {
     require(sampleRate > 0f)
@@ -38,8 +37,6 @@ class ShakuhachiSoundModel(
     val sixthHarmonic = sin(phase * 6.0).toFloat() * (0.006f + openness * 0.025f)
     val seventhHarmonic = sin(phase * 7.0).toFloat() * (0.004f + openness * 0.018f)
     val eighthHarmonic = sin(phase * 8.0).toFloat() * (0.003f + openness * 0.014f)
-    noiseState = noiseState * 1_664_525 + 1_013_904_223
-    val breathNoise = (noiseState shr 16) / 32768f * (0.003f + pressure * openness * 0.01f)
     val signal =
       (
         fundamental +
@@ -50,7 +47,7 @@ class ShakuhachiSoundModel(
           sixthHarmonic +
           seventhHarmonic +
           eighthHarmonic
-      ) * 0.68f + breathNoise
+      ) * 0.68f
 
     phase += 2.0 * PI * currentFrequency / sampleRate
     if (phase >= 2.0 * PI) phase -= 2.0 * PI

@@ -29,6 +29,17 @@ class ShakuhachiSoundModelTest {
   }
 
   @Test
+  fun generatedToneHasNoBroadbandNoise() {
+    val sampleRate = 8_000f
+    val frequency = 400f
+    val model = ShakuhachiSoundModel(sampleRate)
+    repeat(4_000) { model.nextSample(frequency, 0.8f, 0.5f) }
+    val samples = FloatArray(8_000) { model.nextSample(frequency, 0.8f, 0.5f) }
+
+    assertTrue(spectralAmplitude(samples, sampleRate, 50f) < 0.01)
+  }
+
+  @Test
   fun realisticToneContainsDeeperHarmonics() {
     val sampleRate = 44_100f
     val frequency = 220f
@@ -53,6 +64,21 @@ class ShakuhachiSoundModelTest {
       val phase = 2.0 * PI * frequency * index / sampleRate
       real += samples[index] * window * cos(phase)
       imaginary -= samples[index] * window * sin(phase)
+    }
+    return sqrt(real * real + imaginary * imaginary)
+  }
+
+  private fun spectralAmplitude(
+    samples: FloatArray,
+    sampleRate: Float,
+    frequency: Float,
+  ): Double {
+    var real = 0.0
+    var imaginary = 0.0
+    for (index in samples.indices) {
+      val phase = 2.0 * PI * frequency * index / sampleRate
+      real += samples[index] * cos(phase)
+      imaginary -= samples[index] * sin(phase)
     }
     return sqrt(real * real + imaginary * imaginary)
   }

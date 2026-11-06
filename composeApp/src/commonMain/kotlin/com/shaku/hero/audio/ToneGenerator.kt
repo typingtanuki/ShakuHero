@@ -100,6 +100,29 @@ class ToneGenerator(
   private var f4: Double = 0.0
 
   @Volatile
+  private var atariRemainingSamples: Int = 0
+  private val atariDurationSamples = (sampleRate * 0.015f).toInt().coerceAtLeast(1)
+
+  @Volatile
+  internal var currentAtariFrequencyFactor: Float = 1f
+    private set
+
+  @Volatile
+  private var targetAtariFrequencyFactor = 1f
+
+  fun triggerAtari(atariFrequency: Float? = null) {
+    atariRemainingSamples = atariDurationSamples
+    val rawFrequencyFactor =
+      if (atariFrequency != null && targetFrequency > 0f) {
+        atariFrequency / targetFrequency
+      } else {
+        0.94f
+      }
+    targetAtariFrequencyFactor = 1f + (rawFrequencyFactor - 1f) * 0.15f
+    currentAtariFrequencyFactor = 1f
+  }
+
+  @Volatile
   private var repeatArticulationRemainingSamples: Int = 0
   private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
 
@@ -141,6 +164,8 @@ class ToneGenerator(
       f2 = 0.0
       f3 = 0.0
       f4 = 0.0
+      atariRemainingSamples = 0
+      currentAtariFrequencyFactor = 1f
       return 0.0
     }
 
@@ -151,7 +176,7 @@ class ToneGenerator(
 
     val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0) / 12.0).toFloat()
 
-    val targetF = targetFrequency * bendFactor * vibratoFactor
+    val targetF = targetFrequency * currentAtariFrequencyFactor * bendFactor * vibratoFactor
 
     // Portamento: smooth frequency transition
     if (portamentoEnabled) {
@@ -235,7 +260,29 @@ class ToneGenerator(
 
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
+    updateAtariFrequency()
 
     return sample
+  }
+
+  private fun updateAtariFrequency() {
+    if (atariRemainingSamples <= 0) {
+      currentAtariFrequencyFactor = 1f
+      return
+    }
+
+    val progress =
+      (atariDurationSamples - atariRemainingSamples).toFloat() /
+        atariDurationSamples
+    val strikeProgress = if (progress < 0.15f) progress / 0.15f else (progress - 0.15f) / 0.85f
+    val easedProgress = strikeProgress.coerceIn(0f, 1f)
+    val strength =
+      if (progress < 0.15f) {
+        easedProgress * easedProgress * (3f - 2f * easedProgress)
+      } else {
+        1f - easedProgress * easedProgress * (3f - 2f * easedProgress)
+      }
+    currentAtariFrequencyFactor = 1f + (targetAtariFrequencyFactor - 1f) * strength
+    atariRemainingSamples--
   }
 }

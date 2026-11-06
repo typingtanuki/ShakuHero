@@ -1,6 +1,7 @@
 package com.shaku.hero.audio
 
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class ToneGeneratorTest {
@@ -39,5 +40,21 @@ class ToneGeneratorTest {
       if (generator.nextSample() != 0.0) soundReturned = true
     }
     assertTrue(soundReturned, "Repeat articulation should restore the same sustained tone")
+  }
+
+  @Test
+  fun atariIsBriefAndUsesASmallPitchExcursion() {
+    val atariGenerator = ToneGenerator(sampleRate)
+    atariGenerator.targetFrequency = 440f
+    atariGenerator.targetVolume = 1f
+    atariGenerator.isNoteActive = true
+    atariGenerator.triggerAtari()
+
+    repeat((sampleRate * 0.0075f).toInt()) { atariGenerator.nextSample() }
+    assertTrue(atariGenerator.currentAtariFrequencyFactor in 0.99f..1f)
+    assertTrue(atariGenerator.currentAtariFrequencyFactor < 1f)
+
+    repeat((sampleRate * 0.01f).toInt()) { atariGenerator.nextSample() }
+    assertEquals(1f, atariGenerator.currentAtariFrequencyFactor)
   }
 }
