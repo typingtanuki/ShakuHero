@@ -1,5 +1,7 @@
+import org.gradle.api.file.DuplicatesStrategy
 import org.gradle.api.tasks.Copy
 import org.gradle.api.tasks.Sync
+import org.gradle.jvm.tasks.Jar
 import org.gradle.language.jvm.tasks.ProcessResources
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -280,4 +282,44 @@ tasks.register<JavaExec>("renderNotationPng") {
     argsList.add(outputFile)
   }
   args = argsList
+}
+
+val desktopMainCompilation = kotlin.targets["desktop"].compilations["main"]
+
+fun registerStandaloneCliJar(
+  taskName: String,
+  toolName: String,
+  mainClassName: String,
+) = tasks.register<Jar>(taskName) {
+  group = "build"
+  description = "Build a standalone $toolName CLI JAR"
+  dependsOn("compileKotlinDesktop", "desktopProcessResources")
+  archiveFileName.set("shaku-hero-$toolName-cli.jar")
+  manifest {
+    attributes["Main-Class"] = mainClassName
+    attributes["Multi-Release"] = "true"
+  }
+  duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+  exclude("META-INF/*.SF", "META-INF/*.DSA", "META-INF/*.RSA")
+  from(desktopMainCompilation.output.allOutputs)
+  from(
+    providers.provider {
+      (desktopMainCompilation.runtimeDependencyFiles ?: files()).map { dependency ->
+        if (dependency.isDirectory) dependency else zipTree(dependency)
+      }
+    },
+  )
+}
+
+val standaloneCliJarTasks =
+  listOf(
+    registerStandaloneCliJar("transcribeCliJar", "transcribe", "com.shaku.hero.cli.TranscribeCli"),
+    registerStandaloneCliJar("playNotationCliJar", "play-notation", "com.shaku.hero.cli.PlayNotationCli"),
+    registerStandaloneCliJar("renderNotationPngCliJar", "render-notation-png", "com.shaku.hero.cli.RenderNotationPngCli"),
+  )
+
+tasks.register("cliJars") {
+  group = "build"
+  description = "Build standalone JARs for the desktop CLI tools"
+  dependsOn(standaloneCliJarTasks)
 }
