@@ -19,7 +19,7 @@ class FluteTranscriptionEngine(
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
 ) {
-  private val minimumStableFrames = 6
+  private val minimumStableFrames = 5
 
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
