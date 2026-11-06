@@ -1,5 +1,7 @@
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.ShakuhachiSoundModelTonePlayerJvm
+import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationParser
@@ -8,7 +10,7 @@ import java.io.File
 import kotlin.system.exitProcess
 
 object PlayNotationCli {
-  private const val USAGE = "Usage: play-notation <notation-file> [--length <shaku>]"
+  private const val USAGE = "Usage: play-notation <notation-file> [--length <shaku>] [--realistic]"
 
   @JvmStatic
   fun main(args: Array<String>) {
@@ -17,12 +19,13 @@ object PlayNotationCli {
 
   internal fun run(args: Array<String>): Int {
     if (args.any { it == "--help" || it == "-h" }) {
-      println("$USAGE\nFlute length defaults to 1.8 shakuhachi.")
+      println("$USAGE\nFlute length defaults to 1.8 shakuhachi.\n--realistic uses the shakuhachi sound model.")
       return 0
     }
 
     var notationPath: String? = null
     var length = ShakuhachiLength.L_1_8
+    var realistic = false
     var index = 0
     while (index < args.size) {
       when (val argument = args[index]) {
@@ -31,6 +34,11 @@ object PlayNotationCli {
           if (value == null) return printUsage("Missing value for --length.")
           length = parseLength(value) ?: return printUsage("Unsupported shakuhachi length: $value")
           index += 2
+        }
+
+        "--realistic" -> {
+          realistic = true
+          index++
         }
 
         else -> {
@@ -51,17 +59,26 @@ object PlayNotationCli {
         return 1
       }
 
-    println("Playing ${song.title} on a ${length.value} shakuhachi.")
+    println("Playing ${song.title} on a ${length.value} shakuhachi${if (realistic) " with the realistic sound model" else ""}.")
+    val tonePlayer = createTonePlayer(realistic)
     return try {
       runBlocking {
-        NotationSongPlayer.play(song, length, TonePlayerJvm())
+        NotationSongPlayer.play(song, length, tonePlayer)
       }
       0
     } catch (exception: Exception) {
       System.err.println("Playback failed: ${exception.message}")
       1
+    } finally {
+      tonePlayer.release()
     }
   }
+
+  internal fun createTonePlayer(realistic: Boolean): TonePlayer =
+    when (realistic) {
+      true -> ShakuhachiSoundModelTonePlayerJvm()
+      false -> TonePlayerJvm()
+    }
 
   private fun parseLength(value: String): ShakuhachiLength? {
     val numericLength = value.toFloatOrNull()
