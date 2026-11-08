@@ -12,6 +12,30 @@ import kotlin.test.assertTrue
 
 class SongNotationParserTest {
   @Test
+  fun arbitrarySixteenthNoteDurationsRoundTripThroughNotation() {
+    val notes =
+      (1..32).flatMap { duration ->
+        listOf(
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.RO,
+            register = ShakuhachiRegister.OTSU,
+            noteDuration = duration,
+          ),
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.RO,
+            register = ShakuhachiRegister.OTSU,
+            noteDuration = duration,
+            tremoloAmplitude = 0.5f,
+          ),
+        )
+      }
+
+    val parsed = SongNotationParser.parseNotation(SongNotationParser.toNotationString(notes, null)).second
+    assertEquals(notes.map { note -> note.noteDuration }, parsed.map { note -> note.noteDuration })
+    assertEquals(notes.map { note -> note.tremoloAmplitude > 0f }, parsed.map { note -> note.tremoloAmplitude > 0f })
+  }
+
+  @Test
   fun kinkoRepeatMarkerDuplicatesThePreviousEventAndRoundTrips() {
     val notes = SongNotationParser.parseNotation("乙ツメ|々").second
 
@@ -515,22 +539,6 @@ class SongNotationParserTest {
     assertFailsWith<IllegalArgumentException> {
       SongNotationParser.parseNotation("ロ)")
     }
-  }
-
-  @Test
-  fun testFallbackNotationForIrregularDuration() {
-    val notes =
-      listOf(
-        ShakuhachiNoteWithRegister(
-          note = ShakuhachiNote.RO,
-          register = ShakuhachiRegister.OTSU,
-          noteDuration = 7,
-          vibrato = 0.2f,
-        ),
-      )
-
-    val result = SongNotationParser.toNotationString(notes, "Song Name")
-    assertEquals("[Song Name] 乙ロ", result)
   }
 
   @Test

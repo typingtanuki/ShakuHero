@@ -31,6 +31,10 @@ object TranscribeCli {
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
+      if (parsed.multiPass) {
+        System.err.println("--multi-pass applies only to audio transcription.")
+        return 1
+      }
       return transcribeMidi(path, target, parsed.metadata, parsed.disableVolume)
     }
     val engine = FluteTranscriptionEngine()
@@ -62,6 +66,7 @@ object TranscribeCli {
                 FluteTranscriptionEngine.TranscriptionConfig(
                   length = parsed.length,
                   bpm = bpm,
+                  multiPass = parsed.multiPass,
                 ),
               sampleRate = info.sampleRate,
               totalDurationMs = info.durationMs,
@@ -167,6 +172,7 @@ object TranscribeCli {
     var century: String? = null
     var artist: String? = null
     var disableVolume = false
+    var multiPass = false
     var inputPath: String? = null
     var outputPath: String? = null
 
@@ -208,6 +214,10 @@ object TranscribeCli {
         }
         "--disable-volume" -> {
           disableVolume = true
+          i += 1
+        }
+        "--multi-pass" -> {
+          multiPass = true
           i += 1
         }
 
@@ -256,6 +266,7 @@ object TranscribeCli {
       bpm = bpm,
       length = length,
       disableVolume = disableVolume,
+      multiPass = multiPass,
       metadata =
         if (
           school != null ||
@@ -291,8 +302,7 @@ object TranscribeCli {
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
           [--school <value>] [--song <value>] [--song-japanese <value>]
-          [--history <text>] [--catalog <value>] [--century <value>] [--artist <value>]
-          [--disable-volume]
+          [--disable-volume] [--multi-pass]
 
       Examples:
         transcribe some/file.mp3 some/output.txt
@@ -301,6 +311,7 @@ object TranscribeCli {
 
       Notes:
         - --disable-volume omits starting volume levels and fade/crescendo markers from notation output
+        - --multi-pass runs a finer pitch pass to recover supported short passing notes
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
@@ -320,6 +331,7 @@ object TranscribeCli {
     val bpm: Int?,
     val length: ShakuhachiLength,
     val disableVolume: Boolean,
+    val multiPass: Boolean,
     val metadata: SongNotationMetadata?,
   )
 }

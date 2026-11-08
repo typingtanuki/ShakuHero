@@ -76,7 +76,9 @@ object SongNotationParser {
         glyphSet,
         metadata = SongNotationMetadata.fromSong(song),
       )
-    return "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(song)}\n$notation"
+    return "$LOSSLESS_TEXT_HEADER\n${losslessJson.encodeToString(
+      song.copy(source = SongSource.BUNDLED, notationResourcePath = null),
+    )}\n$notation"
   }
 
   fun parseSongText(
@@ -733,35 +735,29 @@ object SongNotationParser {
     sb: StringBuilder,
     duration: Int,
     hasTremolo: Boolean,
-  ): Boolean {
-    if (duration == 4 && !hasTremolo) return true
-    if (duration == 0 && !hasTremolo) return true
-
-    val tempSb = StringBuilder()
-    if (duration in 1..<4) {
-      if (hasTremolo) return false
-      var curD = 4
-      while (curD > duration && curD % 2 == 0) {
-        tempSb.append('|')
-        curD /= 2
-      }
-      if (curD == duration) {
-        sb.append(tempSb)
-        return true
-      }
-    } else if (duration > 4) {
-      var curD = 4
-      val char = if (hasTremolo) '~' else '-'
-      while (curD < duration) {
-        tempSb.append(char)
-        curD += 4
-      }
-      if (curD == duration) {
-        sb.append(tempSb)
-        return true
-      }
+  ) {
+    if (duration == 0) {
+      require(!hasTremolo) { "Zero-duration notes cannot have tremolo" }
+      return
     }
-    return false
+    require(duration > 0) { "Duration must be positive" }
+
+    var scaledDuration = duration.toLong()
+    var divisions = 0
+    while (scaledDuration % 4L != 0L) {
+      scaledDuration *= 2
+      divisions++
+    }
+    while (hasTremolo && scaledDuration == 4L) {
+      scaledDuration *= 2
+      divisions++
+    }
+
+    val addedUnits = (scaledDuration / 4 - 1).toInt()
+    repeat(addedUnits) { index ->
+      sb.append(if (hasTremolo && index == 0) '~' else '-')
+    }
+    repeat(divisions) { sb.append('|') }
   }
 
   private fun appendVolumeSuffixes(

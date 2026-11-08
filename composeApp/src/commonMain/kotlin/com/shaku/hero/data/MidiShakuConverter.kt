@@ -438,6 +438,28 @@ class MidiShakuConverter(
     return songs
   }
 
+  fun loadImportedNotationSongs(): List<ShakuhachiSong> =
+    Json.decodeFromString(
+      midiParser.readResourceBytes(IMPORTED_NOTATION_INDEX_RESOURCE).decodeToString(),
+    )
+
+  fun loadImportedNotationSong(song: ShakuhachiSong): ShakuhachiSong {
+    require(song.source == SongSource.IMPORTED) { "Song is not from the imported notation catalog" }
+    val resourcePath = requireNotNull(song.notationResourcePath) { "Imported song has no notation resource path" }
+    val parsedSong =
+      SongNotationParser.parseSongText(
+        midiParser.readResourceBytes(resourcePath).decodeToString(),
+      )
+    return parsedSong.copy(
+      id = song.id,
+      title = song.title,
+      difficulty = song.difficulty,
+      source = SongSource.IMPORTED,
+      versionLabel = song.versionLabel,
+      notationResourcePath = resourcePath,
+    )
+  }
+
   fun loadMidiSongsFromMidi(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
     val midiFiles: List<String> = midiParser.getMidiFilesFromResources()
     val allSongs =
@@ -723,6 +745,7 @@ class MidiShakuConverter(
 
   companion object {
     const val BUNDLED_SONGS_RESOURCE = "bundled-songs.json"
+    const val IMPORTED_NOTATION_INDEX_RESOURCE = "imported-notation-index.json"
 
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
       if (notes.isEmpty()) return 0

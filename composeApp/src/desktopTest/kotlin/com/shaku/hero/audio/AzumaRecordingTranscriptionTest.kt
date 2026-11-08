@@ -1,8 +1,15 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.JvmAudioFileReader
+import com.shaku.hero.data.JvmMidiResourceReader
+import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.io.File
 import javax.sound.sampled.AudioSystem
@@ -13,6 +20,7 @@ import kotlin.math.log10
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class AzumaRecordingTranscriptionTest {
@@ -23,6 +31,9 @@ class AzumaRecordingTranscriptionTest {
     const val MAX_PITCH_ERROR_CENTS = 100f
     const val MAX_VOLUME_ERROR_DB = 6f
     const val MIN_POWER_THRESHOLD = 0.005f
+    private val bundledSongs by lazy {
+      ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader()))).getAllSongs()
+    }
   }
 
   @Test
@@ -81,15 +92,322 @@ class AzumaRecordingTranscriptionTest {
       "Ueda-ryū Ochiba",
     )
 
+  @Test
+  fun lamentOfTheStormRepeatedScoreTranscribesWithVolumeNotation() =
+    runRecordingDiagnostic(
+      "GOT-Lament-of-the-Storm.wav",
+      "Lament Of The Storm - GOT",
+      enforceReferenceThresholds = true,
+      bundledSongId = "lament-of-the-storm",
+    )
+
+  @Test
+  fun shadowsInTheFogRepeatedScoreTranscribesWithVolumeNotation() =
+    runRecordingDiagnostic(
+      "GOT-Shadows-In-The-Fog.wav",
+      "Shadows In The Fog - GOT",
+      enforceReferenceThresholds = true,
+      bundledSongId = "shadows-in-the-fog",
+    )
+
+  @Test
+  fun theSunsWarmEmbraceRepeatedScoreTranscribesWithVolumeNotation() =
+    runRecordingDiagnostic(
+      "GOT-The-Suns-Warm-Embrace.wav",
+      "The Sun's Warm Embrace - GOT",
+      enforceReferenceThresholds = true,
+      bundledSongId = "sun-warm-embrace",
+    )
+
+  private fun runPassageAlignedDiagnostic(
+    recordingFile: File,
+    trackName: String,
+    bundledSongId: String,
+  ) {
+    assertTrue(recordingFile.isFile, "Missing test recording: ${recordingFile.path}")
+    val recording = readMonoPcm16(recordingFile)
+    val length = ShakuhachiLength.L_1_8
+    val sourceStart =
+      firstVoicedSample(recording.samples, recording.sampleRate)
+        ?: error("No voiced start was detected in $trackName.")
+    val source = recording.samples.copyOfRange(sourceStart, recording.samples.size)
+    val tempoEstimate = TempoDetector.detect(recording.samples, recording.sampleRate)
+    val detectedBpm = TempoDetector.bpmOrDefault(tempoEstimate)
+    val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, length)
+    val referenceSong =
+      bundledSongs.singleOrNull { song -> song.id == bundledSongId } ?: error("Missing bundled reference song $bundledSongId")
+    val expectedPassage = pitchSequence(referenceSong.notes)
+    val sourceWindow = selectSourceWindow(source, recording.sampleRate)
+    val candidates =
+      listOf(40, 50, 60, 70, 80, FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
+        .map { maxBpm -> maxBpm to detectedBpm.coerceIn(FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM, maxBpm) }
+        .distinctBy { candidate -> candidate.second }
+    var productionComparison: WindowComparison? = null
+    var productionScoreMatchPercent = 0f
+    var productionPassageDurationMs = 0.0
+    var productionVolumeNoteCount = 0
+    var multiPassComparison: WindowComparison? = null
+    var multiPassScoreMatchPercent = 0f
+    var multiPassPassageDurationMs = 0.0
+    var multiPassVolumeNoteCount = 0
+
+    candidates.forEach { candidate ->
+      val maxBpm = candidate.first
+      val bpm = candidate.second
+      val transcriptions =
+        if (bpm == production.bpm) {
+          listOf(
+            false to production.notes,
+            true to
+              FluteTranscriptionEngine().transcribe(
+                recording.samples,
+                recording.sampleRate,
+                FluteTranscriptionEngine.TranscriptionConfig(length, bpm, multiPass = true),
+              ),
+          )
+        } else {
+          listOf(
+            false to
+              FluteTranscriptionEngine().transcribe(
+                recording.samples,
+                recording.sampleRate,
+                FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
+              ),
+          )
+        }
+      transcriptions.forEach { mode ->
+        val multiPass = mode.first
+        val transcription = mode.second
+        val notationText = SongNotationParser.toNotationString(transcription, null)
+        val notationNotes = SongNotationParser.parseNotation(notationText).second
+        assertEquals(
+          pitchSequence(transcription),
+          pitchSequence(notationNotes),
+          "Notation export changed pitch sequence for $trackName at $bpm BPM",
+        )
+        assertEquals(transcription.size, notationNotes.size, "Notation export changed event count for $trackName at $bpm BPM")
+        assertEquals(
+          transcription.map { note -> note.noteDuration },
+          notationNotes.map { note -> note.noteDuration },
+          "Notation export changed note durations for $trackName at $bpm BPM",
+        )
+        assertEquals(
+          transcription.map { note -> note.volumeFadeCount to note.volumeCrescendoCount },
+          notationNotes.map { note -> note.volumeFadeCount to note.volumeCrescendoCount },
+          "Notation export changed volume ramps for $trackName at $bpm BPM",
+        )
+
+        val actualEvents = indexedPitchEvents(notationNotes)
+        val alignment = alignScorePassage(expectedPassage, actualEvents.map { event -> event.first })
+        assertTrue(alignment.matchedNoteCount > 0, "No bundled score passage matched the transcription for $trackName at $bpm BPM")
+        val passageRange =
+          actualEvents[alignment.actualStartEvent].second..actualEvents[alignment.actualEndEventExclusive - 1].second
+        val scoreMatchPercent = alignment.scoreMatchPercent
+        val rendered = ToneGeneratorTestRenderer.renderNotes(notationNotes, length, bpm, recording.sampleRate)
+        val renderedStart =
+          firstVoicedSample(rendered, recording.sampleRate)
+            ?: error("No voiced start was detected in the rendered transcription.")
+        val renderedFromOnset = rendered.copyOfRange(renderedStart, rendered.size)
+        val sourceWindows = pitchWindows(source, recording.sampleRate, sourceWindow.first, sourceWindow.second)
+        val renderedWindows = pitchWindows(renderedFromOnset, recording.sampleRate, sourceWindow.first, sourceWindow.second)
+        val alignedWindows =
+          passageAlignedWindows(
+            sourceWindows,
+            renderedWindows,
+            transcription,
+            notationNotes,
+            passageRange,
+            bpm,
+            recording.sampleRate,
+            sourceWindow.first,
+            sourceWindow.second,
+          )
+        val comparison = compareWindows(alignedWindows.first, alignedWindows.second, sourceWindow.second, recording.sampleRate)
+        val sourcePassageDurationMs =
+          (passageRange.first..passageRange.last).sumOf { noteIndex ->
+            transcription[noteIndex].measuredDurationMs?.toDouble()
+              ?: transcription[noteIndex].noteDuration * 15_000.0 / bpm
+          }
+        val renderedPassageDurationMs =
+          (passageRange.first..passageRange.last).sumOf { noteIndex ->
+            notationNotes[noteIndex].noteDuration * 15_000.0 / bpm
+          }
+        val volumeNoteCount =
+          notationNotes.count { note ->
+            note.volume < 0.95f || note.volumeFadeCount > 0 || note.volumeCrescendoCount > 0
+          }
+        println(
+          "$trackName passage mode=${if (multiPass) "multi-pass" else "baseline"}: " +
+            "rawTempo=${tempoEstimate?.bpm ?: "default"} confidence=${tempoEstimate?.confidence ?: 0f}, " +
+            "maxBpm=$maxBpm bpm=$bpm, " +
+            "score=${alignment.matchedNoteCount}/${expectedPassage.size} (${"%.1f".format(scoreMatchPercent)}%), " +
+            "passageNotes=${passageRange.first}..${passageRange.last}, " +
+            "passageDuration=${"%.1f".format(sourcePassageDurationMs / 1000.0)}s/" +
+            "${"%.1f".format(renderedPassageDurationMs / 1000.0)}s, " +
+            "window=${sourceWindow.first} samples (${sourceWindow.first * 1000 / recording.sampleRate}ms), " +
+            "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
+            "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
+            "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
+            "longestPitchGap=${comparison.longestPitchGapMs}ms, volumeNotes=$volumeNoteCount",
+        )
+        if (bpm == production.bpm) {
+          if (multiPass) {
+            multiPassComparison = comparison
+            multiPassScoreMatchPercent = scoreMatchPercent
+            multiPassPassageDurationMs = renderedPassageDurationMs
+            multiPassVolumeNoteCount = volumeNoteCount
+          } else {
+            productionComparison = comparison
+            productionScoreMatchPercent = scoreMatchPercent
+            productionPassageDurationMs = renderedPassageDurationMs
+            productionVolumeNoteCount = volumeNoteCount
+          }
+        }
+      }
+    }
+
+    val refinedComparison = multiPassComparison ?: error("Multi-pass transcription was not evaluated.")
+    println(
+      "$trackName multi-pass delta: " +
+        "scoreMatch=${"%.1f".format(multiPassScoreMatchPercent - productionScoreMatchPercent)}pp, " +
+        "pitchCoverage=${"%.1f".format(refinedComparison.pitchCoveragePercent - (productionComparison?.pitchCoveragePercent ?: 0f))}pp, " +
+        "pitchMatch=${"%.1f".format(refinedComparison.pitchMatchPercent - (productionComparison?.pitchMatchPercent ?: 0f))}pp, " +
+        "volumeMatch=${"%.1f".format(refinedComparison.volumeMatchPercent - (productionComparison?.volumeMatchPercent ?: 0f))}pp, " +
+        "longestPitchGap=${refinedComparison.longestPitchGapMs - (productionComparison?.longestPitchGapMs ?: 0)}ms, " +
+        "duration=${"%.1f".format((multiPassPassageDurationMs - productionPassageDurationMs) / 1000.0)}s, " +
+        "volumeNotes=${multiPassVolumeNoteCount - productionVolumeNoteCount}",
+    )
+
+    val defaultComparison = productionComparison ?: error("Production BPM was not included in the clamp experiment.")
+    assertTrue(defaultComparison.pitchCoveragePercent >= 70f, "Passage pitch coverage below 70%: $defaultComparison")
+    assertTrue(defaultComparison.pitchMatchPercent >= 70f, "Passage pitch match below 70%: $defaultComparison")
+    assertTrue(defaultComparison.volumeMatchPercent >= 85f, "Passage volume match below 85%: $defaultComparison")
+    assertTrue(productionScoreMatchPercent >= 70f, "Bundled passage score match below 70%: $productionScoreMatchPercent%")
+    assertTrue(productionVolumeNoteCount > 0, "Transcription emitted no volume notation for $trackName")
+    assertTrue(productionPassageDurationMs > 0.0, "The transcribed score passage has no duration for $trackName")
+    assertTrue(defaultComparison.longestPitchGapMs <= 275, "Passage has an excessively long pitch gap: $defaultComparison")
+  }
+
+  private fun indexedPitchEvents(notes: List<ShakuhachiNoteWithRegister>): List<Pair<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>> {
+    val result = mutableListOf<Pair<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>>()
+    notes.forEachIndexed { index, note ->
+      if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) return@forEachIndexed
+      val pitch = note.note to note.register
+      if (result.lastOrNull()?.first != pitch) result.add(pitch to index)
+    }
+    return result
+  }
+
+  // shortcut: search a bounded one-passage window; upgrade to score/audio DTW if note fragmentation exceeds 1.5× the reference.
+  private fun alignScorePassage(
+    expected: List<Pair<ShakuhachiNote, ShakuhachiRegister>>,
+    actual: List<Pair<ShakuhachiNote, ShakuhachiRegister>>,
+  ): ScorePassageAlignment {
+    val minimumWindowSize = maxOf(1, expected.size / 2)
+    val maximumWindowSize = minOf(actual.size, maxOf(minimumWindowSize, expected.size * 3 / 2))
+    var bestMatchedIndices = emptyList<Int>()
+    for (windowSize in minimumWindowSize..maximumWindowSize) {
+      for (start in 0..actual.size - windowSize) {
+        val matches =
+          longestCommonSubsequenceActualIndices(
+            expected,
+            actual.subList(start, start + windowSize),
+          ).map { index -> index + start }
+        val bestSpan = bestMatchedIndices.lastOrNull()?.minus(bestMatchedIndices.first()) ?: Int.MAX_VALUE
+        val matchSpan = matches.lastOrNull()?.minus(matches.firstOrNull() ?: 0) ?: Int.MAX_VALUE
+        if (matches.size > bestMatchedIndices.size || matches.size == bestMatchedIndices.size && matchSpan < bestSpan) {
+          bestMatchedIndices = matches
+        }
+      }
+    }
+    return ScorePassageAlignment(
+      actualStartEvent = bestMatchedIndices.firstOrNull() ?: 0,
+      actualEndEventExclusive = (bestMatchedIndices.lastOrNull() ?: -1) + 1,
+      matchedNoteCount = bestMatchedIndices.size,
+      scoreMatchPercent = if (expected.isEmpty()) 0f else bestMatchedIndices.size * 100f / expected.size,
+    )
+  }
+
+  private fun selectSourceWindow(
+    source: FloatArray,
+    sampleRate: Int,
+  ): Pair<Int, Int> {
+    val baseline = pitchWindows(source, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+    val candidates = listOf(128, 192, 256, 320, 384, 512, 768, 1024, 1536, BASELINE_FRAME_SIZE)
+    val diagnostics = mutableListOf<String>()
+    candidates.forEach { windowSize ->
+      val hopSize = minOf(windowSize / 2, BASELINE_HOP_SIZE)
+      val windows = pitchWindows(source, sampleRate, windowSize, hopSize)
+      val reliability = pitchReliability(baseline, windows, windowSize, hopSize)
+      diagnostics.add("$windowSize samples: ${"%.1f".format(reliability)}%")
+      if (reliability >= MINIMUM_WINDOW_RELIABILITY_PERCENT) return windowSize to hopSize
+    }
+    error("No source window matched the 2048-sample baseline reliably: ${diagnostics.joinToString()}")
+  }
+
+  private fun passageAlignedWindows(
+    sourceWindows: List<PitchWindow>,
+    renderedWindows: List<PitchWindow>,
+    sourceNotes: List<ShakuhachiNoteWithRegister>,
+    renderedNotes: List<ShakuhachiNoteWithRegister>,
+    passageRange: IntRange,
+    bpm: Int,
+    sampleRate: Int,
+    frameSize: Int,
+    hopSize: Int,
+  ): Pair<List<PitchWindow>, List<PitchWindow>> {
+    val alignedSource = mutableListOf<PitchWindow>()
+    val alignedRendered = mutableListOf<PitchWindow>()
+    var sourceStartMs = 0.0
+    var renderedStartMs = 0.0
+    var renderedWindowIndex = 0
+    sourceNotes.indices.forEach { noteIndex ->
+      val sourceNote = sourceNotes[noteIndex]
+      val renderedNote = renderedNotes[noteIndex]
+      val sourceDurationMs = sourceNote.measuredDurationMs?.toDouble() ?: sourceNote.noteDuration * 15_000.0 / bpm
+      val renderedDurationMs = renderedNote.noteDuration * 15_000.0 / bpm
+      val renderedEndMs = renderedStartMs + renderedDurationMs
+      if (noteIndex in passageRange && sourceDurationMs > 0.0 && renderedDurationMs > 0.0) {
+        while (
+          renderedWindowIndex < renderedWindows.size &&
+          (renderedWindows[renderedWindowIndex].startSample + frameSize / 2) * 1000.0 / sampleRate < renderedStartMs
+        ) {
+          renderedWindowIndex++
+        }
+        while (renderedWindowIndex < renderedWindows.size) {
+          val renderedWindow = renderedWindows[renderedWindowIndex]
+          val renderedCenterMs = (renderedWindow.startSample + frameSize / 2) * 1000.0 / sampleRate
+          if (renderedCenterMs >= renderedEndMs) break
+          val progress = ((renderedCenterMs - renderedStartMs) / renderedDurationMs).coerceIn(0.0, 1.0)
+          val sourceCenterSample = (sourceStartMs + sourceDurationMs * progress) * sampleRate / 1000.0
+          val sourceIndex =
+            ((sourceCenterSample - frameSize / 2.0) / hopSize)
+              .roundToInt()
+              .coerceIn(0, sourceWindows.lastIndex)
+          alignedSource.add(sourceWindows[sourceIndex].copy(startSample = renderedWindow.startSample))
+          alignedRendered.add(renderedWindow)
+          renderedWindowIndex++
+        }
+      }
+      sourceStartMs += sourceDurationMs
+      renderedStartMs = renderedEndMs
+    }
+    return alignedSource to alignedRendered
+  }
+
   private fun runRecordingDiagnostic(
     recordingName: String,
     trackName: String,
     enforceReferenceThresholds: Boolean = false,
-  ) = runRecordingDiagnostic(
-    File("../media/test_data/$recordingName"),
-    trackName,
-    enforceReferenceThresholds,
-  )
+    bundledSongId: String? = null,
+  ) {
+    val recordingFile = File("../media/test_data/$recordingName")
+    if (bundledSongId != null) {
+      runPassageAlignedDiagnostic(recordingFile, trackName, bundledSongId)
+    } else {
+      runRecordingDiagnostic(recordingFile, trackName, enforceReferenceThresholds)
+    }
+  }
 
   private fun runRecordingDiagnostic(
     recordingFile: File,
@@ -99,25 +417,33 @@ class AzumaRecordingTranscriptionTest {
     assertTrue(recordingFile.isFile, "Missing test recording: ${recordingFile.path}")
     val recording = readMonoPcm16(recordingFile)
     val length = ShakuhachiLength.L_1_8
-    val bpm = 80
     val diagnosticPitchDetector = FrameRecordingPitchDetector()
+    val bpm = 80
     val transcription =
       FluteTranscriptionEngine(pitchDetector = diagnosticPitchDetector).transcribe(
         recording.samples,
         recording.sampleRate,
         FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
       )
-    val rendered = ToneGeneratorTestRenderer.renderNotes(transcription, length, bpm, recording.sampleRate)
+    val notationText = SongNotationParser.toNotationString(transcription, null)
+    val notationNotes = SongNotationParser.parseNotation(notationText).second
+    assertEquals(pitchSequence(transcription), pitchSequence(notationNotes), "Notation export changed pitch sequence for $trackName")
+    assertEquals(
+      transcription.map { note -> note.volumeFadeCount to note.volumeCrescendoCount },
+      notationNotes.map { note -> note.volumeFadeCount to note.volumeCrescendoCount },
+      "Notation export changed volume ramps for $trackName",
+    )
+    val rendered = ToneGeneratorTestRenderer.renderNotes(notationNotes, length, bpm, recording.sampleRate)
     val flatRendered =
       ToneGeneratorTestRenderer.renderNotes(
-        transcription.map { note -> note.copy(volume = 1f, volumeFadeCount = 0, volumeCrescendoCount = 0) },
+        notationNotes.map { note -> note.copy(volume = 1f, volumeFadeCount = 0, volumeCrescendoCount = 0) },
         length,
         bpm,
         recording.sampleRate,
       )
     val startingVolumeRendered =
       ToneGeneratorTestRenderer.renderNotes(
-        transcription.map { note -> note.copy(volumeFadeCount = 0, volumeCrescendoCount = 0) },
+        notationNotes.map { note -> note.copy(volumeFadeCount = 0, volumeCrescendoCount = 0) },
         length,
         bpm,
         recording.sampleRate,
@@ -189,7 +515,7 @@ class AzumaRecordingTranscriptionTest {
             HarmonicVariant("starting-only", startingVolumeFromOnset, startingVolumeWindows),
             HarmonicVariant("flat", flatRenderedFromOnset, flatWindows),
           ),
-        transcription = transcription,
+        transcription = notationNotes,
         bpm = bpm,
         sampleRate = recording.sampleRate,
         frameSize = windowSelection.windowSize,
@@ -206,7 +532,7 @@ class AzumaRecordingTranscriptionTest {
       )
     val gapStartMs = comparison.longestPitchGapStartSample * 1000.0 / recording.sampleRate
     val gapEndMs = gapStartMs + comparison.longestPitchGapMs
-    val gapEvents = transcriptionEventsOverlapping(transcription, gapStartMs, gapEndMs, bpm)
+    val gapEvents = transcriptionEventsOverlapping(notationNotes, gapStartMs, gapEndMs, bpm)
     val baselineGapWindows =
       pitchWindows(sourceFromOnset, recording.sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
     val baselineGapIndex =
@@ -239,22 +565,31 @@ class AzumaRecordingTranscriptionTest {
       summarizePitchErrors(
         windowSelection.sourceWindows,
         windowSelection.renderedWindows,
-        transcription,
+        notationNotes,
         bpm,
         recording.sampleRate,
         windowSelection.windowSize,
         length,
       )
     val noteCount =
-      transcription.count { note ->
+      notationNotes.count { note ->
         note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
       }
+    val notationVolumeNoteCount =
+      notationNotes.count { note ->
+        note.volume < 0.95f || note.volumeFadeCount > 0 || note.volumeCrescendoCount > 0
+      }
+    val volumeFadeMarkers = notationText.count { marker -> marker == 'v' }
+    val volumeCrescendoMarkers = notationText.count { marker -> marker == '^' }
     println(
-      "$trackName window comparison: recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
+      "$trackName window comparison: bpm=$bpm, " +
+        "recordingDuration=${"%.1f".format(recording.samples.size.toDouble() / recording.sampleRate)}s, " +
         "renderedDuration=${"%.1f".format(rendered.size.toDouble() / recording.sampleRate)}s, " +
         "skippedLeadingSilence=${sourceStart * 1000 / recording.sampleRate}ms/" +
         "${renderedStart * 1000 / recording.sampleRate}ms, " +
         "trailingLowVolume=${sourceTrailingSilenceMs}ms/${renderedTrailingSilenceMs}ms, notes=$noteCount, " +
+        "notationChars=${notationText.length}, " +
+        "volumeNotationNotes=$notationVolumeNoteCount (v=$volumeFadeMarkers,^=$volumeCrescendoMarkers), " +
         "window=${windowSelection.windowSize} samples (${windowSelection.windowSize * 1000 / recording.sampleRate}ms), " +
         "hop=${windowSelection.hopSize * 1000 / recording.sampleRate}ms, " +
         "testedWindows=${windowSelection.testedCandidates.joinToString()}, " +
@@ -296,6 +631,53 @@ class AzumaRecordingTranscriptionTest {
       )
       assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
     }
+  }
+
+  private fun pitchSequence(notes: List<ShakuhachiNoteWithRegister>) =
+    collapseAdjacentPitches(
+      notes
+        .filter { note -> note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END }
+        .map { note -> note.note to note.register },
+    )
+
+  private fun collapseAdjacentPitches(pitches: List<Pair<ShakuhachiNote, ShakuhachiRegister>>) =
+    pitches.fold(mutableListOf<Pair<ShakuhachiNote, ShakuhachiRegister>>()) { result, pitch ->
+      if (result.lastOrNull() != pitch) result.add(pitch)
+      result
+    }
+
+  private fun <T> longestCommonSubsequenceActualIndices(
+    expected: List<T>,
+    actual: List<T>,
+  ): List<Int> {
+    val lengths = Array(expected.size + 1) { IntArray(actual.size + 1) }
+    for (expectedIndex in expected.indices.reversed()) {
+      for (actualIndex in actual.indices.reversed()) {
+        lengths[expectedIndex][actualIndex] =
+          if (expected[expectedIndex] == actual[actualIndex]) {
+            lengths[expectedIndex + 1][actualIndex + 1] + 1
+          } else {
+            maxOf(lengths[expectedIndex + 1][actualIndex], lengths[expectedIndex][actualIndex + 1])
+          }
+      }
+    }
+    val matches = mutableListOf<Int>()
+    var expectedIndex = 0
+    var actualIndex = 0
+    while (expectedIndex < expected.size && actualIndex < actual.size) {
+      if (
+        expected[expectedIndex] == actual[actualIndex] &&
+        lengths[expectedIndex][actualIndex] == lengths[expectedIndex + 1][actualIndex + 1] + 1
+      ) {
+        matches.add(actualIndex++)
+        expectedIndex++
+      } else if (lengths[expectedIndex + 1][actualIndex] >= lengths[expectedIndex][actualIndex + 1]) {
+        expectedIndex++
+      } else {
+        actualIndex++
+      }
+    }
+    return matches
   }
 
   private fun firstVoicedSample(
@@ -943,6 +1325,13 @@ class AzumaRecordingTranscriptionTest {
     val renderedWindows: List<PitchWindow>,
     val reliabilityPercent: Float,
     val testedCandidates: List<String>,
+  )
+
+  private data class ScorePassageAlignment(
+    val actualStartEvent: Int,
+    val actualEndEventExclusive: Int,
+    val matchedNoteCount: Int,
+    val scoreMatchPercent: Float,
   )
 
   private data class WindowComparison(

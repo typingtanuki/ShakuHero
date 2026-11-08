@@ -62,7 +62,10 @@ class MidiTrackPlaybackTest {
           override fun getMidiFilesFromResources() = emptyList<String>()
 
           override fun readFileAsBytes(filePath: String) =
-            if (filePath == "bundled-songs.json") "[]".encodeToByteArray() else error("No bundled MIDI files expected")
+            when (filePath) {
+              "bundled-songs.json", "imported-notation-index.json" -> "[]".encodeToByteArray()
+              else -> error("No MIDI resources expected: $filePath")
+            }
         },
       )
     val viewModel =

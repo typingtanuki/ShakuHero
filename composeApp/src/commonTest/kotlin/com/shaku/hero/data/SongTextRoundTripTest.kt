@@ -45,4 +45,21 @@ class SongTextRoundTripTest {
     assertTrue(text.contains("history: \"First line\\nSecond line\""))
     assertEquals(song, SongNotationParser.parseSongText(text))
   }
+
+  @Test
+  fun doesNotExportImportedCatalogResourcePath() {
+    val song =
+      ShakuhachiSong(
+        id = "imported",
+        title = "Imported",
+        notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        source = SongSource.IMPORTED,
+        notationResourcePath = "imported-notation/source.txt",
+      )
+
+    val exportedSong = SongNotationParser.parseSongText(SongNotationParser.toSongText(song))
+
+    assertEquals(SongSource.BUNDLED, exportedSong.source)
+    assertEquals(null, exportedSong.notationResourcePath)
+  }
 }

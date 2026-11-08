@@ -1,8 +1,10 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.MeriLevel
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
@@ -12,18 +14,22 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
+private const val NON_MERI_PREFERENCE_CENTS = 5.0
+
 class FluteTranscriptionEngine(
   private val pitchDetector: PitchDetector = YinPitchDetector(),
   private val frameSize: Int = 2048,
   private val hopSize: Int = 512,
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
+  private val preserveBriefPitchExcursions: Boolean = false,
 ) {
   private val minimumStableFrames = 5
 
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
     val bpm: Int,
+    val multiPass: Boolean = false,
   ) {
     init {
       require(bpm in MIN_BPM..MAX_BPM) { "BPM must be between $MIN_BPM and $MAX_BPM" }
@@ -62,6 +68,7 @@ class FluteTranscriptionEngine(
   ) {
     private val safeFrameSize = frameSize.coerceAtLeast(256)
     private val safeHopSize = hopSize.coerceAtLeast(128).coerceAtMost(safeFrameSize)
+    private val refinementFrameSize = (safeFrameSize / 2).coerceAtLeast(512)
     private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length)
     private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
     private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
@@ -83,6 +90,19 @@ class FluteTranscriptionEngine(
     private var detectedPitchConfidenceTotal = 0.0
     private var detectedPitchFrameCount = 0
 
+    private val refinementSession =
+      if (config.multiPass) {
+        FluteTranscriptionEngine(
+          pitchDetector = YinPitchDetector(),
+          frameSize = refinementFrameSize,
+          hopSize = (safeHopSize / 2).coerceAtLeast(128),
+          minConfidence = 0.55f,
+          maxCentsDeviation = maxCentsDeviation,
+          preserveBriefPitchExcursions = true,
+        ).createSession(config.copy(multiPass = false), sampleRate, totalDurationMs)
+      } else {
+        null
+      }
     val meanDetectedPitchConfidence: Float
       get() =
         if (detectedPitchFrameCount == 0) {
@@ -97,6 +117,7 @@ class FluteTranscriptionEngine(
 
     fun addSamples(samples: FloatArray) {
       if (samples.isEmpty()) return
+      refinementSession?.addSamples(samples)
       totalSamples += samples.size
       ensureCapacity(count + samples.size)
       appendSamples(samples)
@@ -105,12 +126,129 @@ class FluteTranscriptionEngine(
 
     fun finish(): List<ShakuhachiNoteWithRegister> {
       processFrames()
-      if (observations.isEmpty()) return emptyList()
+      val fineNotes = refinementSession?.finish().orEmpty()
+      if (observations.isEmpty()) return finalizeNotes(fineNotes)
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
-      val filtered = mergeBriefPitchExcursions(merged)
+      val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged)
       val trimmed = trimRests(filtered)
-      return applyAudioVolumeDynamics(filtered, trimmed)
+      val volumeAdjusted = applyAudioVolumeDynamics(filtered, trimmed)
+      val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
+      return finalizeNotes(notes)
     }
+
+    private fun finalizeNotes(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+      val ornamentFiltered =
+        if (config.multiPass) {
+          removeSubSixteenthOrnaments(
+            notes,
+            msPer16th * 4.0,
+            refinementFrameSize * 1000.0 / sampleRate,
+          )
+        } else {
+          notes
+        }
+      return mergeShortPauses(
+        ornamentFiltered,
+        msPer16th * 4.0,
+        timingUncertaintyMs = safeFrameSize * 1000.0 / sampleRate,
+      )
+    }
+
+    private fun restoreBriefExcursions(
+      coarseNotes: List<ShakuhachiNoteWithRegister>,
+      fineNotes: List<ShakuhachiNoteWithRegister>,
+    ): List<ShakuhachiNoteWithRegister> {
+      if (coarseNotes.isEmpty() || fineNotes.size < 3) return coarseNotes
+
+      data class TimedNote(
+        val note: ShakuhachiNoteWithRegister,
+        val startMs: Double,
+        val endMs: Double,
+      )
+
+      data class Excursion(
+        val event: TimedNote,
+        val surroundingNote: ShakuhachiNoteWithRegister,
+      )
+
+      fun timed(notes: List<ShakuhachiNoteWithRegister>): List<TimedNote> {
+        var startMs = 0.0
+        return notes.map { note ->
+          val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th
+          TimedNote(note, startMs, startMs + durationMs).also { startMs += durationMs }
+        }
+      }
+
+      val fineEvents = timed(fineNotes)
+      val candidates =
+        (1 until fineEvents.lastIndex).mapNotNull { index ->
+          val previous = fineEvents[index - 1]
+          val current = fineEvents[index]
+          val next = fineEvents[index + 1]
+          val durationMs = current.endMs - current.startMs
+          if (
+            durationMs < 100.0 ||
+            durationMs > 200.0 ||
+            previous.endMs - previous.startMs <= 200.0 ||
+            next.endMs - next.startMs <= 200.0 ||
+            previous.note.note != next.note.note ||
+            previous.note.register != next.note.register ||
+            (current.note.note == previous.note.note && current.note.register == previous.note.register) ||
+            current.note.note == ShakuhachiNote.REST ||
+            current.note.note == ShakuhachiNote.PHRASE_END
+          ) {
+            null
+          } else {
+            Excursion(current, previous.note)
+          }
+        }
+      if (candidates.isEmpty()) return coarseNotes
+
+      val result = ArrayList<ShakuhachiNoteWithRegister>(coarseNotes.size + candidates.size * 2)
+      var coarseStartMs = 0.0
+      coarseNotes.forEach { coarseNote ->
+        val coarseDurationMs = coarseNote.measuredDurationMs?.toDouble() ?: coarseNote.noteDuration * msPer16th
+        val coarseEndMs = coarseStartMs + coarseDurationMs
+        val matchingCandidates =
+          candidates
+            .filter { candidate ->
+              val midpointMs = (candidate.event.startMs + candidate.event.endMs) / 2.0
+              midpointMs >= coarseStartMs &&
+                midpointMs < coarseEndMs &&
+                candidate.surroundingNote.note == coarseNote.note &&
+                candidate.surroundingNote.register == coarseNote.register &&
+                candidate.event.startMs >= coarseStartMs + 50.0 &&
+                candidate.event.endMs <= coarseEndMs - 50.0
+            }.sortedBy { candidate -> candidate.event.startMs }
+
+        var cursorMs = coarseStartMs
+        var split = false
+        matchingCandidates.forEach { candidate ->
+          if (candidate.event.startMs >= cursorMs) {
+            result.add(withDuration(coarseNote, candidate.event.startMs - cursorMs))
+            result.add(withDuration(candidate.event.note, candidate.event.endMs - candidate.event.startMs))
+            cursorMs = candidate.event.endMs
+            split = true
+          }
+        }
+        if (!split) {
+          result.add(coarseNote)
+        } else if (coarseEndMs > cursorMs) {
+          result.add(withDuration(coarseNote, coarseEndMs - cursorMs))
+        }
+        coarseStartMs = coarseEndMs
+      }
+      return result
+    }
+
+    private fun withDuration(
+      note: ShakuhachiNoteWithRegister,
+      durationMs: Double,
+    ): ShakuhachiNoteWithRegister =
+      note.copy(
+        noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
+        measuredDurationMs = durationMs.roundToLong().coerceAtLeast(1L),
+      )
 
     private fun applyAudioVolumeDynamics(
       sourceNotes: List<ShakuhachiNoteWithRegister>,
@@ -254,10 +392,10 @@ class FluteTranscriptionEngine(
             maximumDetectionFrequency,
           )
         val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
-        val confidentBlockNote = classifyPitch(result.pitch, result.confidence, config.length)
+        val confidentBlockNote = classifyPitch(result.pitch, result.confidence, pitchRange)
         val blockNote =
           if (confidentBlockNote.note == ShakuhachiNote.REST && result.confidence < minConfidence) {
-            val continuationCandidate = classifyPitch(result.pitch, minConfidence, config.length)
+            val continuationCandidate = classifyPitch(result.pitch, minConfidence, pitchRange)
             if (continuationCandidate == observations.lastOrNull()?.note) continuationCandidate else confidentBlockNote
           } else {
             confidentBlockNote
@@ -368,21 +506,75 @@ class FluteTranscriptionEngine(
   private fun classifyPitch(
     pitch: Float?,
     confidence: Float,
-    length: ShakuhachiLength,
+    pitches: List<ShakuhachiPitchWithRegister>,
   ): BlockNote {
     if (pitch == null || confidence < minConfidence) {
       return BlockNote(ShakuhachiNote.REST, null)
     }
 
-    val closest =
-      ShakuhachiPitchDatabase.findClosestPitchWithRegister(pitch, length)
-        ?: return BlockNote(ShakuhachiNote.REST, null)
-    val cents = 1200.0 * log2(pitch / closest.pitch.frequency)
+    var closestPitch: ShakuhachiPitchWithRegister? = null
+    var closestDifference = Float.MAX_VALUE
+    var closestNonMeriPitch: ShakuhachiPitchWithRegister? = null
+    var closestNonMeriDifference = Float.MAX_VALUE
+    for (candidate in pitches) {
+      val difference = abs(pitch - candidate.frequency)
+      val isPreferredTie = isPreferredPitchTie(closestDifference, difference, closestPitch, candidate)
+      if (difference < closestDifference || isPreferredTie) {
+        closestPitch = candidate
+        closestDifference = difference
+      }
+      if (candidate.note.meriLevel == MeriLevel.NONE) {
+        val isPreferredNonMeriTie =
+          isPreferredPitchTie(closestNonMeriDifference, difference, closestNonMeriPitch, candidate)
+        if (difference < closestNonMeriDifference || isPreferredNonMeriTie) {
+          closestNonMeriPitch = candidate
+          closestNonMeriDifference = difference
+        }
+      }
+    }
+
+    val nearestPitch = closestPitch ?: return BlockNote(ShakuhachiNote.REST, null)
+    val nearestPitchCents = 1200.0 * log2(pitch / nearestPitch.frequency)
+    val nonMeriPitch = closestNonMeriPitch
+    val nonMeriPitchCents =
+      if (nonMeriPitch == null) {
+        Double.MAX_VALUE
+      } else {
+        1200.0 * log2(pitch / nonMeriPitch.frequency)
+      }
+    val selectedPitch =
+      if (nonMeriPitch != null &&
+        abs(nonMeriPitchCents) <= maxCentsDeviation &&
+        abs(nonMeriPitchCents) <= abs(nearestPitchCents) + NON_MERI_PREFERENCE_CENTS
+      ) {
+        nonMeriPitch
+      } else {
+        nearestPitch
+      }
+    val cents = if (selectedPitch === nonMeriPitch) nonMeriPitchCents else nearestPitchCents
     return if (abs(cents) > maxCentsDeviation) {
       BlockNote(ShakuhachiNote.REST, null)
     } else {
-      BlockNote(closest.pitch.note, closest.pitch.register)
+      BlockNote(selectedPitch.note, selectedPitch.register)
     }
+  }
+
+  private fun shouldPreferPitch(
+    current: ShakuhachiPitchWithRegister?,
+    candidate: ShakuhachiPitchWithRegister,
+  ): Boolean =
+    current != null &&
+      candidate.note.intervalFromRo < current.note.intervalFromRo &&
+      candidate.register.registerShift > current.register.registerShift
+
+  private fun isPreferredPitchTie(
+    currentDifference: Float,
+    difference: Float,
+    current: ShakuhachiPitchWithRegister?,
+    candidate: ShakuhachiPitchWithRegister,
+  ): Boolean {
+    if (abs(difference - currentDifference) > 1e-6f) return false
+    return shouldPreferPitch(current, candidate)
   }
 
   private fun trimRests(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {

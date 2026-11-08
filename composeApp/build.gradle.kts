@@ -138,6 +138,29 @@ compose.desktop {
 
 val generatedBundledSongs = layout.buildDirectory.dir("generated/bundled-songs")
 
+val generatedImportedNotationIndex = layout.buildDirectory.dir("generated/imported-notation-index")
+
+tasks.register<JavaExec>("generateImportedNotationIndex") {
+  group = "build"
+  description = "Build a lightweight catalog for bundled text notation files"
+  dependsOn("compileKotlinDesktop")
+  val notationDirectory = layout.projectDirectory.dir("src/commonMain/resources/midi/imported-notation")
+  val sourceNamesFile = layout.projectDirectory.file("imported-notation-source-names.json")
+  inputs.dir(notationDirectory)
+  inputs.file(sourceNamesFile)
+  val desktopCompilation = kotlin.targets["desktop"].compilations["main"]
+  classpath =
+    files(
+      desktopCompilation.runtimeDependencyFiles,
+      layout.buildDirectory.dir("classes/kotlin/desktop/main"),
+      layout.projectDirectory.dir("src/commonMain/resources"),
+    )
+  mainClass.set("com.shaku.hero.cli.GenerateImportedNotationIndexCli")
+  val outputFile = generatedImportedNotationIndex.get().file("midi/imported-notation-index.json").asFile
+  args(notationDirectory.asFile.absolutePath, outputFile.absolutePath, sourceNamesFile.asFile.absolutePath)
+  outputs.file(outputFile)
+}
+
 tasks.register<JavaExec>("generateBundledSongs") {
   group = "build"
   description = "Convert bundled MIDI resources into the runtime song catalog"
@@ -159,13 +182,16 @@ tasks.register<JavaExec>("generateBundledSongs") {
 }
 
 tasks.named<ProcessResources>("desktopProcessResources") {
-  dependsOn("generateBundledSongs")
+  dependsOn("generateBundledSongs", "generateImportedNotationIndex")
   exclude("midi/*.mid")
   from(generatedBundledSongs)
+  from(generatedImportedNotationIndex)
 }
 
 tasks.matching { it.name == "processAndroidMainJavaRes" }.configureEach {
+  dependsOn("generateImportedNotationIndex")
   (this as Sync).exclude("midi/*.mid")
+  from(generatedImportedNotationIndex)
 }
 
 tasks.register<JavaExec>("transcribe") {
@@ -223,6 +249,10 @@ tasks.register<JavaExec>("transcribe") {
 
   if (project.findProperty("disableVolume")?.toString()?.toBoolean() == true) {
     argsList.add("--disable-volume")
+  }
+
+  if (project.findProperty("multiPass")?.toString()?.toBoolean() == true) {
+    argsList.add("--multi-pass")
   }
   args = argsList
 }

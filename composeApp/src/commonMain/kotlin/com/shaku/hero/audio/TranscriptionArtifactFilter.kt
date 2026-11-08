@@ -2,6 +2,8 @@ package com.shaku.hero.audio
 
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 private const val MAX_TRANSIENT_DURATION_MS = 200L
 
@@ -54,4 +56,188 @@ internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>):
     }
   }
   return filtered
+}
+
+internal fun mergeShortPauses(
+  notes: List<ShakuhachiNoteWithRegister>,
+  quarterNoteMs: Double,
+  timingUncertaintyMs: Double = 0.0,
+): List<ShakuhachiNoteWithRegister> {
+  if (
+    notes.size < 3 ||
+    quarterNoteMs <= 0.0 ||
+    !quarterNoteMs.isFinite() ||
+    timingUncertaintyMs < 0.0 ||
+    !timingUncertaintyMs.isFinite()
+  ) {
+    return notes
+  }
+  val sixteenthNoteMs = quarterNoteMs / 4.0
+  val result = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+  for (index in notes.indices) {
+    val note = notes[index]
+    val previous = result.lastOrNull()
+    val next = notes.getOrNull(index + 1)
+    val isInteriorShortPause =
+      note.note == ShakuhachiNote.REST &&
+        (note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs) + timingUncertaintyMs < quarterNoteMs &&
+        previous != null &&
+        previous.note != ShakuhachiNote.REST &&
+        previous.note != ShakuhachiNote.PHRASE_END &&
+        next != null &&
+        next.note != ShakuhachiNote.REST &&
+        next.note != ShakuhachiNote.PHRASE_END
+    if (isInteriorShortPause) {
+      val previousNote = previous
+      val previousDurationMs = previousNote.measuredDurationMs?.toDouble() ?: previousNote.noteDuration * sixteenthNoteMs
+      val pauseDurationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs
+      val combinedDurationMs = previousDurationMs + pauseDurationMs
+      result[result.lastIndex] =
+        previousNote.copy(
+          noteDuration = (combinedDurationMs / sixteenthNoteMs).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = combinedDurationMs.roundToLong(),
+        )
+    } else {
+      result.add(note)
+    }
+  }
+  return result
+}
+
+internal fun removeSubSixteenthOrnaments(
+  notes: List<ShakuhachiNoteWithRegister>,
+  expectedQuarterNoteMs: Double,
+  timingUncertaintyMs: Double = 0.0,
+): List<ShakuhachiNoteWithRegister> {
+  if (
+    notes.isEmpty() ||
+    expectedQuarterNoteMs <= 0.0 ||
+    !expectedQuarterNoteMs.isFinite() ||
+    timingUncertaintyMs < 0.0 ||
+    !timingUncertaintyMs.isFinite()
+  ) {
+    return notes
+  }
+
+  fun durationMs(note: ShakuhachiNoteWithRegister): Double =
+    note.measuredDurationMs?.toDouble() ?: note.noteDuration * expectedQuarterNoteMs / 4.0
+
+  fun isPitch(note: ShakuhachiNoteWithRegister) = note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+
+  val quarterCandidates =
+    notes
+      .mapNotNull { note ->
+        val duration = durationMs(note)
+        duration.takeIf { isPitch(note) && it in expectedQuarterNoteMs * 0.75..expectedQuarterNoteMs * 1.25 }
+      }.sorted()
+  val likelyQuarterNoteMs =
+    if (quarterCandidates.isEmpty()) {
+      expectedQuarterNoteMs
+    } else {
+      (quarterCandidates[(quarterCandidates.size - 1) / 2] + quarterCandidates[quarterCandidates.size / 2]) / 2.0
+    }
+  val sixteenthNoteMs = likelyQuarterNoteMs / 4.0
+  val result = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+  var pendingOrnamentMs = 0L
+  var pendingOrnamentUnits = 0
+  var mergeNextIfSamePitch = false
+
+  fun addDuration(
+    note: ShakuhachiNoteWithRegister,
+    durationMs: Long,
+  ) = note.copy(
+    noteDuration =
+      (
+        ((note.measuredDurationMs?.toDouble() ?: note.noteDuration * expectedQuarterNoteMs / 4.0) + durationMs) /
+          (expectedQuarterNoteMs / 4.0)
+      ).roundToInt().coerceAtLeast(1),
+    measuredDurationMs =
+      (note.measuredDurationMs?.toDouble() ?: note.noteDuration * expectedQuarterNoteMs / 4.0).roundToLong() + durationMs,
+  )
+
+  notes.forEach { note ->
+    val duration = durationMs(note)
+    if (isPitch(note) && duration + timingUncertaintyMs < sixteenthNoteMs) {
+      val previous = result.lastOrNull()
+      if (previous != null && isPitch(previous)) {
+        result[result.lastIndex] = addDuration(previous, duration.roundToLong())
+      } else {
+        pendingOrnamentMs += duration.roundToLong()
+        pendingOrnamentUnits += note.noteDuration
+      }
+      mergeNextIfSamePitch = true
+      return@forEach
+    }
+
+    val noteWithPendingDuration =
+      if (pendingOrnamentUnits > 0 && note.note != ShakuhachiNote.PHRASE_END) {
+        val pendingMs = pendingOrnamentMs
+        pendingOrnamentMs = 0L
+        pendingOrnamentUnits = 0
+        addDuration(note, pendingMs)
+      } else {
+        if (note.note == ShakuhachiNote.PHRASE_END && pendingOrnamentUnits > 0) {
+          result.add(
+            ShakuhachiNoteWithRegister(
+              note = ShakuhachiNote.REST,
+              register = note.register,
+              noteDuration = (pendingOrnamentMs / (expectedQuarterNoteMs / 4.0)).roundToInt().coerceAtLeast(1),
+              measuredDurationMs = pendingOrnamentMs,
+            ),
+          )
+          pendingOrnamentMs = 0L
+          pendingOrnamentUnits = 0
+        }
+        note
+      }
+    val previous = result.lastOrNull()
+    if (
+      mergeNextIfSamePitch &&
+      previous != null &&
+      isPitch(previous) &&
+      previous.note == noteWithPendingDuration.note &&
+      previous.register == noteWithPendingDuration.register
+    ) {
+      val combinedDurationMs =
+        (previous.measuredDurationMs?.toDouble() ?: previous.noteDuration * expectedQuarterNoteMs / 4.0) +
+          durationMs(noteWithPendingDuration)
+      result[result.lastIndex] =
+        previous.copy(
+          noteDuration = (combinedDurationMs / (expectedQuarterNoteMs / 4.0)).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = combinedDurationMs.roundToLong(),
+        )
+    } else {
+      result.add(noteWithPendingDuration)
+    }
+    mergeNextIfSamePitch = false
+  }
+
+  if (pendingOrnamentUnits > 0) {
+    if (result.isEmpty()) {
+      result.add(
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.REST,
+          register = notes.first().register,
+          noteDuration = (pendingOrnamentMs / (expectedQuarterNoteMs / 4.0)).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = pendingOrnamentMs,
+        ),
+      )
+    } else {
+      val last = result.last()
+      if (last.note == ShakuhachiNote.PHRASE_END) {
+        result.add(
+          result.lastIndex,
+          ShakuhachiNoteWithRegister(
+            note = ShakuhachiNote.REST,
+            register = last.register,
+            noteDuration = (pendingOrnamentMs / (expectedQuarterNoteMs / 4.0)).roundToInt().coerceAtLeast(1),
+            measuredDurationMs = pendingOrnamentMs,
+          ),
+        )
+      } else {
+        result[result.lastIndex] = addDuration(last, pendingOrnamentMs)
+      }
+    }
+  }
+  return result
 }

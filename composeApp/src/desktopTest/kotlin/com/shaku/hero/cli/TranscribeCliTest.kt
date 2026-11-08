@@ -20,6 +20,16 @@ class TranscribeCliTest {
   }
 
   @Test
+  fun multiPassFlagIsParsed() {
+    val parsed = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--multi-pass"))
+
+    assertEquals("input.wav", parsed.inputPath)
+    assertEquals("output.txt", parsed.outputPath)
+    assertTrue(parsed.multiPass)
+    assertFalse(TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt")).multiPass)
+  }
+
+  @Test
   fun disableVolumeOmitsStartingLevelAndFadeMarkersFromNotation() {
     val note =
       ShakuhachiNoteWithRegister(

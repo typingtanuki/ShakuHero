@@ -25,7 +25,11 @@ class AndroidMidiResourceReader(
         return context.contentResolver.openInputStream(Uri.parse(filePath))?.use { it.readBounded() }
           ?: throw IOException("Unable to open MIDI content URI")
       }
-      return context.assets.open("midi/$filePath").use { it.readBounded() }
+      return try {
+        context.assets.open("midi/$filePath").use { it.readBounded() }
+      } catch (assetError: IOException) {
+        context.classLoader.getResourceAsStream("midi/$filePath")?.use { it.readBounded() } ?: throw assetError
+      }
     } catch (e: IOException) {
       throw Exception("Failed to read MIDI file: ${e.message}")
     }

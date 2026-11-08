@@ -5,7 +5,9 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import kotlin.math.PI
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -54,9 +56,34 @@ class TranscriptionWindowTest {
       )
 
     assertEquals(
-      listOf(ShakuhachiNote.RO, ShakuhachiNote.REST, ShakuhachiNote.RO),
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.RO),
       notes.map { note -> note.note },
     )
+  }
+
+  @Test
+  fun prefersNonMeriPitchWhenBothCandidatesAreWithinPitchTolerance() {
+    val ambiguousPitch = sqrt(pitchFor(ShakuhachiNote.RO) * pitchFor(ShakuhachiNote.RO_M))
+
+    val notes = transcribeConstantPitch(ambiguousPitch)
+
+    assertEquals(listOf(ShakuhachiNote.RO), notes.map { note -> note.note })
+  }
+
+  @Test
+  fun keepsMeriWhenItIsClearlyCloserWithinTolerance() {
+    val pitch = pitchFor(ShakuhachiNote.RO) * 2.0.pow(-75.0 / 1200.0).toFloat()
+
+    val notes = transcribeConstantPitch(pitch)
+
+    assertEquals(listOf(ShakuhachiNote.RO_M), notes.map { note -> note.note })
+  }
+
+  @Test
+  fun keepsMeriPitchWhenTheNonMeriPitchIsOutsideTolerance() {
+    val notes = transcribeConstantPitch(pitchFor(ShakuhachiNote.RO_M))
+
+    assertEquals(listOf(ShakuhachiNote.RO_M), notes.map { note -> note.note })
   }
 
   @Test
@@ -104,6 +131,19 @@ class TranscriptionWindowTest {
       "Expected volume from the complete frame, got ${notes.first().volume}",
     )
   }
+
+  private fun transcribeConstantPitch(pitch: Float) =
+    FluteTranscriptionEngine(
+      pitchDetector =
+        ScriptedPitchDetector(
+          pitchAtFrame = { pitch },
+          confidenceAtFrame = { 0.9f },
+        ),
+    ).transcribe(
+      FloatArray(FRAME_SIZE + HOP_SIZE * 14),
+      SAMPLE_RATE,
+      FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 120),
+    )
 
   private fun pitchFor(note: ShakuhachiNote): Float =
     ShakuhachiPitchDatabase

@@ -25,6 +25,12 @@ private const val BREATH_CUTOFF_IN_SIXTEENTHS = 1.0
  * @property artist Composer, arranger, or attribution supplied by the catalog.
  * @property history Historical or descriptive context for the song.
  */
+@Serializable
+enum class SongSource {
+  BUNDLED,
+  IMPORTED,
+}
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonIgnoreUnknownKeys
@@ -49,6 +55,8 @@ data class ShakuhachiSong(
   val century: String? = null,
   val artist: String? = null,
   val history: String? = null,
+  val source: SongSource = SongSource.BUNDLED,
+  val notationResourcePath: String? = null,
 ) {
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {

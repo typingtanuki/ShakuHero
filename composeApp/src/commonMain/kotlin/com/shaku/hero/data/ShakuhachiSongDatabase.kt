@@ -139,6 +139,7 @@ class ShakuhachiSongDatabase(
 
   // MIDI songs will be loaded lazily
   private var midiSongs: List<ShakuhachiSong>? = null
+  private var importedNotationSongs: List<ShakuhachiSong>? = null
 
   /**
    * Get all available songs (including MIDI songs)
@@ -157,9 +158,20 @@ class ShakuhachiSongDatabase(
     if (midiSongs != null) {
       allSongs.addAll(midiSongs!!)
     }
+    if (importedNotationSongs == null) {
+      importedNotationSongs = midiShakuConverter.loadImportedNotationSongs()
+    }
+    importedNotationSongs?.let(allSongs::addAll)
 
     return allSongs.sortedBy { it.title.toLowerCase(Locale.current) }
   }
 
   fun getMidiShakuConverter() = midiShakuConverter
+
+  fun loadSongForPlayback(song: ShakuhachiSong): ShakuhachiSong =
+    if (song.source == SongSource.IMPORTED) {
+      midiShakuConverter.loadImportedNotationSong(song)
+    } else {
+      song
+    }
 }

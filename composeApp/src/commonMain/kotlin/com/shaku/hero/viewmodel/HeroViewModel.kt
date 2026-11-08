@@ -34,6 +34,7 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
+import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.applyScoreAudioDurations
 import com.shaku.hero.data.matchesSearchQuery
@@ -50,6 +51,7 @@ import com.shaku.hero.data.shaku.restoreMeasuredDurationsIfUnchanged
 import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -418,7 +420,13 @@ class HeroViewModel(
       showError("Save Failed", "Enter a title for the song.")
       return
     }
-    val savedSong = song.copy(id = newSavedSongId(), title = normalizedTitle)
+    val savedSong =
+      song.copy(
+        id = newSavedSongId(),
+        title = normalizedTitle,
+        source = SongSource.BUNDLED,
+        notationResourcePath = null,
+      )
     processingScope.launch {
       try {
         savedSongStorage.save(savedSong)
@@ -479,17 +487,26 @@ class HeroViewModel(
     println("Selecting song: ${song.title}")
     songSelectionJob =
       processingScope.launch {
+        val playableSong =
+          try {
+            withContext(Dispatchers.Default) { songDatabase.loadSongForPlayback(song) }
+          } catch (error: CancellationException) {
+            throw error
+          } catch (error: Exception) {
+            showError("Song Load Failed", error.message ?: "Could not load the imported notation.")
+            return@launch
+          }
         tonePlayer?.prepare()
-        val songNotes = song.withPhraseBreathPauses().notes
+        val songNotes = playableSong.withPhraseBreathPauses().notes
         val savedTake =
-          unsavedPerformanceTakes.value[song.id]
+          unsavedPerformanceTakes.value[playableSong.id]
             ?: runCatching {
-              performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
+              performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(playableSong.id) } }
             }.getOrNull()
         currentCoroutineContext().ensureActive()
         withContext(Dispatchers.Main.immediate) {
           if (generation == songSelectionGeneration) {
-            applySongSelection(song, songNotes, savedTake)
+            applySongSelection(playableSong, songNotes, savedTake)
           }
         }
       }

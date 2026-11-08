@@ -159,6 +159,30 @@ class TranscriptionRoundTripTest {
   }
 
   @Test
+  fun multiPassRecoversAHighConfidenceOneUnitPassingPitch() {
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+      )
+    val sampleRate = 48000
+    val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, 120, sampleRate)
+    val transcribed =
+      FluteTranscriptionEngine().transcribe(
+        samples,
+        sampleRate,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120, multiPass = true),
+      )
+
+    assertEquals(
+      expected.map { note -> note.note to note.register },
+      transcribed.map { note -> note.note to note.register },
+      "Transcribed events with measured durations: $transcribed",
+    )
+  }
+
+  @Test
   fun preservesTwoUnitPassingPitchInRenderedAudio() {
     val expected =
       listOf(
@@ -184,7 +208,7 @@ class TranscriptionRoundTripTest {
     val expected =
       listOf(
         ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, 4),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
       )
     val samples = renderNotesToSamples(expected, ShakuhachiLength.L_1_8, bpm, sampleRate)
@@ -412,7 +436,11 @@ class TranscriptionRoundTripTest {
         FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120),
       )
 
-    assertEquals(expected.map { it.note }, transcribed.map { it.note })
+    assertEquals(
+      expected.filter { it.note != ShakuhachiNote.REST }.map { it.note },
+      transcribed.map { it.note },
+    )
+    assertTrue(transcribed.none { it.note == ShakuhachiNote.REST }, "A sub-quarter pause was retained: $transcribed")
     assertTrue(abs(transcribed[0].volume - 0.5f) < 0.15f, "First note volume: ${transcribed[0].volume}")
     assertTrue(abs(transcribed[1].volume - 1f) < 0.15f, "Loudest note volume: ${transcribed[1].volume}")
     assertTrue(abs(transcribed[2].volume - 0.4f) < 0.2f, "Crescendo starting volume: ${transcribed[2].volume}")

@@ -31,6 +31,7 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
+import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.applyScoreAudioDurations
 import com.shaku.hero.data.matchesSearchQuery
@@ -47,6 +48,7 @@ import com.shaku.hero.data.shaku.restoreMeasuredDurationsIfUnchanged
 import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +60,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -289,7 +292,13 @@ class ChallengeViewModel(
       showError("Save Failed", "Enter a title for the song.")
       return
     }
-    val savedSong = song.copy(id = newSavedSongId(), title = normalizedTitle)
+    val savedSong =
+      song.copy(
+        id = newSavedSongId(),
+        title = normalizedTitle,
+        source = SongSource.BUNDLED,
+        notationResourcePath = null,
+      )
     processingScope.launch {
       try {
         savedSongStorage.save(savedSong)
@@ -333,12 +342,21 @@ class ChallengeViewModel(
   fun selectSong(song: ShakuhachiSong) {
     deleteUnsavedScoreImage(_uiState.value.selectedSong, song.sourceScoreImageRef)
     processingScope.launch {
+      val playableSong =
+        try {
+          withContext(Dispatchers.Default) { songDatabase.loadSongForPlayback(song) }
+        } catch (error: CancellationException) {
+          throw error
+        } catch (error: Exception) {
+          showError("Song Load Failed", error.message ?: "Could not load the imported notation.")
+          return@launch
+        }
       leadingSilenceWaitInProgress = false
       tonePlayer?.prepare()
-      val songNotes = song.withPhraseBreathPauses().notes
+      val songNotes = playableSong.withPhraseBreathPauses().notes
       _uiState.value =
         _uiState.value.copy(
-          selectedSong = song,
+          selectedSong = playableSong,
           showSongSelection = false,
           showSongPlayback = true,
           showNotationEditor = false,

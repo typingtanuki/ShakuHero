@@ -30,7 +30,7 @@ class HeroViewModelSavedSongTest {
           override fun getMidiFilesFromResources(): List<String> = emptyList()
 
           override fun readFileAsBytes(filePath: String): ByteArray =
-            if (filePath == "bundled-songs.json") "[]".encodeToByteArray() else ByteArray(0)
+            if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
         }
       val storage = InMemorySavedSongStorage()
       val shareService = InMemorySongShareService()

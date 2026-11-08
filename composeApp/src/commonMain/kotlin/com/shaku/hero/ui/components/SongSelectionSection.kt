@@ -41,6 +41,7 @@ import com.shaku.hero.data.GuidedExerciseCatalog
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.DifficultyFilters
@@ -49,14 +50,21 @@ import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.core.PickerType
 import kotlinx.coroutines.launch
 
-private enum class SongSourceFilter(
+internal enum class SongSourceFilter(
   val label: String,
   val includesBundled: Boolean,
+  val includesImported: Boolean,
   val includesUserCreated: Boolean,
 ) {
-  ALL("All songs", includesBundled = true, includesUserCreated = true),
-  BUNDLED("Bundled", includesBundled = true, includesUserCreated = false),
-  USER_CREATED("User-created", includesBundled = false, includesUserCreated = true),
+  ALL("All songs", includesBundled = true, includesImported = true, includesUserCreated = true),
+  BUNDLED("Bundled", includesBundled = true, includesImported = false, includesUserCreated = false),
+  IMPORTED("Import", includesBundled = false, includesImported = true, includesUserCreated = false),
+  USER_CREATED("User-created", includesBundled = false, includesImported = false, includesUserCreated = true),
+  ;
+
+  fun includesCatalogSong(song: ShakuhachiSong): Boolean =
+    (includesBundled && song.source == SongSource.BUNDLED) ||
+      (includesImported && song.source == SongSource.IMPORTED)
 }
 
 /**
@@ -376,9 +384,9 @@ private fun songListTab(
       } else {
         emptyList()
       }
-    val visibleBundledSongGroups =
-      if (sourceFilter.includesBundled) {
-        groupSongsByTitle(songs).mapNotNull { group ->
+    val visibleCatalogSongGroups =
+      if (sourceFilter.includesBundled || sourceFilter.includesImported) {
+        groupSongsByTitle(songs.filter(sourceFilter::includesCatalogSong)).mapNotNull { group ->
           val matchingVersions =
             group.versions.filter { song ->
               song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
@@ -392,6 +400,7 @@ private fun songListTab(
       } else {
         emptyList()
       }
+
     LazyColumn(
       modifier =
         Modifier
@@ -416,7 +425,7 @@ private fun songListTab(
           )
         }
       }
-      items(visibleBundledSongGroups, key = { "bundled:${it.title}" }) { group ->
+      items(visibleCatalogSongGroups, key = { "catalog:${it.title}" }) { group ->
         val onlyVersion = group.versions.singleOrNull()
         songItem(
           song = group.versions.first(),
