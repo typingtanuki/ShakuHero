@@ -2,7 +2,7 @@
 
 id: "shakuhachi-notation"
 title: "Shakuhachi notation reference"
-revision: 1
+revision: 2
 trailingNewlines: 0
 quadrant: reference
 ---
@@ -76,6 +76,18 @@ Examples:
 ```
 
 In the second example, `v` fades the note to 75% of its starting volume, `^^` raises the next note by 50 percentage points, and `vvvv` fades the last note to silence. `|` shortens duration, so a note shortened below four sixteenth units cannot carry a volume suffix unless later duration modifiers extend it.
+
+### Parsing, export, and conversion
+
+The parser accepts up to four identical suffix markers after a note token and its duration marks. Five or more markers, mixed `v` and `^`, a suffix on a rest, or a suffix on a note shorter than four sixteenth units is rejected. The same suffixes can follow a repeat marker when they override the repeated note event.
+
+Notation export writes the explicit fade/crescendo count back as `v`/`^` markers, so parsing and exporting preserves these values. For notes without explicit counts, export can encode an expression curve only when its points represent an approximately linear full-note change of roughly 25 percentage points per marker; partial-note or irregular curves are not represented by these suffixes. Starting-volume prefixes reflect the note start amplitude, including an expression value at the beginning when present.
+
+Audio transcription estimates each note start and end level relative to the recording, and emits a fade or crescendo count only for a sufficiently linear trend on notes at least four sixteenth units long. MIDI import retains MIDI expression data on note events; when a converted note is serialized, only a curve that fits the notation suffix rules can be represented by these markers. These are approximate quantized dynamics, not a lossless encoding of arbitrary audio or MIDI expression.
+
+### Playback ramp
+
+For `n` fade markers, playback starts at the note volume and ramps linearly in amplitude to `starting volume × (1 - 0.25 × n)` over the note duration: one marker ends at 75% of its start, two at 50%, three at 25%, and four at zero. The `^` crescendo uses the corresponding linear increase of 25 percentage points per marker, capped at full volume. A numeric prefix scales the starting level, so the fade endpoint is relative to that level. The same explicit ramp is used by guide playback; the experimental Interpretive style does not add its separate long-note taper when an explicit fade or crescendo is present.
 
 ## Duration units
 
