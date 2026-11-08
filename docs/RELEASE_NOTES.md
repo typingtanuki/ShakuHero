@@ -91,3 +91,4 @@
 - Keep bundled MIDI source files out of Android and desktop packages; ship the generated song catalog while preserving runtime user imports.
 - Record, replay, mix, and delete local learner takes in Play Along, synchronizing guide playback to the take without changing its audio or the source score.
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
+- Document OCR recovery around unrecognized score text, per-event confidence review, and the no-recognition import error.

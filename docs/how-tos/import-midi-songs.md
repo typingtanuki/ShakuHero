@@ -22,7 +22,7 @@ The review editor shows editable Kinko-style string notation in the upper third 
 
 1. Open **Play Along** or **Challenge Mode**, then open the **Score** tab.
 2. Select an upright JPEG or PNG image of printed vertical Kinko-kana notation. OCR runs offline on Android and desktop.
-3. Review the editable notation before choosing **Use notation**. The editor shows per-event OCR confidence; low-confidence events and unrecognized text need manual correction. Edit the notation string to correct note, register, and rhythm.
+3. Review the editable notation before choosing **Use notation**. Recovery continues past unrecognized OCR text: later recognized Kinko notes are kept, while the unknown text is listed separately in the editor and not inserted into the notation field. Each event's initial OCR confidence is shown; values below 75% are highlighted. Correct the notation for missed or incorrect notes, register, and rhythm. If no Kinko-kana notes are recognized, import reports an error instead of opening the editor.
 4. Optionally choose **Align recording** and select a WAV or MP3 performance. The app estimates note matches from pitches, displays match confidence and unmatched events, and lets you correct each match or mark it unmatched. Zero-confidence matches do not change score durations unless you manually correct them.
 5. Review the alignment, then choose **Use notation** to apply matched measured audio durations. Save the resulting song from playback to retain it.
 
