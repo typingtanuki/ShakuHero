@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
 - Consolidate how-to and explanation pages into the plural Diátaxis folders and update their inbound links.
 
 - Add Source Wiki how-to and repository-map pages, and replace the legacy architecture page with a current C4 system/context overview linked from the documentation index.

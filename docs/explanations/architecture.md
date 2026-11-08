@@ -1,4 +1,5 @@
 ---
+
 id: "architecture"
 title: "ShakuHero architecture"
 revision: 2
