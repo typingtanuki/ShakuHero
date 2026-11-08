@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document ten-recording transcription diagnostics, supported-range edge tolerance, and remaining accuracy limitations.
 - Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes, per-note fade/crescendo parsing and export, conversion behavior, and linear playback ramps.
 - Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
