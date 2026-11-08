@@ -2,7 +2,7 @@
 
 id: "play-notation-file"
 title: "How to play a notation file on desktop"
-revision: 1
+revision: 3
 trailingNewlines: 0
 quadrant: how_to
 ---
@@ -42,9 +42,13 @@ Replay a text notation file through the desktop tone generator and optionally ch
    ./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt -Prealistic=true
    ```
 
+## Note and rest duration
+
+Notation durations use sixteenth-note units. Four units make one quarter note; at `BPM`, one unit lasts `15,000 / BPM` milliseconds (so four units last 750 ms at 80 BPM). A text-notation note starts at four units, each `|` halves the current duration while it exceeds one unit, and another bar at one unit is invalid. Each `-` adds four units. Playback uses the song tempo when present and 80 BPM otherwise. Rests stop the tone while their written duration elapses. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change.
+
 ## Verify playback
 
-The task should print `Playing <title> on a <length> shakuhachi` and play the parsed notes. It uses the song tempo when present and 80 BPM otherwise. Rests stop the tone for their written duration; phrase-end markers stop the tone.
+The task should print `Playing <title> on a <length> shakuhachi` and play the parsed notes. Rests remain silent for their encoded duration; phrase-end markers stop the tone.
 
 ## Troubleshooting
 

@@ -2,7 +2,7 @@
 
 id: "shakuhachi-notation"
 title: "Shakuhachi notation reference"
-revision: 7
+revision: 9
 trailingNewlines: 0
 quadrant: reference
 ---
@@ -45,7 +45,7 @@ The **String** import accepts Kinko-kana tokens, not whichever display glyph hap
 - `0` creates a rest. It is not a volume prefix.
 - `1` through `9` set the starting volume of the following note to 10% through 90%; no prefix means 100%. A prefix must be followed by a note.
 - `/` creates a phrase-end marker.
-- `|` halves the default duration of 4 sixteenth-note units; repeated bars continue halving to a minimum of 1.
+- `|` halves the current duration while it is greater than 1 unit; another bar at 1 unit is rejected.
 - `-` adds 4 units to the current duration for each suffix.
 - `~` adds 4 units and marks tremolo; it is supported on note tokens.
 - `△` marks a strong attack and `"` marks mura-iki. These can precede a note in either order.
@@ -126,4 +126,4 @@ For `n` fade markers, playback starts at the note volume and ramps linearly in a
 
 ## Duration units
 
-Song durations are stored in sixteenth-note units: 4 units is one quarter-note duration at the selected BPM, 2 is an eighth, and 1 is a sixteenth. Playback converts these units to elapsed time using the selected tempo. MIDI conversion may quantize durations to its supported duration set; see the [MIDI reference](midi-technical-details.md).
+Song duration is stored in sixteenth-note units: 4 units is one quarter-note, 2 is an eighth, and 1 is a sixteenth. At tempo `BPM`, one unit lasts `15,000 / BPM` milliseconds; for example, 4 units last 750 ms at 80 BPM. In text notation, each `|` halves the current duration while it is greater than 1 unit; a further bar at 1 unit is rejected. Each `-` adds 4 units. Playback times notes and rests by their encoded duration; a rest stops the tone while its duration elapses. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by 1 unit when its written slot exceeds 1. It then processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; stored onset positions themselves do not change. Song timing data can supply source-grid onsets/durations and tempo changes; elapsed time is calculated across tempo segments. See the [MIDI reference](midi-technical-details.md) for MIDI duration conversion limits.

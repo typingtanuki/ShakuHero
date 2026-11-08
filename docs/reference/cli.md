@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 4
+revision: 6
 trailingNewlines: 0
 quadrant: reference
 ---
@@ -65,7 +65,7 @@ The default flute length is 1.8 shaku (`L_1_8`). Select another length with `-Pl
 ./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt -Plength=1.6
 ```
 
-Supported lengths: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8 shaku. The direct CLI accepts `--length <shaku>` and `--realistic`; the Gradle property `-Prealistic=true` passes the latter option. `--help` and `-h` print usage and identify the 1.8 default. Playback uses a song tempo when present, otherwise 80 BPM. An unreadable or invalid notation file, unsupported length, or playback failure reports an error and exits nonzero. See [How to play a notation file on desktop](../how-tos/play-notation-file.md).
+Supported lengths: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8 shaku. The direct CLI accepts `--length <shaku>` and `--realistic`; the Gradle property `-Prealistic=true` passes the latter option. `--help` and `-h` print usage and identify the 1.8 default. Playback uses a song tempo when present, otherwise 80 BPM. Four sixteenth-note units make one quarter note; at `BPM`, each unit lasts `15,000 / BPM` milliseconds (750 ms for four units at 80 BPM). The notation grammar starts notes at four units, `|` halves the current duration while it is greater than one unit; another bar at one unit is invalid. Each `-` adds four units. Notes and rests are timed from their encoded durations; a rest stops the tone for that span. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change. An unreadable or invalid notation file, unsupported length, or playback failure reports an error and exits nonzero. See [How to play a notation file on desktop](../how-tos/play-notation-file.md) and the [notation duration reference](shakuhachi-notation.md#duration-units).
 
 ## Developer build-time generator
 

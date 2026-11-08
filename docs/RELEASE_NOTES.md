@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
+- Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document ten-recording transcription diagnostics, supported-range edge tolerance, and remaining accuracy limitations.
 - Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes, per-note fade/crescendo parsing and export, conversion behavior, and linear playback ramps.
