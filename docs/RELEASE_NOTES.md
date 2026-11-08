@@ -5,6 +5,7 @@
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.
+- Document desktop WAV/MP3 and MIDI CLI output, detector-confidence semantics and exit gate, and deterministic MIDI track selection.
 - Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes, per-note fade/crescendo parsing and export, conversion behavior, and linear playback ramps.
 - Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
