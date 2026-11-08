@@ -1,6 +1,15 @@
+---
+
+id: "ui-reference"
+title: "UI reference"
+revision: 2
+trailingNewlines: 0
+quadrant: reference
+---
+
 # UI reference
 
-This page describes the user-facing screens and controls currently present in ShakuHero. Names may vary slightly between Android and desktop layouts. App content respects the Android status-bar inset so it does not overlap the clock or system icons.
+This page describes user-facing screens and controls currently present in ShakuHero. Names may vary slightly between Android and desktop layouts. Android content respects the status-bar inset and does not overlap system icons.
 
 ## Main menu
 
@@ -13,16 +22,22 @@ The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **
 - **Start/Stop** controls microphone capture.
 - **Calibrate Tozan Meri / Kari** records an optional pitch center and observed range for a selected base note, modifier, and register. It overrides the shared one-semitone meri/two-semitone dai-meri defaults; kari still requires calibration.
 - With the KSK notation preset active, **Calibrate KSK Tsu-meri / U** records instrument-relative target frequencies and accepted ranges for those KSK notes. U is Otsu-only. These settings do not change Kinko targets.
-- **Measured pitch note** selects a note to calibrate for the selected instrument length and register. **Measure this instrument's pitch target** records a personal center and accepted range; clearing it restores the existing target fallback. These measurements are instrument-specific, not school-wide guidance.
-- The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, the flute, room, and microphone.
+- **Measured pitch note** selects a note to calibrate for the selected instrument length and register. **Measure this instrument pitch target** records a personal center and accepted range; clearing it restores the existing target fallback. These measurements are instrument-specific, not school-wide guidance.
+- The scale and pitch feedback show the detected frequency and its nearest supported pitch. Accuracy depends on the selected length, flute, room, and microphone.
 
 ## Play Along (Hero)
 
 ### Song selection
 
-- **Songs** lists built-in and manually saved songs. The **Show** filter selects all songs, bundled songs, or user-created songs. Search covers both groups; meri/dai-meri and Kan/dai-Kan filters narrow bundled results. Saved-song rows include a delete control with confirmation. Unreadable saved files are reported and kept; when their contents can be read, **Copy original contents** copies them to the clipboard for recovery.
+- The **Songs** list contains bundled and imported catalog songs plus locally saved songs. The **Show** menu selects **All songs**, **Bundled**, **Import**, or **User-created**. Saved songs appear in a separate section and include a delete control with confirmation. Unreadable saved files are reported and kept; when their contents can be read, **Copy original contents** copies them to the clipboard for recovery.
+- Catalog songs with the same title are grouped into one primary row. The row shows the title and the lowest difficulty across its versions. Selecting a title with multiple versions opens a version selector; a single-version title selects directly. Version labels come from MIDI track/instrument names, and repeated labels for a title receive numeric suffixes. Selecting a version keeps that version and its own song data.
+- Song rows show available school, catalog, artist, and century metadata. The generic `Traditional / Anonymous` artist attribution is omitted from the row. Metadata is not inferred when it is unknown.
+- The filter menu contains the existing difficulty checkboxes for meri, dai-meri, Kan, and dai-Kan notes, plus multi-select **Catalog** and **School** checkboxes when values are available. Catalog and school selections combine as filters; multiple selections within one category match any selected value. These filters preserve the source and text-search controls.
+- Search matches title, Japanese title, artist, catalog, school, and century.
 - **String** has an editable notation field with a live notation preview below it; **Load Song** opens valid notation for practice.
 - **File** imports MIDI or audio files through the system picker. After selecting an imported song for practice, **Save song** in the playback toolbar lets you enter its saved title.
+
+Bundled English/Japanese titles, catalogs, centuries, and artist/composer metadata come from the build-time song catalog. School labels are included only where the catalog identifies them; see [Data models](data-models.md).
 
 ### Notation review
 
@@ -36,7 +51,7 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 - **Notation** offers Kinko, KSK, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. KSK uses a distinct glyph/parser path for U and KSK-only calibrated targets; other presets do not accept or target KSK U. Notation selection otherwise does not change shared fallback pitch targets.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
-- **Share song** exports the selected song as lossless notation text through Android's native share chooser. Desktop copies the same portable text to the system clipboard.
+- **Share song** exports the selected song as lossless notation text through the Android native share chooser. Desktop copies the same portable text to the system clipboard.
 - Select a note in the notation, then set **Loop start** and **Loop end** to repeat that inclusive range. You can also long-press a note and choose **Loop start**, **Loop end**, or **Clear loop** from the popup. After both endpoints are set, their note cards use a distinct background; loop boundaries remain fixed when changing notation views. **Clear** returns to full-song playback. Guide playback and microphone matching repeat the selected range until stopped, and pausing resumes from the current note.
 - The microphone control enables or disables pitch matching independently of guide playback. **Takes: Off/On** in the playback toolbar toggles visibility of take-management controls. When shown, those controls record one local performance of up to five minutes for the selected song, replay and mix it with the guide tone, or delete it. Recording reuses the existing microphone capture; the app asks for microphone permission when needed. Takes remain in app storage until deleted or replaced; Android system backup may retain a copy. Pausing the guide temporarily excludes samples from an active take while leaving pitch matching on.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location. **Show silent beat markers** in Song settings controls the display of inferred or source-timed silent Kinko beat points and is saved across sessions.
@@ -46,7 +61,6 @@ After importing WAV/MP3 audio, the review screen places editable string notation
 
 The course lists prerequisite-ordered lessons with objectives, instructions, and repeatable passages. A lesson can be practiced in Play Along when its prerequisites are complete; completion is saved locally. Completion is not a technique certification. School-specific guidance remains subject to qualified-teacher review.
 
-
 ## Challenge Mode
 
 Challenge uses the dynamic practice layout and the same song selection, notation editor, and import tabs. Audio transcription opens in the review editor before practice. Its playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
@@ -55,4 +69,4 @@ Challenge uses the dynamic practice layout and the same song selection, notation
 
 The **Notation Settings** screen lets you preview and configure note glyph style, register glyph style, card size, timing marks, and notation appearance. **Notation Font** selects **Modern** (the default font) or **Classic** (the bundled Nagayama Kai handwritten font); **Notation size** scales the notation and its spacing from 75% to 150%. Its audio section exposes a volume-threshold control for listening features.
 
-For behavior and limitations beyond the screen controls, see [notation fidelity](notation-fidelity.md), [time signatures](time-signatures.md), and [MIDI import](midi-technical-details.md).
+For behavior and limitations beyond the screen controls, see [notation fidelity](notation-fidelity.md), [time signatures](time-signatures.md), [MIDI import](midi-technical-details.md), and [song data models](data-models.md).

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes and linear per-note fade/crescendo notation.
 - Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
 - Consolidate how-to and explanation pages into the plural Diátaxis folders and update their inbound links.
