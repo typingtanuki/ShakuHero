@@ -26,7 +26,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
-- [Command-line interfaces](reference/cli.md) — audio transcription and the build-time catalog generator.
+- [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, and the build-time catalog generator.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
 - [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.

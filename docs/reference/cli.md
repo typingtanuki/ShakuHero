@@ -2,37 +2,54 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 1
+revision: 4
 trailingNewlines: 0
 quadrant: reference
 ---
 
 # Command-line interfaces
 
-This reference documents the desktop audio transcription and notation playback tools, plus the developer task that generates the bundled song catalog. The Android and desktop apps are primarily operated through their UI; there is no separate end-user CLI for controlling the app.
+This reference documents the desktop audio/MIDI transcription and notation playback tools, plus the developer task that generates the bundled song catalog. The Android and desktop apps are primarily operated through their UI; there is no separate end-user CLI for controlling the app.
 
-## End-user audio transcription CLI
+## End-user audio and MIDI transcription CLI
 
-Run the desktop Gradle task with an input file:
+Run the desktop Gradle task with input and output paths:
 
 ```bash
-./gradlew :composeApp:transcribe -PaudioFile=/path/to/recording.wav
+./gradlew :composeApp:transcribe -PaudioFile=/path/to/recording.wav -PoutputFile=/path/to/notation.txt
 ```
 
-The `file` project property is an alias for `audioFile`. Optional Gradle properties:
+The `file` project property is an alias for `audioFile`. Supported input formats are WAV, MP3, MIDI (`.mid`), and MIDI (`.midi`). For WAV/MP3, the CLI estimates tempo and uses 80 BPM when confidence is low, or accepts an explicit tempo from 40 through 120 BPM. Audio transcription defaults to 1.8 shaku (`L_1_8`); `length` selects a `ShakuhachiLength` enum. MIDI conversion uses tempo stored in the file and chooses its best-fitting supported length.
 
-| Property | Meaning |
+| Gradle property | Meaning |
 |---|---|
-| `bpm` | Supply a tempo from 40 through 120 BPM. Without it, the CLI estimates tempo and uses 80 BPM when confidence is low. |
-| `length` | Shakuhachi length enum, for example `L_1_8`; defaults to `L_1_8` (1.8 shaku). |
+| `audioFile` | Input WAV, MP3, or MIDI file. `file` is an alias. |
+| `outputFile` | Required output notation-text path. |
+| `bpm` | Audio transcription tempo from 40 through 120 BPM; without it, tempo is estimated and low-confidence estimates fall back to 80 BPM. Not used for MIDI timing. |
+| `length` | Audio transcription shakuhachi length enum, for example `L_1_8`; defaults to `L_1_8`. MIDI conversion selects its best-fitting length. |
+| `school` | Set the `school` notation metadata field. |
+| `song` | Set the English song title. |
+| `songJapanese` | Set the Japanese song title. |
+| `history` | Set the history text. |
+| `catalog` | Set the catalog name. |
+| `century` | Set the century or period. |
+| `artist` | Set the artist/composer. |
+| `disableVolume` | When `true`, omit starting-volume levels and fade/crescendo markers. |
+| `multiPass` | When `true`, run the finer pitch pass to recover supported short passing notes. Audio only. |
 
-Example:
+Example metadata properties:
 
 ```bash
-./gradlew :composeApp:transcribe -PaudioFile=recording.mp3 -Pbpm=90 -Plength=L_1_8
+./gradlew :composeApp:transcribe -PaudioFile=recording.wav -PoutputFile=notation.txt \
+  -Pschool=Kinko-ryū -Psong="Misty Sea" -PsongJapanese=霧海箎 \
+  -Phistory=notes -Pcatalog=Kinko-Honkyoku -Pcentury=Edo-period -Partist=Anonymous
 ```
 
-The CLI supports JVM WAV and MP3 decoding and prints detected notes as a Kinko-style notation string to standard output. Decode failures or recordings with no detected notes produce an error on standard error. The direct `TranscribeCli` entry point also accepts `<audio-file>`, `--bpm <int>`, `--length <ShakuhachiLength>`, and `--help`/`-h`; BPM values outside 40–120 are rejected. Its help path prints usage and exits with status 1.
+The direct `TranscribeCli` entry point takes `<input-file> <notation-output-file>` and accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--multi-pass`, `--disable-volume`, and `--help`/`-h`. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell. The `TranscribeCli` usage text currently omits some accepted metadata options.
+
+For MIDI input, explicitly supplied metadata overrides matching converted-song fields; fields omitted from the command retain MIDI metadata. Audio has no source-song metadata, so only supplied values are written. Metadata values containing newlines, carriage returns, or leading/trailing whitespace are JSON-quoted in the notation header. See [notation metadata front matter](shakuhachi-notation.md#metadata-front-matter) for the format, supported keys, and export behavior.
+
+The CLI writes Kinko-style notation text to the requested output file. Audio decode failures, invalid arguments, or write errors report an error on standard error; audio confidence below 80% returns a nonzero status after writing the transcription. MIDI conversion reports detector confidence as not applicable.
 
 ## Desktop notation playback
 
