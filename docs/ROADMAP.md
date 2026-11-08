@@ -1,6 +1,6 @@
 # Project roadmap
 
-Items are ordered by priority: P1 correctness and data safety, P2 learner practice workflows, then P3 broader pedagogy, content, and platform validation. Each item links to its scope and acceptance considerations; implementation and tests remain the source of truth. Completed work is recorded in [release notes](RELEASE_NOTES.md), not as future work.
+Items are ordered by priority: P1 correctness and data safety, P2 learner practice workflows, then P3 broader pedagogy, content, and platform validation. Each item links to its scope and acceptance considerations; implementation and tests remain the source of truth. Completed work is recorded in [release notes](RELEASE_NOTES.md), not as future work. Current implemented notation syntax, including volume prefixes and expressive suffixes, is documented in the [Shakuhachi notation reference](reference/shakuhachi-notation.md).
 
 ## P2 — Learner practice workflows
 
