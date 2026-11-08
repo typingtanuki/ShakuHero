@@ -2,7 +2,7 @@
 
 id: "audio-transcription-diagnostics"
 title: "Audio transcription diagnostics"
-revision: 2
+revision: 3
 trailingNewlines: 0
 quadrant: explanation
 ---
@@ -10,6 +10,12 @@ quadrant: explanation
 # Audio transcription diagnostics
 
 The desktop recording diagnostics compare each source recording with a transcription rendered back by ShakuHero. They provide a reproducible corpus snapshot, not human-reviewed ground truth or proof of general instrument accuracy. The measurements are window-level pitch coverage, pitch match, and whole-piece volume match; audio/score alignment and the source recordings are not independently validated. The 85% goal across all metrics remains unmet.
+
+## Azuma Kikyō Gensokyoku recording comparison
+
+The desktop regression reads the checked-in Azuma recording, transcribes it at 80 BPM for a 1.8-shaku flute, round-trips the notation, renders it with the test tone generator, and compares short pitch/volume windows. Source and rendered leading silence are trimmed to their first voiced windows before comparison; the evaluation does not compare raw waveforms or establish score-event ground truth. The recording has about 2.76 seconds of lead-in. A prior bounded-offset pitch-track check reported 99.8% source-voiced coverage (5,291/5,301 frames) and 89.0% pitch agreement (4,710/5,291 paired frames) after accounting for that lead-in; restricting alignment to one second produced a misleading 30.7% agreement. These pitch-track figures use a different comparison from the ten-recording window metrics below.
+
+The regression gates this recording at at least 90% source pitch-window coverage, 75% pitch agreement, 60% pitch-matched volume agreement, and no pitch gap over 275 ms. Pitch agreement allows up to 100 cents; volume agreement allows up to 6 dB. These are test thresholds for this fixture, not general accuracy claims or human-annotated ground truth. This task adds evaluation only: it does not alter the transcription engine or change user-visible transcription behavior.
 
 ## Supported pitch-range edge fix
 
