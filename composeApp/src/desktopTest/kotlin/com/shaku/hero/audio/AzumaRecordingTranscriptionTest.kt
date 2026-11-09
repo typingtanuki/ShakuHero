@@ -11,6 +11,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.HeroUiState
 import java.io.File
 import javax.sound.sampled.AudioSystem
 import kotlin.math.PI
@@ -29,6 +30,9 @@ class AzumaRecordingTranscriptionTest {
     const val BASELINE_HOP_SIZE = 512
     const val MINIMUM_WINDOW_RELIABILITY_PERCENT = 94f
     const val MAX_PITCH_ERROR_CENTS = 100f
+    const val MAX_DURATION_ERROR_PERCENT = 30.0
+    const val MAX_RELATIVE_CENTS_ERROR = 100.0
+    const val MIN_RELATIVE_PITCH_MATCH_PERCENT = 70.0
     const val MAX_VOLUME_ERROR_DB = 6f
     const val MIN_POWER_THRESHOLD = 0.005f
     private val bundledSongs by lazy {
@@ -118,6 +122,148 @@ class AzumaRecordingTranscriptionTest {
       enforceReferenceThresholds = true,
       bundledSongId = "sun-warm-embrace",
     )
+
+  @Test
+  fun pyinTranscriptionMatchesBundledGotNoteDurationsWithoutPitchChecks() {
+    val gotRecordings =
+      listOf(
+        "GOT-Lament-of-the-Storm.wav" to "lament-of-the-storm",
+        "GOT-Shadows-In-The-Fog.wav" to "shadows-in-the-fog",
+        "GOT-The-Suns-Warm-Embrace.wav" to "sun-warm-embrace",
+      )
+    val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader())))
+    val failures = mutableListOf<String>()
+
+    gotRecordings.forEach { recordingAndSong ->
+      val recordingFile = File("../media/test_data/${recordingAndSong.first}")
+      assertTrue(recordingFile.isFile, "Missing GOT recording: ${recordingFile.path}")
+      val transcription = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, ShakuhachiLength.L_1_8)
+      val reference =
+        songDatabase.getSongById(recordingAndSong.second)
+          ?: error("Missing bundled GOT score ${recordingAndSong.second}")
+      val playerDefaultBpm = HeroUiState().bpm
+      val expectedEventIndices =
+        reference.notes.indices.filter { index ->
+          val note = reference.notes[index]
+          note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0
+        }
+      val expectedDurationMs =
+        expectedEventIndices.map { index ->
+          reference
+            .durationMsAt(
+              reference.noteStartInSixteenths(index),
+              reference.noteDurationInSixteenths(index),
+              playerDefaultBpm.toFloat(),
+              reference.notes[index].measuredDurationMs,
+            ).toDouble()
+        }
+      val actualEvents =
+        transcription.notes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
+      val comparison =
+        bestDurationWindow(
+          expectedDurationMs,
+          expectedEventIndices.count { index -> reference.notes[index].note == ShakuhachiNote.REST },
+          actualEvents,
+          transcription.bpm,
+          playerDefaultBpm,
+        )
+      if (comparison.actualRestCount != comparison.expectedRestCount) {
+        failures.add(
+          "${recordingAndSong.first}: REST count ${comparison.actualRestCount}, expected ${comparison.expectedRestCount}",
+        )
+      }
+      println(
+        "${recordingAndSong.first} duration-only match at player default $playerDefaultBpm BPM " +
+          "(source BPM ${transcription.bpm}): " +
+          "meanError=${"%.1f".format(comparison.meanAbsoluteErrorPercent)}%, " +
+          "worstError=${"%.1f".format(comparison.worstAbsoluteErrorPercent)}%, " +
+          "passage=${"%.0f".format(comparison.actualTotalDurationMs)}ms/" +
+          "${"%.0f".format(comparison.expectedTotalDurationMs)}ms, " +
+          "rests=${comparison.actualRestCount}/${comparison.expectedRestCount}, " +
+          "events=${expectedDurationMs.size}, passageNotes=${comparison.startIndex}..${comparison.endIndexExclusive}",
+      )
+      if (
+        comparison.meanAbsoluteErrorPercent > MAX_DURATION_ERROR_PERCENT ||
+        comparison.passageDurationErrorPercent > MAX_DURATION_ERROR_PERCENT
+      ) {
+        val selectedEvents = actualEvents.subList(comparison.startIndex, comparison.endIndexExclusive)
+        val actualProfile =
+          selectedEvents.mapIndexed { index, event ->
+            "${if (event.note == ShakuhachiNote.REST) "R" else "N"}:${"%.0f".format(comparison.actualEventDurationsMs[index])}"
+          }
+        val expectedProfile = comparison.expectedEventDurationsMs.map { durationMs -> "%.0f".format(durationMs) }
+        failures.add(
+          "${recordingAndSong.first}: note error ${"%.1f".format(comparison.meanAbsoluteErrorPercent)}%, " +
+            "passage-duration error ${"%.1f".format(comparison.passageDurationErrorPercent)}%, " +
+            "expected ms=$expectedProfile, actual event ms at $playerDefaultBpm BPM=$actualProfile",
+        )
+      }
+    }
+    assertTrue(failures.isEmpty(), "GOT duration-only comparison failed: ${failures.joinToString()}")
+  }
+
+  @Test
+  fun pyinNoteCountIsSimilarBeforeRelativeCentsAreCompared() {
+    val gotRecordings =
+      listOf(
+        "GOT-Lament-of-the-Storm.wav" to "lament-of-the-storm",
+        "GOT-Shadows-In-The-Fog.wav" to "shadows-in-the-fog",
+        "GOT-The-Suns-Warm-Embrace.wav" to "sun-warm-embrace",
+      )
+    val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader())))
+    val failures = mutableListOf<String>()
+
+    gotRecordings.forEach { recordingAndSong ->
+      val recordingFile = File("../media/test_data/${recordingAndSong.first}")
+      assertTrue(recordingFile.isFile, "Missing GOT recording: ${recordingFile.path}")
+      val transcription = AudioFileTranscriber(JvmAudioFileReader()).transcribeContinuousMelody(recordingFile.path, ShakuhachiLength.L_1_8)
+      val reference =
+        songDatabase.getSongById(recordingAndSong.second)
+          ?: error("Missing bundled GOT score ${recordingAndSong.second}")
+      val expected = relativePitchCents(reference.notes, ShakuhachiLength.L_1_8)
+      val actual = relativePitchCents(transcription.notes, transcription.length)
+      val alignment = alignRelativeCents(expected, actual)
+      val countDifference = abs(alignment.actualNoteCount - expected.size)
+      val allowedCountDifference = maxOf(2, (expected.size * 0.1).roundToInt())
+      val noteCountMatches = countDifference <= allowedCountDifference
+      println(
+        "${recordingAndSong.first} note-count match: expected=${expected.size}, " +
+          "matched-passage=${alignment.actualNoteCount}, transcription-BPM=${transcription.bpm}, length=${transcription.length}, " +
+          "allowed=±$allowedCountDifference, " +
+          "range=${alignment.actualStartIndex}..${alignment.actualStartIndex + alignment.actualNoteCount}",
+      )
+      val actualPitchEvents =
+        transcription.notes.filter { note ->
+          note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+        }
+      if (!noteCountMatches) {
+        failures.add(
+          "${recordingAndSong.first}: matched passage has ${alignment.actualNoteCount} notes; " +
+            "expected ${expected.size} ± $allowedCountDifference",
+        )
+      }
+      if (noteCountMatches) {
+        println(
+          "${recordingAndSong.first} relative-cents F1: " +
+            "${alignment.alignmentF1Percent}%, recall=${alignment.pitchRecallPercent}% " +
+            "(${alignment.matchedCount}/${expected.size}), " +
+            "first-note normalized, tolerance=${MAX_RELATIVE_CENTS_ERROR.toInt()}c",
+        )
+        if (alignment.alignmentF1Percent < MIN_RELATIVE_PITCH_MATCH_PERCENT) {
+          failures.add(
+            "${recordingAndSong.first}: relative-cents F1 ${alignment.alignmentF1Percent}% " +
+              "(${alignment.matchedCount}/${expected.size})",
+          )
+        }
+      } else {
+        println("${recordingAndSong.first} relative-cents skipped: matched-passage note count differs")
+      }
+    }
+    assertTrue(
+      failures.isEmpty(),
+      "GOT note-count or relative-cents comparison failed: ${failures.joinToString()}",
+    )
+  }
 
   private fun runPassageAlignedDiagnostic(
     recordingFile: File,
@@ -631,6 +777,130 @@ class AzumaRecordingTranscriptionTest {
       )
       assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
     }
+  }
+
+  private fun bestDurationWindow(
+    expectedDurationMs: List<Double>,
+    expectedRestCount: Int,
+    actualEvents: List<ShakuhachiNoteWithRegister>,
+    sourceBpm: Int,
+    playerDefaultBpm: Int,
+  ): DurationWindowComparison {
+    require(expectedDurationMs.isNotEmpty()) { "The reference score has no timed events" }
+    require(actualEvents.size >= expectedDurationMs.size) { "Transcription has fewer timed events than the reference score" }
+    require(sourceBpm > 0 && playerDefaultBpm > 0) { "Playback tempos must be positive" }
+    var best: DurationWindowComparison? = null
+    for (start in 0..actualEvents.size - expectedDurationMs.size) {
+      val window = actualEvents.subList(start, start + expectedDurationMs.size)
+      val actualDurationMs =
+        window.map { event ->
+          if (event.measuredDurationMs != null) {
+            event.measuredDurationMs.toDouble() * sourceBpm.toDouble() / playerDefaultBpm
+          } else {
+            event.noteDuration * 15_000.0 / playerDefaultBpm
+          }
+        }
+      val errors =
+        expectedDurationMs.indices.map { index ->
+          abs(actualDurationMs[index] - expectedDurationMs[index]) / expectedDurationMs[index] * 100.0
+        }
+      val comparison =
+        DurationWindowComparison(
+          startIndex = start,
+          endIndexExclusive = start + expectedDurationMs.size,
+          meanAbsoluteErrorPercent = errors.average(),
+          worstAbsoluteErrorPercent = errors.maxOrNull() ?: Double.POSITIVE_INFINITY,
+          expectedRestCount = expectedRestCount,
+          actualRestCount = window.count { event -> event.note == ShakuhachiNote.REST },
+          expectedTotalDurationMs = expectedDurationMs.sum(),
+          actualTotalDurationMs = actualDurationMs.sum(),
+          expectedEventDurationsMs = expectedDurationMs,
+          actualEventDurationsMs = actualDurationMs,
+        )
+      if (best == null || comparison.meanAbsoluteErrorPercent < best.meanAbsoluteErrorPercent) best = comparison
+    }
+    return best ?: error("No valid duration-only passage alignment was found")
+  }
+
+  private fun relativePitchCents(
+    notes: List<ShakuhachiNoteWithRegister>,
+    length: ShakuhachiLength,
+  ): List<Double> {
+    val frequencies =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(length)
+        .associate { pitch -> (pitch.note to pitch.register) to pitch.frequency.toDouble() }
+    val noteEvents = notes.filter { note -> note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END }
+    val noteFrequencies =
+      noteEvents.map { note ->
+        frequencies[note.note to note.register]
+          ?: error("Missing pitch frequency for ${note.note}/${note.register} at length $length")
+      }
+    return noteFrequencies.map { frequency -> 1200.0 * log10(frequency) / log10(2.0) }
+  }
+
+  private fun alignRelativeCents(
+    expected: List<Double>,
+    actual: List<Double>,
+  ): RelativePitchAlignment {
+    require(expected.isNotEmpty()) { "The reference score has no pitch events" }
+    require(actual.isNotEmpty()) { "The transcription has no pitch events" }
+    val expectedRelative = normalizeToFirstPitch(expected)
+    val minimumWindowSize = maxOf(1, expected.size / 2)
+    val maximumWindowSize = minOf(actual.size, maxOf(minimumWindowSize, expected.size * 3 / 2))
+    var bestMatchedCount = -1
+    var bestAlignmentScore = -1.0
+    var bestWindowStart = 0
+    var bestWindowSize = 0
+    var bestCountDifference = Int.MAX_VALUE
+    for (windowSize in minimumWindowSize..maximumWindowSize) {
+      for (start in 0..actual.size - windowSize) {
+        val candidate = normalizeToFirstPitch(actual.subList(start, start + windowSize))
+        val matchedCount = relativePitchLcsCount(expectedRelative, candidate)
+        val countDifference = abs(windowSize - expected.size)
+        val alignmentScore = matchedCount * 2.0 / (expected.size + windowSize)
+        if (
+          alignmentScore > bestAlignmentScore ||
+          (alignmentScore == bestAlignmentScore && countDifference < bestCountDifference)
+        ) {
+          bestMatchedCount = matchedCount
+          bestAlignmentScore = alignmentScore
+          bestWindowStart = start
+          bestWindowSize = windowSize
+          bestCountDifference = countDifference
+        }
+      }
+    }
+    return RelativePitchAlignment(
+      matchedCount = bestMatchedCount,
+      alignmentF1Percent = bestAlignmentScore * 100.0,
+      pitchRecallPercent = bestMatchedCount * 100.0 / expected.size,
+      actualStartIndex = bestWindowStart,
+      actualNoteCount = bestWindowSize,
+    )
+  }
+
+  private fun normalizeToFirstPitch(pitches: List<Double>): List<Double> {
+    val firstPitch = pitches.first()
+    return pitches.map { pitch -> pitch - firstPitch }
+  }
+
+  private fun relativePitchLcsCount(
+    expected: List<Double>,
+    actual: List<Double>,
+  ): Int {
+    val lengths = Array(expected.size + 1) { IntArray(actual.size + 1) }
+    for (expectedIndex in expected.indices.reversed()) {
+      for (actualIndex in actual.indices.reversed()) {
+        lengths[expectedIndex][actualIndex] =
+          if (abs(expected[expectedIndex] - actual[actualIndex]) <= MAX_RELATIVE_CENTS_ERROR) {
+            lengths[expectedIndex + 1][actualIndex + 1] + 1
+          } else {
+            maxOf(lengths[expectedIndex + 1][actualIndex], lengths[expectedIndex][actualIndex + 1])
+          }
+      }
+    }
+    return lengths[0][0]
   }
 
   private fun pitchSequence(notes: List<ShakuhachiNoteWithRegister>) =
@@ -1325,6 +1595,30 @@ class AzumaRecordingTranscriptionTest {
     val renderedWindows: List<PitchWindow>,
     val reliabilityPercent: Float,
     val testedCandidates: List<String>,
+  )
+
+  private data class DurationWindowComparison(
+    val startIndex: Int,
+    val endIndexExclusive: Int,
+    val meanAbsoluteErrorPercent: Double,
+    val worstAbsoluteErrorPercent: Double,
+    val expectedRestCount: Int,
+    val actualRestCount: Int,
+    val expectedTotalDurationMs: Double,
+    val actualTotalDurationMs: Double,
+    val expectedEventDurationsMs: List<Double>,
+    val actualEventDurationsMs: List<Double>,
+  ) {
+    val passageDurationErrorPercent: Double
+      get() = abs(actualTotalDurationMs - expectedTotalDurationMs) / expectedTotalDurationMs * 100.0
+  }
+
+  private data class RelativePitchAlignment(
+    val matchedCount: Int,
+    val alignmentF1Percent: Double,
+    val pitchRecallPercent: Double,
+    val actualStartIndex: Int,
+    val actualNoteCount: Int,
   )
 
   private data class ScorePassageAlignment(

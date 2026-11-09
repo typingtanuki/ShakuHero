@@ -14,7 +14,8 @@ object TempoDetector {
   private const val MIN_BPM = 40
   private const val MAX_BPM = 240
   private const val MIN_CONFIDENCE = 0.2f
-  private const val DEFAULT_BPM = 80
+  private const val PREFERRED_BPM = 80
+  private const val PREFERRED_TEMPO_SCORE_MARGIN = 0.15
   private const val ENVELOPE_HOP_MILLIS = 10
 
   fun newSession(sampleRate: Int): Session {
@@ -32,7 +33,7 @@ object TempoDetector {
     return session.finish()
   }
 
-  fun bpmOrDefault(estimate: TempoEstimate?): Int = estimate?.takeIf { it.confidence >= MIN_CONFIDENCE }?.bpm ?: DEFAULT_BPM
+  fun bpmOrDefault(estimate: TempoEstimate?): Int = estimate?.takeIf { it.confidence >= MIN_CONFIDENCE }?.bpm ?: PREFERRED_BPM
 
   class Session internal constructor(
     private val sampleRate: Int,
@@ -85,6 +86,8 @@ object TempoDetector {
       val maxLag = min((60_000.0 / (MIN_BPM * hopMillis)).roundToInt(), onsetCount / 2)
       if (minLag > maxLag) return null
 
+      val preferredLag = (60_000.0 / (PREFERRED_BPM * hopMillis)).roundToInt()
+      var preferredScore = 0.0
       var bestLag = 0
       var bestScore = 0.0
       for (lag in minLag..maxLag) {
@@ -93,6 +96,7 @@ object TempoDetector {
           correlation += onsetStrength[index] * onsetStrength[index - lag]
         }
         val score = correlation / totalOnsetEnergy
+        if (lag == preferredLag) preferredScore = score
         if (score > bestScore) {
           bestScore = score
           bestLag = lag
@@ -100,9 +104,14 @@ object TempoDetector {
       }
       if (bestLag == 0) return null
 
+      val prefer80Bpm =
+        preferredScore > 0.0 &&
+          bestScore <= preferredScore * (1.0 + PREFERRED_TEMPO_SCORE_MARGIN)
+      val selectedLag = if (prefer80Bpm) preferredLag else bestLag
+      val selectedScore = if (prefer80Bpm) preferredScore else bestScore
       return TempoEstimate(
-        bpm = (60_000.0 / (bestLag * hopMillis)).roundToInt(),
-        confidence = bestScore.toFloat(),
+        bpm = (60_000.0 / (selectedLag * hopMillis)).roundToInt(),
+        confidence = selectedScore.toFloat(),
       )
     }
   }

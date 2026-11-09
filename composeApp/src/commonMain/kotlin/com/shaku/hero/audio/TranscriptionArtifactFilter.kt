@@ -6,6 +6,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val MAX_TRANSIENT_DURATION_MS = 200L
+private const val MAX_TRANSITION_ORNAMENT_DURATION_MS = 80L
 
 internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
   if (notes.size < 3) return notes
@@ -57,6 +58,54 @@ internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>):
   }
   return filtered
 }
+
+internal fun removeShortTransitionOrnaments(
+  notes: List<ShakuhachiNoteWithRegister>,
+  expectedQuarterNoteMs: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 3 || expectedQuarterNoteMs <= 0.0 || !expectedQuarterNoteMs.isFinite()) return notes
+  val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+  var index = 0
+  while (index < notes.size) {
+    val previous = notes.getOrNull(index - 1)
+    val ornament = notes[index]
+    val next = notes.getOrNull(index + 1)
+    val ornamentDurationMs = ornament.measuredDurationMs
+    if (
+      previous != null &&
+      next != null &&
+      ornamentDurationMs != null &&
+      ornamentDurationMs <= MAX_TRANSITION_ORNAMENT_DURATION_MS &&
+      isTranscribablePitch(previous) &&
+      isTranscribablePitch(ornament) &&
+      isTranscribablePitch(next) &&
+      ornament.note != previous.note &&
+      ornament.note != next.note &&
+      (previous.note != next.note || previous.register != next.register)
+    ) {
+      val nextDurationMs = next.measuredDurationMs
+      filtered.add(
+        next.copy(
+          noteDuration =
+            if (nextDurationMs == null) {
+              next.noteDuration + ornament.noteDuration
+            } else {
+              ((nextDurationMs + ornamentDurationMs) / (expectedQuarterNoteMs / 4.0)).roundToInt().coerceAtLeast(1)
+            },
+          measuredDurationMs = nextDurationMs?.plus(ornamentDurationMs),
+        ),
+      )
+      index += 2
+    } else {
+      filtered.add(ornament)
+      index++
+    }
+  }
+  return filtered
+}
+
+private fun isTranscribablePitch(note: ShakuhachiNoteWithRegister): Boolean =
+  note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
 
 internal fun mergeShortPauses(
   notes: List<ShakuhachiNoteWithRegister>,

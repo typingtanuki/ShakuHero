@@ -58,6 +58,33 @@ class TranscriptionArtifactFilterTest {
   }
 
   @Test
+  fun removesOnlyVeryBriefDifferentPitchBetweenDifferentSustainedNotes() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 500L),
+        note(ShakuhachiNote.TSU, 1, 60L),
+        note(ShakuhachiNote.RE, 4, 500L),
+      )
+
+    assertEquals(
+      listOf(note(ShakuhachiNote.RO, 4, 500L), note(ShakuhachiNote.RE, 4, 560L)),
+      removeShortTransitionOrnaments(notes, expectedQuarterNoteMs = 600.0),
+    )
+  }
+
+  @Test
+  fun preservesBriefTransitionPitchThatCanBeARealNote() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 500L),
+        note(ShakuhachiNote.TSU, 1, 150L),
+        note(ShakuhachiNote.RE, 4, 500L),
+      )
+
+    assertEquals(notes, removeShortTransitionOrnaments(notes, expectedQuarterNoteMs = 600.0))
+  }
+
+  @Test
   fun removesNotesShorterThanASixteenthUsingAnObservedQuarterNoteAnchor() {
     val notes =
       listOf(

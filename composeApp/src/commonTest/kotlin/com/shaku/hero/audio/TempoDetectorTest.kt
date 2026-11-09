@@ -30,6 +30,25 @@ class TempoDetectorTest {
   }
 
   @Test
+  fun detectsTempoAtThePreferred80Bpm() {
+    val sampleRate = 8000
+    val beatSamples = sampleRate * 3 / 4
+    val pulseSamples = sampleRate / 10
+    val samples =
+      FloatArray(sampleRate * 9) { index ->
+        if (index % beatSamples < pulseSamples) {
+          sin(2.0 * PI * 440.0 * index / sampleRate).toFloat()
+        } else {
+          0f
+        }
+      }
+
+    val estimate = assertNotNull(TempoDetector.detect(samples, sampleRate))
+
+    assertEquals(80, estimate.bpm)
+  }
+
+  @Test
   fun usesAccentedDownbeatsToResolveHalfTempoAmbiguity() {
     val sampleRate = 8000
     val subdivisionSamples = sampleRate / 2

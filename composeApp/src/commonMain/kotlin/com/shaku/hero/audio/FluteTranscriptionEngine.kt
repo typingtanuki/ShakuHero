@@ -23,6 +23,7 @@ class FluteTranscriptionEngine(
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
   private val preserveBriefPitchExcursions: Boolean = false,
+  private val filterPlayerArticulations: Boolean = false,
 ) {
   private val minimumStableFrames = 5
 
@@ -137,15 +138,22 @@ class FluteTranscriptionEngine(
     }
 
     private fun finalizeNotes(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+      val atariFiltered = if (filterPlayerArticulations) mergeBriefPitchExcursions(notes) else notes
+      val transitionFiltered =
+        if (filterPlayerArticulations) {
+          removeShortTransitionOrnaments(atariFiltered, msPer16th * 4.0)
+        } else {
+          atariFiltered
+        }
       val ornamentFiltered =
-        if (config.multiPass) {
+        if (config.multiPass && !filterPlayerArticulations) {
           removeSubSixteenthOrnaments(
-            notes,
+            transitionFiltered,
             msPer16th * 4.0,
             refinementFrameSize * 1000.0 / sampleRate,
           )
         } else {
-          notes
+          transitionFiltered
         }
       return mergeShortPauses(
         ornamentFiltered,

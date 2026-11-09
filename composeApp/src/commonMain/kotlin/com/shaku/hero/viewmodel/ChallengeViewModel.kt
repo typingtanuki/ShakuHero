@@ -1180,6 +1180,7 @@ class ChallengeViewModel(
           }
         } else if (extension == "wav" || extension == "mp3") {
           val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
+          _uiState.update { state -> state.copy(selectedLength = transcription.length) }
           val song =
             ShakuhachiSong(
               id = "transcribed_${System.currentTimeMillis()}",
