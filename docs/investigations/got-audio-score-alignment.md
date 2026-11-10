@@ -62,6 +62,24 @@ The test-only harmonic check compares the modal pYIN frequency in each emitted e
 The current run found one overtone-like event in Lament (event 6, 591.5 Hz at 2x; score-target candidate mass 0.002), one subharmonic-like event in Shadows (event 32, 383.6 Hz at 1/2x; target mass 0), and one in Sun (event 35, 497.4 Hz at 1/2x; target candidate mass 0.264, selected for 27% of overlapping frames). Only the Sun event had appreciable score-target candidate support. Since the GOT passage selection and alignment remain provisional and partly pitch-driven, these are candidate-level leads, not confirmed false notes. REIROH has no independent frequency labels, so the harmonic relation is unscored for that recording.
 
 No candidate-promotion or pYIN-scoring change was made: one partly target-supported case on provisional alignments is insufficient held-out evidence, and choosing weaker candidates risks octave/subharmonic regressions. Next useful evidence: independently annotated pitch and onset targets for a sustained note with measured harmonics, plus aligned target notes from recordings not used to tune the rule.
+## Raw-audio pYIN alignment experiment
+
+To avoid deriving passage offsets from the transcription under evaluation, the desktop diagnostic now searches the complete source WAV against the human score's sixteenth-note pitch/rest cells at the default 80 BPM. For each candidate offset it sums pYIN posterior mass near score pitch targets (or unvoiced mass for rests), while a median global cents shift accommodates flute length and tuning. This aligns directly to pYIN frame centers and is independent of emitted transcription boundaries, but remains pitch-driven and is not a human-verified alignment.
+
+| Recording | Raw-audio offset (sixteenths) | Global pitch shift | Mean target-candidate mass |
+|---|---:|---:|---:|
+| Lament | 77.52 | -6 cents | 0.263 |
+| Shadows | 410.96 | -218 cents | 0.369 |
+| Sun | 358.70 | +202 cents | 0.474 |
+
+The offsets are within 0.25, 12.96, and 6.95 sixteenths of the prior transcription-timeline candidates for Lament, Shadows, and Sun. The pitch shifts differ by tune, consistent with not assuming a shared flute length or tuning. Candidate mass is alignment support, not an accuracy percentage; the score and audio can still disagree because of performance, meri, harmonics, and score simplification.
+
+Using these offsets, the diagnostic makes a monotonic, one-to-one match of generated pitch events to score events when relative pitch is within 100 cents and onset is within four sixteenths. Only 2/23 Lament, 8/32 Shadows, and 13/52 Sun score pitch events matched. Their conditional mean absolute onset errors were 1.84, 1.71, and 1.50 sixteenths. Matched long-note end errors were 9.23 over 2 notes, 12.32 over 5 notes, and 3.39 over 5 notes respectively. Onset errors are conditioned on a generous four-sixteenth match window and therefore are not an unbiased accuracy estimate. Long-end residuals are conditioned on pitch/onset matches but compare a separate boundary.
+
+This alignment removes the circular dependency on generated event timing for choosing a passage, but it does not make enough event correspondences to justify a global boundary correction. Prior 4-/5-frame confirmation trials increased event counts, and the 4096-frame/global-shift trials did not improve timing. No production timing change is supported; event identity and segmentation remain the dominant confounders. Human-validated score files remain unchanged.
+
+Reproduce the pYIN alignment diagnostic with the desktop test command under Reproduction; the three local GOT WAV fixtures are gitignored.
+
 
 
 The local GOT recordings and REIROH crop are gitignored; tests skip when fixtures are absent. The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:

@@ -6,6 +6,8 @@
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
 - Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
 - Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
+- Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.
+
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.

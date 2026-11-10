@@ -27,6 +27,8 @@ The [audio transcription diagnostics](../explanations/audio-transcription-diagno
 - The test-only `PyinEventUncertaintyDiagnosticTest` reports pYIN selected/runner-up candidates, emission margins, voiced-frame share, and RMS by emitted event. Scale target mass is omitted because no independent frequency annotations are available; GOT relative score-target evidence is reported only for provisional aligned events.
 - The harmonic-candidate diagnostic found three harmonic-like GOT event pitches relative to provisional aligned score targets; only one had appreciable pYIN target-candidate mass. Alignment is not independent ground truth, so no candidate-ranking change is justified yet.
 
+- The raw-audio pYIN candidate-mass alignment now selects GOT passage offsets without using generated event timestamps and estimates a separate global pitch shift per tune. It yields only 2/23, 8/32, and 13/52 relative-pitch event matches for Lament, Shadows, and Sun; conditional matched long-note end errors remain 9.23, 12.32, and 3.39 sixteenths. This is enough to reject a global boundary correction, not enough to claim accurate onset/release timing. The 4-/5-frame and frame-center experiments remain rejected; no production boundary change is justified.
+
 ### 2. Decouple note boundaries from the beat grid — partially implemented
 
 - Pitch transitions are confirmed from five consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing is checked within one analysis frame; the Kojo pitch-sequence score remains at least 0.8 for the tested 1.8 length.

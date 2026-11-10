@@ -8,6 +8,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -16,8 +17,11 @@ import java.io.File
 import javax.sound.sampled.AudioSystem
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.log10
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -124,6 +128,55 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  fun measuredDurationsUseTheScoreGridTempo() {
+    assertEquals(1.6, measuredDurationInGridUnits(300.0, 80), 0.0001)
+    assertEquals(2.0, measuredDurationInGridUnits(300.0, 100), 0.0001)
+  }
+
+  @Test
+  fun gotTranscriptionSixteenthGridFeatureDiagnostic() {
+    val gotRecordings =
+      listOf(
+        "GOT-Lament-of-the-Storm.wav" to "lament-of-the-storm",
+        "GOT-Shadows-In-The-Fog.wav" to "shadows-in-the-fog",
+        "GOT-The-Suns-Warm-Embrace.wav" to "sun-warm-embrace",
+      )
+    val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader())))
+    val gridBpm = HeroUiState().bpm
+    gotRecordings.forEach { recordingAndSong ->
+      val recordingFile = File("../media/test_data/${recordingAndSong.first}")
+      assertTrue(recordingFile.isFile, "Missing GOT recording: ${recordingFile.path}")
+      val transcription = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, ShakuhachiLength.L_1_8)
+      val reference =
+        songDatabase.getSongById(recordingAndSong.second)
+          ?: error("Missing bundled GOT score ${recordingAndSong.second}")
+      val sourceAudio = readMonoPcm16(recordingFile)
+      val sourcePyinFrames =
+        PyinPitchDetector(frameSizeSamples = 4_096).analyze(
+          sourceAudio.samples,
+          sourceAudio.sampleRate,
+          hopSizeSamples = 512,
+        )
+      val sourcePitchWindows =
+        pitchWindows(sourceAudio.samples, sourceAudio.sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+      val actualEvents =
+        transcription.notes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
+      printSixteenthGridFeatureDiagnostic(
+        trackName = recordingAndSong.first,
+        reference = reference,
+        actualEvents = actualEvents,
+        knownVibratoNoteNumbers = if (recordingAndSong.second == "sun-warm-embrace") setOf(2, 5, 8) else emptySet(),
+        sourcePitchWindows = sourcePitchWindows,
+        sourceAudioSamples = sourceAudio.samples,
+        sourcePyinFrames = sourcePyinFrames,
+        sourceSampleRate = sourceAudio.sampleRate,
+        gridBpm = gridBpm,
+        actualLength = transcription.length,
+      )
+    }
+  }
+
+  @Test
   fun pyinTranscriptionMatchesBundledGotNoteDurationsWithoutPitchChecks() {
     val gotRecordings =
       listOf(
@@ -159,6 +212,7 @@ class AzumaRecordingTranscriptionTest {
         }
       val actualEvents =
         transcription.notes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
+
       val comparison =
         bestDurationWindow(
           expectedDurationMs,
@@ -232,10 +286,6 @@ class AzumaRecordingTranscriptionTest {
           "allowed=±$allowedCountDifference, " +
           "range=${alignment.actualStartIndex}..${alignment.actualStartIndex + alignment.actualNoteCount}",
       )
-      val actualPitchEvents =
-        transcription.notes.filter { note ->
-          note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
-        }
       if (!noteCountMatches) {
         failures.add(
           "${recordingAndSong.first}: matched passage has ${alignment.actualNoteCount} notes; " +
@@ -778,6 +828,572 @@ class AzumaRecordingTranscriptionTest {
       assertTrue(comparison.longestPitchGapMs <= 275, "The rendered tune has an excessively long pitch gap: $comparison")
     }
   }
+
+  private fun printSixteenthGridFeatureDiagnostic(
+    trackName: String,
+    reference: ShakuhachiSong,
+    knownVibratoNoteNumbers: Set<Int>,
+    actualEvents: List<ShakuhachiNoteWithRegister>,
+    sourcePitchWindows: List<PitchWindow>,
+    sourcePyinFrames: List<PyinPitchDetector.FrameResult>,
+    sourceSampleRate: Int,
+    sourceAudioSamples: FloatArray,
+    gridBpm: Int,
+    actualLength: ShakuhachiLength,
+  ) {
+    val scorePitchCents =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(ShakuhachiLength.L_1_8)
+        .associate { pitch -> (pitch.note to pitch.register) to 1200.0 * log10(pitch.frequency.toDouble()) / log10(2.0) }
+    val actualPitchCents =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(actualLength)
+        .associate { pitch -> (pitch.note to pitch.register) to 1200.0 * log10(pitch.frequency.toDouble()) / log10(2.0) }
+    val scoreEvents =
+      reference.notes.mapIndexedNotNull { index, note ->
+        val duration = reference.noteDurationInSixteenths(index)
+        if (note.note == ShakuhachiNote.PHRASE_END || duration <= 0.0) {
+          null
+        } else {
+          val start = reference.noteStartInSixteenths(index)
+          GridTimedNote(start, start + duration, note, scorePitchCents[note.note to note.register])
+        }
+      }
+    val generatedEvents =
+      buildList {
+        var start = 0.0
+        actualEvents.forEach { note ->
+          val durationInSixteenths =
+            note.measuredDurationMs?.toDouble()?.let { durationMs ->
+              measuredDurationInGridUnits(durationMs, gridBpm)
+            } ?: note.noteDuration.toDouble()
+          val end = start + durationInSixteenths
+          if (note.note != ShakuhachiNote.PHRASE_END && durationInSixteenths > 0.0) {
+            add(GridTimedNote(start, end, note, actualPitchCents[note.note to note.register]))
+          }
+          start = end
+        }
+      }
+    val scoreEnd = scoreEvents.maxOfOrNull { event -> event.end } ?: 0.0
+    val cellCount = ceil(scoreEnd).toInt()
+    val scoreCells = (0 until cellCount).map { cell -> timedGridNoteAt(scoreEvents, cell + 0.5) }
+    val featureCells =
+      linkedMapOf(
+        "pitch-cells" to mutableSetOf<Int>(),
+        "note-starts" to mutableSetOf<Int>(),
+        "long-note-ends" to mutableSetOf<Int>(),
+        "register-changes" to mutableSetOf<Int>(),
+        "meri-cells" to mutableSetOf<Int>(),
+        "repeated-pitch-starts" to mutableSetOf<Int>(),
+        "short-notes" to mutableSetOf<Int>(),
+        "large-leaps" to mutableSetOf<Int>(),
+        "source-vibrato-like" to mutableSetOf<Int>(),
+        "human-vibrato-notes" to mutableSetOf<Int>(),
+      )
+    var previousPitchEvent: GridTimedNote? = null
+    scoreEvents.forEach { event ->
+      if (event.note.note == ShakuhachiNote.REST) return@forEach
+      val startCell = floor(event.start).toInt().coerceIn(0, cellCount - 1)
+      val endCell = (ceil(event.end).toInt() - 1).coerceIn(0, cellCount - 1)
+      val coveredCells = (floor(event.start).toInt().coerceAtLeast(0) until ceil(event.end).toInt().coerceAtMost(cellCount))
+      featureCells.getValue("pitch-cells").addAll(coveredCells)
+      featureCells.getValue("note-starts").add(startCell)
+      if (event.end - event.start <= 1.0) featureCells.getValue("short-notes").addAll(coveredCells)
+      if (event.end - event.start >= 4.0) featureCells.getValue("long-note-ends").add(endCell)
+      if (event.note.note.isMeri()) featureCells.getValue("meri-cells").addAll(coveredCells)
+      if (event.note.vibrato > 0f || event.note.yuri || event.note.expressionCurve.any { point -> point.vibrato != null }) {
+        featureCells.getValue("vibrato-annotated").addAll(coveredCells)
+      }
+      val previous = previousPitchEvent
+      if (previous != null && abs(previous.end - event.start) <= 0.001) {
+        if (previous.note.register != event.note.register) featureCells.getValue("register-changes").add(startCell)
+        if (previous.note.note == event.note.note && previous.note.register == event.note.register) {
+          featureCells.getValue("repeated-pitch-starts").add(startCell)
+        }
+        val previousCents = previous.cents
+        val currentCents = event.cents
+        if (previousCents != null && currentCents != null && abs(currentCents - previousCents) >= 700.0) {
+          featureCells.getValue("large-leaps").add(startCell)
+        }
+      }
+      previousPitchEvent = event
+    }
+
+    fun evaluate(offset: Double): GridOffsetEvaluation {
+      val deltas = mutableListOf<Double>()
+      scoreCells.indices.forEach { cell ->
+        val expected = scoreCells[cell]
+        val actual = timedGridNoteAt(generatedEvents, offset + cell + 0.5)
+        if (expected?.cents != null && actual?.cents != null) deltas.add(actual.cents - expected.cents)
+      }
+      deltas.sort()
+      val pitchShiftCents = if (deltas.isEmpty()) 0.0 else deltas[deltas.size / 2]
+      var stateMatches = 0
+      var pitchMatches = 0
+      var pairedPitchCells = 0
+      scoreCells.indices.forEach { cell ->
+        val expectedSounding = scoreCells[cell]?.note?.note?.let { note -> note != ShakuhachiNote.REST } == true
+        val actual = timedGridNoteAt(generatedEvents, offset + cell + 0.5)
+        val actualSounding = actual?.note?.note?.let { note -> note != ShakuhachiNote.REST } == true
+        if (expectedSounding == actualSounding) stateMatches++
+        val expected = scoreCells[cell]
+        val expectedCents = expected?.cents
+        val actualCents = actual?.cents
+        if (expectedSounding && actualSounding && expectedCents != null && actualCents != null) {
+          pairedPitchCells++
+          if (abs(actualCents - expectedCents - pitchShiftCents) <= MAX_RELATIVE_CENTS_ERROR) pitchMatches++
+        }
+      }
+      val denominator = (cellCount + pairedPitchCells).coerceAtLeast(1)
+      return GridOffsetEvaluation(offset, pitchShiftCents, (stateMatches + pitchMatches).toDouble() / denominator)
+    }
+
+    val generatedEnd = generatedEvents.maxOfOrNull { event -> event.end } ?: 0.0
+    var best = evaluate(0.0)
+    var offset = 0.25
+    while (offset + scoreEnd <= generatedEnd) {
+      val candidate = evaluate(offset)
+      if (candidate.score > best.score) best = candidate
+      offset += 0.25
+    }
+    val pyinHopSamples =
+      sourcePyinFrames.getOrNull(1)?.startSample?.minus(sourcePyinFrames.first().startSample) ?: 512
+
+    fun evaluateAudioOffset(candidateOffset: Double): GridOffsetEvaluation {
+      val pitchDeltas = mutableListOf<Double>()
+      scoreCells.indices.forEach { cell ->
+        val expectedCents = scoreCells[cell]?.cents ?: return@forEach
+        val centerSample =
+          (candidateOffset + cell + 0.5) * 15_000.0 / gridBpm * sourceSampleRate / 1_000.0
+        val frameIndex =
+          ((centerSample - sourcePyinFrames.first().startSample - 2_048) / pyinHopSamples)
+            .roundToInt()
+            .coerceIn(0, sourcePyinFrames.lastIndex)
+        sourcePyinFrames[frameIndex].selected.pitchHz?.let { pitchHz ->
+          pitchDeltas.add(1_200.0 * log10(pitchHz.toDouble()) / log10(2.0) - expectedCents)
+        }
+      }
+      pitchDeltas.sort()
+      val pitchShiftCents = pitchDeltas.getOrNull(pitchDeltas.size / 2) ?: 0.0
+      var targetMassTotal = 0.0
+      scoreCells.indices.forEach { cell ->
+        val expected = scoreCells[cell]
+        val centerSample =
+          (candidateOffset + cell + 0.5) * 15_000.0 / gridBpm * sourceSampleRate / 1_000.0
+        val frameIndex =
+          ((centerSample - sourcePyinFrames.first().startSample - 2_048) / pyinHopSamples)
+            .roundToInt()
+            .coerceIn(0, sourcePyinFrames.lastIndex)
+        val frame = sourcePyinFrames[frameIndex]
+        val expectedPitch = expected?.cents?.plus(pitchShiftCents)
+        targetMassTotal +=
+          frame.candidates.sumOf { candidate ->
+            val pitchHz = candidate.pitchHz
+            if (expectedPitch == null) {
+              if (pitchHz == null) candidate.probability.toDouble() else 0.0
+            } else if (pitchHz != null) {
+              val candidateCents = 1_200.0 * log10(pitchHz.toDouble()) / log10(2.0)
+              if (abs(candidateCents - expectedPitch) <= MAX_RELATIVE_CENTS_ERROR) candidate.probability.toDouble() else 0.0
+            } else {
+              0.0
+            }
+          }
+      }
+      val score = targetMassTotal / cellCount.coerceAtLeast(1)
+      return GridOffsetEvaluation(candidateOffset, pitchShiftCents, score)
+    }
+    val sourceDurationSixteenths = sourceAudioSamples.size * 1_000.0 / sourceSampleRate / (15_000.0 / gridBpm)
+    var bestAudioAlignment = evaluateAudioOffset(0.0)
+    var audioOffset = pyinHopSamples * gridBpm / (15.0 * sourceSampleRate)
+    val audioOffsetStep = audioOffset
+    while (audioOffset + scoreEnd <= sourceDurationSixteenths) {
+      val candidate = evaluateAudioOffset(audioOffset)
+      if (candidate.score > bestAudioAlignment.score) bestAudioAlignment = candidate
+      audioOffset += audioOffsetStep
+    }
+    println(
+      "$trackName raw-audio pYIN alignment: offset=${"%.2f".format(bestAudioAlignment.offset)} sixteenths, " +
+        "pitchShift=${"%.0f".format(bestAudioAlignment.pitchShiftCents)}c, score=${"%.3f".format(bestAudioAlignment.score)}",
+    )
+    val generatedPitchEvents =
+      generatedEvents.filter { event -> event.note.note != ShakuhachiNote.REST && event.cents != null }
+    val alignedPitchPairs = mutableListOf<Pair<GridTimedNote, GridTimedNote>>()
+    var nextActualPitchIndex = 0
+    scoreEvents
+      .filter { event -> event.note.note != ShakuhachiNote.REST && event.cents != null }
+      .forEach { scoreEvent ->
+        val expectedPitchCents = scoreEvent.cents ?: return@forEach
+        val expectedStart = bestAudioAlignment.offset + scoreEvent.start
+        while (
+          nextActualPitchIndex < generatedPitchEvents.size &&
+          generatedPitchEvents[nextActualPitchIndex].start < expectedStart - 4.0
+        ) {
+          nextActualPitchIndex++
+        }
+        var bestIndex = -1
+        var bestStartError = Double.POSITIVE_INFINITY
+        for (actualIndex in nextActualPitchIndex until generatedPitchEvents.size) {
+          val actualEvent = generatedPitchEvents[actualIndex]
+          if (actualEvent.start > expectedStart + 4.0) break
+          val actualPitchCents = actualEvent.cents ?: continue
+          val pitchError =
+            abs((actualPitchCents - expectedPitchCents) - bestAudioAlignment.pitchShiftCents)
+          val startError = abs(actualEvent.start - expectedStart)
+          if (pitchError <= MAX_RELATIVE_CENTS_ERROR && startError < bestStartError) {
+            bestIndex = actualIndex
+            bestStartError = startError
+          }
+        }
+        if (bestIndex >= 0) {
+          alignedPitchPairs.add(scoreEvent to generatedPitchEvents[bestIndex])
+          nextActualPitchIndex = bestIndex + 1
+        }
+      }
+    val alignedEventStartErrors =
+      alignedPitchPairs.map { pair ->
+        pair.second.start - (bestAudioAlignment.offset + pair.first.start)
+      }
+    val alignedEventEndErrors =
+      alignedPitchPairs
+        .filter { pair -> pair.first.end - pair.first.start >= 4.0 }
+        .map { pair ->
+          pair.second.end - (bestAudioAlignment.offset + pair.first.end)
+        }
+    val targetPitchEventCount =
+      scoreEvents.count { event -> event.note.note != ShakuhachiNote.REST && event.cents != null }
+    val meanAbsoluteStartError =
+      if (alignedEventStartErrors.isEmpty()) {
+        Double.NaN
+      } else {
+        alignedEventStartErrors.map { error -> abs(error) }.average()
+      }
+    val meanAbsoluteEndError =
+      if (alignedEventEndErrors.isEmpty()) {
+        Double.NaN
+      } else {
+        alignedEventEndErrors.map { error -> abs(error) }.average()
+      }
+    println(
+      "$trackName raw-audio event alignment: pairs=${alignedPitchPairs.size}/$targetPitchEventCount, " +
+        "start=${"%.2f".format(meanAbsoluteStartError)} sixteenths, " +
+        "long-end=${"%.2f".format(meanAbsoluteEndError)} sixteenths " +
+        "(${alignedEventEndErrors.size} matched long notes)",
+    )
+
+    val outcomes =
+      scoreCells.indices.map { cell ->
+        val expected = scoreCells[cell]
+        val actual = timedGridNoteAt(generatedEvents, best.offset + cell + 0.5)
+        val expectedSounding = expected?.note?.note?.let { note -> note != ShakuhachiNote.REST } == true
+        val actualSounding = actual?.note?.note?.let { note -> note != ShakuhachiNote.REST } == true
+        val stateMismatch = expectedSounding != actualSounding
+        val pairedPitch = expectedSounding && actualSounding && expected.cents != null && actual.cents != null
+        val pitchMismatch =
+          pairedPitch && abs(actual.cents - expected.cents - best.pitchShiftCents) > MAX_RELATIVE_CENTS_ERROR
+        GridCellOutcome(stateMismatch, pairedPitch, pitchMismatch)
+      }
+    val targetPitchEvents = scoreEvents.filter { event -> event.note.note != ShakuhachiNote.REST }
+    val contourDiagnostics =
+      targetPitchEvents.mapIndexed { index, event ->
+        val contour =
+          pitchContourVariation(
+            sourcePitchWindows,
+            startMs = (best.offset + event.start) * 15_000.0 / gridBpm,
+            endMs = (best.offset + event.end) * 15_000.0 / gridBpm,
+            sampleRate = sourceSampleRate,
+            expectedPitchCents = event.cents?.plus(best.pitchShiftCents),
+          )
+        GridPitchContour(index + 1, event, contour)
+      }
+    val highVariationEvents =
+      contourDiagnostics
+        .filter { diagnostic -> diagnostic.contour.detrendedRangeCents >= 300.0 }
+        .sortedByDescending { diagnostic -> diagnostic.contour.detrendedRangeCents }
+    println(
+      "$trackName high-variation YIN notes (>=300c detrended): " +
+        "${highVariationEvents.size}/${targetPitchEvents.size}",
+    )
+    highVariationEvents.forEach { diagnostic ->
+      val contour = diagnostic.contour
+      println(
+        "$trackName high-variation note ${diagnostic.noteNumber}: " +
+          "${diagnostic.event.note.note}/${diagnostic.event.note.register}, " +
+          "length=${"%.1f".format(diagnostic.event.end - diagnostic.event.start)} sixteenths, " +
+          "range=${"%.1f".format(contour.detrendedRangeCents)}c, " +
+          "near-target=${contour.nearTargetFrames}/${contour.voicedFrames}, " +
+          "octave-shift=${contour.octaveShiftFrames}",
+      )
+    }
+    val vibratoLikeEvents =
+      contourDiagnostics.filter { diagnostic ->
+        diagnostic.event.end - diagnostic.event.start >= 2.0 && diagnostic.contour.isVibratoLike
+      }
+    vibratoLikeEvents.forEach { diagnostic ->
+      val cells =
+        floor(diagnostic.event.start).toInt().coerceAtLeast(0) until
+          ceil(diagnostic.event.end).toInt().coerceAtMost(cellCount)
+      featureCells.getValue("source-vibrato-like").addAll(cells)
+    }
+    val humanVibratoCells = featureCells.getValue("human-vibrato-notes")
+    knownVibratoNoteNumbers.forEach { noteNumber ->
+      val diagnostic = contourDiagnostics.getOrNull(noteNumber - 1) ?: return@forEach
+      val event = diagnostic.event
+      val contour = diagnostic.contour
+      val noteStartMs = (best.offset + event.start) * 15_000.0 / gridBpm
+      val noteEndMs = (best.offset + event.end) * 15_000.0 / gridBpm
+      val expectedPitchCents = event.cents?.plus(best.pitchShiftCents)
+      val notePyinFrames =
+        sourcePyinFrames.filter { frame ->
+          val frameCenterMs = (frame.startSample + 2_048) * 1000.0 / sourceSampleRate
+          frameCenterMs >= noteStartMs && frameCenterMs < noteEndMs
+        }
+      val pyinCandidateMatches =
+        notePyinFrames.count { frame ->
+          frame.candidates.any { candidate ->
+            val pitchHz = candidate.pitchHz
+            expectedPitchCents != null &&
+              pitchHz != null &&
+              abs(1200.0 * log10(pitchHz.toDouble()) / log10(2.0) - expectedPitchCents) <= 100.0
+          }
+        }
+      val pyinSelectedMatches =
+        notePyinFrames.count { frame ->
+          val pitchHz = frame.selected.pitchHz
+          expectedPitchCents != null &&
+            pitchHz != null &&
+            abs(1200.0 * log10(pitchHz.toDouble()) / log10(2.0) - expectedPitchCents) <= 100.0
+        }
+      var expectedSalienceWins = 0
+      var salienceRatioTotal = 0.0
+      var salienceFrameCount = 0
+      notePyinFrames.forEach { frame ->
+        val expected = expectedPitchCents?.let { cents -> 2.0.pow(cents / 1_200.0).toFloat() } ?: return@forEach
+        val selected = frame.selected.pitchHz ?: return@forEach
+        val expectedSalience = harmonicSalience(sourceAudioSamples, frame.startSample, sourceSampleRate, expected)
+        val selectedSalience = harmonicSalience(sourceAudioSamples, frame.startSample, sourceSampleRate, selected)
+        if (expectedSalience >= selectedSalience) expectedSalienceWins++
+        salienceRatioTotal += expectedSalience / selectedSalience.coerceAtLeast(1e-12)
+        salienceFrameCount++
+      }
+      val selectedPitchOffsetBins =
+        notePyinFrames
+          .mapNotNull { frame ->
+            val pitchHz = frame.selected.pitchHz ?: return@mapNotNull null
+            val expected = expectedPitchCents ?: return@mapNotNull null
+            ((1200.0 * log10(pitchHz.toDouble()) / log10(2.0) - expected) / 100.0).roundToInt() * 100
+          }.groupingBy { offset -> offset }
+          .eachCount()
+          .entries
+          .sortedByDescending { entry -> entry.value }
+          .take(5)
+          .joinToString { entry -> "${entry.key}c:${entry.value}" }
+      val candidatePitchOffsetBins =
+        notePyinFrames
+          .flatMap { frame ->
+            frame.candidates.mapNotNull { candidate ->
+              val pitchHz = candidate.pitchHz ?: return@mapNotNull null
+              val expected = expectedPitchCents ?: return@mapNotNull null
+              ((1200.0 * log10(pitchHz.toDouble()) / log10(2.0) - expected) / 100.0).roundToInt() * 100
+            }
+          }.groupingBy { offset -> offset }
+          .eachCount()
+          .entries
+          .sortedByDescending { entry -> entry.value }
+          .take(5)
+          .joinToString { entry -> "${entry.key}c:${entry.value}" }
+      val cells =
+        floor(event.start).toInt().coerceAtLeast(0) until ceil(event.end).toInt().coerceAtMost(cellCount)
+      humanVibratoCells.addAll(cells)
+      val stateErrors = cells.count { cell -> outcomes[cell].stateMismatch }
+      val pairedPitches = cells.count { cell -> outcomes[cell].pairedPitch }
+      val pitchErrors = cells.count { cell -> outcomes[cell].pitchMismatch }
+      println(
+        "$trackName human-vibrato note $noteNumber: ${event.note.note}/${event.note.register}, " +
+          "length=${"%.1f".format(event.end - event.start)} sixteenths, " +
+          "state=$stateErrors/${cells.count()}, pitch=$pitchErrors/$pairedPitches, " +
+          "YIN contour=${contour.voicedFrames} frames, range=${"%.1f".format(contour.detrendedRangeCents)}c, " +
+          "median-offset=${contour.medianOffsetCents?.let { cents -> "%.1f".format(cents) } ?: "n/a"}c, " +
+          "near-target=${contour.nearTargetFrames}/${contour.voicedFrames}, " +
+          "octave-shift=${contour.octaveShiftFrames}, reversals=${contour.directionChanges}, " +
+          "heuristic=${contour.isVibratoLike}, " +
+          "pYIN target candidates=$pyinCandidateMatches/${notePyinFrames.size}, " +
+          "selected=$pyinSelectedMatches/${notePyinFrames.size}, " +
+          "harmonic-salience expected>=selected=$expectedSalienceWins/$salienceFrameCount, " +
+          "mean-ratio=${if (salienceFrameCount > 0) "%.2f".format(salienceRatioTotal / salienceFrameCount) else "n/a"}, " +
+          "selected-offsets=[$selectedPitchOffsetBins], candidate-offsets=[$candidatePitchOffsetBins]",
+      )
+    }
+    val nonVibratoLongCells =
+      targetPitchEvents
+        .withIndex()
+        .filter { indexed -> indexed.index + 1 !in knownVibratoNoteNumbers && indexed.value.end - indexed.value.start >= 2.0 }
+        .flatMap { indexed ->
+          floor(indexed.value.start).toInt().coerceAtLeast(0) until
+            ceil(indexed.value.end).toInt().coerceAtMost(cellCount)
+        }.toSet()
+    if (knownVibratoNoteNumbers.isNotEmpty()) {
+      val humanErrors = humanVibratoCells.count { cell -> outcomes[cell].stateMismatch || outcomes[cell].pitchMismatch }
+      val otherErrors = nonVibratoLongCells.count { cell -> outcomes[cell].stateMismatch || outcomes[cell].pitchMismatch }
+      println(
+        "$trackName human-vibrato comparison: annotated=$humanErrors/${humanVibratoCells.size}, " +
+          "other-long-notes=$otherErrors/${nonVibratoLongCells.size}",
+      )
+    }
+    val stateErrorCount = outcomes.count { outcome -> outcome.stateMismatch }
+    val pairedPitchCount = outcomes.count { outcome -> outcome.pairedPitch }
+    val pitchErrorCount = outcomes.count { outcome -> outcome.pitchMismatch }
+    println(
+      "$trackName 16th-grid: offset=${"%.2f".format(best.offset)} sixteenths, " +
+        "scoreCells=$cellCount, selectedLength=${"%.1f".format(scoreEnd)} sixteenths, " +
+        "stateErrors=$stateErrorCount/$cellCount (${"%.1f".format(stateErrorCount * 100.0 / cellCount)}%), " +
+        "pitchErrors=$pitchErrorCount/$pairedPitchCount " +
+        "(${"%.1f".format(pitchErrorCount * 100.0 / pairedPitchCount.coerceAtLeast(1))}%), " +
+        "globalPitchShift=${"%.0f".format(best.pitchShiftCents)}c, " +
+        "YIN-vibrato-like=${vibratoLikeEvents.size}/${targetPitchEvents.count { event -> event.end - event.start >= 2.0 }}",
+    )
+    featureCells.forEach { (feature, cells) ->
+      val stateErrors = cells.count { cell -> outcomes[cell].stateMismatch }
+      val pairedPitches = cells.count { cell -> outcomes[cell].pairedPitch }
+      val pitchErrors = cells.count { cell -> outcomes[cell].pitchMismatch }
+      val combinedErrors = cells.count { cell -> outcomes[cell].stateMismatch || outcomes[cell].pitchMismatch }
+      println(
+        "$trackName 16th-grid feature $feature: state=$stateErrors/${cells.size}, " +
+          "pitch=$pitchErrors/$pairedPitches, combined=$combinedErrors/${cells.size} " +
+          "(${"%.1f".format(combinedErrors * 100.0 / cells.size.coerceAtLeast(1))}%)",
+      )
+    }
+
+    val actualStarts =
+      generatedEvents
+        .filter { event -> event.note.note != ShakuhachiNote.REST }
+        .map { event -> event.start - best.offset }
+    val actualEnds =
+      generatedEvents
+        .filter { event -> event.note.note != ShakuhachiNote.REST }
+        .map { event -> event.end - best.offset }
+    val startErrors =
+      targetPitchEvents.map { event ->
+        actualStarts.minOfOrNull { start -> abs(start - event.start) } ?: Double.POSITIVE_INFINITY
+      }
+    val longEndErrors =
+      targetPitchEvents
+        .filter { event -> event.end - event.start >= 4.0 }
+        .map { event ->
+          actualEnds.minOfOrNull { end -> abs(end - event.end) } ?: Double.POSITIVE_INFINITY
+        }
+    val signedStartErrors =
+      targetPitchEvents.map { event ->
+        actualStarts.minByOrNull { start -> abs(start - event.start) }?.minus(event.start) ?: 0.0
+      }
+    val signedLongEndErrors =
+      targetPitchEvents
+        .filter { event -> event.end - event.start >= 4.0 }
+        .map { event ->
+          actualEnds.minByOrNull { end -> abs(end - event.end) }?.minus(event.end) ?: 0.0
+        }
+    val medianStartError = signedStartErrors.sorted()[signedStartErrors.size / 2]
+    val medianLongEndError = signedLongEndErrors.sorted()[signedLongEndErrors.size / 2]
+    println(
+      "$trackName 16th-grid boundaries: note-start mean=${"%.2f".format(startErrors.average())}, " +
+        "within-half-sixteenth=${startErrors.count { error -> error <= 0.5 }}/${startErrors.size}; " +
+        "long-note-end mean=${"%.2f".format(longEndErrors.average())}, " +
+        "within-half-sixteenth=${longEndErrors.count { error -> error <= 0.5 }}/${longEndErrors.size}; " +
+        "signed start mean/median=${"%.2f".format(signedStartErrors.average())}/${"%.2f".format(medianStartError)}, " +
+        "long-end=${"%.2f".format(signedLongEndErrors.average())}/${"%.2f".format(medianLongEndError)}",
+    )
+
+    val rawAudioStarts =
+      generatedEvents
+        .filter { event -> event.note.note != ShakuhachiNote.REST }
+        .map { event -> event.start }
+    val rawAudioEnds =
+      generatedEvents
+        .filter { event -> event.note.note != ShakuhachiNote.REST }
+        .map { event -> event.end }
+    val rawAudioStartErrors =
+      targetPitchEvents.map { event ->
+        rawAudioStarts.minOfOrNull { start -> abs(start - bestAudioAlignment.offset - event.start) }
+          ?: Double.POSITIVE_INFINITY
+      }
+    val rawAudioLongEndErrors =
+      targetPitchEvents
+        .filter { event -> event.end - event.start >= 4.0 }
+        .map { event ->
+          rawAudioEnds.minOfOrNull { end -> abs(end - bestAudioAlignment.offset - event.end) }
+            ?: Double.POSITIVE_INFINITY
+        }
+    println(
+      "$trackName raw-audio-aligned boundaries: starts=${"%.2f".format(rawAudioStartErrors.average())} " +
+        "sixteenths (${rawAudioStartErrors.count { error -> error <= 0.5 }}/${rawAudioStartErrors.size} within 0.5), " +
+        "long-ends=${"%.2f".format(rawAudioLongEndErrors.average())} sixteenths " +
+        "(${rawAudioLongEndErrors.count { error -> error <= 0.5 }}/${rawAudioLongEndErrors.size} within 0.5)",
+    )
+  }
+
+  private fun pitchContourVariation(
+    windows: List<PitchWindow>,
+    startMs: Double,
+    endMs: Double,
+    sampleRate: Int,
+    expectedPitchCents: Double?,
+  ): PitchContourVariation {
+    val pitchCents =
+      windows.mapNotNull { window ->
+        val centerMs = (window.startSample + BASELINE_FRAME_SIZE / 2) * 1000.0 / sampleRate
+        val pitch = window.pitch
+        if (centerMs < startMs || centerMs >= endMs || pitch == null || pitch <= 0f) {
+          null
+        } else {
+          1200.0 * log10(pitch.toDouble()) / log10(2.0)
+        }
+      }
+    val nearTargetFrames =
+      expectedPitchCents?.let { expected -> pitchCents.count { cents -> abs(cents - expected) <= 100.0 } } ?: 0
+    val octaveShiftFrames =
+      expectedPitchCents?.let { expected ->
+        pitchCents.count { cents -> abs(abs(cents - expected) - 1_200.0) <= 100.0 }
+      } ?: 0
+    val medianPitchCents = pitchCents.sorted().getOrNull(pitchCents.size / 2)
+    val medianOffsetCents = medianPitchCents?.let { median -> expectedPitchCents?.let { expected -> median - expected } }
+    if (pitchCents.size < 6) {
+      return PitchContourVariation(
+        pitchCents.size,
+        0.0,
+        0,
+        medianOffsetCents,
+        nearTargetFrames,
+        octaveShiftFrames,
+      )
+    }
+    val first = pitchCents.first()
+    val slope = (pitchCents.last() - first) / (pitchCents.size - 1)
+    val detrended =
+      pitchCents.mapIndexed { index, cents -> cents - (first + slope * index) }
+    val excursion = (detrended.maxOrNull() ?: 0.0) - (detrended.minOrNull() ?: 0.0)
+    var previousDirection = 0
+    var directionChanges = 0
+    detrended.zipWithNext().forEach { points ->
+      val change = points.second - points.first
+      if (abs(change) >= 8.0) {
+        val direction = if (change > 0.0) 1 else -1
+        if (previousDirection != 0 && direction != previousDirection) directionChanges++
+        previousDirection = direction
+      }
+    }
+    return PitchContourVariation(
+      pitchCents.size,
+      excursion,
+      directionChanges,
+      medianOffsetCents,
+      nearTargetFrames,
+      octaveShiftFrames,
+    )
+  }
+
+  private fun timedGridNoteAt(
+    events: List<GridTimedNote>,
+    position: Double,
+  ): GridTimedNote? = events.firstOrNull { event -> position >= event.start && position < event.end }
 
   private fun bestDurationWindow(
     expectedDurationMs: List<Double>,
@@ -1664,5 +2280,103 @@ class AzumaRecordingTranscriptionTest {
         } else {
           matchedPitchMatchedVolumeWindows * 100f / pitchMatchedVolumeWindows
         }
+  }
+
+  private fun measuredDurationInGridUnits(
+    durationMs: Double,
+    gridBpm: Int,
+  ): Double = durationMs / (15_000.0 / gridBpm)
+
+  private data class GridTimedNote(
+    val start: Double,
+    val end: Double,
+    val note: ShakuhachiNoteWithRegister,
+    val cents: Double?,
+  )
+
+  private data class GridOffsetEvaluation(
+    val offset: Double,
+    val pitchShiftCents: Double,
+    val score: Double,
+  )
+
+  private data class GridCellOutcome(
+    val stateMismatch: Boolean,
+    val pairedPitch: Boolean,
+    val pitchMismatch: Boolean,
+  )
+
+  private data class GridPitchContour(
+    val noteNumber: Int,
+    val event: GridTimedNote,
+    val contour: PitchContourVariation,
+  )
+
+  private data class PitchContourVariation(
+    val voicedFrames: Int,
+    val detrendedRangeCents: Double,
+    val directionChanges: Int,
+    val medianOffsetCents: Double?,
+    val nearTargetFrames: Int,
+    val octaveShiftFrames: Int,
+  ) {
+    val isVibratoLike: Boolean
+      get() = voicedFrames >= 6 && detrendedRangeCents >= 35.0 && directionChanges >= 2
+  }
+
+  private fun harmonicSalience(
+    samples: FloatArray,
+    startSample: Int,
+    sampleRate: Int,
+    fundamentalHz: Float,
+  ): Double {
+    var salience = 0.0
+    var weight = 1.0
+    for (harmonic in 1..4) {
+      val harmonicHz = fundamentalHz * harmonic
+      if (harmonicHz >= sampleRate / 2.0) break
+      var peakMagnitude = 0.0
+      for (scaleIndex in 0..2) {
+        val frequencyScale =
+          when (scaleIndex) {
+            0 -> 0.98
+            1 -> 1.0
+            else -> 1.02
+          }
+        peakMagnitude =
+          maxOf(
+            peakMagnitude,
+            goertzelMagnitude(
+              samples,
+              startSample,
+              sampleRate,
+              (harmonicHz * frequencyScale).toFloat(),
+            ),
+          )
+      }
+      salience += peakMagnitude * weight
+      weight *= 0.5
+    }
+    return salience
+  }
+
+  private fun goertzelMagnitude(
+    samples: FloatArray,
+    startSample: Int,
+    sampleRate: Int,
+    frequencyHz: Float,
+  ): Double {
+    val omega = 2.0 * PI * frequencyHz / sampleRate
+    val coefficient = 2.0 * cos(omega)
+    var previous = 0.0
+    var previousPrevious = 0.0
+    val endSample = (startSample + 4_096).coerceAtMost(samples.size)
+    for (sampleIndex in startSample until endSample) {
+      val current = samples[sampleIndex] + coefficient * previous - previousPrevious
+      previousPrevious = previous
+      previous = current
+    }
+    val magnitudeSquared = previous * previous + previousPrevious * previousPrevious - coefficient * previous * previousPrevious
+    return sqrt(magnitudeSquared.coerceAtLeast(0.0)) / (endSample - startSample)
   }
 }
