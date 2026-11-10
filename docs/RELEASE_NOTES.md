@@ -7,6 +7,7 @@
 - Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
 - Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
 - Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.
+- Add test-only local pYIN transition-likelihood boundary estimates for GOT score events; event matches remain sparse and no production timing correction was supported.
 
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.

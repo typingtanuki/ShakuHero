@@ -20,6 +20,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -1078,6 +1079,137 @@ class AzumaRecordingTranscriptionTest {
         "start=${"%.2f".format(meanAbsoluteStartError)} sixteenths, " +
         "long-end=${"%.2f".format(meanAbsoluteEndError)} sixteenths " +
         "(${alignedEventEndErrors.size} matched long notes)",
+    )
+
+    fun targetMass(
+      frameIndex: Int,
+      event: GridTimedNote,
+      pitchShiftCents: Double,
+    ): Double {
+      val expectedCents = event.cents?.plus(pitchShiftCents)
+      return (
+        sourcePyinFrames[frameIndex]
+          .candidates
+          .sumOf { candidate ->
+            val pitchHz = candidate.pitchHz
+            if (expectedCents == null) {
+              if (pitchHz == null) candidate.probability.toDouble() else 0.0
+            } else if (pitchHz != null) {
+              val candidateCents = 1_200.0 * log10(pitchHz.toDouble()) / log10(2.0)
+              if (abs(candidateCents - expectedCents) <= MAX_RELATIVE_CENTS_ERROR) {
+                candidate.probability.toDouble()
+              } else {
+                0.0
+              }
+            } else {
+              0.0
+            }
+          }
+      ).coerceAtLeast(0.00001)
+    }
+
+    val rawBoundaryByScoreEvent = mutableMapOf<Int, Double>()
+    val searchRadiusFrames = (4.0 / audioOffsetStep).roundToInt()
+    val evidenceFrameCount = 3
+    var lastBoundaryFrame = evidenceFrameCount
+    for (eventIndex in 1 until scoreEvents.size) {
+      val previousEvent = scoreEvents[eventIndex - 1]
+      val currentEvent = scoreEvents[eventIndex]
+      val previousPitch = previousEvent.cents
+      val currentPitch = currentEvent.cents
+      if (previousPitch == null && currentPitch == null) continue
+      if (previousPitch != null && currentPitch != null && abs(previousPitch - currentPitch) < 50.0) continue
+      val expectedBoundary = bestAudioAlignment.offset + currentEvent.start
+      val expectedSample =
+        expectedBoundary * 15_000.0 / gridBpm * sourceSampleRate / 1_000.0
+      val nominalFrame =
+        ((expectedSample - sourcePyinFrames.first().startSample - 2_048) / pyinHopSamples)
+          .roundToInt()
+      val firstCandidate = maxOf(lastBoundaryFrame + 1, nominalFrame - searchRadiusFrames, evidenceFrameCount)
+      val lastCandidate =
+        minOf(nominalFrame + searchRadiusFrames, sourcePyinFrames.lastIndex - evidenceFrameCount)
+      var bestFrame = -1
+      var bestMargin = 0.0
+      for (boundaryFrame in firstCandidate..lastCandidate) {
+        var forwardScore = 0.0
+        var reverseScore = 0.0
+        for (evidenceIndex in 1..evidenceFrameCount) {
+          val beforeFrame = boundaryFrame - evidenceIndex
+          val afterFrame = boundaryFrame + evidenceIndex - 1
+          forwardScore +=
+            ln(targetMass(beforeFrame, previousEvent, bestAudioAlignment.pitchShiftCents)) +
+            ln(targetMass(afterFrame, currentEvent, bestAudioAlignment.pitchShiftCents))
+          reverseScore +=
+            ln(targetMass(beforeFrame, currentEvent, bestAudioAlignment.pitchShiftCents)) +
+            ln(targetMass(afterFrame, previousEvent, bestAudioAlignment.pitchShiftCents))
+        }
+        val margin = forwardScore - reverseScore
+        if (margin > bestMargin) {
+          bestFrame = boundaryFrame
+          bestMargin = margin
+        }
+      }
+      if (bestFrame >= 0) {
+        val frame = sourcePyinFrames[bestFrame]
+        val boundaryMs = (frame.startSample + 2_048) * 1_000.0 / sourceSampleRate
+        rawBoundaryByScoreEvent[eventIndex] = boundaryMs / (15_000.0 / gridBpm)
+        lastBoundaryFrame = bestFrame
+      }
+    }
+    val refinedBoundaryShifts =
+      rawBoundaryByScoreEvent.map { entry ->
+        abs(entry.value - (bestAudioAlignment.offset + scoreEvents[entry.key].start))
+      }
+    val pitchChangeBoundaryCount =
+      (1 until scoreEvents.size).count { eventIndex ->
+        val previousPitch = scoreEvents[eventIndex - 1].cents
+        val currentPitch = scoreEvents[eventIndex].cents
+        (previousPitch == null) != (currentPitch == null) ||
+          (previousPitch != null && currentPitch != null && abs(previousPitch - currentPitch) >= 50.0)
+      }
+    val refinedBoundaryPairs = mutableListOf<Pair<Int, GridTimedNote>>()
+    var nextRefinedActualIndex = 0
+    rawBoundaryByScoreEvent.toSortedMap().forEach { entry ->
+      val eventIndex = entry.key
+      val boundary = entry.value
+      val scoreEvent = scoreEvents[eventIndex]
+      val expectedPitch = scoreEvent.cents ?: return@forEach
+      for (actualIndex in nextRefinedActualIndex until generatedPitchEvents.size) {
+        val actualEvent = generatedPitchEvents[actualIndex]
+        if (actualEvent.start < boundary - 4.0) continue
+        if (actualEvent.start > boundary + 4.0) break
+        val actualPitch = actualEvent.cents ?: continue
+        if (abs(actualPitch - expectedPitch - bestAudioAlignment.pitchShiftCents) <= MAX_RELATIVE_CENTS_ERROR) {
+          refinedBoundaryPairs.add(eventIndex to actualEvent)
+          nextRefinedActualIndex = actualIndex + 1
+          break
+        }
+      }
+    }
+    val refinedStartErrors =
+      refinedBoundaryPairs.mapNotNull { pair ->
+        rawBoundaryByScoreEvent[pair.first]?.let { boundary -> pair.second.start - boundary }
+      }
+    val refinedLongEndErrors =
+      refinedBoundaryPairs.mapNotNull { pair ->
+        val eventIndex = pair.first
+        val actualEvent = pair.second
+        val scoreEvent = scoreEvents[eventIndex]
+        if (scoreEvent.end - scoreEvent.start < 4.0) return@mapNotNull null
+        rawBoundaryByScoreEvent[eventIndex + 1]?.let { boundary -> actualEvent.end - boundary }
+      }
+
+    fun meanAbsoluteError(errors: List<Double>): Double = if (errors.isEmpty()) Double.NaN else errors.map { error -> abs(error) }.average()
+    val sortedBoundaryShifts = refinedBoundaryShifts.sorted()
+    val medianAbsoluteGridShift =
+      sortedBoundaryShifts.getOrNull(sortedBoundaryShifts.size / 2) ?: Double.NaN
+    println(
+      "$trackName local pYIN transitions: oriented=${rawBoundaryByScoreEvent.size}/$pitchChangeBoundaryCount, " +
+        "median absolute grid shift=${"%.2f".format(medianAbsoluteGridShift)}, " +
+        "matched=${refinedBoundaryPairs.size}, " +
+        "start=${"%.2f".format(meanAbsoluteError(refinedStartErrors))}, " +
+        "long-end=${"%.2f".format(meanAbsoluteError(refinedLongEndErrors))} " +
+        "(${refinedLongEndErrors.size} matched long notes)",
     )
 
     val outcomes =

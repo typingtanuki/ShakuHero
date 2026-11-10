@@ -78,6 +78,18 @@ Using these offsets, the diagnostic makes a monotonic, one-to-one match of gener
 
 This alignment removes the circular dependency on generated event timing for choosing a passage, but it does not make enough event correspondences to justify a global boundary correction. Prior 4-/5-frame confirmation trials increased event counts, and the 4096-frame/global-shift trials did not improve timing. No production timing change is supported; event identity and segmentation remain the dominant confounders. Human-validated score files remain unchanged.
 
+## Local pYIN transition-likelihood experiment
+
+After passage selection, a second diagnostic scans each distinct adjacent score pitch/rest transition within ±4 sixteenths of its 80 BPM grid time. It selects the pYIN frame boundary maximizing the log-posterior preference for the previous score target before the boundary and the next target after it, and retains only boundaries where that ordering beats the reversed ordering. The search uses the same raw pYIN candidates and per-tune global pitch shift as the passage aligner; these are audio-derived boundary estimates, not independently labeled ground truth.
+
+| Recording | Ordered transitions / eligible | Median absolute grid displacement (sixteenths) | Generated-event matches | Conditional onset MAE | Long-end MAE (matched notes) |
+|---|---:|---:|---:|---:|---:|
+| Lament | 8/19 | 1.08 | 2 | 2.57 | — (0) |
+| Shadows | 17/30 | 1.97 | 6 | 2.77 | 15.68 (1) |
+| Sun | 45/51 | 1.38 | 10 | 2.02 | 4.68 (3) |
+
+Generated-event matching again requires relative pitch within 100 cents and onset within four sixteenths of the selected transition; onset errors are conditional on that window. Compared with direct candidate-mass passage alignment, this method did not improve correspondence counts or timing errors. Its local boundary estimates shifted from the rigid grid by roughly 1–2 sixteenths, but that may reflect score/audio timing differences as well as detector boundaries. No production onset/release change is justified by these conditional pYIN estimates.
+
 Reproduce the pYIN alignment diagnostic with the desktop test command under Reproduction; the three local GOT WAV fixtures are gitignored.
 
 
