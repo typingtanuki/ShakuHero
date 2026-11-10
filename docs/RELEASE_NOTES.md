@@ -4,6 +4,7 @@
 
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
+- Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.

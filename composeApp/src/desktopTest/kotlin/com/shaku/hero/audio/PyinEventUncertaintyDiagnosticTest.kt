@@ -1,0 +1,335 @@
+package com.shaku.hero.audio
+
+import com.shaku.hero.data.JvmAudioFileReader
+import com.shaku.hero.data.JvmMidiResourceReader
+import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.HeroUiState
+import org.junit.Assume.assumeTrue
+import java.io.File
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.pow
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+class PyinEventUncertaintyDiagnosticTest {
+  @Test
+  fun reportsPerEventCandidateEvidenceForTheLabeledScale() {
+    val path = "../media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav"
+    assumeTrue("Missing ignored REIROH scale fixture: $path", File(path).isFile)
+    val expected =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.KAN, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 1),
+      )
+    val result = analyze(path, ShakuhachiLength.L_1_8, null)
+    assertEquals(
+      expected.map { note -> note.note to note.register },
+      result.events
+        .filter { event -> event.note.note != ShakuhachiNote.REST }
+        .map { event -> event.note.note to event.note.register },
+    )
+    report(result, "REIROH-scale")
+  }
+
+  @Test
+  fun reportsPerEventCandidateEvidenceForGotPassages() {
+    val recordings =
+      listOf(
+        "GOT-Lament-of-the-Storm.wav" to "lament-of-the-storm",
+        "GOT-Shadows-In-The-Fog.wav" to "shadows-in-the-fog",
+        "GOT-The-Suns-Warm-Embrace.wav" to "sun-warm-embrace",
+      )
+    val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader())))
+    recordings.forEach { recordingAndSong ->
+      val path = "../media/test_data/${recordingAndSong.first}"
+      assumeTrue("Missing ignored GOT fixture: $path", File(path).isFile)
+      val score = songDatabase.getSongById(recordingAndSong.second)
+      val result = analyze(path, ShakuhachiLength.L_1_8, score)
+      report(result, recordingAndSong.first)
+    }
+  }
+
+  private fun analyze(
+    path: String,
+    preferredLength: ShakuhachiLength,
+    score: ShakuhachiSong?,
+  ): DiagnosticResult {
+    var sampleRate = 0
+    var samples = FloatArray(0)
+    var sampleCount = 0
+    val reader = JvmAudioFileReader()
+    reader.streamAudioFile(
+      path = path,
+      onInfo = { info ->
+        sampleRate = info.sampleRate
+        samples = FloatArray(info.durationMs?.let { duration -> (duration * info.sampleRate / 1000L).toInt() } ?: 0)
+      },
+      onSamples = { chunk ->
+        val required = sampleCount + chunk.size
+        if (required > samples.size) {
+          var capacity = samples.size.coerceAtLeast(4096)
+          while (capacity < required) capacity *= 2
+          samples = samples.copyOf(capacity)
+        }
+        chunk.copyInto(samples, sampleCount)
+        sampleCount = required
+      },
+    )
+    val audio = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
+    val transcription = AudioFileTranscriber(reader).transcribe(path, preferredLength)
+    val frames = PyinPitchDetector(frameSizeSamples = FRAME_SIZE).analyze(audio, sampleRate, HOP_SIZE)
+    val events = timedEvents(transcription.notes, transcription.length, transcription.bpm)
+    val scoreEvents = score?.let { scoreEvents(it, ShakuhachiLength.L_1_8) }
+    val aligned =
+      scoreEvents?.takeIf { expected -> expected.isNotEmpty() }?.let { expected ->
+        TranscriptionEventEvaluator.evaluate(expected, events.map { event -> EvaluationEvent(event.pitchCents, event.durationMs) })
+      }
+    val expectedFirstPitch = scoreEvents?.firstNotNullOfOrNull { event -> event.pitchCents }
+    val actualFirstPitch =
+      events
+        .drop(aligned?.passageStartIndex ?: 0)
+        .firstNotNullOfOrNull { event -> event.pitchCents }
+    val output =
+      events.mapIndexed { eventIndex, event ->
+        val scoreIndex = aligned?.alignment?.firstOrNull { pair -> pair.transcriptionIndex == eventIndex }?.scoreIndex
+        val referencePitch = scoreIndex?.let { index -> scoreEvents.get(index).pitchCents }
+        val targetPitch =
+          if (referencePitch != null && expectedFirstPitch != null && actualFirstPitch != null) {
+            actualFirstPitch + referencePitch - expectedFirstPitch
+          } else {
+            null
+          }
+        val startSample = (event.startMs * sampleRate / 1000.0).toInt()
+        val endSample = ((event.startMs + event.durationMs) * sampleRate / 1000.0).toInt()
+        val eventFrames =
+          frames.filter { frame ->
+            val centerSample = frame.startSample + minOf(FRAME_SIZE, audio.size - frame.startSample) / 2
+            centerSample >= startSample && centerSample < endSample
+          }
+        require(eventFrames.isNotEmpty()) { "No pYIN frames overlap emitted event $eventIndex in $path" }
+        val evidence = summarize(eventFrames, targetPitch)
+        DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, evidence)
+      }
+    return DiagnosticResult(transcription.length, transcription.bpm, transcription.meanPitchConfidence, output, aligned)
+  }
+
+  private fun scoreEvents(
+    score: ShakuhachiSong,
+    length: ShakuhachiLength,
+  ): List<EvaluationEvent> =
+    score.notes.indices
+      .filter { index ->
+        val note = score.notes[index]
+        note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0
+      }.map { index ->
+        val note = score.notes[index]
+        val pitchCents = frequencyCents(note, length)
+        EvaluationEvent(
+          pitchCents = pitchCents,
+          durationMs =
+            score
+              .durationMsAt(
+                score.noteStartInSixteenths(index),
+                score.noteDurationInSixteenths(index),
+                HeroUiState().bpm.toFloat(),
+                note.measuredDurationMs,
+              ).toDouble(),
+        )
+      }
+
+  private fun timedEvents(
+    notes: List<ShakuhachiNoteWithRegister>,
+    length: ShakuhachiLength,
+    bpm: Int,
+  ): List<TimedEvent> {
+    val events = ArrayList<TimedEvent>(notes.size)
+    var startMs = 0.0
+    notes.forEach { note ->
+      val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+      if (note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0) {
+        events.add(TimedEvent(note, startMs, durationMs, frequencyCents(note, length)))
+      }
+      startMs += durationMs
+    }
+    return events
+  }
+
+  private fun frequencyCents(
+    note: ShakuhachiNoteWithRegister,
+    length: ShakuhachiLength,
+  ): Double? {
+    if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) return null
+    val pitch =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(length)
+        .firstOrNull { candidate -> candidate.note == note.note && candidate.register == note.register }
+        ?: return null
+    return cents(pitch.frequency.toDouble())
+  }
+
+  private fun summarize(
+    frames: List<PyinPitchDetector.FrameResult>,
+    targetPitchCents: Double?,
+  ): CandidateEvidence {
+    val selectedProbabilities = ArrayList<Double>(frames.size)
+    val runnerProbabilities = ArrayList<Double>(frames.size)
+    val targetProbabilities = ArrayList<Double>(frames.size)
+    val targetSelected = ArrayList<Boolean>(frames.size)
+    val rms = ArrayList<Double>(frames.size)
+    val voicedSelections = ArrayList<Boolean>(frames.size)
+    val runnerPitchBins = mutableMapOf<Int, Int>()
+    frames.forEach { frame ->
+      val selected = frame.selected
+      selectedProbabilities.add(selected.probability.toDouble())
+      val runnerUp =
+        frame.candidates
+          .filter { candidate -> candidate.pitchHz != selected.pitchHz }
+          .maxByOrNull { candidate -> candidate.probability }
+      runnerProbabilities.add(runnerUp?.probability?.toDouble() ?: 0.0)
+      if (runnerUp != null) {
+        val bin = runnerUp.pitchHz?.let { pitch -> cents(pitch.toDouble()).roundToInt() } ?: Int.MIN_VALUE
+        runnerPitchBins[bin] = (runnerPitchBins[bin] ?: 0) + 1
+      }
+      if (targetPitchCents != null) {
+        val targetCandidates =
+          frame.candidates.filter { candidate ->
+            candidate.pitchHz?.let { pitch -> abs(cents(pitch.toDouble()) - targetPitchCents) <= 100.0 } == true
+          }
+        targetProbabilities.add(targetCandidates.sumOf { candidate -> candidate.probability.toDouble() })
+        targetSelected.add(
+          selected.pitchHz?.let { pitch -> abs(cents(pitch.toDouble()) - targetPitchCents) <= 100.0 } == true,
+        )
+      }
+      rms.add(frame.signalRms.toDouble())
+      voicedSelections.add(selected.pitchHz != null)
+    }
+    val runnerPitchBin = runnerPitchBins.maxByOrNull { entry -> entry.value }?.key
+    val runnerPitch = runnerPitchBin?.takeUnless { bin -> bin == Int.MIN_VALUE }?.let { bin -> 2.0.pow(bin / 1200.0) }
+    val targetMean = targetProbabilities.averageOrNull()
+    val runnerMean = runnerProbabilities.average()
+    return CandidateEvidence(
+      frameCount = frames.size,
+      decodedPitchHz = frames.mapNotNull { frame -> frame.selected.pitchHz?.toDouble() }.averageOrNull(),
+      decodedProbability = selectedProbabilities.average(),
+      runnerUpPitchHz = runnerPitch,
+      runnerUpProbability = runnerMean,
+      meanProbabilityMargin = selectedProbabilities.zip(runnerProbabilities).map { pair -> pair.first - pair.second }.average(),
+      targetCandidateProbability = targetMean,
+      targetSelectedPercent =
+        targetSelected.takeIf { values -> values.isNotEmpty() }?.let { values ->
+          values.count { selected -> selected }.toDouble() / values.size * 100.0
+        },
+      selectedVoicedPercent = voicedSelections.count { value -> value }.toDouble() / frames.size * 100.0,
+      meanSignalRms = rms.average(),
+    )
+  }
+
+  private fun report(
+    result: DiagnosticResult,
+    label: String,
+  ) {
+    val targetEvents = result.events.count { event -> event.evidence.targetCandidateProbability != null }
+    val lowTargetEvents =
+      result.events.count { event ->
+        event.evidence.targetCandidateProbability?.let { probability -> probability < 0.5 } == true
+      }
+    val lowMarginEvents =
+      result.events.count { event ->
+        event.evidence.meanProbabilityMargin < 0.05
+      }
+    val weakEvents =
+      result.events.filter { event ->
+        event.evidence.targetCandidateProbability?.let { probability -> probability < 0.5 } == true ||
+          event.evidence.meanProbabilityMargin < 0.05
+      }
+    val passageRange =
+      result.alignment?.let { metrics ->
+        "${metrics.passageStartIndex}..${metrics.passageStartIndex + metrics.passageEventCount}"
+      } ?: "n/a"
+    val sampleEvents =
+      (weakEvents.ifEmpty { result.events })
+        .sortedBy { event -> event.evidence.meanProbabilityMargin }
+        .take(8)
+    println(
+      "$label length=${result.length} BPM=${result.bpm} meanFrameConfidence=${"%.3f".format(result.meanPitchConfidence)} " +
+        "events=${result.events.size} targetEvents=$targetEvents targetWeak=$lowTargetEvents " +
+        "lowMargin=$lowMarginEvents passage=$passageRange",
+    )
+    sampleEvents.forEach { event ->
+      val evidence = event.evidence
+      println(
+        "$label event=${event.eventIndex} ${event.note.note}/${event.note.register} " +
+          "duration=${"%.0f".format(event.durationMs)}ms scoreIndex=${event.scoreIndex} frames=${evidence.frameCount} " +
+          "selected=${evidence.decodedPitchHz?.let { pitch -> "%.1f".format(pitch) } ?: "unvoiced"}Hz " +
+          "selectedP=${"%.3f".format(evidence.decodedProbability)} " +
+          "runnerUp=${evidence.runnerUpPitchHz?.let { pitch -> "%.1f".format(pitch) } ?: "unvoiced"}Hz " +
+          "runnerP=${"%.3f".format(evidence.runnerUpProbability)} " +
+          "margin=${"%.3f".format(evidence.meanProbabilityMargin)} " +
+          "targetP=${evidence.targetCandidateProbability?.let { probability -> "%.3f".format(probability) } ?: "n/a"} " +
+          "targetSelected=${evidence.targetSelectedPercent?.let { percent -> "%.0f".format(percent) } ?: "n/a"}% " +
+          "selectedVoiced=${"%.0f".format(evidence.selectedVoicedPercent)}% " +
+          "RMS=${"%.4f".format(evidence.meanSignalRms)}",
+      )
+    }
+  }
+
+  private fun cents(frequencyHz: Double): Double = 1200.0 * ln(frequencyHz) / ln(2.0)
+
+  private fun List<Double>.averageOrNull(): Double? = if (isEmpty()) null else average()
+
+  private data class CandidateEvidence(
+    val frameCount: Int,
+    val decodedPitchHz: Double?,
+    val decodedProbability: Double,
+    val runnerUpPitchHz: Double?,
+    val selectedVoicedPercent: Double,
+    val runnerUpProbability: Double,
+    val meanProbabilityMargin: Double,
+    val targetCandidateProbability: Double?,
+    val targetSelectedPercent: Double?,
+    val meanSignalRms: Double,
+  )
+
+  private data class TimedEvent(
+    val note: ShakuhachiNoteWithRegister,
+    val startMs: Double,
+    val durationMs: Double,
+    val pitchCents: Double?,
+  )
+
+  private data class DiagnosticEvent(
+    val eventIndex: Int,
+    val note: ShakuhachiNoteWithRegister,
+    val startMs: Double,
+    val durationMs: Double,
+    val scoreIndex: Int?,
+    val evidence: CandidateEvidence,
+  )
+
+  private data class DiagnosticResult(
+    val length: ShakuhachiLength,
+    val bpm: Int,
+    val meanPitchConfidence: Float,
+    val events: List<DiagnosticEvent>,
+    val alignment: TranscriptionEventMetrics?,
+  )
+
+  private companion object {
+    const val FRAME_SIZE = 4_096
+    const val HOP_SIZE = 512
+  }
+}

@@ -45,6 +45,22 @@ The metric experiment used the existing transcriber at a fixed 1.8 length and th
 
 The event-level GOT report includes insertions, deletions, substitutions, note-count delta, first-note-relative cents, event-duration error, total passage-duration error, and relative onset error using one alignment.
 
+## pYIN event-level uncertainty experiment
+
+`PyinEventUncertaintyDiagnosticTest` associates pYIN frame results with emitted events and reports selected/runner-up candidates, emission probabilities and margins, relative score-target candidate mass for aligned note/event pairs with a score pitch target (including pitch substitutions), voiced-frame percentage, and RMS. This distinguishes candidate certainty from event correctness; `meanPitchConfidence` alone is not note accuracy. Event/frame overlap is based on the transcriber's measured durations, not independently labeled onset boundaries.
+
+The REIROH 1.8 scale emits the six expected note/register labels, but this diagnostic has no independent per-note frequency annotations for that recording. It therefore reports no target-mass value for the scale and uses only the raw pYIN evidence: the first two events were decoded unvoiced in all overlapping frames despite nonzero RMS, TSU was selected voiced in 20% of its frames, and RE/CHI/RI were selected voiced in 90–100% of frames. These are candidate/path observations, not proof of pitch correctness.
+
+For GOT, target-candidate mass is reported only for aligned events paired with a score note that has a pitch target, including pitch substitutions, and compares pYIN candidates to score intervals anchored at the transcription passage's first pitch. The search and alignment are provisional and partly pitch-driven, so these values are triage evidence rather than independent accuracy labels; unmatched events and aligned score rests show no target value. Audio and score timing are still not independently aligned.
+
+The executed GOT run emitted 87/222/149 events for Lament/Shadows/Sun. The provisional alignments selected event ranges 1..24, 0..33, and 0..54. Relative score-target evidence was available for 21/22/46 aligned events; candidate mass was below 0.5 for 16/21, 15/22, and 35/46 respectively. No event had a selected-vs-runner-up margin below 0.05. The flagged score-target mismatches were not low emission-margin cases in this diagnostic, but pitch-driven passage selection and unverified score timing prevent attributing them conclusively to pYIN versus segmentation.
+
+The local GOT recordings and REIROH crop are gitignored; tests skip when fixtures are absent. The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:
+
+```bash
+./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.PyinEventUncertaintyDiagnosticTest" --no-daemon --rerun
+```
+
 ## Reproduction
 
 From the repository root, with the ignored GOT WAV fixtures present under `media/test_data/`:
