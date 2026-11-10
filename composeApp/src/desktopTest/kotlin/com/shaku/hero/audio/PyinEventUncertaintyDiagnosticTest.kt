@@ -98,11 +98,17 @@ class PyinEventUncertaintyDiagnosticTest {
       scoreEvents?.takeIf { expected -> expected.isNotEmpty() }?.let { expected ->
         TranscriptionEventEvaluator.evaluate(expected, events.map { event -> EvaluationEvent(event.pitchCents, event.durationMs) })
       }
-    val expectedFirstPitch = scoreEvents?.firstNotNullOfOrNull { event -> event.pitchCents }
-    val actualFirstPitch =
-      events
-        .drop(aligned?.passageStartIndex ?: 0)
-        .firstNotNullOfOrNull { event -> event.pitchCents }
+    val anchorPair =
+      aligned?.alignment?.firstOrNull { pair ->
+        val scoreIndex = pair.scoreIndex
+        val transcriptionIndex = pair.transcriptionIndex
+        scoreIndex != null &&
+          transcriptionIndex != null &&
+          events[transcriptionIndex].pitchCents != null &&
+          scoreEvents.get(scoreIndex).pitchCents != null
+      }
+    val expectedFirstPitch = anchorPair?.scoreIndex?.let { index -> scoreEvents.get(index).pitchCents }
+    val actualFirstPitch = anchorPair?.transcriptionIndex?.let { index -> events[index].pitchCents }
     val output =
       events.mapIndexed { eventIndex, event ->
         val scoreIndex = aligned?.alignment?.firstOrNull { pair -> pair.transcriptionIndex == eventIndex }?.scoreIndex
@@ -122,7 +128,7 @@ class PyinEventUncertaintyDiagnosticTest {
           }
         require(eventFrames.isNotEmpty()) { "No pYIN frames overlap emitted event $eventIndex in $path" }
         val evidence = summarize(eventFrames, targetPitch)
-        DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, evidence)
+        DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, targetPitch, evidence)
       }
     return DiagnosticResult(transcription.length, transcription.bpm, transcription.meanPitchConfidence, output, aligned)
   }
@@ -192,8 +198,13 @@ class PyinEventUncertaintyDiagnosticTest {
     val rms = ArrayList<Double>(frames.size)
     val voicedSelections = ArrayList<Boolean>(frames.size)
     val runnerPitchBins = mutableMapOf<Int, Int>()
+    val selectedPitchBins = mutableMapOf<Int, Int>()
     frames.forEach { frame ->
       val selected = frame.selected
+      selected.pitchHz?.let { pitch ->
+        val bin = (cents(pitch.toDouble()) / 50.0).roundToInt() * 50
+        selectedPitchBins[bin] = (selectedPitchBins[bin] ?: 0) + 1
+      }
       selectedProbabilities.add(selected.probability.toDouble())
       val runnerUp =
         frame.candidates
@@ -217,13 +228,15 @@ class PyinEventUncertaintyDiagnosticTest {
       rms.add(frame.signalRms.toDouble())
       voicedSelections.add(selected.pitchHz != null)
     }
+    val selectedPitchBin = selectedPitchBins.maxByOrNull { entry -> entry.value }?.key
+    val selectedPitch = selectedPitchBin?.let { bin -> 2.0.pow(bin / 1200.0) }
     val runnerPitchBin = runnerPitchBins.maxByOrNull { entry -> entry.value }?.key
     val runnerPitch = runnerPitchBin?.takeUnless { bin -> bin == Int.MIN_VALUE }?.let { bin -> 2.0.pow(bin / 1200.0) }
     val targetMean = targetProbabilities.averageOrNull()
     val runnerMean = runnerProbabilities.average()
     return CandidateEvidence(
       frameCount = frames.size,
-      decodedPitchHz = frames.mapNotNull { frame -> frame.selected.pitchHz?.toDouble() }.averageOrNull(),
+      decodedPitchHz = selectedPitch,
       decodedProbability = selectedProbabilities.average(),
       runnerUpPitchHz = runnerPitch,
       runnerUpProbability = runnerMean,
@@ -256,18 +269,41 @@ class PyinEventUncertaintyDiagnosticTest {
         event.evidence.targetCandidateProbability?.let { probability -> probability < 0.5 } == true ||
           event.evidence.meanProbabilityMargin < 0.05
       }
+    val harmonicCounts =
+      result.events
+        .filter { event -> event.targetPitchCents != null }
+        .map { event -> harmonicRelation(event.evidence.decodedPitchHz, event.targetPitchCents) }
+        .groupingBy { relation -> relation }
+        .eachCount()
+    val overtoneCount = (2..6).sumOf { order -> harmonicCounts["${order}x"] ?: 0 }
+    val subharmonicCount = (2..6).sumOf { order -> harmonicCounts["1/${order}x"] ?: 0 }
+    val targetSupportedHarmonics =
+      result.events.count { event ->
+        val evidence = event.evidence
+        val relation = harmonicRelation(evidence.decodedPitchHz, event.targetPitchCents)
+        relation.contains("x") &&
+          (evidence.targetCandidateProbability ?: 0.0) >= 0.1 &&
+          (evidence.targetSelectedPercent ?: 0.0) < 50.0
+      }
     val passageRange =
       result.alignment?.let { metrics ->
         "${metrics.passageStartIndex}..${metrics.passageStartIndex + metrics.passageEventCount}"
       } ?: "n/a"
+    val harmonicEvents =
+      result.events.filter { event ->
+        harmonicRelation(event.evidence.decodedPitchHz, event.targetPitchCents).contains("x")
+      }
     val sampleEvents =
       (weakEvents.ifEmpty { result.events })
         .sortedBy { event -> event.evidence.meanProbabilityMargin }
         .take(8)
+        .plus(harmonicEvents)
+        .distinctBy { event -> event.eventIndex }
     println(
       "$label length=${result.length} BPM=${result.bpm} meanFrameConfidence=${"%.3f".format(result.meanPitchConfidence)} " +
-        "events=${result.events.size} targetEvents=$targetEvents targetWeak=$lowTargetEvents " +
-        "lowMargin=$lowMarginEvents passage=$passageRange",
+        "events=${result.events.size} targetEvents=$targetEvents targetWeak=$lowTargetEvents lowMargin=$lowMarginEvents " +
+        "overtoneLike=$overtoneCount subharmonicLike=$subharmonicCount targetSupportedHarmonic=$targetSupportedHarmonics " +
+        "passage=$passageRange",
     )
     sampleEvents.forEach { event ->
       val evidence = event.evidence
@@ -275,8 +311,10 @@ class PyinEventUncertaintyDiagnosticTest {
         "$label event=${event.eventIndex} ${event.note.note}/${event.note.register} " +
           "duration=${"%.0f".format(event.durationMs)}ms scoreIndex=${event.scoreIndex} frames=${evidence.frameCount} " +
           "selected=${evidence.decodedPitchHz?.let { pitch -> "%.1f".format(pitch) } ?: "unvoiced"}Hz " +
+          "relation=${harmonicRelation(evidence.decodedPitchHz, event.targetPitchCents)} " +
           "selectedP=${"%.3f".format(evidence.decodedProbability)} " +
           "runnerUp=${evidence.runnerUpPitchHz?.let { pitch -> "%.1f".format(pitch) } ?: "unvoiced"}Hz " +
+          "runnerRelation=${harmonicRelation(evidence.runnerUpPitchHz, event.targetPitchCents)} " +
           "runnerP=${"%.3f".format(evidence.runnerUpProbability)} " +
           "margin=${"%.3f".format(evidence.meanProbabilityMargin)} " +
           "targetP=${evidence.targetCandidateProbability?.let { probability -> "%.3f".format(probability) } ?: "n/a"} " +
@@ -285,6 +323,21 @@ class PyinEventUncertaintyDiagnosticTest {
           "RMS=${"%.4f".format(evidence.meanSignalRms)}",
       )
     }
+  }
+
+  private fun harmonicRelation(
+    pitchHz: Double?,
+    targetPitchCents: Double?,
+  ): String {
+    if (targetPitchCents == null) return "unscored"
+    if (pitchHz == null) return "unvoiced"
+    val pitchDeltaCents = cents(pitchHz) - targetPitchCents
+    (2..6).forEach { order ->
+      val intervalCents = cents(order.toDouble())
+      if (abs(pitchDeltaCents - intervalCents) <= 100.0) return "${order}x"
+      if (abs(pitchDeltaCents + intervalCents) <= 100.0) return "1/${order}x"
+    }
+    return "non-harmonic"
   }
 
   private fun cents(frequencyHz: Double): Double = 1200.0 * ln(frequencyHz) / ln(2.0)
@@ -317,6 +370,7 @@ class PyinEventUncertaintyDiagnosticTest {
     val startMs: Double,
     val durationMs: Double,
     val scoreIndex: Int?,
+    val targetPitchCents: Double?,
     val evidence: CandidateEvidence,
   )
 

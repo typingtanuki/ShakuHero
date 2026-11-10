@@ -55,6 +55,15 @@ For GOT, target-candidate mass is reported only for aligned events paired with a
 
 The executed GOT run emitted 87/222/149 events for Lament/Shadows/Sun. The provisional alignments selected event ranges 1..24, 0..33, and 0..54. Relative score-target evidence was available for 21/22/46 aligned events; candidate mass was below 0.5 for 16/21, 15/22, and 35/46 respectively. No event had a selected-vs-runner-up margin below 0.05. The flagged score-target mismatches were not low emission-margin cases in this diagnostic, but pitch-driven passage selection and unverified score timing prevent attributing them conclusively to pYIN versus segmentation.
 
+## Harmonic-candidate diagnostic
+
+The test-only harmonic check compares the modal pYIN frequency in each emitted event (50-cent bins) with the provisional score pitch, after anchoring score-relative cents at the first aligned sounding score/event pair. It labels ratios within 100 cents of 2x–6x or 1/2x–1/6x as harmonic-like. This detects possible octave/partial confusion, not acoustic spectral harmonics: the pYIN candidate output does not provide a measured spectrum here.
+
+The current run found one overtone-like event in Lament (event 6, 591.5 Hz at 2x; score-target candidate mass 0.002), one subharmonic-like event in Shadows (event 32, 383.6 Hz at 1/2x; target mass 0), and one in Sun (event 35, 497.4 Hz at 1/2x; target candidate mass 0.264, selected for 27% of overlapping frames). Only the Sun event had appreciable score-target candidate support. Since the GOT passage selection and alignment remain provisional and partly pitch-driven, these are candidate-level leads, not confirmed false notes. REIROH has no independent frequency labels, so the harmonic relation is unscored for that recording.
+
+No candidate-promotion or pYIN-scoring change was made: one partly target-supported case on provisional alignments is insufficient held-out evidence, and choosing weaker candidates risks octave/subharmonic regressions. Next useful evidence: independently annotated pitch and onset targets for a sustained note with measured harmonics, plus aligned target notes from recordings not used to tune the rule.
+
+
 The local GOT recordings and REIROH crop are gitignored; tests skip when fixtures are absent. The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:
 
 ```bash

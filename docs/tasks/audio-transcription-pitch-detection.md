@@ -25,6 +25,7 @@ The [audio transcription diagnostics](../explanations/audio-transcription-diagno
 - The Kojo desktop diagnostic now reports event-level pitch edits and timing errors with a 500 ms tolerance after linear normalization of MIDI and transcription spans. This is explicitly provisional: it provides a comparable summary, not validated audio/MIDI synchronization or human-reviewed event ground truth.
 - Tempo estimation is reported separately from pitch detection. The Kojo diagnostic compares the audio estimate to the MIDI tempo only as a proxy; this does not validate the 0.2 confidence cutoff, which still needs recordings with known or reviewed pulse annotations.
 - The test-only `PyinEventUncertaintyDiagnosticTest` reports pYIN selected/runner-up candidates, emission margins, voiced-frame share, and RMS by emitted event. Scale target mass is omitted because no independent frequency annotations are available; GOT relative score-target evidence is reported only for provisional aligned events.
+- The harmonic-candidate diagnostic found three harmonic-like GOT event pitches relative to provisional aligned score targets; only one had appreciable pYIN target-candidate mass. Alignment is not independent ground truth, so no candidate-ranking change is justified yet.
 
 ### 2. Decouple note boundaries from the beat grid — partially implemented
 
