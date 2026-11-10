@@ -55,7 +55,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Investigations
 
-No investigation reports are currently published. The reserved [investigations directory](investigations/) is available for evidence-based investigations.
+- [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — provisional score-grid offsets and their validation limits.
 
 ## Work trackers
 
