@@ -29,6 +29,22 @@ The diagnostic also reports nearest-boundary errors. These remain confounded by 
 - The high error counts mean these candidates do not establish accurate event-level annotations. Absolute source-audio timestamps and event correspondences remain unverified.
 - Do not use these offsets to claim transcription accuracy or to modify the human-validated notation. Use them only to scope subsequent diagnostic experiments, and replace them if an independent alignment becomes available.
 
+## Event-level metric experiment
+
+The test-only `TranscriptionEventEvaluator` selected a transcription passage within ±10% of the score event count (minimum tolerance two events), then aligned events with dynamic programming. It ranks windows by matched event count, count difference, alignment cost, then earliest offset. A match requires the same sounding/rest state and, for notes, first-note-normalized pitch within 100 cents. The reported insertions, deletions, and substitutions describe this single alignment. Relative-cents error is computed for all aligned note pairs, including substitutions; duration error is mean absolute per-pair duration error divided by score-event duration. Passage-duration error compares total durations. Onset error removes the initial aligned offset and reports mean absolute residual.
+
+| Recording | Score/transcribed events | Pitch-note count delta | Insertions / deletions / substitutions | Event F1 | Relative cents matched / compared (MAE) | Mean event duration error | Passage duration error | Relative onset MAE |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lament | 23 / 23 | 0 | 2 / 2 / 6 | 65.2% | 15 / 21 (190.3c) | 222.6% | 36.0% | 7,564 ms |
+| Shadows | 33 / 33 | +1 | 8 / 8 / 5 | 60.6% | 20 / 24 (187.5c) | 61.0% | 15.4% | 7,671 ms |
+| Sun | 53 / 58 | +6 | 12 / 7 / 2 | 79.3% | 44 / 46 (41.6c) | 150.7% | 42.0% | 12,325 ms |
+
+These are diagnostic metrics, not a quality pass. The offsets are event indices in the transcription, not source-audio timestamps; candidate selection and pitch-based matching can bias the alignment. Long onset residuals and duration errors show that event counts and pitch matches alone do not demonstrate timing accuracy. Relative-pitch F1 is not interchangeable with the earlier sixteenth-grid score-cell percentages.
+
+The metric experiment used the existing transcriber at a fixed 1.8 length and the player's default BPM; it did not change transcription behavior or any human-validated score. The experiment test was temporary and removed after recording its output. The evaluator's synthetic tests remain under `TranscriptionEventEvaluatorTest`.
+
+The event-level GOT report includes insertions, deletions, substitutions, note-count delta, first-note-relative cents, event-duration error, total passage-duration error, and relative onset error using one alignment.
+
 ## Reproduction
 
 From the repository root, with the ignored GOT WAV fixtures present under `media/test_data/`:
