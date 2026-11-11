@@ -100,3 +100,6 @@
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
 - Document OCR recovery around unrecognized score text, per-event confidence review, and the no-recognition import error.
 - Record provisional GOT audio-to-score passage offsets and validation limits.
+- Add temporary GOT audio annotation UI with half-speed source playback and timed note, atari, and vibrato markers.
+- Build the Android debug APK in GitHub Actions on master pushes, pull requests, and manual dispatch; upload it as a downloadable artifact.
+- Use the shared local Android debug signing identity for trusted GitHub Actions APK builds without committing the keystore.
