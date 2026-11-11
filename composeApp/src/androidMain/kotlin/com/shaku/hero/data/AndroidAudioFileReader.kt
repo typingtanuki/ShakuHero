@@ -19,16 +19,19 @@ class AndroidAudioFileReader(
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
   ) {
+    val isBundledAnnotationAudio = path.startsWith("annotation-audio://")
+    val annotationFileName = path.removePrefix("annotation-audio://")
     val uri = if (path.startsWith("content://")) Uri.parse(path) else null
     val lower = path.lowercase()
 
     if (lower.endsWith(".wav") || lower.endsWith(".wave")) {
       val input =
-        if (uri != null) {
-          context.contentResolver.openInputStream(uri)
-            ?: throw IllegalArgumentException("Unable to read WAV content from URI.")
-        } else {
-          FileInputStream(File(path))
+        when {
+          isBundledAnnotationAudio -> context.assets.open("annotation-audio/$annotationFileName")
+          uri != null ->
+            context.contentResolver.openInputStream(uri)
+              ?: throw IllegalArgumentException("Unable to read WAV content from URI.")
+          else -> FileInputStream(File(path))
         }
       input.use { WavFileParser.stream(it::read, onInfo, onSamples) }
       return

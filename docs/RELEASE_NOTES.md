@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Replace marker-only GOT annotation with a landscape spectrogram editor, pYIN note timeline editing, source playback controls, scrubbing, and synchronized generated-tone comparison. Edits are session-local and leave bundled notation unchanged.
 - Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.

@@ -18,6 +18,26 @@ data class AudioTranscription(
   val meanPitchConfidence: Float,
 )
 
+private const val MIN_RECOVERY_RMS_FLOOR = 0.001f
+private const val RECOVERY_RMS_NOISE_FLOOR_RATIO = 0.6f
+private const val RECOVERY_RMS_PERCENTILE = 0.1
+private val LOW_RMS_UNVOICED_CANDIDATE = PyinPitchDetector.Candidate(null, 0f)
+
+internal fun estimateRecoveryRmsThreshold(frames: List<PyinPitchDetector.FrameResult>): Float {
+  var nonSilentFrameCount = 0
+  for (frame in frames) if (frame.signalRms > 0f) nonSilentFrameCount++
+  if (nonSilentFrameCount == 0) return MIN_RECOVERY_RMS_FLOOR
+
+  val sortedRms = FloatArray(nonSilentFrameCount)
+  var rmsIndex = 0
+  for (frame in frames) {
+    if (frame.signalRms > 0f) sortedRms[rmsIndex++] = frame.signalRms
+  }
+  sortedRms.sort()
+  val percentileIndex = ((sortedRms.lastIndex) * RECOVERY_RMS_PERCENTILE).toInt()
+  return maxOf(MIN_RECOVERY_RMS_FLOOR, sortedRms[percentileIndex] * RECOVERY_RMS_NOISE_FLOOR_RATIO)
+}
+
 class AudioFileTranscriber(
   private val audioFileReader: AudioFileReader,
 ) {
@@ -63,15 +83,66 @@ class AudioFileTranscriber(
           FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
         )
     val audioSamples = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
+    return transcribeSamplesAtBpm(
+      audioSamples = audioSamples,
+      sampleRate = sampleRate,
+      preferredLength = preferredLength,
+      bpm = bpm,
+      multiPass = multiPass,
+      disableVolumeDynamics = disableVolumeDynamics,
+    )
+  }
+
+  internal fun transcribeSamples(
+    audioSamples: FloatArray,
+    sampleRate: Int,
+    preferredLength: ShakuhachiLength,
+    bpmOverride: Int? = null,
+    multiPass: Boolean = false,
+    disableVolumeDynamics: Boolean = false,
+  ): AudioTranscription {
+    require(sampleRate > 0) { "sampleRate must be positive" }
+    val bpm =
+      bpmOverride?.also {
+        require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
+      } ?: run {
+        val tempoSession = TempoDetector.newSession(sampleRate)
+        tempoSession.addSamples(audioSamples)
+        TempoDetector
+          .bpmOrDefault(tempoSession.finish())
+          .coerceIn(
+            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
+            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
+          )
+      }
+    return transcribeSamplesAtBpm(
+      audioSamples = audioSamples,
+      sampleRate = sampleRate,
+      preferredLength = preferredLength,
+      bpm = bpm,
+      multiPass = multiPass,
+      disableVolumeDynamics = disableVolumeDynamics,
+    )
+  }
+
+  private fun transcribeSamplesAtBpm(
+    audioSamples: FloatArray,
+    sampleRate: Int,
+    preferredLength: ShakuhachiLength,
+    bpm: Int,
+    multiPass: Boolean,
+    disableVolumeDynamics: Boolean,
+  ): AudioTranscription {
     val pyinDetector = PyinPitchDetector(frameSizeSamples = ANALYSIS_FRAME_SIZE)
     val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, ANALYSIS_HOP_SIZE)
-    val selectedLength = chooseLength(candidateFrames, preferredLength)
+    val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames)
+    val selectedLength = chooseLength(candidateFrames, preferredLength, minimumRecoveryRms)
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(selectedLength)
     var confidenceTotal = 0.0
     var confidentFrameCount = 0
     candidateFrames.forEach { frame ->
       val observedCandidate =
-        if (frame.signalRms >= MIN_RECOVERY_RMS) {
+        if (frame.signalRms >= minimumRecoveryRms) {
           bestSupportedCandidate(frame.candidates, supportedPitches)
         } else {
           null
@@ -81,8 +152,8 @@ class AudioFileTranscriber(
         confidentFrameCount++
       }
     }
-    restoreSupportedCandidates(candidateFrames, supportedPitches)
-    stabilizeVibratoPitch(frames = candidateFrames)
+    restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms)
+    stabilizeVibratoPitch(frames = candidateFrames, minimumRecoveryRms = minimumRecoveryRms)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
     val session =
       FluteTranscriptionEngine(
@@ -154,15 +225,15 @@ class AudioFileTranscriber(
   }
 
   // Viterbi can label audible frames unvoiced while retaining a shakuhachi-compatible pitch candidate.
-  private fun restoreSupportedCandidates(
+  internal fun restoreSupportedCandidates(
     frames: List<PyinPitchDetector.FrameResult>,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
+    minimumRecoveryRms: Float,
   ) {
     frames.forEach { frame ->
-      if (
-        frame.signalRms >= MIN_RECOVERY_RMS &&
-        !isSupportedCandidate(frame.selected, supportedPitches)
-      ) {
+      if (frame.signalRms < minimumRecoveryRms) {
+        frame.selected = LOW_RMS_UNVOICED_CANDIDATE
+      } else if (!isSupportedCandidate(frame.selected, supportedPitches)) {
         bestSupportedCandidate(frame.candidates, supportedPitches)?.let { candidate -> frame.selected = candidate }
       }
     }
@@ -183,8 +254,8 @@ class AudioFileTranscriber(
         val frame = frames[frameIndex]
         val candidate = bestSupportedCandidate(frame.candidates, supportedPitches)
         val recoveredCandidate =
-          candidate?.takeIf { frame.signalRms >= MIN_RECOVERY_RMS }
-            ?: if (frame.signalRms >= MIN_RECOVERY_RMS) {
+          candidate?.takeIf { frame.signalRms >= minimumRecoveryRms }
+            ?: if (frame.signalRms >= minimumRecoveryRms) {
               val progress = (frameIndex - gapStart + 0.5) / (index - gapStart)
               if (leftCandidate.pitchHz == rightCandidate.pitchHz || progress < 0.5) leftCandidate else rightCandidate
             } else {
@@ -195,7 +266,10 @@ class AudioFileTranscriber(
     }
   }
 
-  private fun stabilizeVibratoPitch(frames: List<PyinPitchDetector.FrameResult>) {
+  private fun stabilizeVibratoPitch(
+    frames: List<PyinPitchDetector.FrameResult>,
+    minimumRecoveryRms: Float,
+  ) {
     if (frames.size < VIBRATO_WINDOW_FRAMES) return
     val selectedPitchHz = frames.map { frame -> frame.selected.pitchHz }
     val radius = VIBRATO_WINDOW_FRAMES / 2
@@ -207,7 +281,7 @@ class AudioFileTranscriber(
       val endIndex = centerIndex + radius
       var validWindow = true
       for (index in startIndex..endIndex) {
-        if (frames[index].signalRms < MIN_RECOVERY_RMS || selectedPitchHz[index] == null) {
+        if (frames[index].signalRms < minimumRecoveryRms || selectedPitchHz[index] == null) {
           validWindow = false
           break
         }
@@ -280,6 +354,7 @@ class AudioFileTranscriber(
   internal fun chooseLength(
     frames: List<PyinPitchDetector.FrameResult>,
     preferredLength: ShakuhachiLength,
+    minimumRecoveryRms: Float = MIN_RECOVERY_RMS_FLOOR,
   ): ShakuhachiLength {
     if (frames.isEmpty()) return preferredLength
     return ShakuhachiLength.allLengths.maxWithOrNull(
@@ -290,12 +365,12 @@ class AudioFileTranscriber(
             .filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
         frames.count { frame ->
           val candidate =
-            if (isSupportedCandidate(frame.selected, nonMeriPitches)) {
-              frame.selected
-            } else if (frame.signalRms >= MIN_RECOVERY_RMS) {
-              bestSupportedCandidate(frame.candidates, nonMeriPitches)
-            } else {
+            if (frame.signalRms < minimumRecoveryRms) {
               null
+            } else if (isSupportedCandidate(frame.selected, nonMeriPitches)) {
+              frame.selected
+            } else {
+              bestSupportedCandidate(frame.candidates, nonMeriPitches)
             }
           val detected = candidate?.pitchHz ?: return@count false
           nonMeriPitches.any { pitch -> centsDistance(detected, pitch.frequency) <= MAX_CENTS_DEVIATION }
@@ -342,7 +417,6 @@ class AudioFileTranscriber(
     const val ANALYSIS_FRAME_SIZE = 4_096
     const val ANALYSIS_HOP_SIZE = 512
     const val MAX_CENTS_DEVIATION = 80.0
-    const val MIN_RECOVERY_RMS = 0.005f
     const val VIBRATO_WINDOW_FRAMES = 17
     const val MIN_VIBRATO_SPAN_CENTS = 30.0
     const val MAX_VIBRATO_SPAN_CENTS = 180.0

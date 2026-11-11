@@ -2,17 +2,15 @@ package com.shaku.hero.audio
 
 import android.content.Context
 import android.media.MediaPlayer
-import android.media.PlaybackParams
 
 class AndroidAnnotationAudioPlayer(
   private val context: Context,
 ) : AnnotationAudioPlayer {
   private var activePlayer: MediaPlayer? = null
 
-  override fun play(
+  override fun prepare(
     recordingName: String,
-    speed: Float,
-    onStarted: () -> Unit,
+    onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
   ) {
@@ -22,15 +20,11 @@ class AndroidAnnotationAudioPlayer(
       activePlayer = player
       player.setOnPreparedListener { prepared ->
         if (activePlayer === prepared) {
-          prepared.setPlaybackParams(PlaybackParams().setSpeed(speed).setPitch(speed))
-          prepared.start()
-          onStarted()
+          onPrepared(prepared.duration.toLong())
         }
       }
       player.setOnCompletionListener { completed ->
         if (activePlayer === completed) {
-          activePlayer = null
-          completed.release()
           onCompleted()
         }
       }
@@ -51,6 +45,29 @@ class AndroidAnnotationAudioPlayer(
       onFailure(exception.message ?: "Could not open GOT recording $recordingName")
     }
   }
+
+  override fun play() {
+    activePlayer?.let { player ->
+      if (!player.isPlaying) {
+        if (player.currentPosition >= player.duration) player.seekTo(0)
+        player.start()
+      }
+    }
+  }
+
+  override fun pause() {
+    activePlayer?.let { player ->
+      if (player.isPlaying) player.pause()
+    }
+  }
+
+  override fun seekTo(positionMs: Long) {
+    activePlayer?.let { player ->
+      player.seekTo(positionMs.coerceIn(0L, player.duration.toLong()).toInt())
+    }
+  }
+
+  override fun currentPositionMs(): Long = activePlayer?.currentPosition?.toLong() ?: 0L
 
   override fun stop() {
     val player = activePlayer ?: return

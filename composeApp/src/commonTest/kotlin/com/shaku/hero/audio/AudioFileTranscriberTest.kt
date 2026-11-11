@@ -124,7 +124,7 @@ class AudioFileTranscriberTest {
   }
 
   @Test
-  fun lengthSelectionUsesSupportedCandidateWhenDecodedStateIsUnvoiced() {
+  fun lengthSelectionUsesSupportedCandidatesOnlyAboveRecoveryFloor() {
     val pitchSets =
       ShakuhachiLength.allLengths.map { length ->
         length to
@@ -174,6 +174,89 @@ class AudioFileTranscriberTest {
         preferredLength = ShakuhachiLength.allLengths.first { it != target.first },
       ),
     )
+
+    val preferredLength = ShakuhachiLength.allLengths.first { it != target.first }
+    val quietFrames =
+      frames.map { frame ->
+        val candidate = PyinPitchDetector.Candidate(target.second.frequency, 0.2f)
+        frame.copy(candidates = listOf(candidate), selected = candidate, signalRms = 0.0005f)
+      }
+    assertEquals(
+      preferredLength,
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      ).chooseLength(
+        quietFrames,
+        preferredLength = preferredLength,
+        minimumRecoveryRms = 0.001f,
+      ),
+    )
+  }
+
+  @Test
+  fun clearsSupportedPitchBelowRecoveryRmsFloor() {
+    val supportedPitches =
+      ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.allLengths.first())
+    val selected = PyinPitchDetector.Candidate(supportedPitches.first().frequency, 0.9f)
+    val frames =
+      listOf(
+        PyinPitchDetector.FrameResult(
+          startSample = 0,
+          candidates = listOf(selected),
+          selected = selected,
+          signalRms = 0.00025f,
+        ),
+      )
+    val transcriber =
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      )
+
+    transcriber.restoreSupportedCandidates(
+      frames,
+      supportedPitches,
+      minimumRecoveryRms = 0.001f,
+    )
+
+    assertEquals(null, frames.single().selected.pitchHz)
+  }
+
+  @Test
+  fun adaptiveRecoveryThresholdIgnoresSilenceAndTracksNoiseFloor() {
+    val quietFrames =
+      List(100) { index ->
+        val candidate = PyinPitchDetector.Candidate(null, 1f)
+        val signalRms = if (index < 10) 0.0005f else 0.02f
+        PyinPitchDetector.FrameResult(index * 512, listOf(candidate), candidate, signalRms)
+      }
+    val rainyFrames =
+      List(100) { index ->
+        val candidate = PyinPitchDetector.Candidate(null, 1f)
+        val signalRms = if (index < 10) 0.009f else 0.05f
+        PyinPitchDetector.FrameResult(index * 512, listOf(candidate), candidate, signalRms)
+      }
+    val silentFrames =
+      List(100) { index ->
+        val candidate = PyinPitchDetector.Candidate(null, 1f)
+        val signalRms = if (index < 20) 0f else 0.009f
+        PyinPitchDetector.FrameResult(index * 512, listOf(candidate), candidate, signalRms)
+      }
+
+    assertEquals(0.001f, estimateRecoveryRmsThreshold(quietFrames), 0.00001f)
+    assertEquals(0.0054f, estimateRecoveryRmsThreshold(rainyFrames), 0.00001f)
+    assertEquals(0.0054f, estimateRecoveryRmsThreshold(silentFrames), 0.00001f)
   }
 
   private fun vibratoSignal(

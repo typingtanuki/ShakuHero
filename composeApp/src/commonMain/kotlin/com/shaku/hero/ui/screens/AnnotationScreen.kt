@@ -1,29 +1,72 @@
 package com.shaku.hero.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
+import androidx.compose.material.Checkbox
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Slider
+import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import com.shaku.hero.audio.SpectrogramData
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
-import com.shaku.hero.viewmodel.AudioAnnotationAction
 import org.koin.compose.viewmodel.koinViewModel
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+private const val TIMELINE_ROW_DURATION_MS = 12_000L
+private val noteColors =
+  listOf(
+    Color(0xFF5E81AC),
+    Color(0xFF88C0D0),
+    Color(0xFFA3BE8C),
+    Color(0xFFEBCB8B),
+    Color(0xFFD08770),
+    Color(0xFFB48EAD),
+    Color(0xFF8FBCBB),
+    Color(0xFFD8DEE9),
+  )
 
 @Composable
 fun AnnotationScreen(
@@ -31,19 +74,16 @@ fun AnnotationScreen(
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
+  var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   DisposableEffect(viewModel) {
-    onDispose { viewModel.stopPlayback() }
+    viewModel.onScreenEntered()
+    onDispose { viewModel.onScreenExited() }
   }
-  Column(
-    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    Button(onClick = onBack) { Text("Back") }
-    Text("Audio annotation", style = MaterialTheme.typography.h5)
-    Text(
-      "Choose a GOT recording. The original audio plays at half speed. Mark each event while listening; " +
-        "timings are printed to application logs relative to playback start.",
-    )
+  Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Button(onClick = onBack) { Text("Back") }
+      Text("GOT audio annotation", style = MaterialTheme.typography.h6)
+    }
     if (state.songs.isNotEmpty()) {
       HeroDropdown(
         label = "GOT recording",
@@ -57,42 +97,262 @@ fun AnnotationScreen(
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Button(
-        onClick = viewModel::startPlayback,
-        enabled = state.selectedSong != null && !state.isPlaying && !state.isPreparing,
+        onClick = viewModel::togglePlayback,
+        enabled = state.isAudioAvailable && !state.isPreparing,
       ) {
-        Text("Play at 1/2 speed")
+        Text(if (state.isPlaying) "Pause" else "Play")
       }
-      Button(
-        onClick = viewModel::stopPlayback,
-        enabled = state.isPlaying || state.isPreparing,
-      ) {
+      Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
         Text("Stop")
       }
+      Row {
+        Checkbox(
+          checked = state.isGeneratedAudioEnabled,
+          onCheckedChange = viewModel::setGeneratedAudioEnabled,
+        )
+        Text("Play generated notes in sync", modifier = Modifier.padding(top = 12.dp))
+      }
+      Button(
+        onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
+        enabled = state.notes.isNotEmpty(),
+      ) {
+        Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
+      }
     }
-    Text(state.status)
-    Text("Markers logged this session: ${state.annotationCount}")
-    Text("Annotation markers", style = MaterialTheme.typography.h6)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      AnnotationButton("Start of note", state.isPlaying) { viewModel.record(AudioAnnotationAction.NOTE_START) }
-      AnnotationButton("Between notes", state.isPlaying) { viewModel.record(AudioAnnotationAction.BETWEEN_NOTES) }
-      AnnotationButton("End of note", state.isPlaying) { viewModel.record(AudioAnnotationAction.NOTE_END) }
+    Text(state.status, style = MaterialTheme.typography.caption)
+    if (state.durationMs > 0L) {
+      Text(
+        "Tap a note to change its pitch or register. Use Add boundary to split a note; tap a boundary to merge.",
+        style = MaterialTheme.typography.caption,
+      )
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(formatTime(state.playbackPositionMs))
+        Slider(
+          value = state.playbackPositionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()),
+          onValueChange = { viewModel.seekTo(it.toLong()) },
+          valueRange = 0f..state.durationMs.toFloat(),
+          enabled = state.isAudioAvailable && !state.isPreparing,
+          modifier = Modifier.weight(1f),
+        )
+        Text(formatTime(state.durationMs))
+      }
     }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      AnnotationButton("Atari", state.isPlaying) { viewModel.record(AudioAnnotationAction.ATARI) }
-      AnnotationButton("Vibrato", state.isPlaying) { viewModel.record(AudioAnnotationAction.VIBRATO) }
+    val spectrogram = state.spectrogram
+    if (spectrogram == null) {
+      Text("Analyzing the recording and generating the spectrogram…")
+    } else {
+      val rowCount = ceil(state.durationMs.toDouble() / TIMELINE_ROW_DURATION_MS).toInt()
+      LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(rowCount) { rowIndex ->
+          AnnotationTimelineRow(
+            state = state,
+            rowIndex = rowIndex,
+            onAddBoundary = viewModel::addBoundary,
+            onRemoveBoundary = viewModel::removeBoundary,
+            onEditNote = { index -> editingNoteIndex = index },
+          )
+        }
+      }
     }
-    Spacer(Modifier.height(8.dp))
-    Text("Atari marks a player articulation between notes. Tap Vibrato while the sustained note is being played.")
+  }
+
+  editingNoteIndex?.let { index ->
+    if (index in state.notes.indices) {
+      NoteChoiceDialog(
+        length = state.shakuhachiLength,
+        currentNote =
+          state.notes[index].note?.let { note -> "${note.note.name} · ${note.register.name}" } ?: "REST",
+        onDismiss = { editingNoteIndex = null },
+        onChoose = { note, register ->
+          viewModel.changeNote(index, note, register)
+          editingNoteIndex = null
+        },
+      )
+    }
   }
 }
 
 @Composable
-private fun RowScope.AnnotationButton(
-  label: String,
-  enabled: Boolean,
-  onClick: () -> Unit,
+private fun AnnotationTimelineRow(
+  state: AnnotationUiState,
+  rowIndex: Int,
+  onAddBoundary: (Long) -> Unit,
+  onRemoveBoundary: (Int) -> Unit,
+  onEditNote: (Int) -> Unit,
 ) {
-  Button(onClick = onClick, enabled = enabled, modifier = Modifier.weight(1f)) {
-    Text(label)
+  val spectrogram = state.spectrogram ?: return
+  val rowStartMs = rowIndex * TIMELINE_ROW_DURATION_MS
+  val rowEndMs = min(rowStartMs + TIMELINE_ROW_DURATION_MS, state.durationMs)
+  val visibleEvents =
+    remember(state.notes, rowStartMs, rowEndMs) {
+      state.notes.mapIndexedNotNull { index, event ->
+        if (event.endMs <= rowStartMs || event.startMs >= rowEndMs) null else index to event
+      }
+    }
+  val drawSpectrogram: DrawScope.() -> Unit =
+    remember(spectrogram, rowStartMs, rowEndMs) {
+      { drawSpectrogramRows(spectrogram, rowStartMs, rowEndMs) }
+    }
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Text("${formatTime(rowStartMs)} – ${formatTime(rowEndMs)}", style = MaterialTheme.typography.caption)
+    Box(modifier = Modifier.fillMaxWidth().height(124.dp)) {
+      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawSpectrogram)
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+      }
+    }
+    BoxWithConstraints(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(64.dp)
+          .background(MaterialTheme.colors.surface, RoundedCornerShape(4.dp))
+          .pointerInput(state.notes, state.isAddingBoundary, rowStartMs, rowEndMs) {
+            detectTapGestures { tap ->
+              val positionMs = (rowStartMs + tap.x / size.width * (rowEndMs - rowStartMs)).toLong()
+              if (state.isAddingBoundary) {
+                onAddBoundary(positionMs)
+              } else {
+                val boundaryIndex =
+                  state.notes.indices.firstOrNull { index ->
+                    index > 0 && abs(state.notes[index].startMs - positionMs) <= 140L
+                  }
+                if (boundaryIndex != null) {
+                  onRemoveBoundary(boundaryIndex)
+                } else {
+                  val noteIndex =
+                    state.notes.indexOfFirst { event ->
+                      positionMs >= event.startMs && positionMs < event.endMs
+                    }
+                  if (noteIndex >= 0) onEditNote(noteIndex)
+                }
+              }
+            }
+          },
+    ) {
+      val rowWidth = maxWidth
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        visibleEvents.forEach { indexedEvent ->
+          val eventIndex = indexedEvent.first
+          val event = indexedEvent.second
+          val visibleStart = max(event.startMs, rowStartMs)
+          val visibleEnd = min(event.endMs, rowEndMs)
+          val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+          val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+          val pitchKey = event.note?.let { it.note.intervalFromRo + it.register.registerShift } ?: 0
+          val noteColorIndex =
+            (pitchKey % noteColors.size).let { index -> if (index < 0) index + noteColors.size else index }
+          val color =
+            if (event.note == null) {
+              Color(0xFF3B4252)
+            } else {
+              noteColors[noteColorIndex]
+            }
+          drawRect(
+            color = color.copy(alpha = 0.72f),
+            topLeft = Offset(startX, 0f),
+            size = Size((endX - startX).coerceAtLeast(1f), size.height),
+          )
+          if (eventIndex > 0 && event.startMs >= rowStartMs) {
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(startX, 0f), Offset(startX, size.height), strokeWidth = 2f)
+          }
+        }
+        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+      }
+      visibleEvents.forEach { indexedEvent ->
+        val event = indexedEvent.second
+        val visibleStart = max(event.startMs, rowStartMs)
+        val visibleEnd = min(event.endMs, rowEndMs)
+        val x = rowWidth * ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
+        val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
+        if (width >= 28.dp) {
+          Text(
+            text = event.note?.let { "${it.note.name} ${it.register.name}" } ?: "REST",
+            modifier = Modifier.offset(x = x, y = 6.dp).width(width).padding(horizontal = 2.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            style = MaterialTheme.typography.caption,
+            color = Color.White,
+          )
+        }
+      }
+    }
+    Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
+      drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+    }
+    Spacer(Modifier.height(2.dp))
   }
+}
+
+@Composable
+private fun NoteChoiceDialog(
+  length: com.shaku.hero.data.ShakuhachiLength,
+  onDismiss: () -> Unit,
+  currentNote: String,
+  onChoose: (ShakuhachiNote, ShakuhachiRegister) -> Unit,
+) {
+  val pitches = remember(length) { ShakuhachiPitchDatabase.getPitchesWithRegister(length) }
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(modifier = Modifier.padding(16.dp)) {
+        Text("Change note · $currentNote", style = MaterialTheme.typography.h6)
+        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+          item {
+            TextButton(onClick = { onChoose(ShakuhachiNote.REST, ShakuhachiRegister.OTSU) }) {
+              Text("REST")
+            }
+          }
+          items(pitches, key = { pitch -> "${pitch.note.name}_${pitch.register.name}" }) { pitch ->
+            TextButton(onClick = { onChoose(pitch.note, pitch.register) }) {
+              Text("${pitch.note.name} · ${pitch.register.name}")
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun DrawScope.drawSpectrogramRows(
+  spectrogram: SpectrogramData,
+  rowStartMs: Long,
+  rowEndMs: Long,
+) {
+  val hopMs = spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate
+  val startFrame = (rowStartMs / hopMs).toInt().coerceAtLeast(0)
+  val endFrame = ceil(rowEndMs / hopMs).toInt().coerceAtMost(spectrogram.frameCount)
+  val visibleFrameCount = (endFrame - startFrame).coerceAtLeast(1)
+  val cellWidth = size.width / visibleFrameCount
+  val cellHeight = size.height / spectrogram.frequencyBandCount
+  for (frame in startFrame until endFrame) {
+    val x = (frame - startFrame) * cellWidth
+    val offset = frame * spectrogram.frequencyBandCount
+    for (band in 0 until spectrogram.frequencyBandCount) {
+      val magnitude = spectrogram.magnitudes[offset + band].toInt() and 0xff
+      val level = magnitude / 255f
+      val color = Color(red = level, green = level * 0.55f, blue = 0.18f + level * 0.82f)
+      drawRect(
+        color = color,
+        topLeft = Offset(x, size.height - (band + 1) * cellHeight),
+        size = Size(cellWidth + 1f, cellHeight + 1f),
+      )
+    }
+  }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPlaybackHead(
+  positionMs: Long,
+  rowStartMs: Long,
+  rowEndMs: Long,
+  width: Float,
+  height: Float,
+) {
+  if (positionMs < rowStartMs || positionMs > rowEndMs || rowEndMs <= rowStartMs) return
+  val x = (positionMs - rowStartMs).toFloat() / (rowEndMs - rowStartMs) * width
+  drawLine(Color(0xFFFF5555), Offset(x, 0f), Offset(x, height), strokeWidth = 2f)
+}
+
+private fun formatTime(timeMs: Long): String {
+  val seconds = (timeMs / 1000L).coerceAtLeast(0L)
+  return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }

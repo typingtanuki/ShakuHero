@@ -15,8 +15,14 @@ class JvmAudioFileReader : AudioFileReader {
     val lower = path.lowercase()
     when {
       lower.endsWith(".wav") || lower.endsWith(".wave") -> {
-        FileInputStream(path).use { input ->
-          WavFileParser.stream(input::read, onInfo, onSamples)
+        if (path.startsWith("annotation-audio://")) {
+          val fileName = path.removePrefix("annotation-audio://")
+          val resource =
+            javaClass.getResourceAsStream("/annotation-audio/$fileName")
+              ?: throw IllegalArgumentException("Bundled annotation audio $fileName is not packaged.")
+          resource.use { input -> WavFileParser.stream(input::read, onInfo, onSamples) }
+        } else {
+          FileInputStream(path).use { input -> WavFileParser.stream(input::read, onInfo, onSamples) }
         }
       }
 

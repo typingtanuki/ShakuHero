@@ -1,6 +1,5 @@
 package com.shaku.hero.di
 
-import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchDetector
@@ -55,7 +54,7 @@ val commonModule =
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { BeginnerCourseViewModel(get()) }
-    factory { AnnotationViewModel(get(), getOrNull<AnnotationAudioPlayer>()) }
+    factory { AnnotationViewModel(get(), get(), get(), get()) }
   }
 
 expect fun platformModule(): Module

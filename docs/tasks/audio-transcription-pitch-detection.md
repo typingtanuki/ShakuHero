@@ -19,9 +19,9 @@ The [audio transcription diagnostics](../explanations/audio-transcription-diagno
 
 ## Roadmap
 
-### Temporary GOT timing annotation capture
+### GOT spectrogram annotation editor
 
-- Provide a main-menu tool to select GOT scores with source recordings, replay original audio at half speed, and log source-audio elapsed time for manually marked note starts, between-note articulations, note ends, atari, and vibrato. Use the logs to establish independent onset/release references for boundary experiments; the feature is temporary and must not alter validated notation.
+- The main-menu GOT annotation editor provides a 12-second-row spectrogram and pYIN-generated note timeline, landscape Android layout, source play/pause and scrub controls, optional synchronized tone playback, boundary split/merge, and note/register editing. Edits are session-local and do not change validated or imported notation fixtures.
 
 ### 1. Establish event-level accuracy baselines
 

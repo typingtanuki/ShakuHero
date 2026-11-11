@@ -1,0 +1,81 @@
+package com.shaku.hero.viewmodel
+
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.roundToInt
+
+internal object AnnotationTimelineEditor {
+  fun split(
+    events: List<AnnotationNoteEvent>,
+    positionMs: Long,
+  ): List<AnnotationNoteEvent> {
+    val index = events.indexOfFirst { event -> positionMs > event.startMs && positionMs < event.endMs }
+    if (index < 0) return events
+    val event = events[index]
+    if (positionMs - event.startMs < MIN_SEGMENT_MS || event.endMs - positionMs < MIN_SEGMENT_MS) return events
+    return events.toMutableList().apply {
+      this[index] = eventWithDuration(event, event.startMs, positionMs)
+      add(index + 1, eventWithDuration(event, positionMs, event.endMs))
+    }
+  }
+
+  fun mergeAtBoundary(
+    events: List<AnnotationNoteEvent>,
+    boundaryIndex: Int,
+  ): List<AnnotationNoteEvent> {
+    if (boundaryIndex <= 0 || boundaryIndex >= events.size) return events
+    val left = events[boundaryIndex - 1]
+    val right = events[boundaryIndex]
+    val mergedNote =
+      left.note?.copy(
+        noteDuration = left.note.noteDuration + (right.note?.noteDuration ?: 0),
+        measuredDurationMs = right.endMs - left.startMs,
+      )
+    return events.toMutableList().apply {
+      this[boundaryIndex - 1] = left.copy(endMs = right.endMs, note = mergedNote)
+      removeAt(boundaryIndex)
+    }
+  }
+
+  fun changeNote(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    note: ShakuhachiNote,
+    register: ShakuhachiRegister,
+  ): List<AnnotationNoteEvent> {
+    if (eventIndex !in events.indices) return events
+    val event = events[eventIndex]
+    val replacement =
+      if (note == ShakuhachiNote.REST) {
+        null
+      } else {
+        ShakuhachiNoteWithRegister(
+          note = note,
+          register = register,
+          noteDuration = event.note?.noteDuration ?: 1,
+          measuredDurationMs = event.endMs - event.startMs,
+        )
+      }
+    return events.toMutableList().apply { this[eventIndex] = event.copy(note = replacement) }
+  }
+
+  private fun eventWithDuration(
+    event: AnnotationNoteEvent,
+    startMs: Long,
+    endMs: Long,
+  ): AnnotationNoteEvent {
+    val durationRatio = (endMs - startMs).toFloat() / (event.endMs - event.startMs).coerceAtLeast(1L)
+    return event.copy(
+      startMs = startMs,
+      endMs = endMs,
+      note =
+        event.note?.copy(
+          noteDuration = (event.note.noteDuration * durationRatio).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = endMs - startMs,
+        ),
+    )
+  }
+
+  private const val MIN_SEGMENT_MS = 50L
+}

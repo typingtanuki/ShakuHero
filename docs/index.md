@@ -22,6 +22,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Reference
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
+- [GOT audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.

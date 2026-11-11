@@ -2,91 +2,81 @@ package com.shaku.hero.audio
 
 import java.io.BufferedInputStream
 import javax.sound.sampled.AudioSystem
-import javax.sound.sampled.DataLine
-import javax.sound.sampled.SourceDataLine
+import javax.sound.sampled.Clip
+import javax.sound.sampled.LineEvent
 
 class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
   @Volatile
-  private var playbackGeneration = 0L
+  private var activeClip: Clip? = null
 
   @Volatile
-  private var activeLine: SourceDataLine? = null
-
-  @Volatile
-  private var playbackThread: Thread? = null
+  private var playbackActive = false
 
   @Synchronized
-  override fun play(
+  override fun prepare(
     recordingName: String,
-    speed: Float,
-    onStarted: () -> Unit,
+    onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
   ) {
     stop()
-    val generation = playbackGeneration
-    playbackThread =
-      Thread({
-        var line: SourceDataLine? = null
-        try {
-          val resource =
-            javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
-              ?: error("GOT recording $recordingName is not packaged")
-          BufferedInputStream(resource).use { input ->
-            AudioSystem.getAudioInputStream(input).use { stream ->
-              val sourceFormat = stream.format
-              val slowFormat =
-                javax.sound.sampled.AudioFormat(
-                  sourceFormat.encoding,
-                  sourceFormat.sampleRate * speed,
-                  sourceFormat.sampleSizeInBits,
-                  sourceFormat.channels,
-                  sourceFormat.frameSize,
-                  sourceFormat.frameRate * speed,
-                  sourceFormat.isBigEndian,
-                )
-              val lineInfo = DataLine.Info(SourceDataLine::class.java, slowFormat)
-              val openedLine = AudioSystem.getLine(lineInfo) as SourceDataLine
-              line = openedLine
-              activeLine = openedLine
-              openedLine.open(slowFormat)
-              openedLine.start()
-              onStarted()
-              val buffer = ByteArray(16_384)
-              while (playbackGeneration == generation) {
-                val bytesRead = stream.read(buffer)
-                if (bytesRead < 0) break
-                openedLine.write(buffer, 0, bytesRead)
-              }
-              if (playbackGeneration == generation) openedLine.drain()
-            }
+    try {
+      val resource =
+        javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
+          ?: error("GOT recording $recordingName is not packaged")
+      val clip =
+        BufferedInputStream(resource).use { input ->
+          AudioSystem.getAudioInputStream(input).use { stream ->
+            val openedClip = AudioSystem.getClip()
+            openedClip.open(stream)
+            openedClip
           }
-          if (playbackGeneration == generation) onCompleted()
-        } catch (exception: Exception) {
-          if (playbackGeneration == generation) onFailure(exception.message ?: "Could not play GOT recording $recordingName")
-        } finally {
-          line?.stop()
-          line?.close()
-          if (activeLine === line) activeLine = null
-          if (playbackGeneration == generation) playbackThread = null
         }
-      }, "got-annotation-playback")
-        .apply {
-          isDaemon = true
-          start()
+      activeClip = clip
+      clip.addLineListener { event ->
+        if (event.type == LineEvent.Type.STOP && playbackActive && clip.framePosition >= clip.frameLength) {
+          playbackActive = false
+          onCompleted()
         }
+      }
+      onPrepared(clip.microsecondLength / 1000L)
+    } catch (exception: Exception) {
+      stop()
+      onFailure(exception.message ?: "Could not open GOT recording $recordingName")
+    }
   }
+
+  override fun play() {
+    activeClip?.let { clip ->
+      if (clip.framePosition >= clip.frameLength) clip.framePosition = 0
+      if (!clip.isRunning) {
+        playbackActive = true
+        clip.start()
+      }
+    }
+  }
+
+  override fun pause() {
+    playbackActive = false
+    activeClip?.stop()
+  }
+
+  override fun seekTo(positionMs: Long) {
+    activeClip?.let { clip ->
+      val targetUs = positionMs.coerceAtLeast(0L) * 1000L
+      clip.microsecondPosition = targetUs.coerceAtMost(clip.microsecondLength)
+    }
+  }
+
+  override fun currentPositionMs(): Long = activeClip?.microsecondPosition?.div(1000L) ?: 0L
 
   @Synchronized
   override fun stop() {
-    playbackGeneration++
-    activeLine?.let { line ->
-      line.stop()
-      line.flush()
-      line.close()
+    playbackActive = false
+    activeClip?.let { clip ->
+      activeClip = null
+      clip.stop()
+      clip.close()
     }
-    activeLine = null
-    playbackThread?.interrupt()
-    playbackThread = null
   }
 }

@@ -1,12 +1,18 @@
 package com.shaku.hero.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
@@ -24,6 +30,17 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
   var initialSong by remember { mutableStateOf<ShakuhachiSong?>(null) }
+
+  val activity = LocalContext.current.findActivity()
+  DisposableEffect(activity, currentRoute) {
+    val previousOrientation = activity?.requestedOrientation
+    if (currentRoute == AppRoute.ANNOTATION) {
+      activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
+    onDispose {
+      if (previousOrientation != null) activity.requestedOrientation = previousOrientation
+    }
+  }
 
   // Handle Android back button press - only when not on main menu
   if (currentRoute != AppRoute.MAIN_MENU) {
@@ -94,3 +111,10 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
       )
   }
 }
+
+private tailrec fun Context.findActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+  }
