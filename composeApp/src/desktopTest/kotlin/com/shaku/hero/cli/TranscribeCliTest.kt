@@ -30,6 +30,16 @@ class TranscribeCliTest {
   }
 
   @Test
+  fun continuousMelodyFlagIsParsed() {
+    val parsed = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--continuous-melody"))
+
+    assertEquals("input.wav", parsed.inputPath)
+    assertEquals("output.txt", parsed.outputPath)
+    assertTrue(parsed.continuousMelody)
+    assertFalse(TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt")).continuousMelody)
+  }
+
+  @Test
   fun disableVolumeOmitsStartingLevelAndFadeMarkersFromNotation() {
     val note =
       ShakuhachiNoteWithRegister(

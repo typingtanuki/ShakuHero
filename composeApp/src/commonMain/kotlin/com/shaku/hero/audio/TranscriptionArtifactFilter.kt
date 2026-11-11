@@ -11,7 +11,7 @@ private const val MAX_TRANSITION_ORNAMENT_DURATION_MS = 80L
 internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
   if (notes.size < 3) return notes
 
-  // shortcut: merges pitch blips up to 200ms between sustained identical pitches; upgrade with onset evidence to distinguish genuine short notes.
+  // Without onset evidence, this duration heuristic can also suppress genuine short notes.
   val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
   filtered.add(notes.first())
   var index = 1

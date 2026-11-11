@@ -24,8 +24,9 @@ class FluteTranscriptionEngine(
   private val maxCentsDeviation: Float = 80f,
   private val preserveBriefPitchExcursions: Boolean = false,
   private val filterPlayerArticulations: Boolean = false,
+  private val enableVolumeDynamics: Boolean = true,
 ) {
-  private val minimumStableFrames = 5
+  private val minimumStableFrames = 6
 
   data class TranscriptionConfig(
     val length: ShakuhachiLength,
@@ -100,6 +101,7 @@ class FluteTranscriptionEngine(
           minConfidence = 0.55f,
           maxCentsDeviation = maxCentsDeviation,
           preserveBriefPitchExcursions = true,
+          enableVolumeDynamics = enableVolumeDynamics,
         ).createSession(config.copy(multiPass = false), sampleRate, totalDurationMs)
       } else {
         null
@@ -132,7 +134,7 @@ class FluteTranscriptionEngine(
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
       val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged)
       val trimmed = trimRests(filtered)
-      val volumeAdjusted = applyAudioVolumeDynamics(filtered, trimmed)
+      val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
       return finalizeNotes(notes)
     }

@@ -8,6 +8,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.ln
 
 data class AudioTranscription(
@@ -25,6 +26,7 @@ class AudioFileTranscriber(
     preferredLength: ShakuhachiLength,
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
+    disableVolumeDynamics: Boolean = false,
   ): AudioTranscription {
     var tempoSession: TempoDetector.Session? = null
     var sampleRate = 0
@@ -80,12 +82,14 @@ class AudioFileTranscriber(
       }
     }
     restoreSupportedCandidates(candidateFrames, supportedPitches)
+    stabilizeVibratoPitch(frames = candidateFrames)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
     val session =
       FluteTranscriptionEngine(
         pitchDetector = CandidateSequenceDetector(candidateFrames),
         minConfidence = 0f,
         filterPlayerArticulations = true,
+        enableVolumeDynamics = !disableVolumeDynamics,
       ).createSession(
         FluteTranscriptionEngine.TranscriptionConfig(length = selectedLength, bpm = bpm, multiPass = multiPass),
         sampleRate,
@@ -106,8 +110,9 @@ class AudioFileTranscriber(
     preferredLength: ShakuhachiLength,
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
+    disableVolumeDynamics: Boolean = false,
   ): AudioTranscription {
-    val transcription = transcribe(filePath, preferredLength, bpmOverride, multiPass)
+    val transcription = transcribe(filePath, preferredLength, bpmOverride, multiPass, disableVolumeDynamics)
     return transcription.copy(notes = mergeInternalRestGaps(transcription.notes))
   }
 
@@ -190,6 +195,68 @@ class AudioFileTranscriber(
     }
   }
 
+  private fun stabilizeVibratoPitch(frames: List<PyinPitchDetector.FrameResult>) {
+    if (frames.size < VIBRATO_WINDOW_FRAMES) return
+    val selectedPitchHz = frames.map { frame -> frame.selected.pitchHz }
+    val radius = VIBRATO_WINDOW_FRAMES / 2
+    val offsetsCents = DoubleArray(VIBRATO_WINDOW_FRAMES)
+    val sortedOffsetsCents = DoubleArray(VIBRATO_WINDOW_FRAMES)
+
+    for (centerIndex in radius until frames.size - radius) {
+      val startIndex = centerIndex - radius
+      val endIndex = centerIndex + radius
+      var validWindow = true
+      for (index in startIndex..endIndex) {
+        if (frames[index].signalRms < MIN_RECOVERY_RMS || selectedPitchHz[index] == null) {
+          validWindow = false
+          break
+        }
+      }
+      if (!validWindow) continue
+
+      val centerLogPitch = ln(selectedPitchHz[centerIndex]!!.toDouble())
+      for (offset in 0 until VIBRATO_WINDOW_FRAMES) {
+        val pitchHz = selectedPitchHz[startIndex + offset]!!
+        val cents = 1_200.0 * (ln(pitchHz.toDouble()) - centerLogPitch) / LN_TWO
+        offsetsCents[offset] = cents
+        sortedOffsetsCents[offset] = cents
+      }
+      sortedOffsetsCents.sort()
+      val minimumCents = sortedOffsetsCents.first()
+      val maximumCents = sortedOffsetsCents.last()
+      if (
+        maximumCents - minimumCents !in MIN_VIBRATO_SPAN_CENTS..MAX_VIBRATO_SPAN_CENTS ||
+        countPitchDirectionReversals(offsetsCents) < MIN_VIBRATO_DIRECTION_REVERSALS
+      ) {
+        continue
+      }
+
+      val medianCents = sortedOffsetsCents[radius]
+      val selected = frames[centerIndex].selected
+      frames[centerIndex].selected =
+        selected.copy(pitchHz = (selected.pitchHz!! * exp(medianCents * LN_TWO / 1_200.0)).toFloat())
+    }
+  }
+
+  private fun countPitchDirectionReversals(offsetsCents: DoubleArray): Int {
+    var priorDirection = 0
+    var reversals = 0
+    for (index in 1 until offsetsCents.size) {
+      val difference = offsetsCents[index] - offsetsCents[index - 1]
+      val direction =
+        when {
+          difference >= MIN_VIBRATO_STEP_CENTS -> 1
+          difference <= -MIN_VIBRATO_STEP_CENTS -> -1
+          else -> 0
+        }
+      if (direction != 0) {
+        if (priorDirection != 0 && direction != priorDirection) reversals++
+        priorDirection = direction
+      }
+    }
+    return reversals
+  }
+
   private fun isSupportedCandidate(
     candidate: PyinPitchDetector.Candidate,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
@@ -210,7 +277,7 @@ class AudioFileTranscriber(
     return bestCandidate
   }
 
-  private fun chooseLength(
+  internal fun chooseLength(
     frames: List<PyinPitchDetector.FrameResult>,
     preferredLength: ShakuhachiLength,
   ): ShakuhachiLength {
@@ -222,10 +289,16 @@ class AudioFileTranscriber(
             .getPitchesWithRegister(length)
             .filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
         frames.count { frame ->
-          frame.candidates.any { candidate ->
-            val detected = candidate.pitchHz ?: return@any false
-            nonMeriPitches.any { pitch -> centsDistance(detected, pitch.frequency) <= MAX_CENTS_DEVIATION }
-          }
+          val candidate =
+            if (isSupportedCandidate(frame.selected, nonMeriPitches)) {
+              frame.selected
+            } else if (frame.signalRms >= MIN_RECOVERY_RMS) {
+              bestSupportedCandidate(frame.candidates, nonMeriPitches)
+            } else {
+              null
+            }
+          val detected = candidate?.pitchHz ?: return@count false
+          nonMeriPitches.any { pitch -> centsDistance(detected, pitch.frequency) <= MAX_CENTS_DEVIATION }
         }
       }.thenBy { length -> if (length == preferredLength) 1 else 0 },
     ) ?: preferredLength
@@ -270,6 +343,12 @@ class AudioFileTranscriber(
     const val ANALYSIS_HOP_SIZE = 512
     const val MAX_CENTS_DEVIATION = 80.0
     const val MIN_RECOVERY_RMS = 0.005f
+    const val VIBRATO_WINDOW_FRAMES = 17
+    const val MIN_VIBRATO_SPAN_CENTS = 30.0
+    const val MAX_VIBRATO_SPAN_CENTS = 180.0
+    const val MIN_VIBRATO_DIRECTION_REVERSALS = 2
+    const val MIN_VIBRATO_STEP_CENTS = 3.0
+    const val LN_TWO = 0.6931471805599453
 
     fun centsDistance(
       detectedHz: Float,

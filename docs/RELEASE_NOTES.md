@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
 - Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
@@ -99,6 +100,10 @@
 - Record, replay, mix, and delete local learner takes in Play Along, synchronizing guide playback to the take without changing its audio or the source score.
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
 - Document OCR recovery around unrecognized score text, per-event confidence review, and the no-recognition import error.
+
+- Honor `--disable-volume` during audio transcription so volume dynamics are skipped before note finalization.
+- Add a local transcription regression using a speech-trimmed segment of the longer REIROH basic-scale recording; its audio fixture remains gitignored.
+
 - Record provisional GOT audio-to-score passage offsets and validation limits.
 - Add temporary GOT audio annotation UI with half-speed source playback and timed note, atari, and vibrato markers.
 - Build the Android debug APK in GitHub Actions on master pushes, pull requests, and manual dispatch; upload it as a downloadable artifact.

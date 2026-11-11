@@ -2,7 +2,7 @@
 
 id: "audio-transcription-diagnostics"
 title: "Audio transcription diagnostics"
-revision: 3
+revision: 7
 trailingNewlines: 0
 quadrant: explanation
 ---

@@ -269,6 +269,10 @@ tasks.register<JavaExec>("transcribe") {
   if (project.findProperty("multiPass")?.toString()?.toBoolean() == true) {
     argsList.add("--multi-pass")
   }
+
+  if (project.findProperty("continuousMelody")?.toString()?.toBoolean() == true) {
+    argsList.add("--continuous-melody")
+  }
   args = argsList
 }
 

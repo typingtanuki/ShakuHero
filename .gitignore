@@ -17,3 +17,6 @@ screenshots
 .beads-credential-key
 .beads/proxieddb/
 *.gate.lock*
+
+# Locally downloaded REIROH basic-note fixtures; do not commit audio.
+/media/test_data/shakuhachi-basic-notes-1.8/

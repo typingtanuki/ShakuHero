@@ -168,6 +168,10 @@ class ShakuhachiSongDatabase(
 
   fun getMidiShakuConverter() = midiShakuConverter
 
+  fun getSongById(id: String): ShakuhachiSong? =
+    sampleSongs.singleOrNull { song -> song.id == id }
+      ?: getAllSongs().singleOrNull { song -> song.id == id }
+
   fun loadSongForPlayback(song: ShakuhachiSong): ShakuhachiSong =
     if (song.source == SongSource.IMPORTED) {
       midiShakuConverter.loadImportedNotationSong(song)

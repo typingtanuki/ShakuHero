@@ -72,6 +72,28 @@ class TempoDetectorTest {
   }
 
   @Test
+  fun usesThreePulseAccentPatternToPreferAn80BpmBeat() {
+    val sampleRate = 8000
+    val subdivisionSamples = sampleRate / 4
+    val pulseSamples = sampleRate / 10
+    val samples =
+      FloatArray(sampleRate * 12) { index ->
+        val pulseIndex = index / subdivisionSamples
+        val pulseOffset = index % subdivisionSamples
+        if (pulseOffset < pulseSamples) {
+          val amplitude = if (pulseIndex % 3 == 0) 0.8 else 0.2
+          amplitude * sin(2.0 * PI * 440.0 * index / sampleRate)
+        } else {
+          0.0
+        }.toFloat()
+      }
+
+    val estimate = assertNotNull(TempoDetector.detect(samples, sampleRate))
+
+    assertEquals(80, estimate.bpm)
+  }
+
+  @Test
   fun streamingDetectionMatchesBatchDetection() {
     val sampleRate = 8000
     val beatSamples = sampleRate / 2

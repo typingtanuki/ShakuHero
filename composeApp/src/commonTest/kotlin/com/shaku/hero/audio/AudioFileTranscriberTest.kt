@@ -2,11 +2,18 @@ package com.shaku.hero.audio
 
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
+import com.shaku.hero.data.MeriLevel
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.PI
+import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class AudioFileTranscriberTest {
   @Test
@@ -40,6 +47,190 @@ class AudioFileTranscriberTest {
       transcriber.mergeInternalRestGaps(notes),
     )
   }
+
+  @Test
+  fun keepsSustainedVibratoOnOnePitchWithStrongHarmonics() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val target =
+      ShakuhachiPitchDatabase.getPitchesWithRegister(length).first { pitch ->
+        pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU
+      }
+    val samples =
+      vibratoSignal(
+        target.frequency,
+        sampleRate,
+        2_000,
+        depthCents = 90.0,
+        vibratoHz = 5.0,
+        leadInMs = 500,
+        leadOutMs = 500,
+      )
+    val transcription = transcribeSamples(samples, sampleRate, length, durationMs = 3_000L)
+    val pitchedNotes = transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }
+
+    assertEquals(
+      1,
+      pitchedNotes.size,
+      "A sustained vibrato tone should remain one event at length ${transcription.length}: ${transcription.notes}",
+    )
+    assertEquals(target.note, pitchedNotes.single().note)
+    assertEquals(target.register, pitchedNotes.single().register)
+    assertTrue(
+      kotlin.math.abs((pitchedNotes.single().measuredDurationMs ?: 0L) - 3_000L) <= 150L,
+      "Sustained note duration drifted: ${pitchedNotes.single()}",
+    )
+  }
+
+  @Test
+  fun preservesRealPitchChangesWithoutVibrato() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val firstPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
+    val secondPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.CHI && pitch.register == ShakuhachiRegister.OTSU }
+    val firstSamples = vibratoSignal(firstPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0)
+    val secondSamples = vibratoSignal(secondPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0)
+    val transcription =
+      transcribeSamples(firstSamples + secondSamples, sampleRate, length, durationMs = 1_200L)
+
+    assertEquals(
+      listOf(firstPitch.note, secondPitch.note),
+      transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note },
+      "Real pitch transition changed under vibrato stabilization: ${transcription.notes}",
+    )
+  }
+
+  @Test
+  fun disablingVolumeDynamicsKeepsAudioNotesFreeOfVolumeMarkers() {
+    val sampleRate = 44_100
+    val pitch =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(ShakuhachiLength.L_1_8)
+        .first { candidate -> candidate.note == ShakuhachiNote.RO && candidate.register == ShakuhachiRegister.OTSU }
+    val samples = vibratoSignal(pitch.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0)
+    samples.indices.forEach { index -> samples[index] *= 1f - 0.75f * index / samples.size }
+    val transcription =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        ShakuhachiLength.L_1_8,
+        durationMs = 1_200L,
+        disableVolumeDynamics = true,
+      )
+
+    assertTrue(transcription.notes.any { note -> note.note != ShakuhachiNote.REST })
+    assertTrue(transcription.notes.all { note -> note.volume == 1f && note.volumeFadeCount == 0 && note.volumeCrescendoCount == 0 })
+  }
+
+  @Test
+  fun lengthSelectionUsesSupportedCandidateWhenDecodedStateIsUnvoiced() {
+    val pitchSets =
+      ShakuhachiLength.allLengths.map { length ->
+        length to
+          ShakuhachiPitchDatabase
+            .getPitchesWithRegister(length)
+            .filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
+      }
+    val target =
+      pitchSets
+        .asSequence()
+        .flatMap { entry -> entry.second.asSequence().map { pitch -> entry.first to pitch } }
+        .firstOrNull { candidate ->
+          pitchSets.count { entry ->
+            entry.second.any { pitch ->
+              kotlin.math.abs(
+                1_200.0 * kotlin.math.ln(candidate.second.frequency / pitch.frequency) / kotlin.math.ln(2.0),
+              ) <= 80.0
+            }
+          } == 1
+        } ?: error("Expected one shakuhachi pitch to uniquely identify a length")
+    val frames =
+      List(8) { index ->
+        PyinPitchDetector.FrameResult(
+          startSample = index * 512,
+          candidates =
+            listOf(
+              PyinPitchDetector.Candidate(target.second.frequency, 0.2f),
+              PyinPitchDetector.Candidate(null, 0.8f),
+            ),
+          selected = PyinPitchDetector.Candidate(null, 0.8f),
+          signalRms = 0.1f,
+        )
+      }
+
+    assertEquals(
+      target.first,
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      ).chooseLength(
+        frames,
+        preferredLength = ShakuhachiLength.allLengths.first { it != target.first },
+      ),
+    )
+  }
+
+  private fun vibratoSignal(
+    baseFrequency: Float,
+    sampleRate: Int,
+    durationMs: Int,
+    depthCents: Double,
+    vibratoHz: Double,
+    leadInMs: Int,
+    leadOutMs: Int,
+  ): FloatArray {
+    val vibratoDurationSeconds = durationMs / 1_000.0
+    val leadInSeconds = leadInMs / 1_000.0
+    val sampleCount = sampleRate * (durationMs + leadInMs + leadOutMs) / 1_000
+    val samples = FloatArray(sampleCount)
+    var phase = 0.0
+    for (index in samples.indices) {
+      val time = index.toDouble() / sampleRate
+      val vibratoTime = time - leadInSeconds
+      val modulation =
+        if (vibratoTime in 0.0..<vibratoDurationSeconds) {
+          depthCents * sin(2.0 * PI * vibratoHz * vibratoTime)
+        } else {
+          0.0
+        }
+      val frequency = baseFrequency * 2.0.pow(modulation / 1_200.0)
+      phase += 2.0 * PI * frequency / sampleRate
+      samples[index] =
+        (
+          0.2 * sin(phase) +
+            0.75 * sin(2.0 * phase) +
+            0.4 * sin(3.0 * phase) +
+            0.15 * sin(4.0 * phase)
+        ).toFloat()
+    }
+    return samples
+  }
+
+  private fun transcribeSamples(
+    samples: FloatArray,
+    sampleRate: Int,
+    preferredLength: ShakuhachiLength,
+    durationMs: Long,
+    disableVolumeDynamics: Boolean = false,
+  ): AudioTranscription =
+    AudioFileTranscriber(
+      object : AudioFileReader {
+        override fun streamAudioFile(
+          path: String,
+          onInfo: (AudioStreamInfo) -> Unit,
+          onSamples: (FloatArray) -> Unit,
+        ) {
+          onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = durationMs))
+          onSamples(samples)
+        }
+      },
+    ).transcribe("memory.wav", preferredLength, bpmOverride = 80, disableVolumeDynamics = disableVolumeDynamics)
 
   private fun note(
     note: ShakuhachiNote,

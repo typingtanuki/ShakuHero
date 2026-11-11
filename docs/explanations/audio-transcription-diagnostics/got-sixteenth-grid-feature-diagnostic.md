@@ -1,0 +1,21 @@
+---
+
+id: "got-sixteenth-grid-feature-diagnostic"
+title: "GOT sixteenth-grid feature diagnostic"
+revision: 3
+trailingNewlines: 0
+---
+
+# GOT sixteenth-grid feature diagnostic
+
+Added desktop diagnostic `AzumaRecordingTranscriptionTest.gotTranscriptionSixteenthGridFeatureDiagnostic`. It maps human score events to sixteenth positions and freshly generated pYIN durations to a sixteenth grid at player default 80 BPM. It scans quarter-sixteenth offsets over the full generated transcription, then compares only the score-length selected passage, excluding repeats/outro beyond it. Per-cell note/rest state and pitch are reported separately; pitch uses the selected flute pitch tables, a robust global cent shift, and 100-cent tolerance. Features: note starts, long-note ends (>=4 sixteenths), short notes (<=1), register changes, meri, repeated pitch starts, and large leaps (>=700 cents). Source-YIN pitch contour is marked vibrato-like when a >=2-sixteenth target note has six voiced frames, >=35 cents detrended range, and at least two direction reversals. This is only a vibrato proxy; the score data does not encode vibrato annotations. Human review identifies Sun sounding notes 2, 5, and 8 as long-vibrato notes; note numbering here is one-based, counts sounding notes, and excludes rests. Each spans 16 sixteenths. Their YIN contours: note 2 CHI/OTSU, 47.9c detrended range, 1 reversal, 0/259 frames within 100c of the score pitch after the diagnostic global shift; note 5 RE/OTSU, 1969.9c range, 5 reversals, 15/258 near-target frames; note 8 RO/OTSU, 1432.9c range, 2 reversals, 29/40 near-target frames. The heuristic missed note 2 and classified notes 5 and 8 as vibrato-like. These very wide ranges, especially notes 5 and 8, indicate unstable YIN pitch estimates and cannot be interpreted as vibrato amplitude alone. Across the 48 annotated note-cells, 10 had note/rest-state errors and all 38 paired pitch cells were mismatches; other long-note cells had 58/170 errors (34.1%). This implicates those specific annotated passage cells in this comparison, but does not show vibrato caused the errors. The near-target counts are raw YIN frame diagnostics, not pYIN transcription accuracy. A broad all-note scan now reports source-YIN contour ranges >=300c: Lament 20/23 notes, Shadows 7/32, Sun 20/52. This is an exploratory variation threshold, not a validated instability classifier. Source windows are assigned using the selected score/transcription passage offset, so timing or alignment errors can contribute; these counts do not prove YIN detector instability.
+
+| Tune | State errors | Pitch errors | Start cells | Long-note ends | Meri | Short notes | YIN-vibrato-like cells |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Lament | 0/164 (0%) | 92/164 (56.1%) | 15/23 (65.2%) | 12/17 (70.6%) | 35/48 (72.9%) | 3/4 (75.0%) | 73/140 (52.1%); 15/19 notes |
+| Shadows | 53/187 (28.3%) | 61/133 (45.9%) | 24/32 (75.0%) | 13/17 (76.5%) | 18/18 (100%) | 5/8 (62.5%) | 51/92 (55.4%); 8/24 notes |
+| Sun | 16/236 (6.8%) | 103/220 (46.8%) | 31/52 (59.6%) | 14/23 (60.9%) | 11/36 (30.6%) | 9/14 (64.3%) | 49/116 (42.2%); 15/38 notes |
+
+Combined boundary-cell errors include state or pitch mismatch; pitch errors are only among cells where both sides have a pitch. Mean nearest boundary errors (sixteenths): starts Lament 4.71, Shadows 2.63, Sun 1.72; long-note ends 3.54, 3.66, 1.23. Within half a sixteenth: starts 3/23, 9/32, 15/52; long ends 3/17, 4/17, 6/23. Register-change errors were 1/3, 1/1, 9/14; large-leap errors 2/4, 1/1, 3/3. Small feature counts limit those comparisons.
+
+Interpretation: note boundaries and pitch deviations both merit attention. Start and long-note-end cells are error-prone in all tunes, especially Lament and Shadows; meri cells also have high error in Lament/Shadows but lower error in Sun. The broad YIN-vibrato-like bucket has lower cell error than all-pitched cells (52.1 vs 56.1%, 55.4 vs 61.3%, 42.2 vs 49.6%), but that aggregate does not capture the user-identified vibrato notes in Sun: those 48 cells have 100% combined errors. Treat the specific association as exploratory; buckets overlap and the alignment chooses the best single offset, so neither feature-level correlations nor the proxy establishes a cause.

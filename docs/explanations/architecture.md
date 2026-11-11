@@ -2,7 +2,7 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 2
+revision: 3
 trailingNewlines: 0
 quadrant: explanation
 ---

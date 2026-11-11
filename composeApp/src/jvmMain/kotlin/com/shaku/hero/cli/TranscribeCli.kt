@@ -2,9 +2,8 @@
 
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.FluteTranscriptionEngine
-import com.shaku.hero.audio.TempoDetector
-import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
@@ -31,62 +30,25 @@ object TranscribeCli {
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
-      if (parsed.multiPass) {
-        System.err.println("--multi-pass applies only to audio transcription.")
+      if (parsed.multiPass || parsed.continuousMelody) {
+        System.err.println("Audio-only transcription flags cannot be used with MIDI.")
         return 1
       }
       return transcribeMidi(path, target, parsed.metadata, parsed.disableVolume)
     }
-    val engine = FluteTranscriptionEngine()
-    val audioFileReader = JvmAudioFileReader()
-    var streamInfo: AudioStreamInfo? = null
-    var session: FluteTranscriptionEngine.TranscriptionSession? = null
-
-    try {
-      val bpm =
-        parsed.bpm ?: run {
-          var tempoSession: TempoDetector.Session? = null
-          audioFileReader.streamAudioFile(
-            path = path,
-            onInfo = { info -> tempoSession = TempoDetector.newSession(info.sampleRate) },
-            onSamples = { chunk -> tempoSession?.addSamples(chunk) },
-          )
-          TempoDetector.bpmOrDefault(tempoSession?.finish()).coerceIn(
-            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
-            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
-          )
+    val transcriber = AudioFileTranscriber(JvmAudioFileReader())
+    val transcription =
+      try {
+        if (parsed.continuousMelody) {
+          transcriber.transcribeContinuousMelody(path, parsed.length, parsed.bpm, parsed.multiPass, parsed.disableVolume)
+        } else {
+          transcriber.transcribe(path, parsed.length, parsed.bpm, parsed.multiPass, parsed.disableVolume)
         }
-      audioFileReader.streamAudioFile(
-        path = path,
-        onInfo = { info: AudioStreamInfo ->
-          streamInfo = info
-          session =
-            engine.createSession(
-              config =
-                FluteTranscriptionEngine.TranscriptionConfig(
-                  length = parsed.length,
-                  bpm = bpm,
-                  multiPass = parsed.multiPass,
-                ),
-              sampleRate = info.sampleRate,
-              totalDurationMs = info.durationMs,
-            )
-        },
-        onSamples = { chunk: FloatArray -> session?.addSamples(chunk) },
-      )
-    } catch (e: Exception) {
-      System.err.println("Failed to decode audio: ${e.message}")
-      return 1
-    }
-
-    val finalSession = session
-    if (finalSession == null || streamInfo == null) {
-      System.err.println("Failed to initialize audio decoder.")
-      return 1
-    }
-
-    val notes = finalSession.finish()
-    val confidence = finalSession.meanDetectedPitchConfidence
+      } catch (e: Exception) {
+        System.err.println("Failed to decode audio: ${e.message}")
+        return 1
+      }
+    val notes = transcription.notes
     val notation =
       notationForOutput(
         notes,
@@ -96,11 +58,12 @@ object TranscribeCli {
       )
     if (!writeNotation(target, notation)) return 1
 
-    println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", confidence * 100f))
+    println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", transcription.meanPitchConfidence * 100f))
+    println("Selected shakuhachi length: ${transcription.length.value}")
     if (notes.isEmpty()) {
       System.err.println("No notes detected in the recording.")
     }
-    return if (confidence < MINIMUM_TRANSCRIPTION_CONFIDENCE) 1 else 0
+    return if (transcription.meanPitchConfidence < MINIMUM_TRANSCRIPTION_CONFIDENCE) 1 else 0
   }
 
   private fun transcribeMidi(
@@ -173,6 +136,7 @@ object TranscribeCli {
     var artist: String? = null
     var disableVolume = false
     var multiPass = false
+    var continuousMelody = false
     var inputPath: String? = null
     var outputPath: String? = null
 
@@ -218,6 +182,10 @@ object TranscribeCli {
         }
         "--multi-pass" -> {
           multiPass = true
+          i += 1
+        }
+        "--continuous-melody" -> {
+          continuousMelody = true
           i += 1
         }
 
@@ -267,6 +235,7 @@ object TranscribeCli {
       length = length,
       disableVolume = disableVolume,
       multiPass = multiPass,
+      continuousMelody = continuousMelody,
       metadata =
         if (
           school != null ||
@@ -302,7 +271,7 @@ object TranscribeCli {
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
           [--school <value>] [--song <value>] [--song-japanese <value>]
-          [--disable-volume] [--multi-pass]
+          [--disable-volume] [--multi-pass] [--continuous-melody]
 
       Examples:
         transcribe some/file.mp3 some/output.txt
@@ -312,6 +281,7 @@ object TranscribeCli {
       Notes:
         - --disable-volume omits starting volume levels and fade/crescendo markers from notation output
         - --multi-pass runs a finer pitch pass to recover supported short passing notes
+        - --continuous-melody collapses interior rests into the preceding pitch; use only for uninterrupted melodies
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
@@ -332,6 +302,7 @@ object TranscribeCli {
     val length: ShakuhachiLength,
     val disableVolume: Boolean,
     val multiPass: Boolean,
+    val continuousMelody: Boolean,
     val metadata: SongNotationMetadata?,
   )
 }

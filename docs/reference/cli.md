@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 9
+revision: 12
 trailingNewlines: 0
 quadrant: reference
 ---

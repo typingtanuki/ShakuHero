@@ -15,7 +15,7 @@ object TempoDetector {
   private const val MAX_BPM = 240
   private const val MIN_CONFIDENCE = 0.2f
   private const val PREFERRED_BPM = 80
-  private const val PREFERRED_TEMPO_SCORE_MARGIN = 0.15
+  private const val PREFERRED_TEMPO_SCORE_MARGIN = 0.5
   private const val ENVELOPE_HOP_MILLIS = 10
 
   fun newSession(sampleRate: Int): Session {
