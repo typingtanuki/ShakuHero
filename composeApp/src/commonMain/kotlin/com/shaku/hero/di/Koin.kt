@@ -1,5 +1,6 @@
 package com.shaku.hero.di
 
+import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchDetector
@@ -10,6 +11,7 @@ import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.PrintedScoreImportService
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.viewmodel.AnnotationViewModel
 import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
@@ -53,6 +55,7 @@ val commonModule =
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { BeginnerCourseViewModel(get()) }
+    factory { AnnotationViewModel(get(), getOrNull<AnnotationAudioPlayer>()) }
   }
 
 expect fun platformModule(): Module

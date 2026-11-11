@@ -1,6 +1,8 @@
 package com.shaku.hero.di
 
 import com.shaku.hero.DesktopAudioCapture
+import com.shaku.hero.audio.AnnotationAudioPlayer
+import com.shaku.hero.audio.AnnotationAudioPlayerJvm
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
@@ -38,6 +40,7 @@ actual fun platformModule(): Module =
     single<MidiResourceReader> { JvmMidiResourceReader() }
     single<AudioCapture> { DesktopAudioCapture() }
     single<TonePlayer> { TonePlayerJvm() }
+    single<AnnotationAudioPlayer> { AnnotationAudioPlayerJvm() }
     single<AudioFileReader> { JvmAudioFileReader() }
     single<PrintedScoreOcr> { JvmPrintedScoreOcr() }
     single<ScoreImageStorage> { JvmScoreImageStorage() }

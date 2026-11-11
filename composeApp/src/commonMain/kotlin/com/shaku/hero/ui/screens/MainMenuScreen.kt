@@ -45,6 +45,7 @@ fun mainMenuScreen(
   // onNavigateToTranscription: () -> Unit, // Removed - transcription integrated into import
   onNavigateToSettings: () -> Unit,
   onNavigateToBeginnerCourse: () -> Unit,
+  onNavigateToAnnotation: () -> Unit,
 ) {
   Column(
     modifier =
@@ -145,33 +146,27 @@ fun mainMenuScreen(
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    // Row 2: Transcription
+    // Row 2: Temporary audio annotation
     Row(
       modifier = Modifier.fillMaxWidth().width(460.dp),
       horizontalArrangement = Arrangement.Center,
     ) {
-      // Transcription button removed - functionality integrated into import
-      // Button(
-      //   onClick = onNavigateToTranscription,
-      //   modifier = buttonModifier.weight(1f),
-      //   colors =
-      //     ButtonDefaults.buttonColors(
-      //       backgroundColor = Color(0xFF3F51B5),
-      //       contentColor = Color.White,
-      //     ),
-      // ) {
-      //   Column(horizontalAlignment = Alignment.CenterHorizontally) {
-      //     Icon(
-      //       imageVector = Icons.Default.Mic,
-      //       contentDescription = "Transcribe",
-      //       modifier = Modifier.size(24.dp),
-      //     )
-      //     Spacer(modifier = Modifier.size(4.dp))
-      //     Text("Transcribe Recording", fontSize = 16.sp)
-      //   }
-      // }
+      Button(
+        onClick = onNavigateToAnnotation,
+        modifier = buttonModifier.weight(1f),
+        colors =
+          ButtonDefaults.buttonColors(
+            backgroundColor = MaterialTheme.colors.primary,
+            contentColor = Color.White,
+          ),
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Icon(Icons.Default.MusicNote, contentDescription = "Audio annotation", modifier = Modifier.size(24.dp))
+          Spacer(modifier = Modifier.size(4.dp))
+          Text("Annotation", fontSize = 16.sp)
+        }
+      }
     }
-
     Spacer(modifier = Modifier.height(8.dp))
 
     Button(onClick = onNavigateToBeginnerCourse, modifier = Modifier.padding(4.dp)) {

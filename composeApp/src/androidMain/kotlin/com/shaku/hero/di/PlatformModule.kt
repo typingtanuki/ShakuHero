@@ -1,6 +1,8 @@
 package com.shaku.hero.di
 
+import com.shaku.hero.audio.AndroidAnnotationAudioPlayer
 import com.shaku.hero.audio.AndroidAudioCapture
+import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerAndroid
@@ -39,6 +41,7 @@ actual fun platformModule(): Module =
     single<MidiResourceReader> { AndroidMidiResourceReader(androidContext()) }
     single<AudioCapture> { AndroidAudioCapture(androidContext()) }
     single<TonePlayer> { TonePlayerAndroid() }
+    single<AnnotationAudioPlayer> { AndroidAnnotationAudioPlayer(androidContext()) }
     single<AudioFileReader> { AndroidAudioFileReader(androidContext()) }
     single<PrintedScoreOcr> { AndroidPrintedScoreOcr(androidContext()) }
     single<ScoreImageStorage> { AndroidScoreImageStorage(androidContext()) }

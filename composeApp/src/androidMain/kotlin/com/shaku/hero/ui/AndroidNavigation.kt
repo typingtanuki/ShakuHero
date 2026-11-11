@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
@@ -41,6 +42,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
         onNavigateToHero = { currentRoute = AppRoute.HERO },
         onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
+        onNavigateToAnnotation = { currentRoute = AppRoute.ANNOTATION },
         onNavigateToBeginnerCourse = { currentRoute = AppRoute.BEGINNER_COURSE },
       )
 
@@ -84,6 +86,11 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
           initialSong = lesson.song
           currentRoute = AppRoute.HERO
         },
+      )
+
+    AppRoute.ANNOTATION ->
+      AnnotationScreen(
+        onBack = { currentRoute = AppRoute.MAIN_MENU },
       )
   }
 }

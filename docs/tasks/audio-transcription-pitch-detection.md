@@ -19,6 +19,10 @@ The [audio transcription diagnostics](../explanations/audio-transcription-diagno
 
 ## Roadmap
 
+### Temporary GOT timing annotation capture
+
+- Provide a main-menu tool to select GOT scores with source recordings, replay original audio at half speed, and log source-audio elapsed time for manually marked note starts, between-note articulations, note ends, atari, and vibrato. Use the logs to establish independent onset/release references for boundary experiments; the feature is temporary and must not alter validated notation.
+
 ### 1. Establish event-level accuracy baselines
 
 - Keep synthetic checks for clean/noisy YIN detection, low-register and rapid-transition transcription, and event timing. The clean round-trip and repeated-pitch-with-rest fixtures check event onsets and offsets within one analysis frame and report missed, extra, and substitution counts. Adjacent same-pitch re-articulation without silence remains undetectable because the current transcriber merges equal-pitch frames.
