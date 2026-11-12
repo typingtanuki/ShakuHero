@@ -49,6 +49,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 - [Audio transcription diagnostics](explanations/audio-transcription-diagnostics.md) — evidence, multi-recording measurements, and validation limits.
 - [Tempo estimation validation](explanations/audio-transcription-diagnostics/tempo-estimation-validation.md) — raw detector estimates, applied BPM, accent aliases, and evidence limits.
+- [Held-out regression protocol](explanations/audio-transcription-diagnostics/held-out-regression-protocol.md) — fixed-seed metrics and gates for MIDI, GOT, scale, and artifact cases.
 - [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
 - [Playback logic](explanations/playback-logic.md) — how timed playback and pitch-following practice differ.
 - [Time signatures and measures](explanations/time-signatures-and-measures.md) — how duration units relate to measure boundaries.

@@ -1,0 +1,15 @@
+---
+
+id: "held-out-regression-protocol"
+title: "Held-out regression protocol"
+revision: 1
+trailingNewlines: 0
+---
+
+# Held-out regression protocol
+
+`BundledMidiToneRoundTripTest` selects ten first-compatible tracks from bundled MIDI with fixed seed `0x5EED`, disables volume transcription, merges repeated same-pitch/register notes before synthesis, and evaluates generated audio with pYIN. The recorded aggregate baseline is event F1 77.8%, pitch-event absolute-count delta 96, first-note-relative cents match 87.3%, mean absolute duration error 40.9%, and offset-normalized mean onset error 352.0 ms. Current acceptance allows at most a 3 percentage-point event-F1 drop, a 3-point relative-cents drop, +10 pitch-count delta, +5 points duration error, and +50 ms onset error. The test reports insertions, deletions, substitutions, count difference, relative cents, duration, and onset separately, then gates each metric independently so a gain in one cannot compensate for a regression in another. Event F1 is pooled over all ten songs; relative cents is pooled over compared pitch pairs; duration/onset errors are unweighted means of per-song means. The held-out baseline is a tone-generator roundtrip, not independent ground truth for instrument recordings. Riukiu Bushi remains a visible weak outlier at 14.6% event F1 and is not hidden by the aggregate report.
+
+The GOT score-backed tests use the bundled, human-validated notation and tracked WAV fixtures. The latest full desktop report found 24/32 aligned notes for Shadows (60.7% relative-cents F1), 49/52 for Sun (81.2%), and duration mean errors of 66.4% and 181.7%, respectively. The current gates are deliberately broad: note count ±25%, relative-cents F1 >=60%, and duration/passage-duration error <=200%. Lament’s score-gated test remains ignored because rain and thunder contaminate the recording. These are score-alignment metrics over the notation-matched passage, not full-recording transcription scores.
+
+The clean 1.8 scale regression is `ContinuousLessonTranscriptionTest`. It checks the labeled RE_M, RO, TSU, RE, CHI, RI sequence and onset/duration values within 250 ms. Its speech-trimmed WAV lives in the gitignored REIROH fixture directory; JUnit `assumeTrue` reports a clear skip when it is absent. Those reference times were captured from the current transcription, not independently annotated. Short-note, rests, repeated-note articulation, and ornament cases use deterministic generated audio or direct filter inputs in `TranscriptionRoundTripTest` and `TranscriptionArtifactFilterTest`; they do not depend on downloaded files and assert event sequence/boundary behavior. `TranscriptionEventEvaluatorTest` separately checks insertions, deletions, substitutions, transposed passages, relative cents, duration, and onset metrics. `PyinEventUncertaintyDiagnosticTest` also skips explicitly when local audio fixtures are missing. MIDI and GOT fixtures are tracked resources; missing files fail with a named-file error rather than silently reducing test coverage.

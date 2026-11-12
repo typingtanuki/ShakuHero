@@ -10,6 +10,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.io.File
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.random.Random
@@ -74,8 +75,10 @@ class BundledMidiToneRoundTripTest {
             "midiEvents=${song.notes.size}, normalizedEvents=${expectedEvents.size}, detectedEvents=${actualEvents.size}, " +
             "eventF1=${percent(metrics.f1)}, insertions=${metrics.insertions}, " +
             "deletions=${metrics.deletions}, substitutions=${metrics.substitutions}, " +
+            "pitchCountDelta=${metrics.pitchNoteCountDelta}, " +
             "relativeCents=${metrics.relativeCentsMatched}/${metrics.relativeCentsCompared}, " +
-            "meanDurationError=${metrics.meanAbsoluteDurationErrorPercent?.let(::format)}%",
+            "meanDurationError=${metrics.meanAbsoluteDurationErrorPercent?.let(::format)}%, " +
+            "meanOnsetError=${metrics.meanAbsoluteOnsetErrorMs?.let(::format)}ms",
         )
         metrics
       }
@@ -87,15 +90,45 @@ class BundledMidiToneRoundTripTest {
     val precision = totalMatched.toDouble() / (totalMatched + totalInsertions + totalSubstitutions)
     val recall = totalMatched.toDouble() / (totalMatched + totalDeletions + totalSubstitutions)
     val f1 = 2.0 * precision * recall / (precision + recall)
+    val pitchCountDifference = sampleResults.sumOf { metrics -> abs(metrics.pitchNoteCountDelta) }
     val relativeCentsMatched = sampleResults.sumOf { metrics -> metrics.relativeCentsMatched }
     val relativeCentsCompared = sampleResults.sumOf { metrics -> metrics.relativeCentsCompared }
+    val relativeCentsPercent = relativeCentsMatched.toDouble() / relativeCentsCompared
+    val meanDurationError =
+      sampleResults.mapNotNull { metrics -> metrics.meanAbsoluteDurationErrorPercent }.average()
+    val meanOnsetError =
+      sampleResults.mapNotNull { metrics -> metrics.meanAbsoluteOnsetErrorMs }.average()
     println(
       "Tone-generator MIDI round trip: files=${selectedSongs.joinToString { item -> item.first }}, " +
         "matched=$totalMatched, insertions=$totalInsertions, deletions=$totalDeletions, " +
-        "substitutions=$totalSubstitutions, eventF1=${percent(f1)}, " +
-        "relativeCents=$relativeCentsMatched/$relativeCentsCompared",
+        "substitutions=$totalSubstitutions, pitchCountAbsDelta=$pitchCountDifference, eventF1=${percent(f1)}, " +
+        "relativeCents=$relativeCentsMatched/$relativeCentsCompared (${percent(relativeCentsPercent)}%), " +
+        "meanDurationError=${format(meanDurationError)}%, meanOnsetError=${format(meanOnsetError)}ms, " +
+        "baseline=(eventF1=${percent(BASELINE_EVENT_F1)}, relativeCents=${percent(BASELINE_RELATIVE_CENTS_PERCENT)}%, " +
+        "pitchCountAbsDelta=$BASELINE_PITCH_COUNT_ABS_DELTA, durationError=${format(BASELINE_DURATION_ERROR_PERCENT)}%, " +
+        "onsetError=${format(BASELINE_ONSET_ERROR_MS)}ms)",
     )
-    assertTrue(f1 >= MIN_ROUND_TRIP_F1, "Aggregate event F1 ${percent(f1)}% fell below ${percent(MIN_ROUND_TRIP_F1)}%")
+    assertTrue(
+      f1 >= BASELINE_EVENT_F1 - MAX_EVENT_F1_DROP,
+      "Aggregate event F1 ${percent(f1)}% is more than ${percent(MAX_EVENT_F1_DROP)}pp below baseline.",
+    )
+    assertTrue(
+      relativeCentsPercent >= BASELINE_RELATIVE_CENTS_PERCENT - MAX_RELATIVE_CENTS_DROP,
+      "Relative-cents match ${percent(relativeCentsPercent)}% is more than " +
+        "${percent(MAX_RELATIVE_CENTS_DROP)}pp below baseline.",
+    )
+    assertTrue(
+      pitchCountDifference <= BASELINE_PITCH_COUNT_ABS_DELTA + MAX_PITCH_COUNT_DELTA_INCREASE,
+      "Pitch-event count delta $pitchCountDifference exceeds the baseline allowance.",
+    )
+    assertTrue(
+      meanDurationError <= BASELINE_DURATION_ERROR_PERCENT + MAX_DURATION_ERROR_INCREASE,
+      "Mean duration error ${format(meanDurationError)}% exceeds the baseline allowance.",
+    )
+    assertTrue(
+      meanOnsetError <= BASELINE_ONSET_ERROR_MS + MAX_ONSET_ERROR_INCREASE_MS,
+      "Mean onset error ${format(meanOnsetError)}ms exceeds the baseline allowance.",
+    )
   }
 
   private fun mergeAdjacentSameNotes(
@@ -173,6 +206,17 @@ class BundledMidiToneRoundTripTest {
     const val SELECTION_SEED = 0x5EED
     const val LN_TWO = 0.6931471805599453
     const val SIXTEENTH_MS_PER_BPM = 15_000.0
-    const val MIN_ROUND_TRIP_F1 = 0.65
+    // Fixed 0x5EED baseline; independent tolerances prevent gains on one metric from hiding another's regression.
+
+    const val BASELINE_EVENT_F1 = 0.778
+    const val MAX_EVENT_F1_DROP = 0.03
+    const val BASELINE_RELATIVE_CENTS_PERCENT = 0.873
+    const val MAX_RELATIVE_CENTS_DROP = 0.03
+    const val BASELINE_PITCH_COUNT_ABS_DELTA = 96
+    const val MAX_PITCH_COUNT_DELTA_INCREASE = 10
+    const val BASELINE_DURATION_ERROR_PERCENT = 40.9
+    const val MAX_DURATION_ERROR_INCREASE = 5.0
+    const val BASELINE_ONSET_ERROR_MS = 352.0
+    const val MAX_ONSET_ERROR_INCREASE_MS = 50.0
   }
 }

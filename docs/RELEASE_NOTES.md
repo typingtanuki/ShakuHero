@@ -116,3 +116,5 @@
 - Retire the redundant unscored Azuma recording tests. Remaining recording diagnostics use pYIN; GOT checks continue to compare against unchanged human-validated score targets, skip Lament, and report timing, note-count, and relative-pitch agreement.
 
 - Correct strong-accent tempo aliases: the 180 BPM regression fixture had been estimated at 45 BPM; faster subdivision selection now estimates 182 BPM and separates it from the transcription's 120 BPM limit.
+
+- Establish a deterministic held-out transcription baseline across ten bundled MIDI tracks; report and independently gate event F1/count, relative cents, duration, and onset error, with explicit fixture-skip behavior documented for the broader test matrix.
