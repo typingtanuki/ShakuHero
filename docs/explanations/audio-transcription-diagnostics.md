@@ -2,7 +2,7 @@
 
 id: "audio-transcription-diagnostics"
 title: "Audio transcription diagnostics"
-revision: 13
+revision: 14
 trailingNewlines: 0
 description: "Historical and current evidence limits for desktop audio-transcription diagnostics."
 quadrant: explanation
@@ -45,7 +45,7 @@ The overall 85% target is not reached across the three measures. Asa Kaze, Umibe
 
 ## Tested parameter changes
 
-The stable-frame requirement was reduced from six frames to five. The full ten-recording diagnostic passed with the current five-frame setting. On four weaker tracks, before-to-after coverage/pitch-match/volume-match values were:
+In an earlier YIN-based parameter sweep, the stable-frame requirement was reduced from six frames to five and the ten-recording diagnostic passed. The current pYIN file-transcription engine uses six stable frames to confirm pitch transitions; the historical sweep below is not current pYIN regression evidence. On four weaker tracks, before-to-after coverage/pitch-match/volume-match values were:
 
 | Recording | Six frames | Five frames |
 |---|---|---|

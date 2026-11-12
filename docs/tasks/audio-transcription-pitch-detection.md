@@ -43,10 +43,10 @@ At 44.1 kHz, six-frame confirmation spans about 58 ms across the five intervals 
 
 ### 2. Decouple note boundaries from the beat grid — partially implemented
 
-- Pitch transitions are confirmed from five consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing is checked within one analysis frame; the Kojo pitch-sequence score remains at least 0.8 for the tested 1.8 length.
+- Pitch transitions are confirmed from six consecutive frame labels and timestamped at the first confirming frame, rather than voted into BPM-sized blocks. Synthetic event timing is checked within one analysis frame; the Kojo pitch-sequence score remains at least 0.8 for the tested 1.8 length.
 - Transcribed notes retain measured milliseconds in an optional serialized field and playback uses those durations, scaled by detected source tempo and the user's tempo control. The sixteenth-note value remains the notation approximation, so notation still cannot show sub-sixteenth timing.
 - The transient filter now uses measured durations and synthetic checks show the same pitch sequence at 40, 80, and 120 BPM. The 200 ms artifact cutoff remains heuristic.
-- Five-frame confirmation suppresses unstable transitions while allowing the added 50 ms synthetic note fixture with clear articulation gaps. Validate the current threshold against more real recordings before reducing it further; do not treat less smoothing as automatically more accurate.
+- Six-frame confirmation suppresses unstable transitions while allowing the added 50 ms synthetic note fixture with clear articulation gaps. Validate the current threshold against more real recordings before reducing it further; do not treat less smoothing as automatically more accurate.
 
 ### 3. Improve short-note and re-articulation detection — partially implemented
 

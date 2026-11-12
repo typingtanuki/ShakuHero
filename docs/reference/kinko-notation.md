@@ -24,7 +24,7 @@ Additional notes and variants occur in Kinko and related repertories:
 
 - **Tsu-meri (ツメ):** lowered Tsu. In ShakuHero's shared practice model, it is one equal-tempered semitone below Tsu (E4 on the 1.8-shaku reference); dai-meri variants are two semitones below their base note. This is an app convention, not a fixed Kinko performance target.
 - **Re-meri (レメ):** lowered Re. ShakuHero uses one semitone below Re (F-sharp4 on the 1.8-shaku reference); actual performance targets vary with context and tradition.
-- The June 2026 KSK guide describes U (ウ) as a pitch associated with Chi-meri. ShakuHero treats U as KSK-only rather than part of the general Kinko vocabulary; see [KSK score materials](ksk-notation.md).
+- The June 2026 KSK guide describes U (ウ) as a pitch associated with Chi-meri. ShakuHero supports the `KSK_U` identity in both KSK and Tozan notation, not as part of the general Kinko vocabulary; see [KSK score materials](ksk-notation.md) and [Kinko, Tozan, and KSK presets](shakuhachi-notation/school-specific-presets.md).
 - **I (イ):** a high/chromatic variant associated with Ri, approximately B4 or a flattened C5.
 - **App Hi (ヒ):** the model's high endpoint, one octave above Ro (D5 on the 1.8-shaku reference flute), with a fixed five-hole fingering state. The Kinko converter displays this note as ヒ (and ヒメ when lowered). This is the app's explicit practice-note identity, not a claim that all Kinko sources use the same meaning or pitch for ヒ.
 - **Go no Hi (五) and alternate Hi (ハ / 比):** these terms and glyphs have context- and lineage-dependent use. ShakuHero does not model them as separate note identities or fingering variants; `五` is not accepted by the Kinko text parser, and they must not be inferred from the app's ヒ note.
@@ -62,7 +62,7 @@ ShakuHero uses these distinct app-level meanings:
 | `"` before a note | Mura-iki articulation | Sets `muraIki` on the note; it is a timbral instruction, not a breath pause. |
 | `/` / horizontal divider | Phrase or section boundary | A zero-duration `PHRASE_END` marker; playback does not pause for it. |
 
-The app has no separate breath-pause event and does not parse source-style `〇` or `息継ぎ` as Kinko pause symbols. These app inputs and card graphics are deliberately distinct from edition-dependent score punctuation; players should not read them as authoritative reproductions of Kiri or Iki-tsugi.
+In Kinko notation, the app has no separate breath-pause symbol/event and does not parse source-style `〇` or `息継ぎ` as Kinko pause symbols. The shared model and Tozan, Fuhou/Chikuho, and Myōan parsers do support a breath-pause event, represented by `△` in those glyph sets. These app inputs and card graphics are deliberately distinct from edition-dependent Kinko score punctuation; players should not read them as authoritative reproductions of Kiri or Iki-tsugi.
 
 ## Ornaments and articulation
 

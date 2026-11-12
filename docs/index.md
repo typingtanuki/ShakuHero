@@ -28,6 +28,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, and the build-time catalog generator.
+- [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
 - [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
@@ -51,6 +52,10 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Audio transcription diagnostics](explanations/audio-transcription-diagnostics.md) — evidence, multi-recording measurements, and validation limits.
 - [Tempo estimation validation](explanations/audio-transcription-diagnostics/tempo-estimation-validation.md) — raw detector estimates, applied BPM, accent aliases, and evidence limits.
 - [Held-out regression protocol](explanations/audio-transcription-diagnostics/held-out-regression-protocol.md) — fixed-seed metrics and gates for MIDI, GOT, scale, and artifact cases.
+- [GOT pYIN relative-pitch probe](explanations/audio-transcription-diagnostics/got-pyin-relative-pitch-probe.md) — exploratory pitch-candidate evidence and its limits.
+- [GOT sixteenth-grid feature diagnostic](explanations/audio-transcription-diagnostics/got-sixteenth-grid-feature-diagnostic.md) — note-event feature comparisons against human-validated passages.
+- [Short-event filter validation](explanations/audio-transcription-diagnostics/short-event-filter-validation.md) — controlled regression examples for transient filtering.
+- [Offline transcription architecture](explanations/architecture/offline-audio-transcription.md) — pYIN candidate extraction and note grouping.
 - [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
 - [Playback logic](explanations/playback-logic.md) — how timed playback and pitch-following practice differ.
 - [Time signatures and measures](explanations/time-signatures-and-measures.md) — how duration units relate to measure boundaries.

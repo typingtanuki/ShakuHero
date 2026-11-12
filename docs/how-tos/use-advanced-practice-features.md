@@ -4,7 +4,7 @@ Hero and Challenge share song selection, tempo, instrument-length selection, and
 
 ## Change tempo and instrument length
 
-On a song's playback screen, use **BPM** to select a tempo (40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. Tempo changes take effect on the next playback; they do not retime a song already in progress. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
+On a song's playback screen, use **BPM** to select a tempo (20, 30, 40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. Tempo changes take effect on the next playback; they do not retime a song already in progress. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
 
 ## Compare song rendering styles
 
@@ -12,7 +12,7 @@ Open **Song settings** on a song's playback screen and use **Tone generator** to
 
 ## Choose a notation view
 
-In Hero mode, the **Notation** selector offers Kinko, Chikuho, and Western views. Challenge mode uses the dynamic layout. These are practice representations, not a promise of a complete school-specific score; see [Notation fidelity](../reference/notation-fidelity.md).
+In Hero mode, the **Notation** selector includes Kinko, KSK, Chikuho, Tozan, Myōan, Myōan numbers, and Western views, plus a Custom option. Challenge mode uses the dynamic layout. These are practice representations, not a promise of a complete school-specific score; see [Notation fidelity](../reference/notation-fidelity.md).
 
 ## Filter the song list
 

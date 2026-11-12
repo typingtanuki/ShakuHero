@@ -123,3 +123,4 @@
 - Preserve score-length sixteenth notes during atari-like pitch-excursion filtering by limiting the duration gate to the smaller of 80 ms or half a sixteenth; validate event counts for atari, short notes, rearticulation, vibrato, meri, register excursions, and transition ornaments.
 - Report recording-tuning estimates from stable non-meri pYIN candidates; keep them diagnostic because applying calibration regressed GOT note-count quality.
 - Refresh only the three imported GOT Audio Transcription notations from bundled recordings using pYIN at 80 BPM; keep human-validated targets unchanged.
+- Correct stale documentation for pYIN stability, changing MIDI meters, Tozan/KSK notation input, and available practice controls.

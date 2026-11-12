@@ -2,7 +2,7 @@
 
 id: "shakuhachi-notation"
 title: "Shakuhachi notation reference"
-revision: 10
+revision: 12
 trailingNewlines: 0
 quadrant: reference
 ---
@@ -31,7 +31,7 @@ The app Hi is a fixed high-end model note one octave above Ro, with the ヒ glyp
 
 - **Kinko** uses Kinko-kana note labels, kanji register marks, Kinko-style timing marks, and app card layout.
 - **Chikuho** uses the Fuhou glyph mapping, kanji register marks, tick timing marks, and fixed-size cards. This mapping has not been validated as a complete Chikuho score system.
-- **Tozan** displays the app Tozan glyph mapping, dot register marks, and baseline/half/quarter duration ticks in card views. Its Tozan-specific text conversion can be used through `SongNotationParser` with `TOZAN_KANA`; the String import screen still parses Kinko tokens.
+- **Tozan** displays the app Tozan glyph mapping, dot register marks, and baseline/half/quarter duration ticks in card views. The String import passes the selected notation glyph set to the parser, so Tozan and KSK selections use their own supported token grammar.
 - **Western** maps the app pitch model to a treble-staff-inspired view.
 - Custom display settings and romaji/number glyph sets are represented in code, although not every combination is exposed as a named UI preset.
 
@@ -39,7 +39,7 @@ Register labels are **乙** (Otsu), **甲** (Kan), and **大甲** (Dai-kan). Rom
 
 ## Text input grammar
 
-The **String** import accepts Kinko-kana tokens, not whichever display glyph happens to be selected. Parsing is sequential:
+The **String** import parses tokens using the selected notation glyph set; supported tokens therefore depend on the active notation. Parsing is sequential:
 
 - `乙`, `甲`, and `大甲` change the active register for following notes; the initial register is Otsu.
 - `0` creates a rest. It is not a volume prefix.

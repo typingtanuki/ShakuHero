@@ -4,7 +4,7 @@
 
 ## Current behavior
 
-The model combines a fundamental with three harmonics whose levels vary with a normalized fingering-openness input. A smoothed frequency transition avoids resetting oscillator phase when the target note changes. Breath pressure controls a short attack and longer release, with a small deterministic noise component. Samples are clamped to `[-1, 1]`.
+The model combines a fundamental with seven partials (the second through eighth harmonics) whose levels vary with a normalized fingering-openness input. A smoothed frequency transition avoids resetting oscillator phase when the target note changes. Breath pressure controls a short attack and longer release. Samples are clamped to `[-1, 1]`.
 
 The harmonic balance is a hand-tuned approximation, not a measured air-column or bamboo-resonance simulation. Fingering openness is a generic control, not a mapping from shakuhachi fingerings. Automated tests check bounded output, note-transition continuity, and a change in harmonic balance.
 
