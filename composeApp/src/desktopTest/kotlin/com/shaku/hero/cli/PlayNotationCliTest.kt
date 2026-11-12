@@ -40,6 +40,24 @@ class PlayNotationCliTest {
   }
 
   @Test
+  fun helpDocumentsRealisticSoundModelMode() {
+    val capturedOutput = ByteArrayOutputStream()
+    val originalOutput = System.out
+    PrintStream(capturedOutput).use { outputStream ->
+      try {
+        System.setOut(outputStream)
+        assertEquals(0, PlayNotationCli.run(arrayOf("--help")))
+      } finally {
+        System.setOut(originalOutput)
+      }
+    }
+
+    val help = capturedOutput.toString()
+    assertTrue(help.contains("--realistic"))
+    assertTrue(help.contains("shakuhachi sound model"))
+  }
+
+  @Test
   fun realisticModeSelectsSoundModelPlayer() {
     assertIs<ShakuhachiSoundModelTonePlayerJvm>(PlayNotationCli.createTonePlayer(realistic = true))
   }
