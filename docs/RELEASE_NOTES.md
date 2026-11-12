@@ -118,3 +118,4 @@
 - Correct strong-accent tempo aliases: the 180 BPM regression fixture had been estimated at 45 BPM; faster subdivision selection now estimates 182 BPM and separates it from the transcription's 120 BPM limit.
 
 - Establish a deterministic held-out transcription baseline across ten bundled MIDI tracks; report and independently gate event F1/count, relative cents, duration, and onset error, with explicit fixture-skip behavior documented for the broader test matrix.
+- Regenerate the three imported GOT audio-transcription notations with bounded stable low-RMS pYIN gap recovery at the player's 80 BPM default; keep human-validated bundled score targets unchanged. Lament remains below the 80% CLI confidence gate and excluded from score gating due to rain/thunder.
