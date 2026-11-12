@@ -275,6 +275,7 @@ class AzumaRecordingTranscriptionTest {
       println(
         "${recordingAndSong.first} note-count match: expected=${expected.size}, " +
           "matched-passage=${alignment.actualNoteCount}, transcription-BPM=${transcription.bpm}, length=${transcription.length}, " +
+          "tuning=${transcription.recordingTuning}, " +
           "allowed=±$allowedCountDifference, " +
           "range=${alignment.actualStartIndex}..${alignment.actualStartIndex + alignment.actualNoteCount}",
       )
@@ -322,6 +323,7 @@ class AzumaRecordingTranscriptionTest {
     val tempoEstimate = TempoDetector.detect(recording.samples, recording.sampleRate)
     val detectedBpm = TempoDetector.bpmOrDefault(tempoEstimate)
     val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, length)
+    println("$trackName pYIN fit: length=${production.length.value}, tuning=${production.recordingTuning}")
     val referenceSong =
       bundledSongs.singleOrNull { song -> song.id == bundledSongId } ?: error("Missing bundled reference song $bundledSongId")
     val expectedPassage = pitchSequence(referenceSong.notes)

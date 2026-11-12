@@ -2,13 +2,13 @@
 
 id: "short-event-filter-validation"
 title: "Short-event filter validation"
-revision: 2
+revision: 3
 trailingNewlines: 0
 ---
 
 # Short-event filter validation
 
-Tests use explicit score-event labels and tone-rendered fixtures; counts below are controlled regression cases, not results from missing GOT recording WAVs.
+Tests use explicit score-event labels and tone-rendered fixtures; counts below are controlled regression cases, not results from GOT recordings. The three GOT source WAVs are available under the repository root at `media/test_data/` and are referenced as `../media/test_data/` when Gradle runs from `composeApp/`. No per-event-class GOT attribution is reported here.
 
 | Event class | Input events | Output events | Result |
 |---|---:|---:|---|
@@ -20,4 +20,4 @@ Tests use explicit score-event labels and tone-rendered fixtures; counts below a
 | Short register excursion bracketed by the same register | 3 | 2 | Excursion removed; surrounding score events preserved. |
 | Transition ornament of 60 ms | 3 | 2 | Short event removed. A 150 ms real transition is retained (3 to 3). |
 
-The atari-excursion cutoff is now the smaller of 80 ms and half the configured sixteenth duration. This retains a full sixteenth at the engine supported 40–120 BPM while still removing very brief measured excursions. The GOT source WAVs expected under ../media/test_data/ are absent in this checkout, so no real-recording per-class counts were produced; the class counts above come from deterministic labeled fixtures and tone rendering.
+The atari-excursion cutoff is now the smaller of 80 ms and half the configured sixteenth duration. This retains a full sixteenth at the engine-supported 40–120 BPM while still removing very brief measured excursions. The GOT WAVs are available for follow-up diagnostics; the counts above come only from deterministic labeled fixtures and tone rendering.

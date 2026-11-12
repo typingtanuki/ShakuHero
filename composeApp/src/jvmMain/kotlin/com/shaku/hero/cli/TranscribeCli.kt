@@ -60,6 +60,17 @@ object TranscribeCli {
 
     println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", transcription.meanPitchConfidence * 100f))
     println("Selected shakuhachi length: ${transcription.length.value}")
+    transcription.recordingTuning?.let { estimate ->
+      println(
+        "Recording tuning estimate: " +
+          String.format(
+            java.util.Locale.ROOT,
+            "%+.1f cents from the pitch table (%d stable non-meri pitches)",
+            estimate.offsetCents,
+            estimate.stableNonMeriPitchCount,
+          ),
+      )
+    }
     if (notes.isEmpty()) {
       System.err.println("No notes detected in the recording.")
     }

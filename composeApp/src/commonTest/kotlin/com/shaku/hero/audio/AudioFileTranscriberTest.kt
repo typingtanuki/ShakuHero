@@ -15,6 +15,7 @@ import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AudioFileTranscriberTest {
@@ -249,6 +250,114 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun estimatesStableNonMeriTuningAcrossLengthsAndOffsets() {
+    val transcriber = emptyTranscriber()
+    val notes =
+      listOf(
+        ShakuhachiNote.RO,
+        ShakuhachiNote.TSU,
+        ShakuhachiNote.RE,
+        ShakuhachiNote.CHI,
+        ShakuhachiNote.RI,
+        ShakuhachiNote.HI,
+      )
+
+    ShakuhachiLength.allLengths.forEach { length ->
+      listOf(-35.0, 35.0).forEach { offsetCents ->
+        val frames = tuningFrames(length, notes, offsetCents)
+        val estimate = assertNotNull(transcriber.estimateRecordingTuning(frames, length))
+        assertEquals(offsetCents, estimate.offsetCents.toDouble(), 2.0)
+        assertEquals(notes.size, estimate.stableNonMeriPitchCount)
+      }
+    }
+  }
+
+  @Test
+  fun refusesTuningEstimateWithoutEnoughStableNotesOrOutsideSafeRange() {
+    val transcriber = emptyTranscriber()
+    val length = ShakuhachiLength.L_1_8
+    val notes = listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RE)
+
+    assertNull(
+      transcriber.estimateRecordingTuning(
+        tuningFrames(length, notes.take(2), 20.0),
+        length,
+      ),
+    )
+    assertNull(
+      transcriber.estimateRecordingTuning(
+        tuningFrames(length, notes, 55.0),
+        length,
+      ),
+    )
+    val conflictingNotes =
+      listOf(
+        ShakuhachiNote.RO,
+        ShakuhachiNote.TSU,
+        ShakuhachiNote.RE,
+        ShakuhachiNote.CHI,
+        ShakuhachiNote.RI,
+        ShakuhachiNote.HI,
+      )
+    val conflictingOffsets =
+      conflictingNotes.take(3).flatMap { note -> tuningFrames(length, listOf(note), -35.0) } +
+        conflictingNotes.drop(3).flatMap { note -> tuningFrames(length, listOf(note), 35.0) }
+    assertNull(transcriber.estimateRecordingTuning(conflictingOffsets, length))
+
+    val supportedOffsets =
+      conflictingNotes.take(4).flatMap { note -> tuningFrames(length, listOf(note), 30.0) } +
+        conflictingNotes.drop(4).flatMap { note -> tuningFrames(length, listOf(note), -35.0) }
+    val consensusEstimate = assertNotNull(transcriber.estimateRecordingTuning(supportedOffsets, length))
+    assertEquals(30.0, consensusEstimate.offsetCents.toDouble(), 2.0)
+    assertEquals(4, consensusEstimate.stableNonMeriPitchCount)
+  }
+
+  @Test
+  fun keepsMeriIdentitySeparateFromStableRecordingTuning() {
+    val sampleRate = 8_000
+    val length = ShakuhachiLength.allLengths.first { it.name == "L_1_8" }
+    val offsetCents = 30.0
+    val notes =
+      listOf(
+        ShakuhachiNote.RO,
+        ShakuhachiNote.RO_M,
+        ShakuhachiNote.TSU,
+        ShakuhachiNote.RE,
+        ShakuhachiNote.CHI,
+        ShakuhachiNote.RI,
+      )
+    val samples =
+      notes
+        .flatMap { note ->
+          val pitch =
+            ShakuhachiPitchDatabase.getPitchesWithRegister(length).first { pitch ->
+              pitch.note == note && pitch.register == ShakuhachiRegister.OTSU
+            }
+          vibratoSignal(
+            baseFrequency = (pitch.frequency * 2.0.pow(offsetCents / 1_200.0)).toFloat(),
+            sampleRate = sampleRate,
+            durationMs = 600,
+            depthCents = 0.0,
+            vibratoHz = 5.0,
+            leadInMs = 0,
+            leadOutMs = 0,
+          ).asList()
+        }.toFloatArray()
+
+    val result =
+      transcribeSamples(
+        samples = samples,
+        sampleRate = sampleRate,
+        preferredLength = length,
+        durationMs = notes.size * 600L,
+      )
+
+    assertEquals(length, result.length)
+    assertEquals(notes, result.notes.map { it.note })
+    assertEquals(30.0, assertNotNull(result.recordingTuning).offsetCents.toDouble(), 8.0)
+  }
+
+  @Test
   fun clearsSupportedPitchBelowRecoveryRmsFloor() {
     val supportedPitches =
       ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.allLengths.first())
@@ -363,6 +472,47 @@ class AudioFileTranscriberTest {
     assertEquals(0.0054f, estimateRecoveryRmsThreshold(rainyFrames), 0.00001f)
     assertEquals(0.0054f, estimateRecoveryRmsThreshold(silentFrames), 0.00001f)
   }
+
+  private fun tuningFrames(
+    length: ShakuhachiLength,
+    notes: List<ShakuhachiNote>,
+    offsetCents: Double,
+  ): List<PyinPitchDetector.FrameResult> {
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val nonMeriPitches =
+      notes.map { note ->
+        pitches.first { pitch -> pitch.note == note && pitch.register == ShakuhachiRegister.OTSU }
+      }
+    val meriPitch =
+      pitches.first { pitch ->
+        pitch.note == ShakuhachiNote.RO_M && pitch.register == ShakuhachiRegister.OTSU
+      }
+    var frameIndex = 0
+
+    return (nonMeriPitches + meriPitch).flatMap { pitch ->
+      val shiftedFrequency = (pitch.frequency * 2.0.pow(offsetCents / 1_200.0)).toFloat()
+      List(8) {
+        val candidate = PyinPitchDetector.Candidate(shiftedFrequency, 0.9f)
+        PyinPitchDetector.FrameResult(
+          startSample = frameIndex++ * 512,
+          candidates = listOf(candidate),
+          selected = candidate,
+          signalRms = 0.1f,
+        )
+      }
+    }
+  }
+
+  private fun emptyTranscriber() =
+    AudioFileTranscriber(
+      object : AudioFileReader {
+        override fun streamAudioFile(
+          path: String,
+          onInfo: (AudioStreamInfo) -> Unit,
+          onSamples: (FloatArray) -> Unit,
+        ) = Unit
+      },
+    )
 
   private fun vibratoSignal(
     baseFrequency: Float,
