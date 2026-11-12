@@ -54,7 +54,8 @@ At 44.1 kHz, six-frame confirmation spans about 58 ms across the five intervals 
 ### 4. Keep tempo and playback timing coherent — partially implemented
 
 - Audio-derived songs now retain the detected source BPM and measured note durations. Playback uses those durations, scaled relative to the user's selected BPM, instead of re-quantizing measured event durations onto the BPM grid.
-- Validate tempo estimates against human-reviewed beat timing on more than one recording, including legato passages and half-/double-tempo ambiguities. The Kojo MIDI tempo comparison remains an unreviewed proxy, not tempo ground truth.
+- A deterministic beat-labeled 180 BPM fixture with every fourth burst accented exposed the strongest lag at 45 BPM (fourfold slow, confidence 0.772). TempoDetector now selects the faster 4x lag when its score is at least 75% of the strongest, yielding 182 BPM (+2). AudioFileTranscriber applies 120 BPM (−60 from 180) because its supported maximum is 120; the test reports raw and applied tempo separately. Synthetic 60/80/120 BPM cases also pass.
+- Checked-in live recordings have no independent beat annotations. GOT diagnostics report raw 80 BPM, but cannot prove the performances' actual tempo; the Kojo MIDI/audio comparison and recording tempo metrics remain diagnostic until score events are human-aligned with audio.
 
 ### 5. Profile before optimizing the hot path — partially implemented
 

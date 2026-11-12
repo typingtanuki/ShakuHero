@@ -9,13 +9,62 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class AudioFileTranscriberTest {
+  @Test
+  fun keepsRaw180BpmEstimateSeparateFromTranscriptionRangeClamp() {
+    val sampleRate = 8000
+    val expectedBpm = 180
+    val beatSamples = sampleRate * 60 / expectedBpm
+    val pulseSamples = sampleRate / 10
+    val samples =
+      FloatArray(sampleRate * 8) { index ->
+        val beatIndex = index / beatSamples
+        if (index % beatSamples < pulseSamples) {
+          val amplitude = if (beatIndex % 4 == 0) 0.8 else 0.3
+          amplitude * sin(2.0 * PI * 440.0 * index / sampleRate)
+        } else {
+          0.0
+        }.toFloat()
+      }
+    val tempoEstimate = assertNotNull(TempoDetector.detect(samples, sampleRate))
+    val transcriber =
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) {
+            onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = samples.size * 1000L / sampleRate))
+            onSamples(samples)
+          }
+        },
+      )
+    val transcription = transcriber.transcribe("beat-annotated-180-bpm.wav", ShakuhachiLength.L_1_8)
+    val rawTempoError = abs(tempoEstimate.bpm - expectedBpm)
+    val usedTempoError = abs(transcription.bpm - expectedBpm)
+    val halfOrDoubleTime =
+      abs(tempoEstimate.bpm - expectedBpm / 2) <= 3 || abs(tempoEstimate.bpm - expectedBpm * 2) <= 3
+
+    println(
+      "Beat-annotated transcription tempo: expected=$expectedBpm BPM, raw=${tempoEstimate.bpm} BPM " +
+        "(error=$rawTempoError BPM, confidence=${"%.3f".format(tempoEstimate.confidence)}), " +
+        "used=${transcription.bpm} BPM (error=$usedTempoError BPM), halfOrDouble=$halfOrDoubleTime",
+    )
+    assertTrue(rawTempoError <= 3, "Raw tempo error was $rawTempoError BPM.")
+    assertTrue(tempoEstimate.confidence >= 0.2f)
+    assertEquals(120, transcription.bpm)
+    assertTrue(!halfOrDoubleTime, "Raw tempo should not be classified at half or double the annotated beat.")
+  }
+
   @Test
   fun mergesInteriorDetectorGapsIntoPreviousPitchAndKeepsBoundaryRests() {
     val transcriber =

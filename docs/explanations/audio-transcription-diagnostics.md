@@ -2,7 +2,7 @@
 
 id: "audio-transcription-diagnostics"
 title: "Audio transcription diagnostics"
-revision: 8
+revision: 9
 trailingNewlines: 0
 description: "Historical and current evidence limits for desktop audio-transcription diagnostics."
 quadrant: explanation

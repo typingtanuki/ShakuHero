@@ -16,6 +16,7 @@ object TempoDetector {
   private const val MIN_CONFIDENCE = 0.2f
   private const val PREFERRED_BPM = 80
   private const val PREFERRED_TEMPO_SCORE_MARGIN = 0.5
+  private const val MIN_FASTER_SUBDIVISION_SCORE_RATIO = 0.75
   private const val ENVELOPE_HOP_MILLIS = 10
 
   fun newSession(sampleRate: Int): Session {
@@ -88,6 +89,7 @@ object TempoDetector {
 
       val preferredLag = (60_000.0 / (PREFERRED_BPM * hopMillis)).roundToInt()
       var preferredScore = 0.0
+      val scoreByLag = DoubleArray(maxLag + 1)
       var bestLag = 0
       var bestScore = 0.0
       for (lag in minLag..maxLag) {
@@ -96,6 +98,7 @@ object TempoDetector {
           correlation += onsetStrength[index] * onsetStrength[index - lag]
         }
         val score = correlation / totalOnsetEnergy
+        scoreByLag[lag] = score
         if (lag == preferredLag) preferredScore = score
         if (score > bestScore) {
           bestScore = score
@@ -104,14 +107,36 @@ object TempoDetector {
       }
       if (bestLag == 0) return null
 
+      var selectedLag = bestLag
+      var selectedScore = bestScore
+      // Strong bar accents can dominate the beat lag; retain faster subdivisions only when their evidence is comparable.
+      for (divisor in 2..4) {
+        val centerLag = bestLag / divisor
+        var fasterLag = 0
+        var fasterScore = 0.0
+        for (candidateLag in max(minLag, centerLag - 1)..min(maxLag, centerLag + 1)) {
+          if (scoreByLag[candidateLag] > fasterScore) {
+            fasterScore = scoreByLag[candidateLag]
+            fasterLag = candidateLag
+          }
+        }
+        if (
+          fasterLag < selectedLag &&
+          fasterScore >= bestScore * MIN_FASTER_SUBDIVISION_SCORE_RATIO
+        ) {
+          selectedLag = fasterLag
+          selectedScore = fasterScore
+        }
+      }
+
       val prefer80Bpm =
         preferredScore > 0.0 &&
-          bestScore <= preferredScore * (1.0 + PREFERRED_TEMPO_SCORE_MARGIN)
-      val selectedLag = if (prefer80Bpm) preferredLag else bestLag
-      val selectedScore = if (prefer80Bpm) preferredScore else bestScore
+          selectedScore <= preferredScore * (1.0 + PREFERRED_TEMPO_SCORE_MARGIN)
+      val finalLag = if (prefer80Bpm) preferredLag else selectedLag
+      val finalScore = if (prefer80Bpm) preferredScore else selectedScore
       return TempoEstimate(
-        bpm = (60_000.0 / (selectedLag * hopMillis)).roundToInt(),
-        confidence = selectedScore.toFloat(),
+        bpm = (60_000.0 / (finalLag * hopMillis)).roundToInt(),
+        confidence = finalScore.toFloat(),
       )
     }
   }

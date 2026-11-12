@@ -114,3 +114,5 @@
 
 - Add deterministic tone-generator roundtrips for ten bundled MIDI tracks, disabling MIDI volume transcription and merging repeated identical notes before synthesis; cover repeated-note Atari articulation.
 - Retire the redundant unscored Azuma recording tests. Remaining recording diagnostics use pYIN; GOT checks continue to compare against unchanged human-validated score targets, skip Lament, and report timing, note-count, and relative-pitch agreement.
+
+- Correct strong-accent tempo aliases: the 180 BPM regression fixture had been estimated at 45 BPM; faster subdivision selection now estimates 182 BPM and separates it from the transcription's 120 BPM limit.
