@@ -277,9 +277,65 @@ class AudioFileTranscriberTest {
       frames,
       supportedPitches,
       minimumRecoveryRms = 0.001f,
+      sampleRate = 44_100,
     )
 
     assertEquals(null, frames.single().selected.pitchHz)
+  }
+
+  @Test
+  fun restoresQuietPitchAcrossBriefStableGapsButPreservesLongRests() {
+    val length = ShakuhachiLength.allLengths.first()
+    val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val pitch = supportedPitches.first().frequency
+    val voiced = PyinPitchDetector.Candidate(pitch, 0.8f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.2f)
+    val transcriber =
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      )
+
+    fun recoverGap(
+      gapFrames: Int,
+      gapPitchHz: Float = pitch,
+    ): List<PyinPitchDetector.FrameResult> {
+      val frames =
+        List(gapFrames + 2) { index ->
+          val inQuietGap = index in 1..gapFrames
+          val gapCandidate = PyinPitchDetector.Candidate(gapPitchHz, 0.8f)
+          val selected = if (inQuietGap) unvoiced else voiced
+          PyinPitchDetector.FrameResult(
+            startSample = index * 512,
+            candidates = if (inQuietGap) listOf(gapCandidate, unvoiced) else listOf(voiced, unvoiced),
+            selected = selected,
+            signalRms = if (inQuietGap) 0.0005f else 0.02f,
+          )
+        }
+      transcriber.restoreSupportedCandidates(
+        frames,
+        supportedPitches,
+        minimumRecoveryRms = 0.001f,
+        sampleRate = 44_100,
+      )
+      return frames
+    }
+
+    val shortGap = recoverGap(gapFrames = 3)
+    assertEquals(List(5) { pitch }, shortGap.map { frame -> frame.selected.pitchHz })
+
+    val differentPitch =
+      supportedPitches.first { candidate -> abs(candidate.frequency - pitch) > pitch * 0.1f }.frequency
+    val shortWrongPitchGap = recoverGap(gapFrames = 3, gapPitchHz = differentPitch)
+    assertTrue(shortWrongPitchGap.subList(1, shortWrongPitchGap.lastIndex).all { frame -> frame.selected.pitchHz == null })
+
+    val longGap = recoverGap(gapFrames = 10)
+    assertTrue(longGap.subList(1, longGap.lastIndex).all { frame -> frame.selected.pitchHz == null })
   }
 
   @Test

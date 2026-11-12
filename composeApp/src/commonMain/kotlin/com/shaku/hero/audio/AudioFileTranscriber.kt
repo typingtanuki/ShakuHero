@@ -152,7 +152,7 @@ class AudioFileTranscriber(
         confidentFrameCount++
       }
     }
-    restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms)
+    restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
     stabilizeVibratoPitch(frames = candidateFrames, minimumRecoveryRms = minimumRecoveryRms)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
     val session =
@@ -229,6 +229,7 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
     minimumRecoveryRms: Float,
+    sampleRate: Int,
   ) {
     frames.forEach { frame ->
       if (frame.signalRms < minimumRecoveryRms) {
@@ -250,17 +251,41 @@ class AudioFileTranscriber(
 
       val leftCandidate = decodedPath[gapStart - 1]
       val rightCandidate = decodedPath[index]
+      val leftPitchHz = leftCandidate.pitchHz
+      val rightPitchHz = rightCandidate.pitchHz
+      // Bridge only short low-energy dips when stable supported pitches on both sides agree.
+      val quietSamePitchGap =
+        leftPitchHz != null &&
+          rightPitchHz != null &&
+          frames[index].startSample - frames[gapStart].startSample <=
+          sampleRate * MAX_QUIET_PITCH_RECOVERY_GAP_MS / 1_000 &&
+          frames[gapStart - 1].signalRms >= minimumRecoveryRms &&
+          frames[index].signalRms >= minimumRecoveryRms &&
+          centsDistance(leftPitchHz, rightPitchHz) <= MAX_CENTS_DEVIATION
       for (frameIndex in gapStart until index) {
         val frame = frames[frameIndex]
         val candidate = bestSupportedCandidate(frame.candidates, supportedPitches)
         val recoveredCandidate =
-          candidate?.takeIf { frame.signalRms >= minimumRecoveryRms }
-            ?: if (frame.signalRms >= minimumRecoveryRms) {
-              val progress = (frameIndex - gapStart + 0.5) / (index - gapStart)
-              if (leftCandidate.pitchHz == rightCandidate.pitchHz || progress < 0.5) leftCandidate else rightCandidate
+          if (frame.signalRms >= minimumRecoveryRms) {
+            candidate
+              ?: run {
+                val progress = (frameIndex - gapStart + 0.5) / (index - gapStart)
+                if (leftPitchHz == rightPitchHz || progress < 0.5) leftCandidate else rightCandidate
+              }
+          } else if (quietSamePitchGap && candidate != null) {
+            val pitchHz = candidate.pitchHz
+            if (
+              pitchHz != null &&
+              centsDistance(pitchHz, leftPitchHz) <= MAX_CENTS_DEVIATION &&
+              centsDistance(pitchHz, rightPitchHz) <= MAX_CENTS_DEVIATION
+            ) {
+              candidate
             } else {
               null
             }
+          } else {
+            null
+          }
         if (recoveredCandidate != null) frame.selected = recoveredCandidate
       }
     }
@@ -417,6 +442,7 @@ class AudioFileTranscriber(
     const val ANALYSIS_FRAME_SIZE = 4_096
     const val ANALYSIS_HOP_SIZE = 512
     const val MAX_CENTS_DEVIATION = 80.0
+    const val MAX_QUIET_PITCH_RECOVERY_GAP_MS = 100
     const val VIBRATO_WINDOW_FRAMES = 17
     const val MIN_VIBRATO_SPAN_CENTS = 30.0
     const val MAX_VIBRATO_SPAN_CENTS = 180.0
