@@ -6,7 +6,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
-private const val MAX_TRANSIENT_DURATION_MS = 200L
+private const val MAX_TRANSIENT_DURATION_MS = 80L
 private const val MAX_TRANSITION_ORNAMENT_DURATION_MS = 80L
 
 private const val MAX_SHORT_ARTIFACT_NOTE_UNITS = 2
@@ -121,10 +121,13 @@ private fun combineDurations(
       },
   )
 
-internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
-  if (notes.size < 3) return notes
+internal fun mergeBriefPitchExcursions(
+  notes: List<ShakuhachiNoteWithRegister>,
+  sixteenthNoteMs: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 3 || sixteenthNoteMs <= 0.0 || !sixteenthNoteMs.isFinite()) return notes
 
-  // Without onset evidence, this duration heuristic can also suppress genuine short notes.
+  val maximumTransientDurationMs = (sixteenthNoteMs / 2.0).coerceAtMost(MAX_TRANSIENT_DURATION_MS.toDouble())
   val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
   filtered.add(notes.first())
   var index = 1
@@ -132,14 +135,9 @@ internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>):
     val previous = filtered.last()
     val transient = notes[index]
     val next = notes.getOrNull(index + 1)
-    val previousSustained = previous.measuredDurationMs?.let { it > MAX_TRANSIENT_DURATION_MS } ?: (previous.noteDuration > 1)
-    val transientShort = transient.measuredDurationMs?.let { it <= MAX_TRANSIENT_DURATION_MS } ?: (transient.noteDuration == 1)
-    val nextSustained =
-      if (next == null) {
-        false
-      } else {
-        next.measuredDurationMs?.let { it > MAX_TRANSIENT_DURATION_MS } ?: (next.noteDuration > 1)
-      }
+    val previousSustained = noteDurationMs(previous, sixteenthNoteMs) > maximumTransientDurationMs
+    val transientShort = noteDurationMs(transient, sixteenthNoteMs) <= maximumTransientDurationMs
+    val nextSustained = next != null && noteDurationMs(next, sixteenthNoteMs) > maximumTransientDurationMs
     if (
       previousSustained &&
       previous.note != ShakuhachiNote.REST &&

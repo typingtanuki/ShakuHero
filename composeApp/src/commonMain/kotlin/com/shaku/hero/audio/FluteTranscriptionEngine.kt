@@ -132,7 +132,7 @@ class FluteTranscriptionEngine(
       val fineNotes = refinementSession?.finish().orEmpty()
       if (observations.isEmpty()) return finalizeNotes(fineNotes)
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
-      val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged)
+      val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged, msPer16th)
       val trimmed = trimRests(filtered)
       val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
@@ -140,7 +140,7 @@ class FluteTranscriptionEngine(
     }
 
     private fun finalizeNotes(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
-      val atariFiltered = if (filterPlayerArticulations) mergeBriefPitchExcursions(notes) else notes
+      val atariFiltered = if (filterPlayerArticulations) mergeBriefPitchExcursions(notes, msPer16th) else notes
       val transitionFiltered =
         if (filterPlayerArticulations) {
           removeShortTransitionOrnaments(atariFiltered, msPer16th * 4.0)

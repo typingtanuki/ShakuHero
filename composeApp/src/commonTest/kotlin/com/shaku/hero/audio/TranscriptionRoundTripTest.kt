@@ -123,7 +123,7 @@ class TranscriptionRoundTripTest {
   }
 
   @Test
-  fun mergesOneUnitExcursionInRenderedAudio() {
+  fun preservesOneSixteenthNoteInRenderedAudioAcrossTempoSettings() {
     val expected =
       listOf(
         ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
@@ -142,12 +142,24 @@ class TranscriptionRoundTripTest {
       }
 
     assertEquals(
-      listOf(NoteSnapshot(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 9)),
+      listOf(
+        NoteSnapshot(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+        NoteSnapshot(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
+        NoteSnapshot(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4),
+      ),
       simplifySequence(transcriptions.last()),
     )
+
     assertTrue(
-      transcriptions.all { notes -> notes.map { it.note to it.register } == listOf(ShakuhachiNote.RO to ShakuhachiRegister.OTSU) },
-      "One-unit transient filter changed pitch sequence by BPM",
+      transcriptions.all { notes ->
+        notes.map { it.note to it.register } ==
+          listOf(
+            ShakuhachiNote.RO to ShakuhachiRegister.OTSU,
+            ShakuhachiNote.TSU to ShakuhachiRegister.OTSU,
+            ShakuhachiNote.RO to ShakuhachiRegister.OTSU,
+          )
+      },
+      "A real sixteenth note was removed from the pitch sequence",
     )
     val durationTotals = transcriptions.map { notes -> notes.sumOf { it.measuredDurationMs ?: 0L } }
     val expectedDurationMs = samples.size * 1000L / sampleRate

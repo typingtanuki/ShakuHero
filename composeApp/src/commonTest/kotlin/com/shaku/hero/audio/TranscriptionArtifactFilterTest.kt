@@ -12,11 +12,11 @@ class TranscriptionArtifactFilterTest {
     val notes =
       listOf(
         note(ShakuhachiNote.RO, 4),
-        note(ShakuhachiNote.TSU, 1),
+        note(ShakuhachiNote.TSU, 1, 30L),
         note(ShakuhachiNote.RO, 3),
       )
 
-    assertEquals(listOf(note(ShakuhachiNote.RO, 8)), mergeBriefPitchExcursions(notes))
+    assertEquals(listOf(note(ShakuhachiNote.RO, 8)), mergeBriefPitchExcursions(notes, sixteenthNoteMs = 187.5))
   }
 
   @Test
@@ -24,11 +24,11 @@ class TranscriptionArtifactFilterTest {
     val notes =
       listOf(
         note(ShakuhachiNote.RO, 1, 1000L),
-        note(ShakuhachiNote.TSU, 2, 150L),
+        note(ShakuhachiNote.TSU, 2, 60L),
         note(ShakuhachiNote.RO, 1, 1000L),
       )
 
-    assertEquals(listOf(note(ShakuhachiNote.RO, 4, 2150L)), mergeBriefPitchExcursions(notes))
+    assertEquals(listOf(note(ShakuhachiNote.RO, 4, 2060L)), mergeBriefPitchExcursions(notes, sixteenthNoteMs = 187.5))
   }
 
   @Test
@@ -40,7 +40,19 @@ class TranscriptionArtifactFilterTest {
         note(ShakuhachiNote.RO, 4, 1000L),
       )
 
-    assertEquals(notes, mergeBriefPitchExcursions(notes))
+    assertEquals(notes, mergeBriefPitchExcursions(notes, sixteenthNoteMs = 187.5))
+  }
+
+  @Test
+  fun preservesARealSixteenthNoteBetweenRepeatedPitchesAtFastTempo() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 500L),
+        note(ShakuhachiNote.TSU, 1),
+        note(ShakuhachiNote.RO, 4, 500L),
+      )
+
+    assertEquals(notes, mergeBriefPitchExcursions(notes, sixteenthNoteMs = 125.0))
   }
 
   @Test
@@ -54,7 +66,7 @@ class TranscriptionArtifactFilterTest {
         note(ShakuhachiNote.RE, 4),
       )
 
-    assertEquals(notes, mergeBriefPitchExcursions(notes))
+    assertEquals(notes, mergeBriefPitchExcursions(notes, sixteenthNoteMs = 187.5))
   }
 
   @Test
