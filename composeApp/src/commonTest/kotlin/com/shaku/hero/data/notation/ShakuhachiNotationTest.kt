@@ -67,6 +67,7 @@ class ShakuhachiNotationTest {
     assertEquals(RegisterGlyphSet.TOZAN_DOTS, settings.registerGlyphSet)
     assertEquals(TimingNotation.TOZAN_TICKS, settings.timingNotation)
     assertEquals(NoteLayout.CARD, settings.layout)
+    assertEquals(NotationPresetId.TOZAN, settings.presetId)
     assertEquals(true, NotationPreset.Tozan.isSame(settings))
     assertEquals(settings, Json.decodeFromString<NotationSettings>(Json.encodeToString(settings)))
     assertEquals(true, ShakuhachiNotation(settings).useDurationCard())
@@ -149,8 +150,11 @@ class ShakuhachiNotationTest {
     val tozanNotation = ShakuhachiNotation(NotationPreset.Tozan.toSettings())
 
     assertEquals(emptyList(), tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 4, 0).ticks)
-    assertEquals(1, tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 2, 0).ticks.size)
-    assertEquals(2, tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 1, 0).ticks.size)
+    assertEquals(listOf(TickMark(TickType.VERTICAL)), tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 2, 0).ticks)
+    assertEquals(
+      listOf(TickMark(TickType.VERTICAL), TickMark(TickType.VERTICAL)),
+      tozanNotation.getNoteDurationMarkup(ShakuhachiNote.RO, 1, 0).ticks,
+    )
     assertEquals(
       listOf(DotMark(DotSide.RIGHT, "〇"), DotMark(DotSide.RIGHT, "〇")),
       tozanNotation.getNoteDurationMarkup(ShakuhachiNote.REST, 8, 0).dots,
@@ -183,6 +187,13 @@ class ShakuhachiNotationTest {
     assertEquals(false, NotationPreset.Kinko.isSame(ksk))
     assertEquals(false, NotationPreset.Ksk.isSame(kinko))
     assertEquals(ksk, Json.decodeFromString<NotationSettings>(Json.encodeToString(ksk)))
+    val kskWithTozanTiming = ksk.copy(timingNotation = TimingNotation.TOZAN_TICKS)
+    assertEquals(true, NotationPreset.Ksk.isSame(kskWithTozanTiming))
+    assertEquals(kskWithTozanTiming, Json.decodeFromString<NotationSettings>(Json.encodeToString(kskWithTozanTiming)))
+    assertEquals(
+      listOf(TickMark(TickType.VERTICAL)),
+      ShakuhachiNotation(kskWithTozanTiming).getNoteDurationMarkup(ShakuhachiNote.RO, 2, 0).ticks,
+    )
   }
 
   @Test

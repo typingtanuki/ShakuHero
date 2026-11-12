@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.notation.NotationPreset
+import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -17,30 +18,35 @@ import kotlin.test.assertTrue
 
 class KskPitchModelTest {
   @Test
-  fun kskUIsAvailableOnlyInKskNotationAndRoundTripsAsDistinctNote() {
+  fun uHasSchoolSpecificLabelsAndRoundTripsAsDistinctNote() {
     val kskSettings = NotationPreset.Ksk.toSettings()
+    val tozanSettings = NotationPreset.Tozan.toSettings()
     assertEquals(NoteGlyphSet.KSK_KANA, kskSettings.noteGlyphSet)
     assertEquals(NoteGlyphSet.KINKO_KANA, NotationPreset.Kinko.toSettings().noteGlyphSet)
+    assertEquals("ハ", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.RI, NoteGlyphSet.TOZAN_KANA))
+    assertEquals("ウ", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.KSK_U, NoteGlyphSet.TOZAN_KANA))
 
-    val parsed = SongNotationParser.parseNotation("ウ", NoteGlyphSet.KSK_KANA).second
-    assertEquals(
-      ShakuhachiNote.KSK_U,
-      SongNotationParser
-        .parseSongText("ウ", NoteGlyphSet.KSK_KANA)
-        .notes
-        .single()
-        .note,
-    )
-    assertEquals(ShakuhachiNote.KSK_U, parsed.single().note)
-    assertEquals("乙ウ", SongNotationParser.toNotationString(parsed, null, NoteGlyphSet.KSK_KANA))
+    val kskParsed = SongNotationParser.parseNotation("ウ", NoteGlyphSet.KSK_KANA).second
+    val tozanParsed = SongNotationParser.parseNotation("ウ", NoteGlyphSet.TOZAN_KANA).second
+    assertEquals(ShakuhachiNote.KSK_U, kskParsed.single().note)
+    assertEquals(ShakuhachiNote.KSK_U, tozanParsed.single().note)
+    assertEquals("乙ウ", SongNotationParser.toNotationString(kskParsed, null, NoteGlyphSet.KSK_KANA))
+    assertEquals("ウ", SongNotationParser.toNotationString(tozanParsed, null, NoteGlyphSet.TOZAN_KANA))
+    val tozanHighRegisterNotes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.KAN, 4))
+    val tozanHighRegisterNotation =
+      SongNotationParser.toNotationString(tozanHighRegisterNotes, null, NoteGlyphSet.TOZAN_KANA)
+    assertEquals("•ハ", tozanHighRegisterNotation)
+    assertEquals(tozanHighRegisterNotes, SongNotationParser.parseNotation(tozanHighRegisterNotation, NoteGlyphSet.TOZAN_KANA).second)
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("ウ", NoteGlyphSet.KINKO_KANA) }
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("甲ウ", NoteGlyphSet.KSK_KANA) }
+    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("•ウ", NoteGlyphSet.TOZAN_KANA) }
     assertFailsWith<IllegalArgumentException> {
-      SongNotationParser.toNotationString(parsed, null, NoteGlyphSet.KINKO_KANA)
+      SongNotationParser.toNotationString(kskParsed, null, NoteGlyphSet.KINKO_KANA)
     }
     assertEquals("", ShakuhachiNoteNotationConverter.getLabel(ShakuhachiNote.KSK_U, NoteGlyphSet.KINKO_KANA))
+    assertEquals(NotationPresetId.TOZAN, tozanSettings.presetId)
 
-    val song = ShakuhachiSong("ksk-u", "KSK U", parsed)
+    val song = ShakuhachiSong("ksk-u", "KSK U", kskParsed)
     assertEquals(song, SongNotationParser.parseSongText(SongNotationParser.toSongText(song, NoteGlyphSet.KSK_KANA)))
   }
 
@@ -91,10 +97,23 @@ class KskPitchModelTest {
         restored,
         useKskTargets = false,
       )
+    val tozanTarget =
+      assertNotNull(
+        ShakuhachiPitchDatabase.resolvePitchTarget(
+          songNote,
+          ShakuhachiLength.L_1_8,
+          null,
+          TozanPitchCalibration(),
+          restored,
+          useKskTargets = false,
+          includeKskU = true,
+        ),
+      )
 
     assertEquals(measured, kskTarget.frequency, 0.05f)
     assertEquals(fallback, kskFallbackTarget.frequency, 0.05f)
     assertNull(regularTarget)
+    assertEquals(fallback, tozanTarget.frequency, 0.05f)
     assertTrue(kskTarget.acceptedFrequencyRange!!.contains(measured))
     assertFalse(ShakuhachiPitchDatabase.getPitches(ShakuhachiLength.L_1_8, register).any { it.note == note })
   }

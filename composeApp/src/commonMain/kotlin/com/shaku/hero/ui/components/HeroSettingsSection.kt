@@ -25,6 +25,8 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
+import com.shaku.hero.data.notation.NoteGlyphSet
+import com.shaku.hero.data.notation.TimingNotation
 
 /**
  * Hero mode settings section
@@ -271,5 +273,17 @@ private fun NotationStyleDropdown(
         }
       },
     )
+
+    if (notation.noteGlyphSet == NoteGlyphSet.KSK_KANA) {
+      HeroDropdown(
+        label = "Timing",
+        options = listOf(TimingNotation.KINKO_DOTS, TimingNotation.TOZAN_TICKS),
+        selected = notation.timingNotation,
+        onSelected = { onNotationChanged(notation.copy(timingNotation = it)) },
+        optionToText = {
+          if (it == TimingNotation.KINKO_DOTS) "Kinko dots" else "Tozan vertical ticks"
+        },
+      )
+    }
   }
 }

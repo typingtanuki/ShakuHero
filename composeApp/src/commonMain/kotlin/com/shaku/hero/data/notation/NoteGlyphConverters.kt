@@ -171,6 +171,7 @@ private object TozanKanaNoteConverter : NoteGlyphConverter {
       ShakuhachiNote.RE_M to "レメ",
       ShakuhachiNote.CHI to "チ",
       ShakuhachiNote.CHI_M to "チメ",
+      ShakuhachiNote.KSK_U to "ウ",
       ShakuhachiNote.RI to "ハ",
       ShakuhachiNote.RI_M to "ハメ",
       ShakuhachiNote.RI_DM to "ハ大メ",

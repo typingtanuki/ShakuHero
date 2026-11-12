@@ -18,6 +18,8 @@ enum class NoteGlyphSet {
   WESTERN,
 }
 
+fun NoteGlyphSet.supportsU(): Boolean = this == NoteGlyphSet.KSK_KANA || this == NoteGlyphSet.TOZAN_KANA
+
 fun NoteGlyphSet.isMyoan(): Boolean = this == NoteGlyphSet.MYOAN_KANA || this == NoteGlyphSet.MYOAN_NUMBERS
 
 @Serializable
@@ -57,6 +59,7 @@ enum class TimingNotation {
 enum class NotationPresetId {
   KINKO,
   KSK,
+  TOZAN,
 }
 
 @Serializable
@@ -128,11 +131,14 @@ sealed class NotationPreset {
 
   fun isSame(other: NotationSettings): Boolean {
     val current = toSettings()
+    val timingMatches =
+      other.timingNotation == current.timingNotation ||
+        (this == Ksk && other.timingNotation == TimingNotation.TOZAN_TICKS)
     return (other.presetId == null || current.presetId == null || other.presetId == current.presetId) &&
       other.noteGlyphSet == current.noteGlyphSet &&
       other.registerGlyphSet == current.registerGlyphSet &&
       other.cardSize == current.cardSize &&
-      other.timingNotation == current.timingNotation &&
+      timingMatches &&
       other.layout == current.layout
   }
 
@@ -174,6 +180,7 @@ sealed class NotationPreset {
           cardSize = CardSize.SEMI_PROPORTIONAL,
           timingNotation = TimingNotation.TOZAN_TICKS,
           layout = NoteLayout.CARD,
+          presetId = NotationPresetId.TOZAN,
         )
 
       is Myoan -> myoanSettings(NoteGlyphSet.MYOAN_KANA)

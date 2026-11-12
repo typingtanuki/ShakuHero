@@ -41,6 +41,7 @@ import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
+import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.data.requiresTozanCalibration
 import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -529,6 +530,7 @@ class ChallengeViewModel(
                 state.kskPitchCalibration,
                 state.notation.presetId == NotationPresetId.KSK,
                 state.instrumentPitchCalibration,
+                includeKskU = state.notation.noteGlyphSet.supportsU(),
               )
 
             if (pitch != null && tonePlayer != null) {
@@ -687,6 +689,7 @@ class ChallengeViewModel(
             state.kskPitchCalibration,
             state.notation.presetId == NotationPresetId.KSK,
             state.instrumentPitchCalibration,
+            includeKskU = state.notation.noteGlyphSet.supportsU(),
           )
 
         if (pitch != null && tonePlayer != null) {
@@ -913,6 +916,7 @@ class ChallengeViewModel(
                 state.kskPitchCalibration,
                 state.notation.presetId == NotationPresetId.KSK,
                 state.instrumentPitchCalibration,
+                includeKskU = state.notation.noteGlyphSet.supportsU(),
               )
 
             if (expectedPitch != null) {

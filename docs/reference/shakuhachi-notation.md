@@ -2,7 +2,7 @@
 
 id: "shakuhachi-notation"
 title: "Shakuhachi notation reference"
-revision: 9
+revision: 10
 trailingNewlines: 0
 quadrant: reference
 ---

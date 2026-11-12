@@ -45,6 +45,7 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
+import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
@@ -308,7 +309,7 @@ fun tunerScreen(
                   (
                     note != ShakuhachiNote.KSK_U ||
                       (
-                        uiState.notationSettings?.presetId == NotationPresetId.KSK &&
+                        selectedGlyphSet.supportsU() &&
                           uiState.selectedRegister == ShakuhachiRegister.OTSU
                       )
                   )

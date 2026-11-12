@@ -58,6 +58,13 @@ data class SongNotationMetadata(
   }
 }
 
+private fun NoteGlyphSet.registerGlyphSet(): RegisterGlyphSet =
+  when {
+    isMyoan() -> RegisterGlyphSet.MYOAN_DOTS
+    this == NoteGlyphSet.TOZAN_KANA -> RegisterGlyphSet.TOZAN_DOTS
+    else -> RegisterGlyphSet.KANJI
+  }
+
 /**
  * Utility for parsing song notation
  */
@@ -313,7 +320,7 @@ object SongNotationParser {
       }
 
       // 1. Check for register marker (state change)
-      val registerGlyphSet = if (glyphSet.isMyoan()) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI
+      val registerGlyphSet = glyphSet.registerGlyphSet()
       val registerMatch =
         ShakuhachiRegisterNotationConverter.matchAt(notationToParse, i, registerGlyphSet)
           ?: if (glyphSet.isMyoan()) {
@@ -534,7 +541,7 @@ object SongNotationParser {
         "Volume changes require a full note (four sixteenths) or longer"
       }
       require(np?.note != ShakuhachiNote.KSK_U || activeRegister == ShakuhachiRegister.OTSU) {
-        "KSK U is only supported in Otsu"
+        "U is only supported in Otsu"
       }
 
       var tremoloAmplitudeValue = 0f
@@ -600,8 +607,8 @@ object SongNotationParser {
     }
 
     for (note in notes) {
-      require(note.note != ShakuhachiNote.KSK_U || glyphSet == NoteGlyphSet.KSK_KANA) {
-        "KSK U can only be written in KSK notation"
+      require(note.note != ShakuhachiNote.KSK_U || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.TOZAN_KANA) {
+        "U can only be written in KSK or Tozan notation"
       }
       if (note.note == ShakuhachiNote.PHRASE_END) {
         if (glyphSet.isMyoan()) {
@@ -630,7 +637,7 @@ object SongNotationParser {
           sb.append(
             ShakuhachiRegisterNotationConverter.getLabel(
               note.register,
-              if (glyphSet.isMyoan()) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI,
+              glyphSet.registerGlyphSet(),
             ),
           )
         }
@@ -830,7 +837,7 @@ object SongNotationParser {
     notePatterns: List<NotationPattern>,
   ): Boolean {
     if (index >= notation.length) return false
-    val registerGlyphSet = if (glyphSet.isMyoan()) RegisterGlyphSet.MYOAN_DOTS else RegisterGlyphSet.KANJI
+    val registerGlyphSet = glyphSet.registerGlyphSet()
     if (
       ShakuhachiRegisterNotationConverter.matchAt(notation, index, registerGlyphSet) != null ||
       (glyphSet.isMyoan() && ShakuhachiRegisterNotationConverter.matchAt(notation, index, RegisterGlyphSet.KANJI) != null) ||

@@ -119,3 +119,4 @@
 
 - Establish a deterministic held-out transcription baseline across ten bundled MIDI tracks; report and independently gate event F1/count, relative cents, duration, and onset error, with explicit fixture-skip behavior documented for the broader test matrix.
 - Regenerate the three imported GOT audio-transcription notations with bounded stable low-RMS pYIN gap recovery at the player's 80 BPM default; keep human-validated bundled score targets unchanged. Lament remains below the 80% CLI confidence gate and excluded from score gating due to rain/thunder.
+- Add distinct Kinko, Tozan, and KSK notation identities: Tozan maps RI to HA and supports U with Tozan register marks and vertical duration ticks; KSK defaults to Kinko dots and can use Tozan ticks.

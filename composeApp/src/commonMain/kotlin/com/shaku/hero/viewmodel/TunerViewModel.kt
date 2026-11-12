@@ -18,10 +18,10 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.TozanPitchCalibrationKey
 import com.shaku.hero.data.TozanPitchModifier
-import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
+import com.shaku.hero.data.notation.supportsU
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -104,7 +104,7 @@ class TunerViewModel(
       preferences.notation.collectLatest { notation ->
         val state = _uiState.value
         val selectedNote =
-          if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && notation.presetId != NotationPresetId.KSK) {
+          if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && !notation.noteGlyphSet.supportsU()) {
             ShakuhachiNote.RO
           } else {
             state.selectedInstrumentPitchNote
@@ -211,7 +211,7 @@ class TunerViewModel(
   fun setInstrumentPitchNote(note: ShakuhachiNote) {
     val state = _uiState.value
     val key = InstrumentPitchCalibrationKey(note, state.selectedLength, state.selectedRegister)
-    if (!key.isSupported() || (note == ShakuhachiNote.KSK_U && state.notationSettings?.presetId != NotationPresetId.KSK)) return
+    if (!key.isSupported() || (note == ShakuhachiNote.KSK_U && state.notationSettings?.noteGlyphSet?.supportsU() != true)) return
     _uiState.value = state.copy(selectedInstrumentPitchNote = note)
   }
 
@@ -274,8 +274,7 @@ class TunerViewModel(
   fun setRegister(register: ShakuhachiRegister) {
     val state = _uiState.value
     val key = InstrumentPitchCalibrationKey(state.selectedInstrumentPitchNote, state.selectedLength, register)
-    if (!key.isSupported() || (key.note == ShakuhachiNote.KSK_U && state.notationSettings?.presetId != NotationPresetId.KSK)) {
-      _uiState.value = state.copy(selectedInstrumentPitchNote = ShakuhachiNote.RO)
+    if (!key.isSupported() || (key.note == ShakuhachiNote.KSK_U && state.notationSettings?.noteGlyphSet?.supportsU() != true)) {
     }
     processingScope.launch {
       preferences.setShakuhachiRegister(register)
@@ -519,7 +518,9 @@ class TunerViewModel(
           _uiState.value.selectedLength,
           _uiState.value.selectedRegister,
           _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
-          _uiState.value.notationSettings?.presetId == NotationPresetId.KSK,
+          _uiState.value.notationSettings
+            ?.noteGlyphSet
+            ?.supportsU() == true,
           _uiState.value.instrumentPitchCalibration,
         )
 
@@ -531,7 +532,9 @@ class TunerViewModel(
             _uiState.value.selectedLength,
             _uiState.value.selectedRegister,
             _uiState.value.customPitchRange.takeIf { _uiState.value.useCustomRange },
-            _uiState.value.notationSettings?.presetId == NotationPresetId.KSK,
+            _uiState.value.notationSettings
+              ?.noteGlyphSet
+              ?.supportsU() == true,
             _uiState.value.instrumentPitchCalibration,
           )
 
@@ -778,7 +781,7 @@ class TunerViewModel(
           key.length,
           key.register,
           state.customPitchRange.takeIf { state.useCustomRange },
-          includeKskSpecificNotes = state.notationSettings?.presetId == NotationPresetId.KSK,
+          includeKskSpecificNotes = state.notationSettings?.noteGlyphSet?.supportsU() == true,
         ).find { it.note == key.note }
         ?.frequency
     if (fallbackFrequency == null) {
@@ -795,7 +798,7 @@ class TunerViewModel(
         key.length,
         key.register,
         state.customPitchRange.takeIf { state.useCustomRange },
-        state.notationSettings?.presetId == NotationPresetId.KSK,
+        state.notationSettings?.noteGlyphSet?.supportsU() == true,
       )
     ) {
       pendingInstrumentPitchKey = null
@@ -842,7 +845,7 @@ class TunerViewModel(
         state.selectedLength,
         state.selectedRegister,
         state.customPitchRange.takeIf { state.useCustomRange },
-        state.notationSettings?.presetId == NotationPresetId.KSK,
+        state.notationSettings?.noteGlyphSet?.supportsU() == true,
         state.instrumentPitchCalibration,
       )
     _uiState.value =

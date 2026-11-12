@@ -44,6 +44,7 @@ import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
+import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.data.requiresTozanCalibration
 import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -695,6 +696,7 @@ class HeroViewModel(
                   state.kskPitchCalibration,
                   state.notation.presetId == NotationPresetId.KSK,
                   state.instrumentPitchCalibration,
+                  includeKskU = state.notation.noteGlyphSet.supportsU(),
                 )
 
               if (pitch != null && tonePlayer != null) {
@@ -869,6 +871,7 @@ class HeroViewModel(
             state.kskPitchCalibration,
             state.notation.presetId == NotationPresetId.KSK,
             state.instrumentPitchCalibration,
+            includeKskU = state.notation.noteGlyphSet.supportsU(),
           )
 
         if (pitch != null && tonePlayer != null) {
@@ -1340,6 +1343,7 @@ class HeroViewModel(
             state.kskPitchCalibration,
             state.notation.presetId == NotationPresetId.KSK,
             state.instrumentPitchCalibration,
+            includeKskU = state.notation.noteGlyphSet.supportsU(),
           )
         val durationMs = (60000.0 / state.bpm / 4.0 * note.noteDuration).toLong().coerceAtLeast(1L)
         if (pitch != null && tonePlayer != null) {
@@ -1461,6 +1465,7 @@ class HeroViewModel(
                 state.kskPitchCalibration,
                 state.notation.presetId == NotationPresetId.KSK,
                 state.instrumentPitchCalibration,
+                includeKskU = state.notation.noteGlyphSet.supportsU(),
               )
 
             if (expectedPitch != null) {

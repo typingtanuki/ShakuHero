@@ -178,7 +178,7 @@ private object ShakuhachiNotationDetails {
         else -> 0
       }
     return DurationMarkup(
-      ticks = List(tickCount) { TickMark(TickType.HORIZONTAL) },
+      ticks = List(tickCount) { TickMark(TickType.VERTICAL) },
       isTremolo = hasTremolo,
     )
   }
