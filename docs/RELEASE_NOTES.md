@@ -124,3 +124,5 @@
 - Report recording-tuning estimates from stable non-meri pYIN candidates; keep them diagnostic because applying calibration regressed GOT note-count quality.
 - Refresh only the three imported GOT Audio Transcription notations from bundled recordings using pYIN at 80 BPM; keep human-validated targets unchanged.
 - Correct stale documentation for pYIN stability, changing MIDI meters, Tozan/KSK notation input, and available practice controls.
+
+- Correct the fourth note in the human GOT score for The Sun's Warm Embrace from RI to CHI; leave the generated Audio Transcription unchanged.
