@@ -152,13 +152,112 @@ class TranscriptionArtifactFilterTest {
     assertEquals(notes, mergeShortPauses(notes, quarterNoteMs = 500.0))
   }
 
+  @Test
+  fun mergesAnEighthNoteMeriShiftIntoTheFollowingLongerTone() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO_M, 2, 250L),
+        note(ShakuhachiNote.RO, 4, 600L),
+      )
+
+    assertEquals(listOf(note(ShakuhachiNote.RO, 6, 850L)), filterShortPitchArtifacts(notes, sixteenthNoteMs = 200.0))
+  }
+
+  @Test
+  fun mergesMeriShiftIntoFollowingNoteThatIsOnlySlightlyLonger() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO_M, 1, 90L),
+        note(ShakuhachiNote.RO, 1, 120L),
+      )
+
+    assertEquals(listOf(note(ShakuhachiNote.RO, 2, 210L)), filterShortPitchArtifacts(notes, sixteenthNoteMs = 200.0))
+  }
+
+  @Test
+  fun mergesDaiMeriShiftsButPreservesDifferentMouthPositionsAndLongMeriNotes() {
+    val daiMeriShift =
+      listOf(
+        note(ShakuhachiNote.TSU_DM, 1, 100L),
+        note(ShakuhachiNote.TSU, 4, 800L),
+      )
+    val differentMouthPosition =
+      listOf(
+        note(ShakuhachiNote.RO_M, 1, 100L),
+        note(ShakuhachiNote.TSU, 4, 800L),
+      )
+    val longerMeriShift =
+      listOf(
+        note(ShakuhachiNote.RO_M, 3, 500L),
+        note(ShakuhachiNote.RO, 4, 800L),
+      )
+    val betweenMeriLevels =
+      listOf(
+        note(ShakuhachiNote.RI_DM, 1, 100L),
+        note(ShakuhachiNote.RI_M, 4, 800L),
+      )
+
+    assertEquals(listOf(note(ShakuhachiNote.TSU, 5, 900L)), filterShortPitchArtifacts(daiMeriShift, sixteenthNoteMs = 200.0))
+    assertEquals(differentMouthPosition, filterShortPitchArtifacts(differentMouthPosition, sixteenthNoteMs = 200.0))
+    assertEquals(longerMeriShift, filterShortPitchArtifacts(longerMeriShift, sixteenthNoteMs = 200.0))
+    assertEquals(betweenMeriLevels, filterShortPitchArtifacts(betweenMeriLevels, sixteenthNoteMs = 200.0))
+  }
+
+  @Test
+  fun filtersAShortRegisterChangeBetweenDifferentNotesUsingTheLongerSurroundingTone() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 400L, ShakuhachiRegister.OTSU),
+        note(ShakuhachiNote.TSU, 2, 180L, ShakuhachiRegister.KAN),
+        note(ShakuhachiNote.RE, 6, 600L, ShakuhachiRegister.OTSU),
+      )
+
+    assertEquals(
+      listOf(
+        note(ShakuhachiNote.RO, 4, 400L, ShakuhachiRegister.OTSU),
+        note(ShakuhachiNote.RE, 8, 780L, ShakuhachiRegister.OTSU),
+      ),
+      filterShortPitchArtifacts(notes, sixteenthNoteMs = 100.0),
+    )
+  }
+
+  @Test
+  fun preservesLongRegisterChangesAndShortNotesWithoutMatchingSurroundingRegisters() {
+    val longRegisterChange =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 400L, ShakuhachiRegister.OTSU),
+        note(ShakuhachiNote.TSU, 3, 250L, ShakuhachiRegister.KAN),
+        note(ShakuhachiNote.RE, 6, 600L, ShakuhachiRegister.OTSU),
+      )
+    val unmatchedSurroundingRegisters =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 400L, ShakuhachiRegister.OTSU),
+        note(ShakuhachiNote.TSU, 2, 180L, ShakuhachiRegister.KAN),
+        note(ShakuhachiNote.RE, 6, 600L, ShakuhachiRegister.KAN),
+      )
+    val shortSurroundings =
+      listOf(
+        note(ShakuhachiNote.RO, 1, 100L, ShakuhachiRegister.OTSU),
+        note(ShakuhachiNote.TSU, 1, 180L, ShakuhachiRegister.KAN),
+        note(ShakuhachiNote.RE, 1, 150L, ShakuhachiRegister.OTSU),
+      )
+
+    assertEquals(shortSurroundings, filterShortPitchArtifacts(shortSurroundings, sixteenthNoteMs = 100.0))
+    assertEquals(longRegisterChange, filterShortPitchArtifacts(longRegisterChange, sixteenthNoteMs = 100.0))
+    assertEquals(
+      unmatchedSurroundingRegisters,
+      filterShortPitchArtifacts(unmatchedSurroundingRegisters, sixteenthNoteMs = 100.0),
+    )
+  }
+
   private fun note(
     pitch: ShakuhachiNote,
     duration: Int,
     measuredDurationMs: Long? = null,
+    register: ShakuhachiRegister = ShakuhachiRegister.OTSU,
   ) = ShakuhachiNoteWithRegister(
     note = pitch,
-    register = ShakuhachiRegister.OTSU,
+    register = register,
     noteDuration = duration,
     measuredDurationMs = measuredDurationMs,
   )

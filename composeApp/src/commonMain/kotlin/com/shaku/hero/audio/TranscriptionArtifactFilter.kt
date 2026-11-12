@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.MeriLevel
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.roundToInt
@@ -7,6 +8,118 @@ import kotlin.math.roundToLong
 
 private const val MAX_TRANSIENT_DURATION_MS = 200L
 private const val MAX_TRANSITION_ORNAMENT_DURATION_MS = 80L
+
+private const val MAX_SHORT_ARTIFACT_NOTE_UNITS = 2
+
+internal fun filterShortPitchArtifacts(
+  notes: List<ShakuhachiNoteWithRegister>,
+  sixteenthNoteMs: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 2 || sixteenthNoteMs <= 0.0 || !sixteenthNoteMs.isFinite()) return notes
+  val meriFiltered = mergeShortMeriShiftsIntoFollowing(notes, sixteenthNoteMs)
+  return removeShortRegisterExcursions(meriFiltered, sixteenthNoteMs)
+}
+
+private fun mergeShortMeriShiftsIntoFollowing(
+  notes: List<ShakuhachiNoteWithRegister>,
+  sixteenthNoteMs: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 2) return notes
+  val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+  var index = 0
+  while (index < notes.size) {
+    val shortNote = notes[index]
+    val followingNote = notes.getOrNull(index + 1)
+    if (
+      followingNote != null &&
+      isTranscribablePitch(shortNote) &&
+      isTranscribablePitch(followingNote) &&
+      shortNote.register == followingNote.register &&
+      (shortNote.note.meriLevel == MeriLevel.NONE) != (followingNote.note.meriLevel == MeriLevel.NONE) &&
+      sameMouthPosition(shortNote.note, followingNote.note) &&
+      noteDurationMs(shortNote, sixteenthNoteMs) <= MAX_SHORT_ARTIFACT_NOTE_UNITS * sixteenthNoteMs &&
+      noteDurationMs(followingNote, sixteenthNoteMs) > noteDurationMs(shortNote, sixteenthNoteMs)
+    ) {
+      filtered.add(combineDurations(shortNote, followingNote))
+      index += 2
+    } else {
+      filtered.add(shortNote)
+      index++
+    }
+  }
+  return filtered
+}
+
+private fun removeShortRegisterExcursions(
+  notes: List<ShakuhachiNoteWithRegister>,
+  sixteenthNoteMs: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 3) return notes
+  val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+  var index = 0
+  while (index < notes.size) {
+    val shortNote = notes[index]
+    val previousNote = filtered.lastOrNull()
+    val followingNote = notes.getOrNull(index + 1)
+    if (
+      previousNote != null &&
+      followingNote != null &&
+      isTranscribablePitch(previousNote) &&
+      isTranscribablePitch(shortNote) &&
+      isTranscribablePitch(followingNote) &&
+      previousNote.register == followingNote.register &&
+      shortNote.register != previousNote.register &&
+      noteDurationMs(previousNote, sixteenthNoteMs) > noteDurationMs(shortNote, sixteenthNoteMs) &&
+      noteDurationMs(followingNote, sixteenthNoteMs) > noteDurationMs(shortNote, sixteenthNoteMs) &&
+      noteDurationMs(shortNote, sixteenthNoteMs) <= MAX_SHORT_ARTIFACT_NOTE_UNITS * sixteenthNoteMs
+    ) {
+      if (noteDurationMs(previousNote, sixteenthNoteMs) >= noteDurationMs(followingNote, sixteenthNoteMs)) {
+        filtered[filtered.lastIndex] = combineDurations(previousNote, shortNote)
+        index++
+      } else {
+        filtered.add(combineDurations(shortNote, followingNote))
+        index += 2
+      }
+    } else {
+      filtered.add(shortNote)
+      index++
+    }
+  }
+  return filtered
+}
+
+private fun sameMouthPosition(
+  first: ShakuhachiNote,
+  second: ShakuhachiNote,
+): Boolean =
+  first.intervalFromRo + meriLoweringSemitones(first.meriLevel) ==
+    second.intervalFromRo + meriLoweringSemitones(second.meriLevel)
+
+private fun meriLoweringSemitones(meriLevel: MeriLevel): Int =
+  when (meriLevel) {
+    MeriLevel.NONE -> 0
+    MeriLevel.MERI -> 1
+    MeriLevel.DAI_MERI -> 2
+  }
+
+private fun noteDurationMs(
+  note: ShakuhachiNoteWithRegister,
+  sixteenthNoteMs: Double,
+): Double = note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs
+
+private fun combineDurations(
+  shortNote: ShakuhachiNoteWithRegister,
+  longerNote: ShakuhachiNoteWithRegister,
+): ShakuhachiNoteWithRegister =
+  longerNote.copy(
+    noteDuration = shortNote.noteDuration + longerNote.noteDuration,
+    measuredDurationMs =
+      if (shortNote.measuredDurationMs != null && longerNote.measuredDurationMs != null) {
+        shortNote.measuredDurationMs + longerNote.measuredDurationMs
+      } else {
+        null
+      },
+  )
 
 internal fun mergeBriefPitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
   if (notes.size < 3) return notes

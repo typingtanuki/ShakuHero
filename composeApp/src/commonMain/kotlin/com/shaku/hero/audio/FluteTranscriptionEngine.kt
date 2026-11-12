@@ -157,8 +157,9 @@ class FluteTranscriptionEngine(
         } else {
           transitionFiltered
         }
+      val pitchArtifactFiltered = filterShortPitchArtifacts(ornamentFiltered, msPer16th)
       return mergeShortPauses(
-        ornamentFiltered,
+        pitchArtifactFiltered,
         msPer16th * 4.0,
         timingUncertaintyMs = safeFrameSize * 1000.0 / sampleRate,
       )
