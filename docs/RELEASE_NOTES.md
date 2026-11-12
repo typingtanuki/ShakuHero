@@ -11,6 +11,7 @@
 - Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
 - Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.
 - Add test-only local pYIN transition-likelihood boundary estimates for GOT score events; event matches remain sparse and no production timing correction was supported.
+- Refresh the three imported GOT audio-transcription notations with the adaptive pYIN recovery threshold; human-validated references remain unchanged. Lament's CLI result remains below the 80% confidence gate.
 
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
