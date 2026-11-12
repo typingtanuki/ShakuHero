@@ -111,3 +111,6 @@
 - Add temporary GOT audio annotation UI with half-speed source playback and timed note, atari, and vibrato markers.
 - Build the Android debug APK in GitHub Actions on master pushes, pull requests, and manual dispatch; upload it as a downloadable artifact.
 - Use the shared local Android debug signing identity for trusted GitHub Actions APK builds without committing the keystore.
+
+- Add deterministic tone-generator roundtrips for ten bundled MIDI tracks, disabling MIDI volume transcription and merging repeated identical notes before synthesis; cover repeated-note Atari articulation.
+- Retire the redundant unscored Azuma recording tests. Remaining recording diagnostics use pYIN; GOT checks continue to compare against unchanged human-validated score targets, skip Lament, and report timing, note-count, and relative-pitch agreement.

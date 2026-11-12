@@ -13,7 +13,7 @@ At 44.1 kHz, six-frame confirmation spans about 58 ms across the five intervals 
 
 ## Multi-recording diagnostics
 
-The [audio transcription diagnostics](../explanations/audio-transcription-diagnostics.md) document the supported-range edge fix, synthetic ±18-cent acceptance and ±100-cent rejection checks, Fudaiji evidence, and results from ten recordings. The corpus metrics are diagnostic comparisons, not human-reviewed ground truth; the 85% goal across pitch coverage, pitch match, and whole-piece volume remains unmet. Six-frame stability is the current setting after a documented five-to-six-frame tradeoff. Audio/score alignment and recording limitations remain unreviewed.
+- The current desktop suite reports diagnostic metrics for eight non-Azuma recordings through the pYIN file-transcription path. Earlier ten-recording YIN metrics are retained as historical data in the [audio transcription diagnostics](../explanations/audio-transcription-diagnostics.md); they are not current acceptance results or human-reviewed ground truth. Current quality checks use human-validated GOT passages and deterministic MIDI-to-tone roundtrips. Audio/score alignment and recording limitations remain unreviewed.
 
 - The local, gitignored REIROH basic-scale crop now checks the exact labeled event sequence RE_M, RO, TSU, RE, CHI, RI, selected length 1.8, and per-note onset/duration against provisional reference timings with a 250 ms tolerance. The note sequence includes the extra leading RE_M pickup. Timing targets were captured from the current transcription and are not independent audio annotations; the regression is skipped when the local WAV fixture is absent.
 

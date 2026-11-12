@@ -62,6 +62,7 @@ internal object ToneGeneratorTestRenderer {
               startProgress = 0f,
               waitScale = 0f,
               style = SongToneStyle.NEUTRAL,
+              repeatArticulation = note.hasRepeatArticulationAfter(notes.getOrNull(index - 1)),
             )
           }
         }

@@ -128,6 +128,7 @@ class ToneGenerator(
 
   fun triggerRepeatArticulation() {
     repeatArticulationRemainingSamples = repeatArticulationDurationSamples
+    triggerAtari()
   }
 
   fun nextSample(): Double {

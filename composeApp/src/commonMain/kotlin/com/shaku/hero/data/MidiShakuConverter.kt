@@ -13,6 +13,7 @@ import kotlin.math.round
 class MidiShakuConverter(
   private val midiParser: MidiParser,
   private val length: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  private val transcribeVolumeDynamics: Boolean = true,
 ) {
   private val roMidi = ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(length.value))
   private val validNoteDurations = listOf(1, 2, 3, 4, 6, 8, 12, 16, 24)
@@ -272,7 +273,7 @@ class MidiShakuConverter(
             candidateLengths
               .map { candidateLength ->
                 candidateLength to
-                  MidiShakuConverter(midiParser, candidateLength)
+                  MidiShakuConverter(midiParser, candidateLength, transcribeVolumeDynamics)
                     .convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
               }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
               .minByOrNull { it.second.fitScore ?: Int.MAX_VALUE }
@@ -658,7 +659,13 @@ class MidiShakuConverter(
       for (i in preProcessedNotes.indices) {
         val currentMidi = preProcessedNotes[i]
         val (nextNote, nextRegister) = chosenNotes[i]
-        val initialExpression = currentMidi.expressionCurve.firstOrNull()
+        val expressionCurve =
+          if (transcribeVolumeDynamics) {
+            currentMidi.expressionCurve
+          } else {
+            currentMidi.expressionCurve.map { point -> point.copy(expression = null, tremoloAmplitude = null) }
+          }
+        val initialExpression = expressionCurve.firstOrNull()
 
         val noteDuration16th =
           quantizeNoteDuration(currentMidi.durationInSixteenths ?: currentMidi.durationMs / msPer16th)
@@ -685,17 +692,27 @@ class MidiShakuConverter(
             register = nextRegister,
             noteDuration = noteDuration16th,
             vibrato = initialExpression?.vibrato ?: currentMidi.vibrato,
-            tremoloAmplitude = initialExpression?.tremoloAmplitude ?: currentMidi.tremoloAmplitude,
-            volume = currentMidi.velocity,
-            attackStrength = currentMidi.velocity,
+            tremoloAmplitude =
+              if (transcribeVolumeDynamics) {
+                initialExpression?.tremoloAmplitude ?: currentMidi.tremoloAmplitude
+              } else {
+                0f
+              },
+            volume = if (transcribeVolumeDynamics) currentMidi.velocity else 1f,
+            attackStrength = if (transcribeVolumeDynamics) currentMidi.velocity else 1f,
             releaseStrength = currentMidi.releaseVelocity,
             decay = initialExpression?.decay ?: currentMidi.decay,
             pitchBend = initialExpression?.pitchBend ?: currentMidi.pitchBend,
-            expression = initialExpression?.expression ?: currentMidi.expression,
+            expression =
+              if (transcribeVolumeDynamics) {
+                initialExpression?.expression ?: currentMidi.expression
+              } else {
+                1f
+              },
             brightness = initialExpression?.brightness ?: currentMidi.brightness,
             aftertouch = initialExpression?.aftertouch ?: currentMidi.aftertouch,
             portamento = initialExpression?.portamento ?: currentMidi.portamento,
-            expressionCurve = currentMidi.expressionCurve,
+            expressionCurve = expressionCurve,
           ),
         )
 

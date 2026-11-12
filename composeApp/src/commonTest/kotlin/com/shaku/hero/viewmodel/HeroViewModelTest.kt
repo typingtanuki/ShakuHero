@@ -956,7 +956,9 @@ class HeroViewModelTest {
       capture.emitSample(AudioCapture.AudioSample(FloatArray(1024) { 0.2f }, 44100, 1L))
       capture.captureState.value = AudioCapture.CaptureState.ERROR
 
-      withTimeout(1000) { while (storage.take == null) delay(5) }
+      withTimeout(1000) {
+        while (storage.take == null || !takeViewModel.uiState.value.hasPerformanceTake) delay(5)
+      }
       assertEquals(false, takeViewModel.uiState.value.isRecordingTake)
       assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
       takeViewModel.cleanup()

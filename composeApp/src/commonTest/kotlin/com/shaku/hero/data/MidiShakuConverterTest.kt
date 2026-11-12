@@ -9,6 +9,7 @@ import kotlin.test.assertNull
 
 class MidiShakuConverterTest {
   private lateinit var converter: MidiShakuConverter
+  private lateinit var volumeNeutralConverter: MidiShakuConverter
 
   @BeforeTest
   fun setup() {
@@ -20,6 +21,7 @@ class MidiShakuConverterTest {
       }
     val parser = MidiParser(reader)
     converter = MidiShakuConverter(parser)
+    volumeNeutralConverter = MidiShakuConverter(parser, transcribeVolumeDynamics = false)
   }
 
   @Test
@@ -121,6 +123,48 @@ class MidiShakuConverterTest {
         .last()
         .expression
     assertEquals(0.75f, finalExpression)
+  }
+
+  @Test
+  fun canDisableMidiVolumeDynamicsWithoutRemovingPitchExpression() {
+    val midiNotes =
+      listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+        .mapIndexed { index, midi ->
+          MidiNote(
+            midiNumber = midi,
+            startTimeMs = index * 500L,
+            durationMs = 500,
+            velocity = if (index == 0) 0.25f else 0.8f,
+            tremoloAmplitude = 0.6f,
+            expression = 0.25f,
+            expressionCurve =
+              if (index == 0) {
+                listOf(
+                  NoteExpressionPoint(0.0, pitchBend = 0.25f, vibrato = 0.5f, tremoloAmplitude = 0.4f, expression = 0.25f),
+                  NoteExpressionPoint(2.0, pitchBend = -0.1f, tremoloAmplitude = 0.7f, expression = 0.75f),
+                )
+              } else {
+                emptyList()
+              },
+          )
+        }
+
+    val result = volumeNeutralConverter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    assertNull(result.error)
+    val note = result.notes.first()
+
+    assertEquals(1f, note.volume)
+    assertEquals(1f, note.attackStrength)
+    assertEquals(1f, note.expression)
+    assertEquals(0f, note.tremoloAmplitude)
+    assertEquals(0, note.volumeFadeCount)
+    assertEquals(0, note.volumeCrescendoCount)
+    assertEquals(0.25f, note.pitchBend)
+    assertEquals(0.5f, note.vibrato)
+    assertNull(note.expressionCurve.first().expression)
+    assertNull(note.expressionCurve.first().tremoloAmplitude)
+    assertEquals(0.25f, note.expressionCurve.first().pitchBend)
+    assertEquals(0.5f, note.expressionCurve.first().vibrato)
   }
 
   @Test

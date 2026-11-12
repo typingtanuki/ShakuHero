@@ -36,7 +36,7 @@ class TranscriptionWindowTest {
   }
 
   @Test
-  fun lowConfidenceDetectionOfDifferentPitchDoesNotContinuePreviousNote() {
+  fun briefLowConfidenceDifferentPitchExcursionDoesNotSplitTheNote() {
     val length = ShakuhachiLength.L_1_8
     val previousPitch = pitchFor(ShakuhachiNote.RO)
     val differentPitch = pitchFor(ShakuhachiNote.TSU)
@@ -56,7 +56,7 @@ class TranscriptionWindowTest {
       )
 
     assertEquals(
-      listOf(ShakuhachiNote.RO, ShakuhachiNote.RO),
+      listOf(ShakuhachiNote.RO),
       notes.map { note -> note.note },
     )
   }

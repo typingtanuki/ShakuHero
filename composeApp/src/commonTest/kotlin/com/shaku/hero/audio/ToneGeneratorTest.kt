@@ -1,5 +1,11 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -56,5 +62,54 @@ class ToneGeneratorTest {
 
     repeat((sampleRate * 0.01f).toInt()) { atariGenerator.nextSample() }
     assertEquals(1f, atariGenerator.currentAtariFrequencyFactor)
+  }
+
+  @Test
+  fun repeatArticulationTriggersTheAtariPitchExcursion() {
+    val atariGenerator = ToneGenerator(sampleRate)
+    atariGenerator.targetFrequency = 440f
+    atariGenerator.isNoteActive = true
+
+    atariGenerator.triggerRepeatArticulation()
+    repeat((sampleRate * 0.0075f).toInt()) { atariGenerator.nextSample() }
+    assertTrue(atariGenerator.currentAtariFrequencyFactor < 1f)
+
+    repeat((sampleRate * 0.01f).toInt()) { atariGenerator.nextSample() }
+    assertEquals(1f, atariGenerator.currentAtariFrequencyFactor)
+  }
+
+  @Test
+  fun rendererSeparatesRepeatedNotesWithAnAtariAmplitudeDip() {
+    val rendererSampleRate = 22_050
+    val bpm = 80
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4)
+    val repeatedSamples =
+      ToneGeneratorTestRenderer.renderNotes(
+        listOf(note, note),
+        ShakuhachiLength.L_1_8,
+        bpm,
+        rendererSampleRate,
+      )
+    val sustainedSamples =
+      ToneGeneratorTestRenderer.renderNotes(
+        listOf(note.copy(noteDuration = 8)),
+        ShakuhachiLength.L_1_8,
+        bpm,
+        rendererSampleRate,
+      )
+    val noteBoundarySample = (note.noteDuration * 15_000.0 / bpm * rendererSampleRate / 1_000.0).roundToInt()
+    val windowStart = noteBoundarySample + rendererSampleRate * 2 / 1_000
+    val windowEnd = noteBoundarySample + rendererSampleRate * 6 / 1_000
+
+    fun windowRms(samples: FloatArray): Double {
+      var sumSquares = 0.0
+      for (sampleIndex in windowStart until windowEnd) {
+        val sample = samples[sampleIndex].toDouble()
+        sumSquares += sample * sample
+      }
+      return sqrt(sumSquares / (windowEnd - windowStart))
+    }
+
+    assertTrue(windowRms(repeatedSamples) < windowRms(sustainedSamples) * 0.7)
   }
 }
