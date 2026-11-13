@@ -21,7 +21,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -29,9 +32,11 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.NotationImageExportService
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.HeroSettingsPopup
+import com.shaku.hero.ui.components.NotationImageExportDialog
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
 import com.shaku.hero.ui.components.permissionDialog
@@ -39,6 +44,7 @@ import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -54,6 +60,8 @@ fun HeroScreen(
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+  val notationImageExportService = koinInject<NotationImageExportService>()
+  var showNotationImageExport by remember { mutableStateOf(false) }
 
   LaunchedEffect(initialSong?.id) {
     initialSong?.let(viewModel::selectSong)
@@ -234,6 +242,7 @@ fun HeroScreen(
                 }
               },
               onShareSong = viewModel::shareSelectedSong,
+              onExportNotationImage = { showNotationImageExport = true },
               onSaveSong = viewModel::saveSelectedSong,
               onClearError = viewModel::clearError,
               onTogglePerformanceTakeControls = viewModel::togglePerformanceTakeControls,
@@ -269,6 +278,16 @@ fun HeroScreen(
       SongProgressBar(
         currentNoteIndex = uiState.currentNoteIndex,
         totalNotes = uiState.totalNotes,
+      )
+    }
+  }
+  uiState.selectedSong?.let { selectedSong ->
+    if (showNotationImageExport) {
+      NotationImageExportDialog(
+        title = selectedSong.title,
+        uiState = uiState,
+        exportService = notationImageExportService,
+        onDismiss = { showNotationImageExport = false },
       )
     }
   }

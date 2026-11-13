@@ -24,6 +24,7 @@ import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.Pause
@@ -66,6 +67,7 @@ fun SongPlaybackSection(
   showLoopControls: Boolean = true,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
+  onExportNotationImage: (() -> Unit)? = null,
   onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
   onTogglePerformanceTakeControls: () -> Unit = {},
@@ -136,6 +138,11 @@ fun SongPlaybackSection(
       }
       IconButton(onClick = onShareSong) {
         Icon(Icons.Default.Share, contentDescription = "Share song")
+      }
+      onExportNotationImage?.let { onExport ->
+        IconButton(onClick = onExport) {
+          Icon(Icons.Default.Image, contentDescription = "Export notation as image")
+        }
       }
       IconButton(onClick = { showSaveDialog = true }) {
         Icon(Icons.Default.Save, contentDescription = "Save song")

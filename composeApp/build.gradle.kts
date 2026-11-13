@@ -86,6 +86,7 @@ kotlin {
     val androidMain by getting {
       dependencies {
         implementation(libs.androidx.datastore.preferences)
+        implementation(libs.androidx.core.ktx)
         implementation(libs.koin.android)
       }
     }

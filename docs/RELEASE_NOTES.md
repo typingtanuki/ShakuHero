@@ -13,6 +13,8 @@
 - Add test-only local pYIN transition-likelihood boundary estimates for GOT score events; event matches remain sparse and no production timing correction was supported.
 - Regenerate the three imported GOT audio-transcription notations with the current pYIN pipeline and short meri/register-artifact filtering at 80 BPM; human-validated score targets remain unchanged. Lament's transcription confidence (76.55%) remains below the CLI's 80% gate.
 
+- Export the play-along notation as a PNG using its selected notation layout and settings.
+
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.
