@@ -25,7 +25,7 @@ interface TonePlayer {
    * @param volume Volume (0.0 to 1.0)
    * @param attackStrength Attack strength (0.1 to 2.0)
    * @param releaseStrength Release strength (0.01 to 2.0)
-   * @param vibrato Vibrato depth (0 to 1)
+   * @param vibrato Normalized vibrato depth (0 to 1), capped at 20 cents from the target pitch
    * @param tremoloAmplitude Tremolo amplitude (0 to 1)
    * @param pitchBend Pitch bend in semitones
    * @param decay Decay rate (0 to 1)

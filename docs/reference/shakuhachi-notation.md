@@ -2,8 +2,9 @@
 
 id: "shakuhachi-notation"
 title: "Shakuhachi notation reference"
-revision: 12
+revision: 22
 trailingNewlines: 0
+description: "Documents ShakuHero note vocabulary, notation display presets, text grammar, metadata, volume, and duration behavior."
 quadrant: reference
 ---
 
@@ -45,10 +46,11 @@ The **String** import parses tokens using the selected notation glyph set; suppo
 - `0` creates a rest. It is not a volume prefix.
 - `1` through `9` set the starting volume of the following note to 10% through 90%; no prefix means 100%. A prefix must be followed by a note.
 - `/` creates a phrase-end marker.
+- Repeated notes are written as separate note tokens; `々` is not accepted as an input token.
 - `|` halves the current duration while it is greater than 1 unit; another bar at 1 unit is rejected.
 - `-` adds 4 units to the current duration for each suffix.
 - `~` adds 4 units and marks tremolo; it is supported on note tokens.
-- `△` marks a strong attack and `"` marks mura-iki. These can precede a note in either order.
+- In Kinko/KSK and glyph sets that do not reserve it for breath, `△` marks a strong attack. In Tozan, Fuhou, and Myōan it marks a zero-duration breath-pause event; `>` marks a strong attack in those sets, and Myōan also accepts `.`. `"` marks mura-iki where supported; Myōan uses `ムライキ`. Prefixes can be combined where the selected glyph set supports them.
 - An optional `[Song title]` at the beginning sets the imported title.
 - Whitespace is ignored.
 
@@ -114,7 +116,7 @@ In the second example, `v` fades the note to 75% of its starting volume, `^^` ra
 
 ### Parsing, export, and conversion
 
-The parser accepts up to four identical suffix markers after a note token and its duration marks. Five or more markers, mixed `v` and `^`, a suffix on a rest, or a suffix on a note shorter than four sixteenth units is rejected. The same suffixes can follow a repeat marker when they override the repeated note event.
+The parser accepts up to four identical suffix markers after a note token and its duration marks. Five or more markers, mixed `v` and `^`, a suffix on a rest, or a suffix on a note shorter than four sixteenth units is rejected. Volume suffixes apply to explicit note tokens; `々` is not an accepted input marker.
 
 Notation export writes the explicit fade/crescendo count back as `v`/`^` markers, so parsing and exporting preserves these values. For notes without explicit counts, export can encode an expression curve only when its points represent an approximately linear full-note change of roughly 25 percentage points per marker; partial-note or irregular curves are not represented by these suffixes. Starting-volume prefixes reflect the note start amplitude, including an expression value at the beginning when present.
 

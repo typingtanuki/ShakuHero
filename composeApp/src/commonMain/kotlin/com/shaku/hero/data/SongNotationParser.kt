@@ -240,43 +240,6 @@ object SongNotationParser {
         continue
       }
 
-      if ((glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI) &&
-        notationToParse[i] == '々'
-      ) {
-        val previous = notes.lastOrNull()
-        require(previous != null && previous.note != ShakuhachiNote.REST && previous.note != ShakuhachiNote.PHRASE_END) {
-          "Repeat marker must follow a note"
-        }
-        var volumeFadeCount = 0
-        var volumeCrescendoCount = 0
-        i++
-        while (i < notationToParse.length && (notationToParse[i] == 'v' || notationToParse[i] == '^')) {
-          if (notationToParse[i] == 'v') {
-            volumeFadeCount++
-          } else {
-            volumeCrescendoCount++
-          }
-          i++
-        }
-        require(volumeFadeCount <= 4) { "Volume fade may contain at most four v markers" }
-        require(volumeCrescendoCount <= 4) { "Volume crescendo may contain at most four ^ markers" }
-        require(volumeFadeCount == 0 || volumeCrescendoCount == 0) { "A note cannot mix v and ^ volume markers" }
-        val hasVolumeSuffix = volumeFadeCount > 0 || volumeCrescendoCount > 0
-        require(!hasVolumeSuffix || previous.noteDuration >= 4) {
-          "Volume changes require a full note (four sixteenths) or longer"
-        }
-        notes.add(
-          previous.copy(
-            repeatArticulation = true,
-            volume = pendingVolume ?: previous.volume,
-            volumeFadeCount = if (hasVolumeSuffix) volumeFadeCount else previous.volumeFadeCount,
-            volumeCrescendoCount = if (hasVolumeSuffix) volumeCrescendoCount else previous.volumeCrescendoCount,
-          ),
-        )
-        pendingVolume = null
-        continue
-      }
-
       if (glyphSet.isMyoan() && notationToParse[i] == '〇') {
         val lineEnd = notationToParse.indexOf('\n', i + 1).takeIf { it >= 0 } ?: notationToParse.length
         val isTerminal = notationToParse.substring(i + 1, lineEnd).isBlank()
@@ -644,14 +607,6 @@ object SongNotationParser {
         currentRegister = note.register
       }
 
-      if (note.repeatArticulation &&
-        (glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI)
-      ) {
-        sb.append('々')
-        appendVolumeSuffixes(sb, notationVolumeSuffixCounts(note))
-        continue
-      }
-
       // Add strong attack marker (△) if attackStrength > 1.0f
       if (note.attackStrength > 1.0f && note.note != ShakuhachiNote.REST) {
         sb.append(
@@ -849,7 +804,6 @@ object SongNotationParser {
       '"', '>', '⌒' -> true
       '.' -> glyphSet.isMyoan()
       '△' -> !glyphSet.isMyoan() && glyphSet != NoteGlyphSet.TOZAN_KANA && glyphSet != NoteGlyphSet.FUHOU_KANA
-      '々' -> glyphSet == NoteGlyphSet.KINKO_KANA || glyphSet == NoteGlyphSet.KSK_KANA || glyphSet == NoteGlyphSet.KINKO_ROMAJI
       else -> false
     }
   }

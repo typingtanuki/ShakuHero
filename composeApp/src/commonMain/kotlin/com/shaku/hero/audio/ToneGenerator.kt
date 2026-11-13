@@ -175,7 +175,8 @@ class ToneGenerator(
     lfoPhase += 2.0 * PI * 5.5 / sampleRate
     if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
 
-    val vibratoFactor = 2.0.pow((vLfoVal * vibratoDepth * 1.0) / 12.0).toFloat()
+    val vibratoCents = vLfoVal * vibratoDepth.coerceIn(0f, 1f) * 20.0
+    val vibratoFactor = 2.0.pow(vibratoCents / 1_200.0).toFloat()
 
     val targetF = targetFrequency * currentAtariFrequencyFactor * bendFactor * vibratoFactor
 

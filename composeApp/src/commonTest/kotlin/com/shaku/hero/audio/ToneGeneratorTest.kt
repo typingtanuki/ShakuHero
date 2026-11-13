@@ -32,6 +32,32 @@ class ToneGeneratorTest {
   }
 
   @Test
+  fun vibratoAtFullDepthStaysWithinTwentyCents() {
+    val vibratoGenerator = ToneGenerator(sampleRate)
+    vibratoGenerator.targetFrequency = 440f
+    vibratoGenerator.targetVolume = 1f
+    vibratoGenerator.vibratoDepth = 1f
+    vibratoGenerator.isNoteActive = true
+    val risingZeroCrossings = mutableListOf<Int>()
+    var previousSample = 0.0
+
+    repeat(sampleRate.toInt()) { sampleIndex ->
+      val sample = vibratoGenerator.nextSample()
+      if (sampleIndex > sampleRate.toInt() / 5 && previousSample <= 0.0 && sample > 0.0) {
+        risingZeroCrossings.add(sampleIndex)
+      }
+      previousSample = sample
+    }
+
+    assertTrue(risingZeroCrossings.size > 10)
+    for (index in 2 until risingZeroCrossings.size) {
+      val averageCycleSamples = (risingZeroCrossings[index] - risingZeroCrossings[index - 2]) / 2f
+      val frequency = sampleRate / averageCycleSamples
+      assertTrue(frequency in 434f..446f, "Full-depth vibrato exceeded 20 cents: $frequency Hz")
+    }
+  }
+
+  @Test
   fun repeatedShortNoteHasABriefSilenceAndResumesSound() {
     generator.targetFrequency = 440f
     generator.targetVolume = 1f

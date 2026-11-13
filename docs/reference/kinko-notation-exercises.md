@@ -130,9 +130,10 @@ The guide's tempo is not fixed; changing BPM scales the explicit pulse grid with
 
 ## Implementation comparison and regression fixtures
 
-The text parser and card renderer support Kinko note names, explicit register prefixes, meri spellings, sixteenth-unit durations, distinct timed-rest/phrase-end events, and the 々 repeated-note event with a quiet playback interruption. Shared regression tests cover these behaviors, not the lesson-specific register rules:
+The text parser and card renderer support Kinko note names, explicit register prefixes, meri spellings, sixteenth-unit durations, and distinct timed-rest/phrase-end events. Repeated notes are written as separate note tokens; playback derives a brief quiet articulation from adjacent same-pitch events, and the UI draws its repeat glyph independently of text. The parser rejects `々`. Shared regression tests cover these supported behaviors, not the lesson-specific register rules:
 
-- `SongNotationParserTest.kinkoRepeatMarkerDuplicatesThePreviousEventAndRoundTrips`
+- `SongNotationParserTest.repeatedNotesExportAsPitchesWithoutAtariMarker`
+- `SongNotationParserTest.rejectsAtariRepeatMarkerInNotationInput`
 - `ToneGeneratorTest.repeatedShortNoteHasABriefSilenceWithoutAnIntermediatePitch`
 - `TonePlayerExpressionTest.repeatedNoteUsesAQuietBreak`
 - `ShakuhachiNoteTest.kinkoHiIsTheAppHighEndpointNotTheAlternateHaVariant`
@@ -149,7 +150,7 @@ The app currently falls short of the June 2026 guide in several user-visible way
 | Guide behavior | Current app behavior | Consequence / follow-up |
 |---|---|---|
 | Contextual Ri–Ro/Ri–Tsu register inference and register carry | `SongNotationParser` changes register only on explicit register prefixes; it does not infer KSK context. | A text sequence such as `リロ` stays in Otsu unless `甲` is written. See [KSK contextual register interpretation](../tasks/ksk-contextual-register.md). |
-| 々 repeat sign and repeat technique cues | Kinko text parsing accepts 々, duplicates the preceding event, and marks the repeat for playback; the audio model creates a brief quiet articulation without changing pitch. | The app models the interruption, not actual finger mechanics or which hole to lift/tap. The UI also displays a repeat glyph for adjacent same-note cards. |
+| 々 repeat sign and repeat technique cues | The parser rejects `々`; repeated note events use consecutive note tokens, and playback derives the brief articulation from equal pitch/register events. | The UI still displays a repeat glyph for adjacent same-note cards; text notation does not encode that display mark or a separate Atari token. |
 | Right/left beat dots, silent beat points, and source subdivisions | Guhe pp. 45–51 explains selected timing examples; Iwamoto p. 2 has no key for its patterns. | Explicit Kinko source timing stores note onsets/durations and beat-point side/silence in lossless song text; cards and playback use it. This is manual timing entry, not score recognition or a claim about every Kinko edition. |
 | Breathing without adding a beat | App-generated phrase-end pauses can add time; the guide's instruction instead shortens a sound so the next note remains on its written beat. | Explicit `breathPause` marks shorten the preceding sound by one sixteenth when followed by another playable note, without shifting the next onset. Timed rests and generated phrase-end pauses remain distinct; this is a timing approximation, not a breath model. See [playback logic](../explanations/playback-logic.md). |
 | KSK guide's U and instrument-relative meri targets | These notes and calibration are modeled only by the KSK preset; the shared Kinko pitch behavior stays unchanged. | The equal-tempered values are fallbacks, not guarantees of the guide's real-instrument targets. See [KSK score materials](ksk-notation.md) and the [pitch guide](pitch-guide.md). |

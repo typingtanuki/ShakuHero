@@ -36,13 +36,22 @@ class SongNotationParserTest {
   }
 
   @Test
-  fun kinkoRepeatMarkerDuplicatesThePreviousEventAndRoundTrips() {
-    val notes = SongNotationParser.parseNotation("乙ツメ|々").second
+  fun repeatedNotesExportAsPitchesWithoutAtariMarker() {
+    val notes = SongNotationParser.parseNotation("乙ツメ|ツメ|").second
 
     assertEquals(2, notes.size)
-    assertEquals(notes.first().copy(repeatArticulation = true), notes.last())
-    assertEquals("乙ツメ|々", SongNotationParser.toNotationString(notes, null))
-    assertEquals(notes, SongNotationParser.parseNotation("乙ツメ|々").second)
+    assertEquals("乙ツメ|ツメ|", SongNotationParser.toNotationString(notes, null))
+    assertTrue(notes.last().hasRepeatArticulationAfter(notes.first()))
+  }
+
+  @Test
+  fun rejectsAtariRepeatMarkerInNotationInput() {
+    for (notation in listOf("々", "乙ツメ|々", "乙ロv々vv")) {
+      assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation(notation) }
+    }
+    for (glyphSet in listOf(NoteGlyphSet.KINKO_KANA, NoteGlyphSet.KSK_KANA, NoteGlyphSet.KINKO_ROMAJI)) {
+      assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("々", glyphSet) }
+    }
   }
 
   @Test
@@ -121,22 +130,6 @@ class SongNotationParserTest {
   fun volumeFadeSuffixesRejectUnsupportedNotesAndCounts() {
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("乙ロvvvvv") }
     assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0v") }
-  }
-
-  @Test
-  fun repeatMarkerCanOverrideTheRepeatedNotesVolumeFade() {
-    val notation = "乙ロv々vv"
-    val notes = SongNotationParser.parseNotation(notation).second
-
-    assertEquals(listOf(1, 2), notes.map { it.volumeFadeCount })
-    assertEquals(notation, SongNotationParser.toNotationString(notes, null))
-    assertEquals(notes, SongNotationParser.parseNotation(SongNotationParser.toNotationString(notes, null)).second)
-  }
-
-  @Test
-  fun kinkoRepeatMarkerRequiresAPrecedingPlayableNote() {
-    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("々") }
-    assertFailsWith<IllegalArgumentException> { SongNotationParser.parseNotation("0々") }
   }
 
   @Test

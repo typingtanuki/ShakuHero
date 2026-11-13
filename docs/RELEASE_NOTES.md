@@ -130,3 +130,5 @@
 - Show an indeterminate progress bar while a GOT annotation recording is being prepared.
 
 - Set the Android APK version to 1.0.
+- Export repeated note pitches instead of the textual Atari marker and cap guide-tone vibrato at 20 cents.
+- Reject the legacy `々` Atari marker during text notation import; repeated notes must be written as repeated pitch tokens.
