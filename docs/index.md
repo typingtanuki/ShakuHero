@@ -29,9 +29,11 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, and the build-time catalog generator.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
+- [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
 - [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.
+- [Notation text formats and syntax variants](reference/shakuhachi-notation/notation-text-format-variants.md) — glyph-set tokens, expression marks, repeats, and serialization limits.
 - [Kinko, Tozan, and KSK presets](reference/shakuhachi-notation/school-specific-presets.md) — school-specific note identities, register marks, and timing defaults.
 - [Kinko-ryū notation](reference/kinko-notation.md) — reading conventions, approximate pitch vocabulary, register, rhythm, and edition-dependent marks.
 - [Kinko-style notation exercises](reference/kinko-notation-exercises.md) — original test patterns and expected app behavior, separated from source-specific conventions.
@@ -43,9 +45,10 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Notation conversion](reference/notation-conversion.md) — what the notation displays encode.
 - [Notation fidelity](reference/notation-fidelity.md) — known limits of the Kinko-style, Chikuho-style, and Western views.
 - [Pitch guide](reference/pitch-guide.md) — instrument lengths, registers, and pitch model.
-- [MIDI reference](reference/midi-technical-details.md) — import, timing, track selection, and conversion behavior.
+- [MIDI conversion procedure](reference/midi-technical-details.md) — track selection, pitch-to-note mapping, flute-length scoring, tempo, and duration conversion.
 - [Time-signature reference](reference/time-signatures.md) — meter metadata and measure rendering.
 - [Shakuhachi sound-model prototype](reference/shakuhachi-sound-model.md) — behavior and validation limits of the experimental shared sample generator.
+- [Notation-to-audio generators](reference/notation-audio-generation.md) — default guide tone, optional desktop harmonic model, expression, Atari, and breath limits.
 
 ## Explanations
 

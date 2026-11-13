@@ -130,5 +130,6 @@
 - Show an indeterminate progress bar while a GOT annotation recording is being prepared.
 
 - Set the Android APK version to 1.0.
+- Add external-review reference guides for MIDI conversion, notation systems and text syntax, notation-to-audio generation, and the offline pYIN transcription pipeline; clarify glyph-specific attack/breath tokens and that source Atari marks are not stored as a distinct parser event.
 - Export repeated note pitches instead of the textual Atari marker and cap guide-tone vibrato at 20 cents.
 - Reject the legacy `々` Atari marker during text notation import; repeated notes must be written as repeated pitch tokens.

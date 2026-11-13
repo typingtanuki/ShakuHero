@@ -12,21 +12,44 @@ Rounded note durations outside the nonnegative `Int` millisecond range are rejec
 
 Track and channel note groups are converted independently. A track with no notes is omitted. The time signature is taken from its parsed metadata; files without it default to 4/4.
 
-## Track selection and conversion
+## Track selection, instrument length, and pitch mapping
 
-For each candidate track, the converter:
+The import path parses each MIDI track and channel as a separate candidate. A track is skipped when its instrument is explicitly recognized as percussion, sound effects, bass, or another unsupported family, or when no valid shakuhachi mapping can be built. Unnamed or otherwise eligible instruments may still be considered.
 
-1. Resolves overlapping notes into a monophonic line, favoring active notes by velocity, then duration and proximity to the previous pitch.
-2. Merges touching repeated pitches and limits overlaps where necessary.
-3. Rejects lines with fewer than ten converted events or only one repeated pitch.
-4. Maps MIDI semitone intervals onto the app's Ro-to-Hi notes and Otsu/Kan/Dai-kan register model. Meri and dai-meri use the same one- and two-semitone intervals as other app notation views. The converter scores fingering changes, partial-hole use, meri variants, and register changes to choose a low-cost mapping, and tests instrument lengths using those shared intervals; it does not infer a school-specific tone mapping.
-5. Quantizes playable note durations to the nearest supported sixteenth-unit duration: 1, 2, 3, 4, 6, 8, 12, 16, or 24. Gaps can become rests. Converted event onsets and durations are also retained on the sixteenth-unit grid for source-timed playback and notation; sub-sixteenth positions are rounded, and very short events occupy at least one unit.
+For each eligible track, ShakuHero evaluates every supported shakuhachi length. The 1.8-shaku length is evaluated first and wins an exact score tie. Each length uses its standard RO MIDI pitch as an anchor; a mapped note's expected MIDI pitch is the RO anchor plus the app note's semitone interval and the register offset. The source MIDI pitch bend is included in the pitch comparison. This is equal-tempered matching; the converter does not estimate the physical flute's calibration or infer a school-specific note table.
 
-Hero and Challenge machine playback wait through leading silence before the first source-timed MIDI note, as well as gaps between later notes.
+The note sequence is mapped by dynamic programming over candidate note/register pairs. This keeps the pitch contour while assigning playable app fingerings. Its internal cost has distinct terms:
 
-When instrument names are present, track candidates are prioritized in this order: Shakuhachi; Japanese instruments such as Shamisen or Koto; wind instruments; synths; then other eligible tracks. If a higher-priority group is present, lower-priority groups are not offered. Imported results are listed for the user to select.
+| Cost term | Current rule |
+|---|---|
+| Absolute pitch error | `100 × absolute MIDI-semitone error` for each note; pitch bend contributes to the observed MIDI pitch. |
+| Note/register fingering cost | Otsu 0, Kan 6, Dai-kan 40; add 4 for meri or 12 for dai-meri. |
+| Transition cost | Add 2 per changed hole state, 1 for each partially closed state in the adjacent fingerings, and 6 for a register change. |
+| Sequence complexity | Average per-note penalty: Kan register changes 5, Dai-kan 100, meri 3, dai-meri 15; rounded to an integer. |
 
-This conversion preserves a playable contour where possible, not the original instrument's fingering or every aspect of a polyphonic arrangement. The resulting note/register assignment is an approximation.
+These are implementation weights, not measured physical effort or a musician-validated difficulty scale. The path cost selects a note sequence for one length. The reported `fitScore` sums only absolute pitch error; `processFile` selects the length with the lowest `fitScore`, preferring 1.8 shaku on ties. The acceptance rule requires at least ten monophonic events and rejects a line consisting only of one repeated MIDI pitch.
+
+## Monophonic extraction and event cleanup
+
+Each candidate track/channel can be polyphonic. The converter sweeps note-on and note-off boundaries and chooses one active note for each segment. The choice is ordered by higher velocity, then longer note duration, then closeness to the previously selected pitch, then higher MIDI pitch. When the same source note spans an event boundary, adjacent segments are joined. Touching or overlapping notes with the same MIDI pitch are also merged before pitch mapping; this can erase a rearticulation that MIDI does not encode as a gap.
+
+Overlaps are shortened at the next selected note's onset so the output line does not overlap. A positive gap between selected notes becomes a REST event. The converter does not reconstruct a multi-instrument arrangement or choose a separate simultaneous line for each instrument.
+
+## Tempo and duration conversion
+
+The MIDI parser accepts PPQ (ticks per quarter note) timing. It integrates tempo events in tick order to calculate note start/end milliseconds, including a tempo change inside a note; SMPTE time division is rejected. The file's tempo map is retained as song tempo changes, with a default of 120 BPM when no tempo event is present. Meter and meter changes are also retained; absent meter defaults to 4/4.
+
+For quantized note values, one quarter note is four sixteenth units. Each note duration is rounded to the nearest supported value: 1, 2, 3, 4, 6, 8, 12, 16, or 24 units; a sub-unit event occupies at least one unit. If every converted note is shorter than four units, all note values are repeatedly doubled until at least one reaches four units. This is a notation-scale normalization, not a tempo change.
+
+The converter separately retains each event's onset and duration on an integer sixteenth-unit source grid in `KinkoScoreTiming`. Tick positions not on that grid are rounded. This source timing, tempo map, and meter metadata are distinct from the simplified note-duration value; the MIDI renderer can therefore preserve source event spacing even when displayed note values are quantized. MIDI-imported beat points are derived from meter and note onsets for Kinko-style display; they are a display grid, not source-authored Kinko timing.
+
+## Track-group priority and output
+
+When several instrument groups are eligible, only the highest-priority nonempty group is offered: Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then any remaining eligible instruments. The app import flow returns the tracks in that chosen group for the user to select. The desktop transcription CLI exports only the first converted track in the chosen group, preserving MIDI order; see [command-line interfaces](cli.md#end-user-audio-and-midi-transcription-cli).
+
+MIDI conversion can retain velocity and selected expression data. The `disableVolume` CLI option omits starting-volume and fade/crescendo transcription; it does not disable every independent MIDI control such as pitch bend or vibrato. See [notation text syntax](shakuhachi-notation.md#text-input-grammar) for which dynamics can be represented in the text format.
+
+The result is a playable monophonic approximation, not preservation of source instrument fingerings, all polyphonic parts, or arbitrary MIDI expression. For WAV/MP3-to-notation behavior, see [offline audio-to-notation conversion](audio-to-notation-conversion.md).
 
 ## Time signature and measures
 

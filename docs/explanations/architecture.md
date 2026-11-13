@@ -2,28 +2,40 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 3
+revision: 5
 trailingNewlines: 0
+description: "Explains ShakuHero's verified system boundaries, shared/platform components, and audio, import, and playback data flows."
 quadrant: explanation
 ---
 
 # ShakuHero architecture
 
+## Overview
+
+ShakuHero is a Kotlin Multiplatform practice application for Android and JVM desktop. Compose UI and ViewModels use shared song, pitch, notation, MIDI, and audio-analysis code; platform adapters provide device audio, tone output, file access, and storage. The documented workflows run locally and do not depend on a network service.
+
 ## System context
 
 ```mermaid
-C4Context
-  title ShakuHero system context
-  Person(player, "Player", "Tunes a shakuhachi and practices songs")
-  System(shakuHero, "ShakuHero", "Android and desktop practice application")
-  System_Ext(microphone, "Device microphone", "Audio input for tuner and pitch matching")
-  System_Ext(files, "Local files", "MIDI, WAV, MP3, or printed score images selected for import")
-  System_Ext(shareTargets, "Share targets", "Android apps or the desktop clipboard")
-  Rel(player, shakuHero, "Uses")
-  Rel(shakuHero, microphone, "Captures audio with permission")
-  Rel(player, files, "Selects a song, recording, or score image")
-  Rel(shakuHero, files, "Reads selected file")
-  Rel(shakuHero, shareTargets, "Exports portable song text")
+flowchart TB
+    classDef person fill:#08427B,stroke:#073B6E,color:#FFFFFF;
+    classDef internalSystem fill:#1168BD,stroke:#0F5DAA,color:#FFFFFF;
+    classDef externalSystem fill:#999999,stroke:#888888,color:#FFFFFF;
+    classDef boundary fill:none,stroke:#444444,stroke-dasharray: 5 5,color:#444444;
+
+    player["Player<br/>Tunes a shakuhachi and practices songs"]:::person
+    subgraph ShakuHero_Boundary["ShakuHero system"]
+        shakuHero["ShakuHero<br/>Android and desktop practice application"]:::internalSystem
+    end
+    microphone["Device microphone<br/>Tuner and pitch-matching input"]:::externalSystem
+    files["Local files<br/>MIDI, WAV, MP3, or score images"]:::externalSystem
+    shareTargets["Share targets<br/>Android apps or desktop clipboard"]:::externalSystem
+    player -->|Uses| shakuHero
+    shakuHero -->|Captures audio with permission| microphone
+    player -->|Selects a song, recording, or score image| files
+    shakuHero -->|Reads selected file| files
+    shakuHero -->|Exports portable song text| shareTargets
+    class ShakuHero_Boundary boundary;
 ```
 
 ShakuHero is a Kotlin Multiplatform practice app targeting Android and JVM desktop. Its practice workflows do not require a network service. iOS is not a current target.
@@ -31,26 +43,32 @@ ShakuHero is a Kotlin Multiplatform practice app targeting Android and JVM deskt
 ## Application containers
 
 ```mermaid
-C4Container
-  title ShakuHero application containers
-  Person(player, "Player", "Uses the app")
-  System_Boundary(app, "ShakuHero application") {
-    Container(ui, "Compose UI", "Kotlin Multiplatform Compose", "Screens, song cards, tuner, and notation displays")
-    Container(vm, "ViewModels", "Kotlin, StateFlow, coroutines", "Owns screen state, selection, playback, and listening workflows")
-    Container(shared, "Shared domain and data", "Kotlin", "Song/pitch models, parsers, MIDI conversion, notation, and audio analysis")
-    Container(platform, "Platform adapters", "Android and JVM", "Microphone capture, tone output, file/resource readers, preferences, saved-song storage, and sharing")
-  }
-  System_Ext(microphone, "Device microphone", "Audio input")
-  System_Ext(localFiles, "Local files and app storage", "Selected imports, bundled MIDI, saved songs, score images, and learner takes")
-  System_Ext(shareTargets, "Share targets", "Android apps or the desktop clipboard")
-  Rel(player, ui, "Interacts with")
-  Rel(ui, vm, "Sends actions and observes StateFlow")
-  Rel(vm, shared, "Uses")
-  Rel(vm, platform, "Uses injected interfaces")
-  Rel(platform, microphone, "Captures samples")
-  Rel(platform, localFiles, "Reads imports/resources and stores songs, score images, and takes")
-  Rel(platform, shareTargets, "Shares portable song text")
-  Rel(shared, platform, "Uses shared interfaces implemented by platform adapters")
+flowchart TB
+    classDef person fill:#08427B,stroke:#073B6E,color:#FFFFFF;
+    classDef container fill:#438DD5,stroke:#3C7FC0,color:#FFFFFF;
+    classDef externalSystem fill:#999999,stroke:#888888,color:#FFFFFF;
+    classDef boundary fill:none,stroke:#444444,stroke-dasharray: 5 5,color:#444444;
+
+    player["Player<br/>Uses the app"]:::person
+    subgraph app["ShakuHero application"]
+        direction TB
+        ui["Compose UI<br/>Kotlin Multiplatform Compose<br/>Screens, song cards, tuner, notation displays"]:::container
+        vm["ViewModels<br/>Kotlin, StateFlow, coroutines<br/>Screen state, selection, playback, listening workflows"]:::container
+        shared["Shared domain and data<br/>Kotlin<br/>Song/pitch models, parsers, MIDI conversion, notation, audio analysis"]:::container
+        platform["Platform adapters<br/>Android and JVM<br/>Microphone, tone output, files/resources, preferences, saved songs, sharing"]:::container
+    end
+    microphone["Device microphone<br/>Audio input"]:::externalSystem
+    localFiles["Local files and app storage<br/>Imports, bundled MIDI, saved songs, score images, learner takes"]:::externalSystem
+    shareTargets["Share targets<br/>Android apps or desktop clipboard"]:::externalSystem
+    player -->|Interacts with| ui
+    ui -->|Sends actions and observes StateFlow| vm
+    vm -->|Uses| shared
+    vm -->|Uses injected interfaces| platform
+    platform -->|Captures samples| microphone
+    platform -->|Reads imports/resources and stores songs, images, and takes| localFiles
+    platform -->|Shares portable song text| shareTargets
+    shared -->|Uses shared interfaces implemented by| platform
+    class app boundary;
 ```
 
 The platform boundary is implemented in `androidMain` and `jvmMain`; Koin combines platform bindings with the common module. `androidApp` hosts Android and `composeApp` contains the shared application module.
