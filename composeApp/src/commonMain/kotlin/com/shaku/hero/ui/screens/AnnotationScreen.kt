@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Button
 import androidx.compose.material.Checkbox
+import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
@@ -120,6 +121,9 @@ fun AnnotationScreen(
       }
     }
     Text(state.status, style = MaterialTheme.typography.caption)
+    if (state.isPreparing) {
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+    }
     if (state.durationMs > 0L) {
       Text(
         "Tap a note to change its pitch or register. Use Add boundary to split a note; tap a boundary to merge.",

@@ -126,3 +126,5 @@
 - Correct stale documentation for pYIN stability, changing MIDI meters, Tozan/KSK notation input, and available practice controls.
 
 - Correct the fourth note in the human GOT score for The Sun's Warm Embrace from RI to CHI; leave the generated Audio Transcription unchanged.
+
+- Show an indeterminate progress bar while a GOT annotation recording is being prepared.
