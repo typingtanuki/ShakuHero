@@ -2,9 +2,9 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 5
+revision: 7
 trailingNewlines: 0
-description: "Explains ShakuHero's verified system boundaries, shared/platform components, and audio, import, and playback data flows."
+description: "System boundaries, verified components, and audio, file-import, and playback data flows for ShakuHero."
 quadrant: explanation
 ---
 
@@ -28,11 +28,11 @@ flowchart TB
         shakuHero["ShakuHero<br/>Android and desktop practice application"]:::internalSystem
     end
     microphone["Device microphone<br/>Tuner and pitch-matching input"]:::externalSystem
-    files["Local files<br/>MIDI, WAV, MP3, or score images"]:::externalSystem
+    files["Local files<br/>MIDI, WAV, or MP3"]:::externalSystem
     shareTargets["Share targets<br/>Android apps or desktop clipboard"]:::externalSystem
     player -->|Uses| shakuHero
     shakuHero -->|Captures audio with permission| microphone
-    player -->|Selects a song, recording, or score image| files
+    player -->|Selects a song or recording| files
     shakuHero -->|Reads selected file| files
     shakuHero -->|Exports portable song text| shareTargets
     class ShakuHero_Boundary boundary;
@@ -58,14 +58,14 @@ flowchart TB
         platform["Platform adapters<br/>Android and JVM<br/>Microphone, tone output, files/resources, preferences, saved songs, sharing"]:::container
     end
     microphone["Device microphone<br/>Audio input"]:::externalSystem
-    localFiles["Local files and app storage<br/>Imports, bundled MIDI, saved songs, score images, learner takes"]:::externalSystem
+    localFiles["Local files and app storage<br/>Imports, bundled MIDI, saved songs, learner takes"]:::externalSystem
     shareTargets["Share targets<br/>Android apps or desktop clipboard"]:::externalSystem
     player -->|Interacts with| ui
     ui -->|Sends actions and observes StateFlow| vm
     vm -->|Uses| shared
     vm -->|Uses injected interfaces| platform
     platform -->|Captures samples| microphone
-    platform -->|Reads imports/resources and stores songs, images, and takes| localFiles
+    platform -->|Reads imports/resources and stores songs and takes| localFiles
     platform -->|Shares portable song text| shareTargets
     shared -->|Uses shared interfaces implemented by| platform
     class app boundary;
@@ -95,8 +95,6 @@ Hero recording attaches a sample observer to the existing `AudioCapture` stream,
 - Bundled MIDI resources are converted by the `generateBundledSongs` build task into a serialized song catalog; runtime selection loads that catalog. User-selected MIDI files are parsed and converted at runtime.
 - WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`; transcription opens in a notation review editor before practice.
 - Manual notation text is parsed by `SongNotationParser`; valid text can be loaded into the normal song-selection and playback path.
-- Printed-score OCR uses a bundled Japanese vertical model and supports vertical printed Kinko-kana. It retains the source image in app-private storage and does not infer score rhythm.
-- A reviewed score can be aligned with a WAV/MP3 recording. Matching estimates are editable before measured durations are applied.
 - User-saved songs are stored through `SavedSongStorage`. Sharing uses a versioned notation-text representation; Android opens the native chooser and desktop copies the text to the system clipboard.
 
 MIDI conversion and audio transcription are approximations, not preservation of arbitrary source arrangements. Transcribed notes retain measured durations for playback; displayed notation uses simplified timing.

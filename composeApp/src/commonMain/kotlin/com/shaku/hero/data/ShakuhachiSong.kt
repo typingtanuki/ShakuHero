@@ -46,8 +46,6 @@ data class ShakuhachiSong(
   val timeSignatureChanges: List<SongTimeSignatureChange> = emptyList(),
   val initialTempoBpm: Float? = null,
   val kinkoScoreTiming: KinkoScoreTiming? = null,
-  val sourceScoreImageRef: String? = null,
-  val scoreAudioAlignment: List<ScoreAudioAlignment> = emptyList(),
   val versionLabel: String? = null,
   val japaneseTitle: String? = null,
   val catalog: String? = null,
@@ -61,9 +59,6 @@ data class ShakuhachiSong(
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {
       "Source score timing must provide one timing per song event"
-    }
-    require(scoreAudioAlignment.all { it.scoreIndex in notes.indices }) {
-      "Score/audio alignment must reference existing song events"
     }
   }
 

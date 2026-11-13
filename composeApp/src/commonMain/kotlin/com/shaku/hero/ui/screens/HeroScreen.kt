@@ -133,8 +133,6 @@ fun HeroScreen(
             onNotationTextChanged = viewModel::setSongStringInput,
             onBack = viewModel::closeNotationEditor,
             onUseNotation = viewModel::useNotationEditorSong,
-            onAlignAudio = viewModel::alignScoreWithAudio,
-            onScoreAudioMatchChanged = viewModel::setScoreAudioMatch,
           )
         }
 
@@ -166,7 +164,6 @@ fun HeroScreen(
             notationPreviewState = previewState,
             notationPreviewError = uiState.notationEditorError,
             onImportFile = { path, name -> viewModel.importFile(path, name) },
-            onImportScoreImage = viewModel::importScoreImage,
             selectedLength = uiState.selectedLength,
             onLengthChanged = { newLength -> viewModel.setLength(newLength) },
             onUseCustomRange = viewModel::useCustomRange,

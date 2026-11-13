@@ -15,7 +15,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Import a file or notation string](how-tos/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
 - [Adjust a practice session](how-tos/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
 - [Record and replay a performance](how-tos/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
-- [Import a printed Kinko score](how-tos/import-midi-songs.md#import-a-printed-kinko-score) — use offline OCR, correct the notation, and optionally align a recording.
 - [Build and test ShakuHero](how-tos/build-and-test.md) — build Android and desktop targets, run tests, check style, and install a debug build.
 - [Play a notation file on desktop](how-tos/play-notation-file.md) — replay notation and choose the flute length.
 
@@ -77,7 +76,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Playback synchronization task](tasks/playback-synchronization.md) — high-priority work to align visual progress, tones, and rhythm.
 - [Audio transcription pitch-detection task](tasks/audio-transcription-pitch-detection.md) — current behavior and planned accuracy work.
 - [Record/replay implementation scope](tasks/player-recording-replay.md) — completed scope and its timing/retention boundary.
-- [Printed-score OCR and recording-alignment task](tasks/score-import-alignment.md) — implemented limits and remaining validation requirements.
 
 ## For contributors
 

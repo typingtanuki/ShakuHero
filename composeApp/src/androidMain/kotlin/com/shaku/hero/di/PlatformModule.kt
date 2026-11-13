@@ -12,9 +12,7 @@ import com.shaku.hero.data.AndroidBeginnerCourseProgressStorage
 import com.shaku.hero.data.AndroidMidiResourceReader
 import com.shaku.hero.data.AndroidNotationSettingsRepository
 import com.shaku.hero.data.AndroidPerformanceTakeStorage
-import com.shaku.hero.data.AndroidPrintedScoreOcr
 import com.shaku.hero.data.AndroidSavedSongStorage
-import com.shaku.hero.data.AndroidScoreImageStorage
 import com.shaku.hero.data.AndroidSongShareService
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
@@ -22,9 +20,7 @@ import com.shaku.hero.data.BeginnerCourseProgressStorage
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationSettingsRepository
 import com.shaku.hero.data.PerformanceTakeStorage
-import com.shaku.hero.data.PrintedScoreOcr
 import com.shaku.hero.data.SavedSongStorage
-import com.shaku.hero.data.ScoreImageStorage
 import com.shaku.hero.data.SongShareService
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.Module
@@ -43,6 +39,4 @@ actual fun platformModule(): Module =
     single<TonePlayer> { TonePlayerAndroid() }
     single<AnnotationAudioPlayer> { AndroidAnnotationAudioPlayer(androidContext()) }
     single<AudioFileReader> { AndroidAudioFileReader(androidContext()) }
-    single<PrintedScoreOcr> { AndroidPrintedScoreOcr(androidContext()) }
-    single<ScoreImageStorage> { AndroidScoreImageStorage(androidContext()) }
   }

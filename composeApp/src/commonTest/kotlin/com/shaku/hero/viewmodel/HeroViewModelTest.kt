@@ -26,7 +26,6 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.data.testPrintedScoreImportService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -218,7 +217,6 @@ class HeroViewModelTest {
       audioFileReader = FakeAudioFileReader(),
       savedSongStorage = InMemorySavedSongStorage(),
       songShareService = InMemorySongShareService(),
-      printedScoreImportService = testPrintedScoreImportService(),
       tonePlayer = tonePlayer,
       playbackWaitScale = playbackWaitScale,
       recoveryWaitScale = recoveryWaitScale,
@@ -725,7 +723,6 @@ class HeroViewModelTest {
           FakeAudioFileReader(),
           InMemorySavedSongStorage(),
           InMemorySongShareService(),
-          testPrintedScoreImportService(),
           player,
         )
       val playbackStartedAt = TimeSource.Monotonic.markNow()

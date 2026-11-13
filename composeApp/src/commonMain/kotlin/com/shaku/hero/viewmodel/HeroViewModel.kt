@@ -19,12 +19,9 @@ import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.PerformanceTake
 import com.shaku.hero.data.PerformanceTakeStorage
-import com.shaku.hero.data.PrintedScoreDraft
-import com.shaku.hero.data.PrintedScoreImportService
 import com.shaku.hero.data.SavedSongLoadIssue
 import com.shaku.hero.data.SavedSongLoadResult
 import com.shaku.hero.data.SavedSongStorage
-import com.shaku.hero.data.ScoreAudioAligner
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -36,7 +33,6 @@ import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.TozanPitchCalibration
-import com.shaku.hero.data.applyScoreAudioDurations
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.data.newSavedSongId
 import com.shaku.hero.data.notation.NotationPreset
@@ -80,7 +76,6 @@ enum class SongSelectionTab {
   GUIDED_EXERCISES,
   IMPORT_STRING,
   IMPORT_FILE,
-  IMPORT_SCORE,
 }
 
 internal fun nextPlayAlongNoteIndex(
@@ -151,9 +146,6 @@ data class HeroUiState(
   override val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
   override val songStringInput: String = "",
   override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
-  override val isRecognizingScore: Boolean = false,
-  override val scoreReviewDraft: PrintedScoreDraft? = null,
-  override val isAligningAudio: Boolean = false,
   override val errorTitle: String? = null,
   override val errorMessage: String? = null,
   override val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
@@ -193,7 +185,6 @@ class HeroViewModel(
   private val audioFileReader: AudioFileReader,
   private val savedSongStorage: SavedSongStorage,
   private val songShareService: SongShareService,
-  private val printedScoreImportService: PrintedScoreImportService,
   private val tonePlayer: TonePlayer? = null,
   private val playbackWaitScale: Float = 1f,
   private val expectedNoteDetectorFactory: (Float) -> ExpectedNoteDetector = {
@@ -458,10 +449,6 @@ class HeroViewModel(
         val deletedSong = _uiState.value.savedSongs.firstOrNull { it.id == songId }
         val remainingSongs = _uiState.value.savedSongs.filterNot { it.id == songId }
         _uiState.value = _uiState.value.copy(savedSongs = remainingSongs)
-        val imageId = deletedSong?.sourceScoreImageRef
-        if (imageId != null && remainingSongs.none { it.sourceScoreImageRef == imageId }) {
-          runCatching { printedScoreImportService.deleteSourceImage(imageId) }
-        }
       } catch (e: Exception) {
         showError("Delete Failed", e.message ?: "Could not delete the saved song.")
       }
@@ -470,7 +457,6 @@ class HeroViewModel(
 
   fun selectSong(song: ShakuhachiSong) {
     val generation = ++songSelectionGeneration
-    deleteUnsavedScoreImage(_uiState.value.selectedSong, song.sourceScoreImageRef)
     songSelectionJob?.cancel()
     if (isMicrophonePracticeActive) stopMicrophone()
     playJob?.cancel()
@@ -1566,23 +1552,16 @@ class HeroViewModel(
         songStringInput = input,
         notationPreviewNotes = parsed?.getOrNull()?.notes.orEmpty(),
         notationEditorError = parsed?.exceptionOrNull()?.message,
-        scoreReviewDraft = _uiState.value.scoreReviewDraft?.copy(audioNotes = emptyList(), audioAlignment = emptyList()),
       )
   }
 
-  private fun openNotationEditor(
-    song: ShakuhachiSong,
-    scoreReviewDraft: PrintedScoreDraft? = null,
-  ) {
-    deleteUnsavedScoreImage(_uiState.value.selectedSong, song.sourceScoreImageRef)
+  private fun openNotationEditor(song: ShakuhachiSong) {
     _uiState.value =
       _uiState.value.copy(
         showSongSelection = false,
         showSongPlayback = false,
         showNotationEditor = true,
         selectedSong = song,
-        scoreReviewDraft = scoreReviewDraft,
-        isAligningAudio = false,
         songStringInput =
           SongNotationParser.toNotationString(
             song.notes,
@@ -1595,27 +1574,14 @@ class HeroViewModel(
       )
   }
 
-  private fun deleteUnsavedScoreImage(
-    song: ShakuhachiSong?,
-    retainedImageId: String? = null,
-  ) {
-    val imageId = song?.sourceScoreImageRef ?: return
-    if (imageId != retainedImageId && _uiState.value.savedSongs.none { it.sourceScoreImageRef == imageId }) {
-      runCatching { printedScoreImportService.deleteSourceImage(imageId) }
-    }
-  }
-
   fun closeNotationEditor() {
     val state = _uiState.value
-    deleteUnsavedScoreImage(state.selectedSong)
     _uiState.value =
       state.copy(
         showSongSelection = true,
         showSongPlayback = false,
         showNotationEditor = false,
         selectedSong = null,
-        scoreReviewDraft = null,
-        isAligningAudio = false,
         notationPreviewNotes = emptyList(),
         notationEditorError = null,
       )
@@ -1630,21 +1596,13 @@ class HeroViewModel(
         return
       }
     val sourceSong = _uiState.value.selectedSong
-    val scoreDraft = state.scoreReviewDraft
-    val alignment = scoreDraft?.audioAlignment?.filter { event -> event.scoreIndex in editedSong.notes.indices }.orEmpty()
-    val notes =
-      applyScoreAudioDurations(
-        restoreMeasuredDurationsIfUnchanged(sourceSong?.notes.orEmpty(), editedSong.notes),
-        scoreDraft?.audioNotes.orEmpty(),
-        alignment,
-      )
+    val notes = restoreMeasuredDurationsIfUnchanged(sourceSong?.notes.orEmpty(), editedSong.notes)
     val updatedSong =
       sourceSong?.let { currentSong ->
         currentSong.copy(
           title = editedSong.title,
           notes = notes,
           kinkoScoreTiming = null,
-          scoreAudioAlignment = alignment,
           japaneseTitle = editedSong.japaneseTitle ?: currentSong.japaneseTitle,
           school = editedSong.school ?: currentSong.school,
           history = editedSong.history ?: currentSong.history,
@@ -1652,7 +1610,7 @@ class HeroViewModel(
           century = editedSong.century ?: currentSong.century,
           artist = editedSong.artist ?: currentSong.artist,
         )
-      } ?: editedSong.copy(notes = notes, kinkoScoreTiming = null, scoreAudioAlignment = alignment)
+      } ?: editedSong.copy(notes = notes, kinkoScoreTiming = null)
     selectSong(updatedSong)
   }
 
@@ -1666,72 +1624,6 @@ class HeroViewModel(
     } catch (e: Exception) {
       showError("Parse Error", e.message ?: "Failed to parse song string.")
     }
-  }
-
-  fun importScoreImage(
-    imageBytes: ByteArray,
-    displayName: String,
-  ) {
-    _uiState.update { it.copy(isRecognizingScore = true, errorTitle = null, errorMessage = null) }
-    processingScope.launch {
-      try {
-        val result = printedScoreImportService.import(imageBytes, displayName)
-        _uiState.update { it.copy(isRecognizingScore = false) }
-        openNotationEditor(result.song, result.draft)
-      } catch (e: Exception) {
-        _uiState.update { it.copy(isRecognizingScore = false) }
-        showError("Score Import Error", e.message ?: "Could not recognize this score image.")
-      }
-    }
-  }
-
-  fun alignScoreWithAudio(
-    filePath: String,
-    displayName: String,
-  ) {
-    val extension = displayName.substringAfterLast('.', "").lowercase()
-    if (extension != "wav" && extension != "mp3") {
-      _uiState.update { it.copy(notationEditorError = "Choose a WAV or MP3 recording to align.") }
-      return
-    }
-    _uiState.update { it.copy(isAligningAudio = true, notationEditorError = null) }
-    processingScope.launch {
-      try {
-        val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
-        val alignment = ScoreAudioAligner.align(_uiState.value.notationPreviewNotes, transcription.notes)
-        _uiState.update { state ->
-          state.copy(
-            isAligningAudio = false,
-            scoreReviewDraft =
-              state.scoreReviewDraft?.copy(
-                audioNotes = transcription.notes,
-                audioAlignment = alignment,
-              ),
-          )
-        }
-      } catch (e: Exception) {
-        _uiState.update {
-          it.copy(isAligningAudio = false, notationEditorError = e.message ?: "Could not align the recording.")
-        }
-      }
-    }
-  }
-
-  fun setScoreAudioMatch(
-    scoreIndex: Int,
-    audioIndex: Int?,
-  ) {
-    val draft = _uiState.value.scoreReviewDraft ?: return
-    if (audioIndex != null && audioIndex !in draft.audioNotes.indices) return
-    val updatedAlignment =
-      draft.audioAlignment.map { event ->
-        if (event.scoreIndex == scoreIndex) {
-          event.copy(audioIndex = audioIndex, confidence = if (audioIndex == null) 0f else 1f, manuallyCorrected = true)
-        } else {
-          event
-        }
-      }
-    _uiState.update { it.copy(scoreReviewDraft = draft.copy(audioAlignment = updatedAlignment)) }
   }
 
   fun importFile(

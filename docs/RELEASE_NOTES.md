@@ -38,7 +38,6 @@
 - Join desktop microphone reads before allowing capture to restart.
 - Add personal pitch targets and accepted ranges scoped by note, instrument length, and register.
 - Improve short articulated audio transcription, including bounded recovery of brief stable low-RMS pYIN gaps, and check accent-resolved half-time tempo estimates.
-- Add offline printed vertical Kinko-kana OCR with per-event confidence, editable review, retained source images, and manual-reviewable pitch alignment to recordings.
 
 - Wait for Android microphone reads to stop before releasing the recorder.
 
@@ -102,7 +101,6 @@
 - Keep bundled MIDI source files out of Android and desktop packages; ship the generated song catalog while preserving runtime user imports.
 - Record, replay, mix, and delete local learner takes in Play Along, synchronizing guide playback to the take without changing its audio or the source score.
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
-- Document OCR recovery around unrecognized score text, per-event confidence review, and the no-recognition import error.
 
 - Honor `--disable-volume` during audio transcription so volume dynamics are skipped before note finalization.
 - Add a local transcription regression using a speech-trimmed segment of the longer REIROH basic-scale recording; its audio fixture remains gitignored.

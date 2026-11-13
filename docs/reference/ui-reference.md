@@ -2,8 +2,9 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 6
+revision: 7
 trailingNewlines: 0
+description: "Current ShakuHero screens, controls, and user-visible behavior across tuner, practice, challenge, and settings."
 quadrant: reference
 ---
 
@@ -43,7 +44,7 @@ Bundled English/Japanese titles, catalogs, centuries, and artist/composer metada
 
 After importing WAV/MP3 audio, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice. The **String** tab provides the same live preview while entering notation and loads valid input directly into practice.
 
-For printed Kinko-score OCR, the parser keeps later recognized notes when an individual text item is unrecognized and reports unrecognized text separately for review; the editable notation contains only recovered note candidates. The editor shows each event's initial OCR confidence and highlights values below 75%. If no Kinko-kana note is recognized, import reports an error instead of opening the review screen. OCR supplies notes/registers, not printed rhythm; correct the notation manually or align a recording.
+
 
 ### Playback
 

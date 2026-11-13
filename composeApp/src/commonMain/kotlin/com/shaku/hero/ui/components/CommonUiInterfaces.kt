@@ -2,7 +2,6 @@ package com.shaku.hero.ui.components
 
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.CustomPitchRange
-import com.shaku.hero.data.PrintedScoreDraft
 import com.shaku.hero.data.SavedSongLoadIssue
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
@@ -27,7 +26,6 @@ interface SongSelectionUiState {
   val searchQuery: String
   val songStringInput: String
   val importedMidiTracks: List<ShakuhachiSong>
-  val isRecognizingScore: Boolean
   val errorTitle: String?
   val errorMessage: String?
 }
@@ -62,8 +60,6 @@ interface SongPlaybackUiState {
   val countdownSeconds: Int
   val leadInUnits: Int
   val showSilentBeatMarkers: Boolean
-  val scoreReviewDraft: PrintedScoreDraft?
-  val isAligningAudio: Boolean
   val canTogglePerformanceTakeControls: Boolean get() = false
   val showPerformanceTakeControls: Boolean get() = false
   val hasPerformanceTake: Boolean get() = false

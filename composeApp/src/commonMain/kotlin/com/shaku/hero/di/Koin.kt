@@ -7,7 +7,6 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.YinPitchDetector
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
-import com.shaku.hero.data.PrintedScoreImportService
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.viewmodel.AnnotationViewModel
@@ -33,7 +32,6 @@ val commonModule =
     singleOf(::MidiParser)
     single { MidiShakuConverter(get(), ShakuhachiLength.L_1_8) }
     singleOf(::ShakuhachiSongDatabase)
-    singleOf(::PrintedScoreImportService)
     single<ExpectedNoteDetector> { GoertzelNoteDetector() }
     single<PitchDetector> { YinPitchDetector() }
     factory {
@@ -45,12 +43,11 @@ val commonModule =
         get(),
         get(),
         get(),
-        get(),
         getOrNull<TonePlayer>(),
         performanceTakeStorage = getOrNull(),
       )
     }
-    factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
+    factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { BeginnerCourseViewModel(get()) }
