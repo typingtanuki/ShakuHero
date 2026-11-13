@@ -6,6 +6,26 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.roundToInt
 
 internal object AnnotationTimelineEditor {
+  fun fromTranscription(
+    notes: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+    durationMs: Long,
+    leadingSilenceMs: Long,
+  ): List<AnnotationNoteEvent> {
+    val events = mutableListOf<AnnotationNoteEvent>()
+    var cursorMs = leadingSilenceMs.coerceIn(0L, durationMs)
+    if (cursorMs > 0L) events.add(AnnotationNoteEvent(0L, cursorMs, null))
+    for (note in notes) {
+      if (cursorMs >= durationMs) break
+      val noteDurationMs =
+        (note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)).coerceAtLeast(1L)
+      val endMs = (cursorMs + noteDurationMs).coerceAtMost(durationMs)
+      events.add(AnnotationNoteEvent(cursorMs, endMs, if (note.note == ShakuhachiNote.REST) null else note))
+      cursorMs = endMs
+    }
+    return events
+  }
+
   fun split(
     events: List<AnnotationNoteEvent>,
     positionMs: Long,

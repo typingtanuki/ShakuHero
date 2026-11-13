@@ -106,6 +106,10 @@ class FluteTranscriptionEngine(
       } else {
         null
       }
+    val leadingSilenceMs: Long
+      get() = leadingSilenceDurationMs
+    private var leadingSilenceDurationMs: Long = 0L
+
     val meanDetectedPitchConfidence: Float
       get() =
         if (detectedPitchFrameCount == 0) {
@@ -133,6 +137,10 @@ class FluteTranscriptionEngine(
       if (observations.isEmpty()) return finalizeNotes(fineNotes)
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
       val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged, msPer16th)
+      leadingSilenceDurationMs =
+        merged
+          .takeWhile { note -> note.note == ShakuhachiNote.REST }
+          .sumOf { note -> note.measuredDurationMs ?: note.noteDuration * 60_000L / (config.bpm * 4L) }
       val trimmed = trimRests(filtered)
       val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)

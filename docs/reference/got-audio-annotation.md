@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 2
+revision: 3
 trailingNewlines: 0
 description: "Controls, note editing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference
@@ -15,6 +15,8 @@ The main menu opens an annotation editor for Lament of the Storm, Shadows in the
 ## Analysis view
 
 The editor analyzes each bundled recording with the offline pYIN transcription pipeline and displays a spectrogram above the corresponding detected-note timeline. The chart is divided into 12-second rows so long recordings fit the screen. Note labels include shakuhachi register when the event is wide enough to display them. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie; the editor has no length control. Transcription uses the app default of 80 BPM.
+
+The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
 ## Playback
 

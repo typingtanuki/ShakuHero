@@ -9,6 +9,33 @@ import kotlin.test.assertSame
 
 class AnnotationTimelineEditorTest {
   @Test
+  fun transcriptionTimelineKeepsLeadingSilenceAndShiftsFirstNote() {
+    val sourceNote =
+      ShakuhachiNoteWithRegister(
+        note = ShakuhachiNote.RO,
+        register = ShakuhachiRegister.OTSU,
+        noteDuration = 4,
+        measuredDurationMs = 800L,
+      )
+
+    val events =
+      AnnotationTimelineEditor.fromTranscription(
+        notes = listOf(sourceNote),
+        bpm = 80,
+        durationMs = 1_200L,
+        leadingSilenceMs = 400L,
+      )
+
+    assertEquals(
+      listOf(
+        AnnotationNoteEvent(0L, 400L, null),
+        AnnotationNoteEvent(400L, 1_200L, sourceNote),
+      ),
+      events,
+    )
+  }
+
+  @Test
   fun splittingAndMergingBoundaryPreservesPitchAndMeasuredDuration() {
     val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4)
 

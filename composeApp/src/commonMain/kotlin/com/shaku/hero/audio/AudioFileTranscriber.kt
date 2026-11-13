@@ -18,6 +18,7 @@ data class AudioTranscription(
   val length: ShakuhachiLength,
   val meanPitchConfidence: Float,
   val recordingTuning: RecordingTuningEstimate? = null,
+  val leadingSilenceMs: Long = 0L,
 )
 
 data class RecordingTuningEstimate(
@@ -175,13 +176,15 @@ class AudioFileTranscriber(
         audioSamples.size * 1000L / sampleRate,
       )
     session.addSamples(audioSamples)
+    val notes = session.finish()
     return AudioTranscription(
-      notes = session.finish(),
+      notes = notes,
       bpm = bpm,
       length = selectedLength,
       meanPitchConfidence =
         if (confidentFrameCount == 0) 0f else (confidenceTotal / confidentFrameCount).toFloat(),
       recordingTuning = lengthFit.tuningEstimate,
+      leadingSilenceMs = session.leadingSilenceMs,
     )
   }
 

@@ -240,7 +240,13 @@ class AnnotationViewModel(
           _uiState.value =
             _uiState.value.copy(
               durationMs = durationMs,
-              notes = createNoteEvents(transcription.notes, transcription.bpm, durationMs),
+              notes =
+                AnnotationTimelineEditor.fromTranscription(
+                  notes = transcription.notes,
+                  bpm = transcription.bpm,
+                  durationMs = durationMs,
+                  leadingSilenceMs = transcription.leadingSilenceMs,
+                ),
               spectrogram = result.second,
               shakuhachiLength = transcription.length,
               isPreparing = !playerReady && !playerFailed,
@@ -376,23 +382,6 @@ class AnnotationViewModel(
         playbackPositionMs = _uiState.value.durationMs,
         status = "Playback finished.",
       )
-  }
-
-  private fun createNoteEvents(
-    notes: List<ShakuhachiNoteWithRegister>,
-    bpm: Int,
-    durationMs: Long,
-  ): List<AnnotationNoteEvent> {
-    val events = mutableListOf<AnnotationNoteEvent>()
-    var cursorMs = 0L
-    for (note in notes) {
-      if (cursorMs >= durationMs) break
-      val noteDurationMs = (note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)).coerceAtLeast(1L)
-      val endMs = (cursorMs + noteDurationMs).coerceAtMost(durationMs)
-      events.add(AnnotationNoteEvent(cursorMs, endMs, if (note.note == ShakuhachiNote.REST) null else note))
-      cursorMs = endMs
-    }
-    return events
   }
 
   private data class LoadedAnnotationAudio(

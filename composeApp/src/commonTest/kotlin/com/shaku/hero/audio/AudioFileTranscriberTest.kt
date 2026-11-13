@@ -99,6 +99,25 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun preservesLeadingRecordingSilenceForAnnotationTimeline() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val pitch =
+      ShakuhachiPitchDatabase.getPitchesWithRegister(length).first { candidate ->
+        candidate.note == ShakuhachiNote.RO && candidate.register == ShakuhachiRegister.OTSU
+      }
+    val samples = FloatArray(sampleRate / 5) + vibratoSignal(pitch.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0)
+
+    val transcription = transcribeSamples(samples, sampleRate, length, durationMs = 1_400L)
+
+    assertTrue(
+      transcription.leadingSilenceMs in 150L..250L,
+      "Expected roughly 200ms of leading silence, got ${transcription.leadingSilenceMs}ms.",
+    )
+    assertTrue(transcription.notes.first().note != ShakuhachiNote.REST)
+  }
+
+  @Test
   fun keepsSustainedVibratoOnOnePitchWithStrongHarmonics() {
     val sampleRate = 44_100
     val length = ShakuhachiLength.L_1_8
