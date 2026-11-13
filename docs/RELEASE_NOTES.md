@@ -128,3 +128,5 @@
 - Correct the fourth note in the human GOT score for The Sun's Warm Embrace from RI to CHI; leave the generated Audio Transcription unchanged.
 
 - Show an indeterminate progress bar while a GOT annotation recording is being prepared.
+
+- Set the Android APK version to 1.0.
