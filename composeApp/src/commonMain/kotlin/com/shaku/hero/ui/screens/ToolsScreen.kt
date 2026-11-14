@@ -5,12 +5,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.ui.components.ActionCardButton
 import com.shaku.hero.ui.components.PageHeader
 
 @Composable
@@ -25,9 +32,35 @@ fun ToolsScreen(
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     PageHeader(title = "Tools", onBack = onBack, backDescription = "Back to main menu")
-    Button(onClick = onOpenTuner, modifier = Modifier.fillMaxWidth()) { Text("Tuner") }
-    Button(onClick = onOpenAnnotation, modifier = Modifier.fillMaxWidth()) { Text("Annotation") }
-    Text("Import", style = MaterialTheme.typography.h6)
-    Button(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) { Text("Import song") }
+    Column(
+      modifier = Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      ActionCardButton(
+        title = "Tuner",
+        icon = Icons.Default.Tune,
+        onClick = onOpenTuner,
+        backgroundColor = MaterialTheme.colors.secondary,
+        contentColor = Color.White,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      ActionCardButton(
+        title = "Annotation",
+        icon = Icons.Default.Edit,
+        onClick = onOpenAnnotation,
+        backgroundColor = MaterialTheme.colors.primary,
+        contentColor = Color.White,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      Text("Import", style = MaterialTheme.typography.h6)
+      ActionCardButton(
+        title = "Import song",
+        icon = Icons.Default.LibraryMusic,
+        onClick = onOpenImport,
+        backgroundColor = MaterialTheme.colors.surface,
+        contentColor = MaterialTheme.colors.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+      )
+    }
   }
 }

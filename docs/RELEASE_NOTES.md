@@ -146,3 +146,4 @@
 - Show action tooltips on desktop hover for navigation, icon-only song actions, and compact take/loop controls.
 - Hide performance takes, loop controls, and the Piece Learning toggle in ordinary Play Along while preserving guide playback and pitch matching.
 - Standardize screen headers around a shared arrow-and-title layout while preserving each page's back destination and contextual actions.
+- Use the home screen's large, colorful icon-button treatment on the Play mode chooser and Tools screen.

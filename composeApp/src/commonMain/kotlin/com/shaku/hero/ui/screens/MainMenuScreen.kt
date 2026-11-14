@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.Button
-import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
@@ -29,6 +26,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.ui.components.ActionCardButton
 import org.jetbrains.compose.resources.imageResource
 import shaku_hero.composeapp.generated.resources.Res
 import shaku_hero.composeapp.generated.resources.logo
@@ -78,59 +76,34 @@ fun mainMenuScreen(
     )
     Spacer(modifier = Modifier.height(32.dp))
 
-    val buttonModifier =
-      Modifier
-        .height(80.dp)
-        .padding(4.dp)
     Row(
       modifier = Modifier.fillMaxWidth().width(460.dp),
       horizontalArrangement = Arrangement.Center,
     ) {
-      Button(
+      ActionCardButton(
+        title = "Play",
+        icon = Icons.Default.MusicNote,
         onClick = onNavigateToPlay,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = MaterialTheme.colors.secondary,
-            contentColor = Color.White,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(Icons.Default.MusicNote, contentDescription = "Play", modifier = Modifier.size(24.dp))
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Play", fontSize = 16.sp)
-        }
-      }
-      Button(
+        backgroundColor = MaterialTheme.colors.secondary,
+        contentColor = Color.White,
+        modifier = Modifier.weight(1f),
+      )
+      ActionCardButton(
+        title = "Tools",
+        icon = Icons.Default.Tune,
         onClick = onNavigateToTools,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = MaterialTheme.colors.primary,
-            contentColor = Color.White,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(Icons.Default.Tune, contentDescription = "Tools", modifier = Modifier.size(24.dp))
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Tools", fontSize = 16.sp)
-        }
-      }
-      Button(
+        backgroundColor = MaterialTheme.colors.primary,
+        contentColor = Color.White,
+        modifier = Modifier.weight(1f),
+      )
+      ActionCardButton(
+        title = "Settings",
+        icon = Icons.Default.Settings,
         onClick = onNavigateToSettings,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = MaterialTheme.colors.surface,
-            contentColor = MaterialTheme.colors.onSurface,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(Icons.Default.Settings, contentDescription = "Settings", modifier = Modifier.size(24.dp))
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Settings", fontSize = 16.sp)
-        }
-      }
+        backgroundColor = MaterialTheme.colors.surface,
+        contentColor = MaterialTheme.colors.onSurface,
+        modifier = Modifier.weight(1f),
+      )
     }
   }
 }
