@@ -138,3 +138,4 @@
 - Add a shakuhachi-length selector, separate register and note controls, and note deletion that extends the previous timeline event.
 - Add a copyable, event-indexed annotation report with note pitches, durations, and source timing.
 - Reorganize the home screen into Play, Tools, and Settings, with a mode chooser for listening, training, play-along, challenge, and learning.
+- Remove the Guided song-selection tab from practice modes; Learn remains available through the beginner course.

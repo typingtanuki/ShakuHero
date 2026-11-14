@@ -73,7 +73,6 @@ import kotlin.math.sqrt
  */
 enum class SongSelectionTab {
   LIST,
-  GUIDED_EXERCISES,
   IMPORT_STRING,
   IMPORT_FILE,
 }

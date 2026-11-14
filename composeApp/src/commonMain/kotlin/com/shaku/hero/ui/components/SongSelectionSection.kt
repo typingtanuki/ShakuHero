@@ -37,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.data.GuidedExerciseCatalog
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
@@ -114,7 +113,6 @@ fun songSelectionSection(
             Text(
               when (tab) {
                 SongSelectionTab.LIST -> "Songs"
-                SongSelectionTab.GUIDED_EXERCISES -> "Guided"
                 SongSelectionTab.IMPORT_STRING -> "String"
                 SongSelectionTab.IMPORT_FILE -> "File"
               },
@@ -166,13 +164,6 @@ fun songSelectionSection(
           onSearchQueryChanged = onSearchQueryChanged,
           showFilters = showFilters,
           onShowFiltersChanged = { showFilters = it },
-        )
-      }
-
-      SongSelectionTab.GUIDED_EXERCISES -> {
-        guidedExercisesTab(
-          selectedSong = uiState.selectedSong,
-          onSongSelected = onSongSelected,
         )
       }
 
@@ -443,37 +434,6 @@ private fun songListTab(
         }
       },
     )
-  }
-}
-
-@Composable
-private fun guidedExercisesTab(
-  selectedSong: ShakuhachiSong?,
-  onSongSelected: (ShakuhachiSong) -> Unit,
-) {
-  Column(modifier = Modifier.fillMaxSize().padding(8.dp)) {
-    Text(
-      "Choose an exercise, then follow its instruction while playing along.",
-      style = MaterialTheme.typography.caption,
-      modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-    )
-    LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f)) {
-      items(GuidedExerciseCatalog.exercises) { exercise ->
-        Column {
-          songItem(
-            song = exercise,
-            isSelected = exercise == selectedSong,
-            onClick = { onSongSelected(exercise) },
-          )
-          Text(
-            exercise.practiceTip.orEmpty(),
-            style = MaterialTheme.typography.caption,
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-          )
-        }
-      }
-    }
   }
 }
 
