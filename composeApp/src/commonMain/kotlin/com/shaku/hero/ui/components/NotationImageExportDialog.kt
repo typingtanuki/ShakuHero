@@ -29,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.platform.LocalGraphicsContext
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntSize
 import androidx.compose.ui.window.Dialog
@@ -120,7 +119,7 @@ fun NotationImageExportDialog(
 }
 
 @Composable
-private fun NotationImageSheet(
+internal fun NotationImageSheet(
   uiState: SongPlaybackUiState,
   modifier: Modifier = Modifier,
 ) {
@@ -129,29 +128,18 @@ private fun NotationImageSheet(
     Box(modifier = Modifier.fillMaxWidth()) {
       when (exportState.notation.layout) {
         NoteLayout.DYNAMIC ->
-          Box(Modifier.height(dynamicExportHeight(exportState))) {
-            DynamicNoteColumn(uiState = exportState, onNoteClick = {})
-          }
+          DynamicNoteColumn(
+            uiState = exportState,
+            onNoteClick = {},
+            verticalScrollingEnabled = false,
+          )
         NoteLayout.WESTERN ->
-          WesternNoteSheet(uiState = exportState, onNoteClick = {})
+          WesternNoteSheet(uiState = exportState, onNoteClick = {}, verticalScrollingEnabled = false)
         NoteLayout.CARD ->
-          NoteColumnsRightToLeft(uiState = exportState, onNoteClick = {})
+          NoteColumnsRightToLeft(uiState = exportState, onNoteClick = {}, verticalScrollingEnabled = false)
       }
     }
   }
-}
-
-private fun dynamicExportHeight(uiState: SongPlaybackUiState): Dp {
-  val kinkoTimingSong = uiState.selectedSong?.takeIf { it.kinkoScoreTiming != null }
-  var elapsedDuration = 0
-  var songDuration = 0
-  uiState.songNotes.forEachIndexed { index, note ->
-    val start = kinkoTimingSong?.noteStartInSixteenths(index)?.toInt() ?: elapsedDuration
-    val duration = kinkoTimingSong?.noteDurationInSixteenths(index)?.toInt() ?: note.noteDuration
-    songDuration = maxOf(songDuration, start + duration)
-    elapsedDuration = start + duration
-  }
-  return (80 + (uiState.leadInUnits + songDuration) * 30).dp
 }
 
 private class StaticSongPlaybackUiState(

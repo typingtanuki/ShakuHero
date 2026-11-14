@@ -70,9 +70,10 @@ fun WesternNoteSheet(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)? = null,
+  verticalScrollingEnabled: Boolean = true,
 ) {
   NotationScale(uiState.notation) {
-    WesternNoteSheetContent(uiState, onNoteClick, onNoteLongClick)
+    WesternNoteSheetContent(uiState, onNoteClick, onNoteLongClick, verticalScrollingEnabled)
   }
 }
 
@@ -81,6 +82,7 @@ private fun WesternNoteSheetContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)?,
+  verticalScrollingEnabled: Boolean,
 ) {
   val notationFontFamily = LocalNotationFontFamily.current
   val songNotes = uiState.songNotes
@@ -148,7 +150,14 @@ private fun WesternNoteSheetContent(
   val rowHeight = 60.dp
   val density = LocalDensity.current
 
-  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+  val containerModifier =
+    if (verticalScrollingEnabled) {
+      Modifier.fillMaxSize()
+    } else {
+      Modifier.fillMaxWidth()
+    }
+
+  BoxWithConstraints(modifier = containerModifier) {
     val constraints = this
     val maxWidth = constraints.maxWidth
 
@@ -198,8 +207,14 @@ private fun WesternNoteSheetContent(
       }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-      Column(modifier = Modifier.fillMaxWidth().verticalScroll(scrollState).padding(8.dp)) {
+    Box(modifier = containerModifier) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .then(if (verticalScrollingEnabled) Modifier.verticalScroll(scrollState) else Modifier)
+            .padding(8.dp),
+      ) {
         rows.forEachIndexed { rowIndex, rowElements ->
           Box(modifier = Modifier.fillMaxWidth().height(rowHeight)) {
             StaffBackground()
@@ -313,10 +328,12 @@ private fun WesternNoteSheetContent(
         }
       }
 
-      CommonVerticalScrollbar(
-        scrollState = scrollState,
-        modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
-      )
+      if (verticalScrollingEnabled) {
+        CommonVerticalScrollbar(
+          scrollState = scrollState,
+          modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+        )
+      }
     }
   }
 }

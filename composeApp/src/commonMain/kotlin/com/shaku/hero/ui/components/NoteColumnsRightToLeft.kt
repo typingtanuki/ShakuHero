@@ -44,9 +44,10 @@ fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)? = null,
+  verticalScrollingEnabled: Boolean = true,
 ) {
   NotationScale(uiState.notation) {
-    NoteColumnsRightToLeftContent(uiState, onNoteClick, onNoteLongClick)
+    NoteColumnsRightToLeftContent(uiState, onNoteClick, onNoteLongClick, verticalScrollingEnabled)
   }
 }
 
@@ -55,6 +56,7 @@ private fun NoteColumnsRightToLeftContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)?,
+  verticalScrollingEnabled: Boolean,
 ) {
   val songNotes = uiState.songNotes
 
@@ -80,9 +82,16 @@ private fun NoteColumnsRightToLeftContent(
   val vScroll = rememberScrollState()
   val density = LocalDensity.current
 
+  val containerModifier =
+    if (verticalScrollingEnabled) {
+      Modifier.fillMaxSize()
+    } else {
+      Modifier.fillMaxWidth()
+    }
+
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    Box(Modifier.fillMaxSize()) {
-      BoxWithConstraints(Modifier.fillMaxSize()) {
+    Box(containerModifier) {
+      BoxWithConstraints(containerModifier) {
         val constraints = this
         val baseH = 60.dp
         val pad = 8.dp
@@ -281,12 +290,17 @@ private fun NoteColumnsRightToLeftContent(
           }
         }
 
-        Box(Modifier.fillMaxSize()) {
+        Box(containerModifier) {
           Box(
             Modifier
               .fillMaxSize()
-              .horizontalScroll(hScroll)
-              .verticalScroll(vScroll),
+              .then(
+                if (verticalScrollingEnabled) {
+                  Modifier.horizontalScroll(hScroll).verticalScroll(vScroll)
+                } else {
+                  Modifier
+                },
+              ),
           ) {
             Row(
               Modifier.padding(8.dp),
@@ -399,18 +413,22 @@ private fun NoteColumnsRightToLeftContent(
             }
           }
 
-          CommonVerticalScrollbar(
-            scrollState = vScroll,
-            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
-          )
-          CommonHorizontalScrollbar(
-            scrollState = hScroll,
-            modifier =
-              Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-          )
+          if (verticalScrollingEnabled) {
+            CommonVerticalScrollbar(
+              scrollState = vScroll,
+              modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
+            )
+          }
+          if (verticalScrollingEnabled) {
+            CommonHorizontalScrollbar(
+              scrollState = hScroll,
+              modifier =
+                Modifier
+                  .align(Alignment.BottomCenter)
+                  .fillMaxWidth()
+                  .padding(horizontal = 8.dp),
+            )
+          }
         }
       }
     }

@@ -39,9 +39,10 @@ fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)? = null,
+  verticalScrollingEnabled: Boolean = true,
 ) {
   NotationScale(uiState.notation) {
-    DynamicNoteColumnContent(uiState, onNoteClick, onNoteLongClick)
+    DynamicNoteColumnContent(uiState, onNoteClick, onNoteLongClick, verticalScrollingEnabled)
   }
 }
 
@@ -50,6 +51,7 @@ private fun DynamicNoteColumnContent(
   uiState: SongPlaybackUiState,
   onNoteClick: (Int) -> Unit,
   onNoteLongClick: ((Int) -> Unit)?,
+  verticalScrollingEnabled: Boolean,
 ) {
   val songNotes = uiState.songNotes
   val currentNoteIndex = uiState.currentNoteIndex
@@ -153,21 +155,36 @@ private fun DynamicNoteColumnContent(
       offset
     }
 
-  LaunchedEffect(scrollOffset) {
-    vScroll.scrollTo(with(density) { scrollOffset.toPx() }.toInt())
+  if (verticalScrollingEnabled) {
+    LaunchedEffect(scrollOffset) {
+      vScroll.scrollTo(with(density) { scrollOffset.toPx() }.toInt())
+    }
   }
 
+  val containerModifier =
+    if (verticalScrollingEnabled) {
+      Modifier.fillMaxSize()
+    } else {
+      Modifier.fillMaxWidth()
+    }
+
   CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    Box(Modifier.fillMaxSize()) {
-      BoxWithConstraints(Modifier.fillMaxSize()) {
+    Box(containerModifier) {
+      BoxWithConstraints(containerModifier) {
         val constraints = this
 
-        Box(Modifier.fillMaxSize()) {
+        Box(containerModifier) {
           Column(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .verticalScroll(vScroll, enabled = !uiState.isPlaying && !uiState.isListening),
+                .then(
+                  if (verticalScrollingEnabled) {
+                    Modifier.verticalScroll(vScroll, enabled = !uiState.isPlaying && !uiState.isListening)
+                  } else {
+                    Modifier
+                  },
+                ),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             // Lead-in top will start at exactly playLineY
@@ -234,7 +251,9 @@ private fun DynamicNoteColumnContent(
               )
             }
 
-            Spacer(modifier = Modifier.height(constraints.maxHeight - playLineY))
+            if (verticalScrollingEnabled) {
+              Spacer(modifier = Modifier.height(constraints.maxHeight - playLineY))
+            }
           }
 
           // Play Line
@@ -247,10 +266,12 @@ private fun DynamicNoteColumnContent(
                 .background(MaterialTheme.colors.secondary.copy(alpha = 0.6f)),
           )
 
-          CommonVerticalScrollbar(
-            scrollState = vScroll,
-            modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
-          )
+          if (verticalScrollingEnabled) {
+            CommonVerticalScrollbar(
+              scrollState = vScroll,
+              modifier = Modifier.align(Alignment.CenterStart).fillMaxHeight(),
+            )
+          }
         }
       }
     }

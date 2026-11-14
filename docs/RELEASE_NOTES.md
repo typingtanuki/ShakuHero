@@ -140,3 +140,4 @@
 - Reorganize the home screen into Play, Tools, and Settings, with a mode chooser for listening, training, play-along, challenge, and learning.
 - Remove the Guided song-selection tab from practice modes; Learn remains available through the beginner course.
 - Move String and File song imports out of practice-mode song selectors into Tools > Import, preserving notation previews, file-based transcription, shakuhachi length, and custom tuning range.
+- Fix notation image export's infinite-height scroll crash while keeping complete notation visible in the preview.
