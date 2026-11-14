@@ -2,9 +2,9 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 8
+revision: 9
 trailingNewlines: 0
-description: "Current ShakuHero screens, controls, and user-visible behavior across tuner, practice, challenge, and settings."
+description: "Current ShakuHero screens, modes, controls, and user-visible behavior across tools, practice, challenge, and settings."
 quadrant: reference
 ---
 
@@ -14,7 +14,7 @@ This page describes user-facing screens and controls currently present in ShakuH
 
 ## Main menu
 
-The main menu routes to **Tuner**, **Play Along** (Hero), **Challenge Mode**, **Beginner course**, and **Settings**.
+The home screen has exactly three primary actions: **Play**, **Tools**, and **Settings**. **Play** opens a mode chooser with **Listen**, **Training**, **Play Along**, **Challenge**, and **Learn**. Listen opens the song playback screen without microphone pitch matching controls. Training opens Play Along with Piece Learning enabled. Play Along opens the ordinary Hero experience with Piece Learning initially off. Challenge opens Challenge Mode; Learn opens the beginner course. **Tools** opens the tuner and GOT annotation editor. Settings continues to open the existing settings screen.
 
 ## Tuner
 
@@ -43,8 +43,6 @@ Bundled English/Japanese titles, catalogs, centuries, and artist/composer metada
 ### Notation review
 
 After importing WAV/MP3 audio, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice. The **String** tab provides the same live preview while entering notation and loads valid input directly into practice.
-
-
 
 ### Playback
 

@@ -80,6 +80,7 @@ fun SongPlaybackSection(
   onPerformanceTakeMixChanged: (Float) -> Unit = {},
   onSetLoopStartAt: (Int) -> Unit = {},
   onSetLoopEndAt: (Int) -> Unit = {},
+  showMicrophoneControl: Boolean = true,
 ) {
   var showSaveDialog by remember { mutableStateOf(false) }
   var showDeleteTakeDialog by remember { mutableStateOf(false) }
@@ -147,7 +148,7 @@ fun SongPlaybackSection(
       IconButton(onClick = { showSaveDialog = true }) {
         Icon(Icons.Default.Save, contentDescription = "Save song")
       }
-      if (!uiState.isDynamic) {
+      if (showMicrophoneControl && !uiState.isDynamic) {
         IconButton(onClick = onToggleMicrophone) {
           Icon(
             if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,

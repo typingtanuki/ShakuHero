@@ -19,7 +19,6 @@ import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -39,13 +38,9 @@ import shaku_hero.composeapp.generated.resources.logo
  */
 @Composable
 fun mainMenuScreen(
-  onNavigateToTuner: () -> Unit,
-  onNavigateToHero: () -> Unit,
-  onNavigateToChallenge: () -> Unit,
-  // onNavigateToTranscription: () -> Unit, // Removed - transcription integrated into import
+  onNavigateToPlay: () -> Unit,
+  onNavigateToTools: () -> Unit,
   onNavigateToSettings: () -> Unit,
-  onNavigateToBeginnerCourse: () -> Unit,
-  onNavigateToAnnotation: () -> Unit,
 ) {
   Column(
     modifier =
@@ -55,7 +50,6 @@ fun mainMenuScreen(
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.Center,
   ) {
-    // App Logo
     Image(
       bitmap = imageResource(Res.drawable.logo),
       contentDescription = "App Logo",
@@ -63,10 +57,7 @@ fun mainMenuScreen(
       colorFilter = ColorFilter.tint(MaterialTheme.colors.onSurface),
       filterQuality = FilterQuality.High,
     )
-
     Spacer(modifier = Modifier.height(24.dp))
-
-    // App Title
     Text(
       text = "ShakuHero",
       style =
@@ -76,10 +67,7 @@ fun mainMenuScreen(
           color = MaterialTheme.colors.primary,
         ),
     )
-
     Spacer(modifier = Modifier.height(16.dp))
-
-    // Subtitle
     Text(
       text = "Shakuhachi Training App",
       style =
@@ -88,22 +76,18 @@ fun mainMenuScreen(
           color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
         ),
     )
-
     Spacer(modifier = Modifier.height(32.dp))
 
     val buttonModifier =
       Modifier
         .height(80.dp)
         .padding(4.dp)
-
-    // Row 1: Play Along and Challenge
     Row(
       modifier = Modifier.fillMaxWidth().width(460.dp),
       horizontalArrangement = Arrangement.Center,
     ) {
-      // Play Along (Hero) Button
       Button(
-        onClick = onNavigateToHero,
+        onClick = onNavigateToPlay,
         modifier = buttonModifier.weight(1f),
         colors =
           ButtonDefaults.buttonColors(
@@ -112,47 +96,13 @@ fun mainMenuScreen(
           ),
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(
-            imageVector = Icons.Default.MusicNote,
-            contentDescription = "Play Along",
-            modifier = Modifier.size(24.dp),
-          )
+          Icon(Icons.Default.MusicNote, contentDescription = "Play", modifier = Modifier.size(24.dp))
           Spacer(modifier = Modifier.size(4.dp))
-          Text("Play Along", fontSize = 16.sp)
+          Text("Play", fontSize = 16.sp)
         }
       }
-
-      // Challenge Button
       Button(
-        onClick = onNavigateToChallenge,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = Color(0xFFE91E63), // Pinkish color for challenge
-            contentColor = Color.White,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(
-            imageVector = Icons.Default.Star,
-            contentDescription = "Challenge",
-            modifier = Modifier.size(24.dp),
-          )
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Challenge", fontSize = 16.sp)
-        }
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    // Row 2: Temporary audio annotation
-    Row(
-      modifier = Modifier.fillMaxWidth().width(460.dp),
-      horizontalArrangement = Arrangement.Center,
-    ) {
-      Button(
-        onClick = onNavigateToAnnotation,
+        onClick = onNavigateToTools,
         modifier = buttonModifier.weight(1f),
         colors =
           ButtonDefaults.buttonColors(
@@ -161,45 +111,11 @@ fun mainMenuScreen(
           ),
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(Icons.Default.MusicNote, contentDescription = "Audio annotation", modifier = Modifier.size(24.dp))
+          Icon(Icons.Default.Tune, contentDescription = "Tools", modifier = Modifier.size(24.dp))
           Spacer(modifier = Modifier.size(4.dp))
-          Text("Annotation", fontSize = 16.sp)
+          Text("Tools", fontSize = 16.sp)
         }
       }
-    }
-    Spacer(modifier = Modifier.height(8.dp))
-
-    Button(onClick = onNavigateToBeginnerCourse, modifier = Modifier.padding(4.dp)) {
-      Text("Beginner course")
-    }
-
-    // Row 3: Tuner and Settings
-    Row(
-      modifier = Modifier.fillMaxWidth().width(460.dp),
-      horizontalArrangement = Arrangement.Center,
-    ) {
-      // Tuner Button
-      Button(
-        onClick = onNavigateToTuner,
-        modifier = buttonModifier.weight(1f),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor = MaterialTheme.colors.primary,
-            contentColor = Color.White,
-          ),
-      ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(
-            imageVector = Icons.Default.Tune,
-            contentDescription = "Tuner",
-            modifier = Modifier.size(24.dp),
-          )
-          Spacer(modifier = Modifier.size(4.dp))
-          Text("Tuner Mode", fontSize = 16.sp)
-        }
-      }
-
-      // Settings Button
       Button(
         onClick = onNavigateToSettings,
         modifier = buttonModifier.weight(1f),
@@ -210,11 +126,7 @@ fun mainMenuScreen(
           ),
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Icon(
-            imageVector = Icons.Default.Settings,
-            contentDescription = "Settings",
-            modifier = Modifier.size(24.dp),
-          )
+          Icon(Icons.Default.Settings, contentDescription = "Settings", modifier = Modifier.size(24.dp))
           Spacer(modifier = Modifier.size(4.dp))
           Text("Settings", fontSize = 16.sp)
         }

@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.NotationImageExportService
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
+import com.shaku.hero.ui.PlayMode
 import com.shaku.hero.ui.components.HeroSettingsPopup
 import com.shaku.hero.ui.components.NotationImageExportDialog
 import com.shaku.hero.ui.components.SongPlaybackSection
@@ -53,6 +54,7 @@ import org.koin.compose.viewmodel.koinViewModel
 @Composable
 fun HeroScreen(
   onBack: () -> Unit,
+  mode: PlayMode,
   onRequestMicrophonePermission: () -> Unit = {},
   initialSong: ShakuhachiSong? = null,
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
@@ -63,6 +65,9 @@ fun HeroScreen(
   val notationImageExportService = koinInject<NotationImageExportService>()
   var showNotationImageExport by remember { mutableStateOf(false) }
 
+  LaunchedEffect(mode) {
+    viewModel.setPieceLearningMode(mode == PlayMode.TRAINING)
+  }
   LaunchedEffect(initialSong?.id) {
     initialSong?.let(viewModel::selectSong)
   }
@@ -105,7 +110,7 @@ fun HeroScreen(
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-          "Play Along",
+          mode.title,
           style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
         )
         Spacer(modifier = Modifier.weight(1f))
@@ -206,6 +211,7 @@ fun HeroScreen(
               onSetLoopEnd = viewModel::setLoopEnd,
               onSetLoopStartAt = viewModel::setLoopStartAt,
               onSetLoopEndAt = viewModel::setLoopEndAt,
+              showMicrophoneControl = mode != PlayMode.LISTEN,
               onClearLoop = viewModel::clearLoop,
               settingsContent = {
                 HeroSettingsPopup(
@@ -221,16 +227,18 @@ fun HeroScreen(
                 )
               },
               toolbarContent = {
-                Row(
-                  modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
-                    Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
-                  }
-                  if (uiState.isPieceLearningMode) {
-                    Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
-                      Text("Use selected note (${uiState.currentNoteIndex + 1})")
+                if (mode != PlayMode.LISTEN) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
+                      Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
+                    }
+                    if (uiState.isPieceLearningMode) {
+                      Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
+                        Text("Use selected note (${uiState.currentNoteIndex + 1})")
+                      }
                     }
                   }
                 }

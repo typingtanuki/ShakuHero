@@ -18,7 +18,9 @@ import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.PlayModeSelectionScreen
 import com.shaku.hero.ui.screens.SettingsScreen
+import com.shaku.hero.ui.screens.ToolsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
 
@@ -30,6 +32,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
   var initialSong by remember { mutableStateOf<ShakuhachiSong?>(null) }
+  var selectedPlayMode by rememberSaveable { mutableStateOf(PlayMode.PLAY_ALONG) }
 
   val activity = LocalContext.current.findActivity()
   DisposableEffect(activity, currentRoute) {
@@ -42,12 +45,16 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
     }
   }
 
-  // Handle Android back button press - only when not on main menu
   if (currentRoute != AppRoute.MAIN_MENU) {
     BackHandler(
       onBack = {
-        initialSong = null
-        currentRoute = AppRoute.MAIN_MENU
+        when (currentRoute) {
+          AppRoute.PLAY_MODE_SELECTION, AppRoute.TOOLS, AppRoute.SETTINGS -> currentRoute = AppRoute.MAIN_MENU
+          AppRoute.TUNER, AppRoute.ANNOTATION -> currentRoute = AppRoute.TOOLS
+          AppRoute.HERO, AppRoute.CHALLENGE, AppRoute.BEGINNER_COURSE -> currentRoute = AppRoute.PLAY_MODE_SELECTION
+          AppRoute.MAIN_MENU -> Unit
+        }
+        if (currentRoute == AppRoute.PLAY_MODE_SELECTION) initialSong = null
       },
     )
   }
@@ -55,18 +62,40 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
   when (currentRoute) {
     AppRoute.MAIN_MENU ->
       mainMenuScreen(
-        onNavigateToTuner = { currentRoute = AppRoute.TUNER },
-        onNavigateToHero = { currentRoute = AppRoute.HERO },
-        onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
+        onNavigateToPlay = {
+          initialSong = null
+          currentRoute = AppRoute.PLAY_MODE_SELECTION
+        },
+        onNavigateToTools = { currentRoute = AppRoute.TOOLS },
         onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
-        onNavigateToAnnotation = { currentRoute = AppRoute.ANNOTATION },
-        onNavigateToBeginnerCourse = { currentRoute = AppRoute.BEGINNER_COURSE },
+      )
+
+    AppRoute.PLAY_MODE_SELECTION ->
+      PlayModeSelectionScreen(
+        onBack = { currentRoute = AppRoute.MAIN_MENU },
+        onSelectMode = { mode ->
+          when (mode) {
+            PlayMode.LISTEN, PlayMode.TRAINING, PlayMode.PLAY_ALONG -> {
+              selectedPlayMode = mode
+              currentRoute = AppRoute.HERO
+            }
+            PlayMode.CHALLENGE -> currentRoute = AppRoute.CHALLENGE
+            PlayMode.LEARN -> currentRoute = AppRoute.BEGINNER_COURSE
+          }
+        },
+      )
+
+    AppRoute.TOOLS ->
+      ToolsScreen(
+        onBack = { currentRoute = AppRoute.MAIN_MENU },
+        onOpenTuner = { currentRoute = AppRoute.TUNER },
+        onOpenAnnotation = { currentRoute = AppRoute.ANNOTATION },
       )
 
     AppRoute.TUNER ->
       tunerScreen(
         onBack = {
-          currentRoute = AppRoute.MAIN_MENU
+          currentRoute = AppRoute.TOOLS
         },
         onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
@@ -75,16 +104,17 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
       HeroScreen(
         onBack = {
           initialSong = null
-          currentRoute = AppRoute.MAIN_MENU
+          currentRoute = AppRoute.PLAY_MODE_SELECTION
         },
         initialSong = initialSong,
+        mode = selectedPlayMode,
         onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
 
     AppRoute.CHALLENGE ->
       ChallengeScreen(
         onBack = {
-          currentRoute = AppRoute.MAIN_MENU
+          currentRoute = AppRoute.PLAY_MODE_SELECTION
         },
         onRequestMicrophonePermission = onRequestMicrophonePermission,
       )
@@ -98,8 +128,9 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
 
     AppRoute.BEGINNER_COURSE ->
       BeginnerCourseScreen(
-        onBack = { currentRoute = AppRoute.MAIN_MENU },
+        onBack = { currentRoute = AppRoute.PLAY_MODE_SELECTION },
         onPracticeLesson = { lesson ->
+          selectedPlayMode = PlayMode.PLAY_ALONG
           initialSong = lesson.song
           currentRoute = AppRoute.HERO
         },
@@ -107,7 +138,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
 
     AppRoute.ANNOTATION ->
       AnnotationScreen(
-        onBack = { currentRoute = AppRoute.MAIN_MENU },
+        onBack = { currentRoute = AppRoute.TOOLS },
       )
   }
 }

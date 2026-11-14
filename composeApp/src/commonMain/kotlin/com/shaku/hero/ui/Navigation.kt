@@ -15,7 +15,9 @@ import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.PlayModeSelectionScreen
 import com.shaku.hero.ui.screens.SettingsScreen
+import com.shaku.hero.ui.screens.ToolsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
 
@@ -24,6 +26,8 @@ import com.shaku.hero.ui.screens.tunerScreen
  */
 enum class AppRoute {
   MAIN_MENU,
+  PLAY_MODE_SELECTION,
+  TOOLS,
   TUNER,
   HERO,
   CHALLENGE,
@@ -40,24 +44,46 @@ fun commonNavigation() {
   // Use rememberSaveable to preserve state across configuration changes
   var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
   var initialSong by remember { mutableStateOf<ShakuhachiSong?>(null) }
+  var selectedPlayMode by rememberSaveable { mutableStateOf(PlayMode.PLAY_ALONG) }
 
   Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
     when (currentRoute) {
       AppRoute.MAIN_MENU ->
         mainMenuScreen(
-          onNavigateToTuner = { currentRoute = AppRoute.TUNER },
-          onNavigateToHero = { currentRoute = AppRoute.HERO },
-          onNavigateToChallenge = { currentRoute = AppRoute.CHALLENGE },
-          // onNavigateToTranscription removed - transcription now integrated into import
+          onNavigateToPlay = {
+            initialSong = null
+            currentRoute = AppRoute.PLAY_MODE_SELECTION
+          },
+          onNavigateToTools = { currentRoute = AppRoute.TOOLS },
           onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
-          onNavigateToAnnotation = { currentRoute = AppRoute.ANNOTATION },
-          onNavigateToBeginnerCourse = { currentRoute = AppRoute.BEGINNER_COURSE },
+        )
+
+      AppRoute.PLAY_MODE_SELECTION ->
+        PlayModeSelectionScreen(
+          onBack = { currentRoute = AppRoute.MAIN_MENU },
+          onSelectMode = { mode ->
+            when (mode) {
+              PlayMode.LISTEN, PlayMode.TRAINING, PlayMode.PLAY_ALONG -> {
+                selectedPlayMode = mode
+                currentRoute = AppRoute.HERO
+              }
+              PlayMode.CHALLENGE -> currentRoute = AppRoute.CHALLENGE
+              PlayMode.LEARN -> currentRoute = AppRoute.BEGINNER_COURSE
+            }
+          },
+        )
+
+      AppRoute.TOOLS ->
+        ToolsScreen(
+          onBack = { currentRoute = AppRoute.MAIN_MENU },
+          onOpenTuner = { currentRoute = AppRoute.TUNER },
+          onOpenAnnotation = { currentRoute = AppRoute.ANNOTATION },
         )
 
       AppRoute.TUNER ->
         tunerScreen(
           onBack = {
-            currentRoute = AppRoute.MAIN_MENU
+            currentRoute = AppRoute.TOOLS
           },
         )
 
@@ -65,15 +91,16 @@ fun commonNavigation() {
         HeroScreen(
           onBack = {
             initialSong = null
-            currentRoute = AppRoute.MAIN_MENU
+            currentRoute = AppRoute.PLAY_MODE_SELECTION
           },
           initialSong = initialSong,
+          mode = selectedPlayMode,
         )
 
       AppRoute.CHALLENGE ->
         ChallengeScreen(
           onBack = {
-            currentRoute = AppRoute.MAIN_MENU
+            currentRoute = AppRoute.PLAY_MODE_SELECTION
           },
         )
 
@@ -86,8 +113,9 @@ fun commonNavigation() {
 
       AppRoute.BEGINNER_COURSE ->
         BeginnerCourseScreen(
-          onBack = { currentRoute = AppRoute.MAIN_MENU },
+          onBack = { currentRoute = AppRoute.PLAY_MODE_SELECTION },
           onPracticeLesson = { lesson ->
+            selectedPlayMode = PlayMode.PLAY_ALONG
             initialSong = lesson.song
             currentRoute = AppRoute.HERO
           },
@@ -95,7 +123,7 @@ fun commonNavigation() {
 
       AppRoute.ANNOTATION ->
         AnnotationScreen(
-          onBack = { currentRoute = AppRoute.MAIN_MENU },
+          onBack = { currentRoute = AppRoute.TOOLS },
         )
     }
   }
