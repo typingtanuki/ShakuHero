@@ -135,3 +135,4 @@
 - Reject the legacy `々` Atari marker during text notation import; repeated notes must be written as repeated pitch tokens.
 - Align annotation note events and generated playback to the source recording by restoring trimmed leading silence as a REST timeline event.
 - Show a synchronized spectrogram generated from the current sound-model notation beneath each recording spectrogram row in the GOT annotation editor.
+- Add a shakuhachi-length selector, separate register and note controls, and note deletion that extends the previous timeline event.

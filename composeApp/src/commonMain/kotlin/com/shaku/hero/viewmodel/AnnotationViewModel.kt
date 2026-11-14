@@ -104,6 +104,17 @@ class AnnotationViewModel(
     loadSong(song)
   }
 
+  fun setShakuhachiLength(length: ShakuhachiLength) {
+    val state = _uiState.value
+    if (state.shakuhachiLength == length) return
+    selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    _uiState.value = state.copy(shakuhachiLength = length)
+    currentToneEvent = -1
+    tonePlayer.stopTone()
+    regenerateSoundModelSpectrogram()
+    if (state.isPlaying && state.isGeneratedAudioEnabled) playGeneratedNoteAt(state.playbackPositionMs)
+  }
+
   fun onScreenEntered() {
     val song = _uiState.value.selectedSong ?: return
     if (!playerReady && !playerRequestActive && !playerFailed) {
@@ -182,6 +193,15 @@ class AnnotationViewModel(
   fun removeBoundary(boundaryIndex: Int) {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.mergeAtBoundary(state.notes, boundaryIndex)
+    if (edited === state.notes) return
+    _uiState.value = state.copy(notes = edited)
+    currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
+  }
+
+  fun deleteNote(eventIndex: Int) {
+    val state = _uiState.value
+    val edited = AnnotationTimelineEditor.deleteNote(state.notes, eventIndex, ANNOTATION_BPM)
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited)
     currentToneEvent = -1

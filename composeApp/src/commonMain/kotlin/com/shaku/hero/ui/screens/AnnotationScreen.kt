@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -44,9 +43,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.shaku.hero.audio.SpectrogramData
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
 import com.shaku.hero.viewmodel.AnnotationUiState
@@ -96,6 +97,15 @@ fun AnnotationScreen(
     } else {
       Text("No GOT recordings are available in this build.")
     }
+    if (state.spectrogram != null) {
+      HeroDropdown(
+        label = "Shakuhachi length",
+        options = ShakuhachiPitchDatabase.getAllLengths(),
+        selected = state.shakuhachiLength,
+        onSelected = viewModel::setShakuhachiLength,
+        optionToText = { length -> "${length.value} shaku" },
+      )
+    }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Button(
         onClick = viewModel::togglePlayback,
@@ -126,7 +136,7 @@ fun AnnotationScreen(
     }
     if (state.durationMs > 0L) {
       Text(
-        "Tap a note to change its pitch or register. Use Add boundary to split a note; tap a boundary to merge.",
+        "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge.",
         style = MaterialTheme.typography.caption,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,13 +176,18 @@ fun AnnotationScreen(
 
   editingNoteIndex?.let { index ->
     if (index in state.notes.indices) {
+      val currentPitch = state.notes[index].note
       NoteChoiceDialog(
         length = state.shakuhachiLength,
-        currentNote =
-          state.notes[index].note?.let { note -> "${note.note.name} · ${note.register.name}" } ?: "REST",
+        currentPitch = currentPitch,
+        canDelete = index > 0 && currentPitch != null,
         onDismiss = { editingNoteIndex = null },
         onChoose = { note, register ->
           viewModel.changeNote(index, note, register)
+          editingNoteIndex = null
+        },
+        onDelete = {
+          viewModel.deleteNote(index)
           editingNoteIndex = null
         },
       )
@@ -315,27 +330,52 @@ private fun AnnotationTimelineRow(
 
 @Composable
 private fun NoteChoiceDialog(
-  length: com.shaku.hero.data.ShakuhachiLength,
+  length: ShakuhachiLength,
+  currentPitch: ShakuhachiNoteWithRegister?,
+  canDelete: Boolean,
   onDismiss: () -> Unit,
-  currentNote: String,
   onChoose: (ShakuhachiNote, ShakuhachiRegister) -> Unit,
+  onDelete: () -> Unit,
 ) {
   val pitches = remember(length) { ShakuhachiPitchDatabase.getPitchesWithRegister(length) }
+  var selectedRegister by remember(currentPitch) { mutableStateOf(currentPitch?.register ?: ShakuhachiRegister.OTSU) }
+  val noteOptions =
+    remember(pitches, selectedRegister) {
+      pitches.filter { pitch -> pitch.register == selectedRegister }.map { pitch -> pitch.note }
+    }
+  var selectedNote by
+    remember(currentPitch) {
+      mutableStateOf(currentPitch?.note?.takeIf { note -> pitches.any { pitch -> pitch.note == note } } ?: noteOptions.first())
+    }
+
   Dialog(onDismissRequest = onDismiss) {
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
-      Column(modifier = Modifier.padding(16.dp)) {
-        Text("Change note · $currentNote", style = MaterialTheme.typography.h6)
-        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
-          item {
-            TextButton(onClick = { onChoose(ShakuhachiNote.REST, ShakuhachiRegister.OTSU) }) {
-              Text("REST")
-            }
+      Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Change note", style = MaterialTheme.typography.h6)
+        HeroDropdown(
+          label = "Register",
+          options = ShakuhachiRegister.entries,
+          selected = selectedRegister,
+          onSelected = { register -> selectedRegister = register },
+          optionToText = { register -> register.name },
+        )
+        HeroDropdown(
+          label = "Note",
+          options = noteOptions,
+          selected = selectedNote,
+          onSelected = { note -> selectedNote = note },
+          optionToText = { note -> note.name },
+        )
+        if (currentPitch != null && !canDelete) {
+          Text("The first event cannot be deleted because it has no previous duration to extend.")
+        }
+        Row(horizontalArrangement = Arrangement.SpaceBetween) {
+          if (currentPitch != null) {
+            TextButton(onClick = onDelete, enabled = canDelete) { Text("Delete note") }
           }
-          items(pitches, key = { pitch -> "${pitch.note.name}_${pitch.register.name}" }) { pitch ->
-            TextButton(onClick = { onChoose(pitch.note, pitch.register) }) {
-              Text("${pitch.note.name} · ${pitch.register.name}")
-            }
-          }
+          Spacer(Modifier.weight(1f))
+          TextButton(onClick = onDismiss) { Text("Cancel") }
+          Button(onClick = { onChoose(selectedNote, selectedRegister) }) { Text("Apply") }
         }
       }
     }

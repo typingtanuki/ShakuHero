@@ -64,20 +64,38 @@ internal object AnnotationTimelineEditor {
     note: ShakuhachiNote,
     register: ShakuhachiRegister,
   ): List<AnnotationNoteEvent> {
-    if (eventIndex !in events.indices) return events
+    if (eventIndex !in events.indices || note == ShakuhachiNote.REST) return events
     val event = events[eventIndex]
     val replacement =
-      if (note == ShakuhachiNote.REST) {
-        null
-      } else {
-        ShakuhachiNoteWithRegister(
-          note = note,
-          register = register,
-          noteDuration = event.note?.noteDuration ?: 1,
-          measuredDurationMs = event.endMs - event.startMs,
-        )
-      }
+      ShakuhachiNoteWithRegister(
+        note = note,
+        register = register,
+        noteDuration = event.note?.noteDuration ?: 1,
+        measuredDurationMs = event.endMs - event.startMs,
+      )
     return events.toMutableList().apply { this[eventIndex] = event.copy(note = replacement) }
+  }
+
+  fun deleteNote(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    bpm: Int,
+  ): List<AnnotationNoteEvent> {
+    if (eventIndex <= 0 || eventIndex !in events.indices || events[eventIndex].note == null || bpm <= 0) return events
+
+    val previous = events[eventIndex - 1]
+    val deleted = events[eventIndex]
+    val mergedEndMs = deleted.endMs
+    val mergedDurationMs = mergedEndMs - previous.startMs
+    val mergedNote =
+      previous.note?.copy(
+        noteDuration = (mergedDurationMs * bpm / 15_000.0).roundToInt().coerceAtLeast(1),
+        measuredDurationMs = mergedDurationMs,
+      )
+    return events.toMutableList().apply {
+      this[eventIndex - 1] = previous.copy(endMs = mergedEndMs, note = mergedNote)
+      removeAt(eventIndex)
+    }
   }
 
   private fun eventWithDuration(

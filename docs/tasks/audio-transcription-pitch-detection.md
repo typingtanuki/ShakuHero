@@ -23,10 +23,6 @@ At 44.1 kHz, six-frame confirmation spans about 58 ms across the five intervals 
 
 ## Roadmap
 
-### GOT spectrogram annotation editor
-
-- The main-menu GOT annotation editor provides a 12-second-row spectrogram and pYIN-generated note timeline, landscape Android layout, source play/pause and scrub controls, optional synchronized tone playback, boundary split/merge, and note/register editing. Edits are session-local and do not change validated or imported notation fixtures.
-
 ### 1. Establish event-level accuracy baselines
 
 - Keep synthetic checks for clean/noisy YIN detection, low-register and rapid-transition transcription, and event timing. The clean round-trip and repeated-pitch-with-rest fixtures check event onsets and offsets within one analysis frame and report missed, extra, and substitution counts. Adjacent same-pitch re-articulation without silence remains undetectable because the current transcriber merges equal-pitch frames.

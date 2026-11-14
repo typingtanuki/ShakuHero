@@ -60,20 +60,48 @@ class AnnotationTimelineEditorTest {
   }
 
   @Test
-  fun changingPitchOrRestPreservesTimelineBounds() {
+  fun changingPitchPreservesTimelineBoundsAndRestCannotBeSelected() {
     val source = event(200L, 700L, ShakuhachiNote.RO)
 
     val changed = AnnotationTimelineEditor.changeNote(listOf(source), 0, ShakuhachiNote.TSU, ShakuhachiRegister.KAN)
-    val rest = AnnotationTimelineEditor.changeNote(changed, 0, ShakuhachiNote.REST, ShakuhachiRegister.OTSU)
+    val unchanged = AnnotationTimelineEditor.changeNote(changed, 0, ShakuhachiNote.REST, ShakuhachiRegister.OTSU)
 
     assertEquals(200L, changed.single().startMs)
     assertEquals(700L, changed.single().endMs)
     assertEquals(ShakuhachiNote.TSU, changed.single().note?.note)
     assertEquals(ShakuhachiRegister.KAN, changed.single().note?.register)
     assertEquals(500L, changed.single().note?.measuredDurationMs)
-    assertEquals(null, rest.single().note)
-    assertEquals(200L, rest.single().startMs)
-    assertEquals(700L, rest.single().endMs)
+    assertSame(changed, unchanged)
+  }
+
+  @Test
+  fun deletingNoteExtendsPreviousEventAcrossDeletedDuration() {
+    val previous = event(0L, 500L, ShakuhachiNote.RO)
+    val deleted = event(500L, 1_000L, ShakuhachiNote.TSU)
+
+    val result = AnnotationTimelineEditor.deleteNote(listOf(previous, deleted), eventIndex = 1, bpm = 80)
+
+    assertEquals(
+      listOf(
+        previous.copy(
+          endMs = 1_000L,
+          note = previous.note?.copy(noteDuration = 5, measuredDurationMs = 1_000L),
+        ),
+      ),
+      result,
+    )
+  }
+
+  @Test
+  fun deletingNoteAfterRestExtendsTheRestAndCannotDeleteFirstEventOrRest() {
+    val rest = AnnotationNoteEvent(0L, 300L, null)
+    val note = event(300L, 700L, ShakuhachiNote.RO)
+    val events = listOf(rest, note)
+    val restEvents = listOf(rest, rest.copy(startMs = 300L))
+
+    assertEquals(listOf(rest.copy(endMs = 700L)), AnnotationTimelineEditor.deleteNote(events, 1, bpm = 80))
+    assertSame(events, AnnotationTimelineEditor.deleteNote(events, 0, bpm = 80))
+    assertSame(restEvents, AnnotationTimelineEditor.deleteNote(restEvents, 1, bpm = 80))
   }
 
   private fun event(
