@@ -142,3 +142,4 @@
 - Move String and File song imports out of practice-mode song selectors into Tools > Import, preserving notation previews, file-based transcription, shakuhachi length, and custom tuning range.
 - Fix notation image export's infinite-height scroll crash while keeping complete notation visible in the preview.
 - Hide performance takes and loop controls in Listen mode without changing the underlying song or saved takes.
+- Keep Piece Learning enabled in Training mode and hide its on/off toggle while retaining the selected-note start action.

@@ -215,8 +215,10 @@ fun HeroScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
-                      Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
+                    if (mode != PlayMode.TRAINING) {
+                      Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
+                        Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
+                      }
                     }
                     if (uiState.isPieceLearningMode) {
                       Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
