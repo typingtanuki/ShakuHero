@@ -144,3 +144,4 @@
 - Hide performance takes and loop controls in Listen mode without changing the underlying song or saved takes.
 - Keep Piece Learning enabled in Training mode and hide its on/off toggle while retaining the selected-note start action.
 - Show action tooltips on desktop hover for navigation, icon-only song actions, and compact take/loop controls.
+- Hide performance takes, loop controls, and the Piece Learning toggle in ordinary Play Along while preserving guide playback and pitch matching.

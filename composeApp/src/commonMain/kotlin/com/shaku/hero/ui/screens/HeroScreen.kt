@@ -195,8 +195,8 @@ fun HeroScreen(
               onSetLoopEnd = viewModel::setLoopEnd,
               onSetLoopStartAt = viewModel::setLoopStartAt,
               onSetLoopEndAt = viewModel::setLoopEndAt,
-              showLoopControls = mode != PlayMode.LISTEN,
-              showPerformanceTakeControls = mode != PlayMode.LISTEN,
+              showLoopControls = mode == PlayMode.TRAINING,
+              showPerformanceTakeControls = mode == PlayMode.TRAINING,
               showMicrophoneControl = mode != PlayMode.LISTEN,
               onClearLoop = viewModel::clearLoop,
               settingsContent = {
@@ -213,20 +213,13 @@ fun HeroScreen(
                 )
               },
               toolbarContent = {
-                if (mode != PlayMode.LISTEN) {
+                if (mode == PlayMode.TRAINING && uiState.isPieceLearningMode) {
                   Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
-                    if (mode != PlayMode.TRAINING) {
-                      Button(onClick = { viewModel.setPieceLearningMode(!uiState.isPieceLearningMode) }) {
-                        Text(if (uiState.isPieceLearningMode) "Piece Learning: On" else "Piece Learning: Off")
-                      }
-                    }
-                    if (uiState.isPieceLearningMode) {
-                      Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
-                        Text("Use selected note (${uiState.currentNoteIndex + 1})")
-                      }
+                    Button(onClick = viewModel::setPieceLearningStartAtCurrentNote) {
+                      Text("Use selected note (${uiState.currentNoteIndex + 1})")
                     }
                   }
                 }
