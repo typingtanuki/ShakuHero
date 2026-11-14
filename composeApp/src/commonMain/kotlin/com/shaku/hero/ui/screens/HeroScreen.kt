@@ -37,6 +37,7 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.PlayMode
 import com.shaku.hero.ui.components.HeroSettingsPopup
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.NotationImageExportDialog
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
@@ -105,8 +106,10 @@ fun HeroScreen(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().padding(8.dp),
       ) {
-        IconButton(onClick = onBack) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Main Menu")
+        HoverTooltip("Back to mode selection") {
+          IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Main Menu")
+          }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(

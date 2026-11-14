@@ -47,6 +47,7 @@ import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
@@ -245,8 +246,10 @@ fun tunerScreen(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth(),
       ) {
-        IconButton(onClick = onBack) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+        HoverTooltip("Back to tools") {
+          IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+          }
         }
         Spacer(modifier = Modifier.width(8.dp))
         Text(

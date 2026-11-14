@@ -143,3 +143,4 @@
 - Fix notation image export's infinite-height scroll crash while keeping complete notation visible in the preview.
 - Hide performance takes and loop controls in Listen mode without changing the underlying song or saved takes.
 - Keep Piece Learning enabled in Training mode and hide its on/off toggle while retaining the selected-note start action.
+- Show action tooltips on desktop hover for navigation, icon-only song actions, and compact take/loop controls.

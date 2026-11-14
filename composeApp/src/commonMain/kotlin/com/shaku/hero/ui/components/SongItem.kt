@@ -86,8 +86,10 @@ fun songItem(
       }
 
       if (onDelete != null) {
-        IconButton(onClick = onDelete) {
-          Icon(Icons.Default.Delete, contentDescription = "Delete ${song.title}")
+        HoverTooltip("Delete ${song.title}") {
+          IconButton(onClick = onDelete) {
+            Icon(Icons.Default.Delete, contentDescription = "Delete ${song.title}")
+          }
         }
       }
 

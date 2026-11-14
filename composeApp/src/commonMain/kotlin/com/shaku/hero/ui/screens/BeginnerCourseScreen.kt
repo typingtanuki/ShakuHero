@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.BeginnerCourse
 import com.shaku.hero.data.BeginnerLesson
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -38,7 +39,13 @@ fun BeginnerCourseScreen(
   Column(Modifier.fillMaxSize()) {
     TopAppBar(
       title = { Text("Beginner course") },
-      navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+      navigationIcon = {
+        HoverTooltip("Back to main menu") {
+          IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+          }
+        }
+      },
     )
     Text(
       "Work through lessons in order. Pitch feedback is a practice aid and does not certify playing technique.",

@@ -41,6 +41,7 @@ import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.NoteColumnsRightToLeft
 import com.shaku.hero.ui.components.PitchMatchPrecisionSlider
 import com.shaku.hero.ui.components.VolumeThresholdSlider
@@ -63,8 +64,10 @@ fun SettingsScreen(
       TopAppBar(
         title = { Text("Notation Settings") },
         navigationIcon = {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+          HoverTooltip("Back to main menu") {
+            IconButton(onClick = onBack) {
+              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
           }
         },
       )

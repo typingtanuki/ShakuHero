@@ -39,8 +39,10 @@ fun HeroSettingsPopup(
 ) {
   var showSettings by remember { mutableStateOf(false) }
 
-  IconButton(onClick = { showSettings = true }) {
-    Icon(Icons.Filled.Settings, contentDescription = "Song settings")
+  HoverTooltip("Song settings") {
+    IconButton(onClick = { showSettings = true }) {
+      Icon(Icons.Filled.Settings, contentDescription = "Song settings")
+    }
   }
 
   if (showSettings) {

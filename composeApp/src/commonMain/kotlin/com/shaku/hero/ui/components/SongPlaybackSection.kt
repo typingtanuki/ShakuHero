@@ -102,8 +102,10 @@ fun SongPlaybackSection(
           .fillMaxWidth()
           .padding(8.dp),
     ) {
-      IconButton(onClick = onBackToSelection) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
+      HoverTooltip("Back to song selection") {
+        IconButton(onClick = onBackToSelection) {
+          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
+        }
       }
 
       Spacer(modifier = Modifier.width(8.dp))
@@ -130,44 +132,60 @@ fun SongPlaybackSection(
       horizontalArrangement = Arrangement.SpaceEvenly,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      IconButton(onClick = onPlayPause) {
-        Icon(
-          if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-          contentDescription = if (uiState.isPlaying) "Pause" else "Play",
-        )
-      }
-      IconButton(onClick = onStop) {
-        Icon(Icons.Default.Stop, contentDescription = "Stop")
-      }
-      IconButton(onClick = onCopySong) {
-        Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
-      }
-      IconButton(onClick = onShareSong) {
-        Icon(Icons.Default.Share, contentDescription = "Share song")
-      }
-      onExportNotationImage?.let { onExport ->
-        IconButton(onClick = onExport) {
-          Icon(Icons.Default.Image, contentDescription = "Export notation as image")
-        }
-      }
-      IconButton(onClick = { showSaveDialog = true }) {
-        Icon(Icons.Default.Save, contentDescription = "Save song")
-      }
-      if (showMicrophoneControl && !uiState.isDynamic) {
-        IconButton(onClick = onToggleMicrophone) {
+      HoverTooltip(if (uiState.isPlaying) "Pause playback" else "Start playback") {
+        IconButton(onClick = onPlayPause) {
           Icon(
-            if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-            contentDescription = "Toggle microphone",
-            tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
+            if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
           )
         }
       }
+      HoverTooltip("Stop playback") {
+        IconButton(onClick = onStop) {
+          Icon(Icons.Default.Stop, contentDescription = "Stop")
+        }
+      }
+      HoverTooltip("Copy notation text") {
+        IconButton(onClick = onCopySong) {
+          Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
+        }
+      }
+      HoverTooltip("Share song") {
+        IconButton(onClick = onShareSong) {
+          Icon(Icons.Default.Share, contentDescription = "Share song")
+        }
+      }
+      onExportNotationImage?.let { onExport ->
+        HoverTooltip("Export notation as an image") {
+          IconButton(onClick = onExport) {
+            Icon(Icons.Default.Image, contentDescription = "Export notation as image")
+          }
+        }
+      }
+      HoverTooltip("Save song") {
+        IconButton(onClick = { showSaveDialog = true }) {
+          Icon(Icons.Default.Save, contentDescription = "Save song")
+        }
+      }
+      if (showMicrophoneControl && !uiState.isDynamic) {
+        HoverTooltip("Toggle microphone pitch matching") {
+          IconButton(onClick = onToggleMicrophone) {
+            Icon(
+              if (uiState.isMicrophoneEnabled) Icons.Default.Mic else Icons.Default.MicOff,
+              contentDescription = "Toggle microphone",
+              tint = if (uiState.isMicrophoneEnabled && uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
+            )
+          }
+        }
+      }
       if (showPerformanceTakeControls && uiState.canTogglePerformanceTakeControls) {
-        TextButton(
-          onClick = onTogglePerformanceTakeControls,
-          enabled = !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
-        ) {
-          Text("Takes: ${if (uiState.showPerformanceTakeControls) "On" else "Off"}")
+        HoverTooltip("Show or hide performance take controls") {
+          TextButton(
+            onClick = onTogglePerformanceTakeControls,
+            enabled = !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
+          ) {
+            Text("Takes: ${if (uiState.showPerformanceTakeControls) "On" else "Off"}")
+          }
         }
       }
     }
@@ -222,11 +240,21 @@ fun SongPlaybackSection(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        TextButton(onClick = onSetLoopStart, enabled = !uiState.isPlaying) { Text("Loop start: ${uiState.loopStartIndex?.plus(1) ?: "—"}") }
-        TextButton(onClick = onSetLoopEnd, enabled = !uiState.isPlaying && uiState.loopStartIndex != null) {
-          Text("Loop end: ${uiState.loopEndIndex?.plus(1) ?: "—"}")
+        HoverTooltip("Set the selected note as the loop start") {
+          TextButton(onClick = onSetLoopStart, enabled = !uiState.isPlaying) {
+            Text("Loop start: ${uiState.loopStartIndex?.plus(1) ?: "—"}")
+          }
         }
-        if (uiState.loopStartIndex != null || uiState.loopEndIndex != null) TextButton(onClick = onClearLoop) { Text("Clear") }
+        HoverTooltip("Set the loop end after the selected start note") {
+          TextButton(onClick = onSetLoopEnd, enabled = !uiState.isPlaying && uiState.loopStartIndex != null) {
+            Text("Loop end: ${uiState.loopEndIndex?.plus(1) ?: "—"}")
+          }
+        }
+        if (uiState.loopStartIndex != null || uiState.loopEndIndex != null) {
+          HoverTooltip("Clear the loop and play the full song") {
+            TextButton(onClick = onClearLoop) { Text("Clear") }
+          }
+        }
       }
     }
 

@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.SongNotationDisplay
 import com.shaku.hero.ui.components.SongPlaybackUiState
 
@@ -36,8 +37,10 @@ fun NotationEditorScreen(
       modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      IconButton(onClick = onBack) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to song selection")
+      HoverTooltip("Back to song selection") {
+        IconButton(onClick = onBack) {
+          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to song selection")
+        }
       }
       Text(
         "Review notation",

@@ -196,8 +196,10 @@ private fun songListTab(
 
       HeroFilterDropdown(
         label = {
-          IconButton(onClick = { onShowFiltersChanged(true) }) {
-            Icon(Icons.Default.FilterList, contentDescription = "Filter")
+          HoverTooltip("Filter songs") {
+            IconButton(onClick = { onShowFiltersChanged(true) }) {
+              Icon(Icons.Default.FilterList, contentDescription = "Filter")
+            }
           }
         },
         expanded = showFilters,
