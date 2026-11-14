@@ -18,6 +18,7 @@ fun ToolsScreen(
   onBack: () -> Unit,
   onOpenTuner: () -> Unit,
   onOpenAnnotation: () -> Unit,
+  onOpenImport: () -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -29,5 +30,7 @@ fun ToolsScreen(
     }
     Button(onClick = onOpenTuner, modifier = Modifier.fillMaxWidth()) { Text("Tuner") }
     Button(onClick = onOpenAnnotation, modifier = Modifier.fillMaxWidth()) { Text("Annotation") }
+    Text("Import", style = MaterialTheme.typography.h6)
+    Button(onClick = onOpenImport, modifier = Modifier.fillMaxWidth()) { Text("Import song") }
   }
 }

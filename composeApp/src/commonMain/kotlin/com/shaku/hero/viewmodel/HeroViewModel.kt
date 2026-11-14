@@ -46,6 +46,7 @@ import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.data.shaku.restoreMeasuredDurationsIfUnchanged
 import com.shaku.hero.ui.components.HeroSettingsUiState
+import com.shaku.hero.ui.components.SongImportUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
 import kotlinx.coroutines.CancellationException
@@ -67,15 +68,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.abs
 import kotlin.math.sqrt
-
-/**
- * Song selection tabs
- */
-enum class SongSelectionTab {
-  LIST,
-  IMPORT_STRING,
-  IMPORT_FILE,
-}
 
 internal fun nextPlayAlongNoteIndex(
   currentIndex: Int,
@@ -142,7 +134,6 @@ data class HeroUiState(
   override val filters: DifficultyFilters = DifficultyFilters(),
   override val searchQuery: String = "",
   override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
-  override val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
   override val songStringInput: String = "",
   override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
   override val errorTitle: String? = null,
@@ -163,7 +154,8 @@ data class HeroUiState(
   override val performanceTakeMix: Float = 0.5f,
 ) : SongSelectionUiState,
   SongPlaybackUiState,
-  HeroSettingsUiState
+  HeroSettingsUiState,
+  SongImportUiState
 
 /**
  * Difficulty filter settings
@@ -197,6 +189,7 @@ class HeroViewModel(
 
   private var audioProcessingJob: Job? = null
   private var songSelectionJob: Job? = null
+  private var fileImportJob: Job? = null
   private var songSelectionGeneration = 0L
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
@@ -1539,10 +1532,6 @@ class HeroViewModel(
       }
   }
 
-  fun setSongSelectionTab(tab: SongSelectionTab) {
-    _uiState.value = _uiState.value.copy(selectedTab = tab)
-  }
-
   fun setSongStringInput(input: String) {
     val glyphSet = _uiState.value.notation.noteGlyphSet
     val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it, glyphSet) } }
@@ -1629,34 +1618,45 @@ class HeroViewModel(
     filePath: String,
     displayName: String = filePath,
   ) {
-    processingScope.launch {
-      try {
-        val extension = displayName.substringAfterLast('.', "").lowercase()
-        if (extension == "mid" || extension == "midi") {
-          val tracks = songDatabase.getMidiShakuConverter().processFile(filePath)
-          if (tracks.isEmpty()) {
-            showError("Import Error", "No tracks could be imported from the MIDI file.")
+    fileImportJob?.cancel()
+    fileImportJob =
+      processingScope.launch {
+        try {
+          val extension = displayName.substringAfterLast('.', "").lowercase()
+          if (extension == "mid" || extension == "midi") {
+            val tracks = songDatabase.getMidiShakuConverter().processFile(filePath)
+            currentCoroutineContext().ensureActive()
+            if (tracks.isEmpty()) {
+              showError("Import Error", "No tracks could be imported from the MIDI file.")
+            } else {
+              _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+            }
+          } else if (extension == "wav" || extension == "mp3") {
+            val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
+            currentCoroutineContext().ensureActive()
+            _uiState.update { state -> state.copy(selectedLength = transcription.length) }
+            val song =
+              ShakuhachiSong(
+                id = "transcribed_${System.currentTimeMillis()}",
+                title = "Transcribed Audio",
+                notes = transcription.notes,
+                initialTempoBpm = transcription.bpm.toFloat(),
+              )
+            openNotationEditor(song)
           } else {
-            _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+            showError("Import Error", "Unsupported file format.")
           }
-        } else if (extension == "wav" || extension == "mp3") {
-          val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
-          _uiState.update { state -> state.copy(selectedLength = transcription.length) }
-          val song =
-            ShakuhachiSong(
-              id = "transcribed_${System.currentTimeMillis()}",
-              title = "Transcribed Audio",
-              notes = transcription.notes,
-              initialTempoBpm = transcription.bpm.toFloat(),
-            )
-          openNotationEditor(song)
-        } else {
-          showError("Import Error", "Unsupported file format.")
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          showError("Import Error", e.message ?: "Failed to import file.")
         }
-      } catch (e: Exception) {
-        showError("Import Error", e.message ?: "Failed to import file.")
       }
-    }
+  }
+
+  fun cancelFileImport() {
+    fileImportJob?.cancel()
+    fileImportJob = null
   }
 
   private fun showError(

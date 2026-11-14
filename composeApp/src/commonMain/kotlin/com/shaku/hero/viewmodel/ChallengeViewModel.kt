@@ -2,7 +2,6 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
@@ -12,7 +11,6 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AppPreferences
-import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
@@ -25,7 +23,6 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
-import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.SongShareService
 import com.shaku.hero.data.SongSource
@@ -41,7 +38,6 @@ import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.data.requiresTozanCalibration
 import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
-import com.shaku.hero.data.shaku.restoreMeasuredDurationsIfUnchanged
 import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
@@ -55,7 +51,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -68,9 +63,6 @@ import kotlin.math.sqrt
 data class ChallengeUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
-  val showNotationEditor: Boolean = false,
-  val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
-  val notationEditorError: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongLoadIssues: List<SavedSongLoadIssue> = emptyList(),
@@ -105,9 +97,6 @@ data class ChallengeUiState(
   override val searchQuery: String = "",
   override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
   val noteAccuracy: Map<Int, Float> = emptyMap(),
-  override val selectedTab: SongSelectionTab = SongSelectionTab.LIST,
-  override val songStringInput: String = "",
-  override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
   override val errorTitle: String? = null,
   override val errorMessage: String? = null,
   override val notation: NotationSettings =
@@ -132,7 +121,6 @@ class ChallengeViewModel(
   private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
-  private val audioFileReader: AudioFileReader,
   private val savedSongStorage: SavedSongStorage,
   private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
@@ -347,7 +335,6 @@ class ChallengeViewModel(
           selectedSong = playableSong,
           showSongSelection = false,
           showSongPlayback = true,
-          showNotationEditor = false,
           isPlaying = false,
           songNotes = songNotes,
           currentNoteIndex = 0,
@@ -974,125 +961,6 @@ class ChallengeViewModel(
           }
         }
       }
-  }
-
-  fun setSongSelectionTab(tab: SongSelectionTab) {
-    _uiState.value = _uiState.value.copy(selectedTab = tab)
-  }
-
-  fun setSongStringInput(input: String) {
-    val glyphSet = _uiState.value.notation.noteGlyphSet
-    val parsed = input.takeIf { it.isNotBlank() }?.let { runCatching { SongNotationParser.parseSongText(it, glyphSet) } }
-    _uiState.value =
-      _uiState.value.copy(
-        songStringInput = input,
-        notationPreviewNotes = parsed?.getOrNull()?.notes.orEmpty(),
-        notationEditorError = parsed?.exceptionOrNull()?.message,
-      )
-  }
-
-  private fun openNotationEditor(song: ShakuhachiSong) {
-    _uiState.value =
-      _uiState.value.copy(
-        showSongSelection = false,
-        showSongPlayback = false,
-        showNotationEditor = true,
-        selectedSong = song,
-        songStringInput =
-          SongNotationParser.toNotationString(
-            song.notes,
-            song.title,
-            _uiState.value.notation.noteGlyphSet,
-            metadata = SongNotationMetadata.fromSong(song),
-          ),
-        notationPreviewNotes = song.notes,
-        notationEditorError = null,
-      )
-  }
-
-  fun closeNotationEditor() {
-    val state = _uiState.value
-    _uiState.value =
-      state.copy(
-        showSongSelection = true,
-        showSongPlayback = false,
-        showNotationEditor = false,
-        selectedSong = null,
-        notationPreviewNotes = emptyList(),
-        notationEditorError = null,
-      )
-  }
-
-  fun useNotationEditorSong() {
-    val state = _uiState.value
-    val parsed = runCatching { SongNotationParser.parseSongText(state.songStringInput, state.notation.noteGlyphSet) }
-    val editedSong =
-      parsed.getOrElse {
-        _uiState.value = _uiState.value.copy(notationEditorError = it.message ?: "Invalid notation.")
-        return
-      }
-    val sourceSong = _uiState.value.selectedSong
-    val notes = restoreMeasuredDurationsIfUnchanged(sourceSong?.notes.orEmpty(), editedSong.notes)
-    val updatedSong =
-      sourceSong?.let { currentSong ->
-        currentSong.copy(
-          title = editedSong.title,
-          notes = notes,
-          kinkoScoreTiming = null,
-          japaneseTitle = editedSong.japaneseTitle ?: currentSong.japaneseTitle,
-          school = editedSong.school ?: currentSong.school,
-          history = editedSong.history ?: currentSong.history,
-          catalog = editedSong.catalog ?: currentSong.catalog,
-          century = editedSong.century ?: currentSong.century,
-          artist = editedSong.artist ?: currentSong.artist,
-        )
-      } ?: editedSong.copy(notes = notes, kinkoScoreTiming = null)
-    selectSong(updatedSong)
-  }
-
-  fun importSongString() {
-    val state = _uiState.value
-    val input = state.songStringInput
-    if (input.isBlank()) return
-    try {
-      selectSong(SongNotationParser.parseSongText(input, state.notation.noteGlyphSet))
-    } catch (e: Exception) {
-      showError("Parse Error", e.message ?: "Failed to parse song string.")
-    }
-  }
-
-  fun importFile(
-    filePath: String,
-    displayName: String = filePath,
-  ) {
-    processingScope.launch {
-      try {
-        val extension = displayName.substringAfterLast('.', "").lowercase()
-        if (extension == "mid" || extension == "midi") {
-          val tracks = songDatabase.getMidiShakuConverter().processFile(filePath)
-          if (tracks.isEmpty()) {
-            showError("Import Error", "No tracks could be imported from the MIDI file.")
-          } else {
-            _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
-          }
-        } else if (extension == "wav" || extension == "mp3") {
-          val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
-          _uiState.update { state -> state.copy(selectedLength = transcription.length) }
-          val song =
-            ShakuhachiSong(
-              id = "transcribed_${System.currentTimeMillis()}",
-              title = "Transcribed Audio",
-              notes = transcription.notes,
-              initialTempoBpm = transcription.bpm.toFloat(),
-            )
-          openNotationEditor(song)
-        } else {
-          showError("Import Error", "Unsupported file format.")
-        }
-      } catch (e: Exception) {
-        showError("Import Error", e.message ?: "Failed to import file.")
-      }
-    }
   }
 
   private fun showError(

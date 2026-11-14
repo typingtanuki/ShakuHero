@@ -47,7 +47,7 @@ val commonModule =
         performanceTakeStorage = getOrNull(),
       )
     }
-    factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
+    factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { BeginnerCourseViewModel(get()) }

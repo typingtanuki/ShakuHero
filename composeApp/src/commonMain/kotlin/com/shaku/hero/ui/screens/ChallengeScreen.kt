@@ -18,6 +18,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.ChallengeProgressBar
 import com.shaku.hero.ui.components.HeroSettingsPopup
@@ -49,11 +51,15 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ChallengeScreen(
   onBack: () -> Unit,
   onRequestMicrophonePermission: () -> Unit = {},
+  initialSong: ShakuhachiSong? = null,
   viewModel: ChallengeViewModel = koinViewModel<ChallengeViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+  LaunchedEffect(initialSong?.id) {
+    initialSong?.let(viewModel::selectSong)
+  }
 
   if (uiState.showPermissionDialog) {
     permissionDialog(
@@ -68,7 +74,6 @@ fun ChallengeScreen(
   // Handle back gesture
   BackHandler(enabled = true) {
     when {
-      uiState.showNotationEditor -> viewModel.closeNotationEditor()
       uiState.showSongPlayback -> viewModel.backToSelection()
       else -> onBack()
     }
@@ -114,37 +119,10 @@ fun ChallengeScreen(
       modifier = Modifier.weight(1f),
     ) {
       when {
-        uiState.showNotationEditor -> {
-          val previewState =
-            uiState.copy(
-              songNotes = uiState.notationPreviewNotes,
-              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes, kinkoScoreTiming = null),
-              currentNoteIndex = 0,
-              playbackNoteIndex = 0,
-              totalNotes = uiState.notationPreviewNotes.size,
-            )
-          NotationEditorScreen(
-            uiState = previewState,
-            notationText = uiState.songStringInput,
-            errorMessage = uiState.notationEditorError,
-            onNotationTextChanged = viewModel::setSongStringInput,
-            onBack = viewModel::closeNotationEditor,
-            onUseNotation = viewModel::useNotationEditorSong,
-          )
-        }
-
         uiState.showSongSelection -> {
-          val previewState =
-            uiState.copy(
-              songNotes = uiState.notationPreviewNotes,
-              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes, kinkoScoreTiming = null),
-              currentNoteIndex = 0,
-              playbackNoteIndex = 0,
-              totalNotes = uiState.notationPreviewNotes.size,
-            )
           songSelectionSection(
             uiState = uiState,
-            onSongSelected = { viewModel.selectSong(it) },
+            onSongSelected = viewModel::selectSong,
             onDeleteSavedSong = viewModel::deleteSavedSong,
             onFiltersChanged = { filters ->
               viewModel.setMeriFilter(filters.enableMeriFilter)
@@ -152,17 +130,8 @@ fun ChallengeScreen(
               viewModel.setKanFilter(filters.enableKanFilter)
               viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
             },
-            onSearchQueryChanged = { viewModel.setSearchQuery(it) },
-            onTabSelected = { viewModel.setSongSelectionTab(it) },
-            onSongStringInputChanged = { viewModel.setSongStringInput(it) },
-            onImportSongString = { viewModel.importSongString() },
-            notationPreviewState = previewState,
-            notationPreviewError = uiState.notationEditorError,
-            onImportFile = { path, name -> viewModel.importFile(path, name) },
-            selectedLength = uiState.selectedLength,
-            onLengthChanged = { newLength -> viewModel.setLength(newLength) },
-            onUseCustomRange = viewModel::useCustomRange,
-            onClearError = { viewModel.clearError() },
+            onSearchQueryChanged = viewModel::setSearchQuery,
+            onClearError = viewModel::clearError,
           )
         }
 

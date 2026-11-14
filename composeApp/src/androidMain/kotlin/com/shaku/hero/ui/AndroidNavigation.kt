@@ -18,6 +18,7 @@ import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.ImportScreen
 import com.shaku.hero.ui.screens.PlayModeSelectionScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.ToolsScreen
@@ -50,7 +51,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
       onBack = {
         when (currentRoute) {
           AppRoute.PLAY_MODE_SELECTION, AppRoute.TOOLS, AppRoute.SETTINGS -> currentRoute = AppRoute.MAIN_MENU
-          AppRoute.TUNER, AppRoute.ANNOTATION -> currentRoute = AppRoute.TOOLS
+          AppRoute.TUNER, AppRoute.ANNOTATION, AppRoute.IMPORT -> currentRoute = AppRoute.TOOLS
           AppRoute.HERO, AppRoute.CHALLENGE, AppRoute.BEGINNER_COURSE -> currentRoute = AppRoute.PLAY_MODE_SELECTION
           AppRoute.MAIN_MENU -> Unit
         }
@@ -90,6 +91,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
         onBack = { currentRoute = AppRoute.MAIN_MENU },
         onOpenTuner = { currentRoute = AppRoute.TUNER },
         onOpenAnnotation = { currentRoute = AppRoute.ANNOTATION },
+        onOpenImport = { currentRoute = AppRoute.IMPORT },
       )
 
     AppRoute.TUNER ->
@@ -117,6 +119,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
           currentRoute = AppRoute.PLAY_MODE_SELECTION
         },
         onRequestMicrophonePermission = onRequestMicrophonePermission,
+        initialSong = initialSong,
       )
 
     AppRoute.SETTINGS ->
@@ -132,6 +135,20 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
         onPracticeLesson = { lesson ->
           selectedPlayMode = PlayMode.PLAY_ALONG
           initialSong = lesson.song
+          currentRoute = AppRoute.HERO
+        },
+      )
+
+    AppRoute.IMPORT ->
+      ImportScreen(
+        onBack = { currentRoute = AppRoute.TOOLS },
+        onSongReady = { song ->
+          initialSong = song
+          currentRoute = AppRoute.PLAY_MODE_SELECTION
+        },
+        onReviewTranscription = {
+          initialSong = null
+          selectedPlayMode = PlayMode.PLAY_ALONG
           currentRoute = AppRoute.HERO
         },
       )

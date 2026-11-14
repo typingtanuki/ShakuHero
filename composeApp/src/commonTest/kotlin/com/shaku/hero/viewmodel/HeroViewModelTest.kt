@@ -200,6 +200,7 @@ class HeroViewModelTest {
     expectedNoteDetector: ExpectedNoteDetector = GoertzelNoteDetector(),
     recoveryWaitScale: Float = 1f,
     performanceTakeStorage: PerformanceTakeStorage? = null,
+    audioFileReader: AudioFileReader = FakeAudioFileReader(),
   ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
@@ -214,7 +215,7 @@ class HeroViewModelTest {
       expectedNoteDetector,
       InMemoryAppPreferences(),
       songDatabase,
-      audioFileReader = FakeAudioFileReader(),
+      audioFileReader = audioFileReader,
       savedSongStorage = InMemorySavedSongStorage(),
       songShareService = InMemorySongShareService(),
       tonePlayer = tonePlayer,
@@ -720,7 +721,6 @@ class HeroViewModelTest {
           GoertzelNoteDetector(),
           InMemoryAppPreferences(),
           ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
-          FakeAudioFileReader(),
           InMemorySavedSongStorage(),
           InMemorySongShareService(),
           player,
@@ -790,6 +790,43 @@ class HeroViewModelTest {
         assertTrue(gapMs < 350L, "Output latency should not extend each note interval; measured gap: ${gapMs}ms")
       } finally {
         viewModel.cleanup()
+      }
+    }
+
+  @Test
+  fun leavingImportCancelsPendingAudioTranscription() =
+    runBlocking {
+      val streamEntered = CompletableDeferred<Unit>()
+      val streamReleased = CompletableDeferred<Unit>()
+      val streamReturned = CompletableDeferred<Unit>()
+      val reader =
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) {
+            onInfo(AudioStreamInfo(sampleRate = 22050, channels = 1, durationMs = 46L))
+            streamEntered.complete(Unit)
+            runBlocking { streamReleased.await() }
+            onSamples(FloatArray(1024))
+            streamReturned.complete(Unit)
+          }
+        }
+      val importViewModel = createViewModel(FakeAudioCapture(), FakeTonePlayer(), 1f, audioFileReader = reader)
+
+      try {
+        importViewModel.importFile("recording.wav")
+        withTimeout(1000) { streamEntered.await() }
+        importViewModel.cancelFileImport()
+        streamReleased.complete(Unit)
+        withTimeout(1000) { streamReturned.await() }
+        delay(100)
+
+        assertFalse(importViewModel.uiState.value.showNotationEditor)
+      } finally {
+        streamReleased.complete(Unit)
+        importViewModel.cleanup()
       }
     }
 

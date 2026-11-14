@@ -8,15 +8,11 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.DifficultyFilters
-import com.shaku.hero.viewmodel.SongSelectionTab
 
 /**
  * Interface for components that need song selection state
  */
 interface SongSelectionUiState {
-  val customPitchRange: CustomPitchRange?
-  val useCustomRange: Boolean
-  val selectedTab: SongSelectionTab
   val availableSongs: List<ShakuhachiSong>
   val savedSongs: List<ShakuhachiSong>
   val savedSongLoadIssues: List<SavedSongLoadIssue>
@@ -24,10 +20,16 @@ interface SongSelectionUiState {
   val selectedSong: ShakuhachiSong?
   val filters: DifficultyFilters
   val searchQuery: String
-  val songStringInput: String
-  val importedMidiTracks: List<ShakuhachiSong>
   val errorTitle: String?
   val errorMessage: String?
+}
+
+interface SongImportUiState {
+  val customPitchRange: CustomPitchRange?
+  val useCustomRange: Boolean
+  val selectedLength: ShakuhachiLength
+  val songStringInput: String
+  val importedMidiTracks: List<ShakuhachiSong>
 }
 
 /**

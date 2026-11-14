@@ -150,19 +150,9 @@ fun HeroScreen(
         }
 
         uiState.showSongSelection -> {
-          val previewState =
-            uiState.copy(
-              songNotes = uiState.notationPreviewNotes,
-              selectedSong = uiState.selectedSong?.copy(notes = uiState.notationPreviewNotes, kinkoScoreTiming = null),
-              currentNoteIndex = 0,
-              playbackNoteIndex = 0,
-              totalNotes = uiState.notationPreviewNotes.size,
-            )
           songSelectionSection(
             uiState = uiState,
-            onSongSelected = { song ->
-              viewModel.selectSong(song)
-            },
+            onSongSelected = viewModel::selectSong,
             onDeleteSavedSong = viewModel::deleteSavedSong,
             onFiltersChanged = { filters ->
               viewModel.setMeriFilter(filters.enableMeriFilter)
@@ -170,17 +160,8 @@ fun HeroScreen(
               viewModel.setKanFilter(filters.enableKanFilter)
               viewModel.setDaiKanFilter(filters.enableDaiKanFilter)
             },
-            onSearchQueryChanged = { viewModel.setSearchQuery(it) },
-            onTabSelected = { viewModel.setSongSelectionTab(it) },
-            onSongStringInputChanged = { viewModel.setSongStringInput(it) },
-            onImportSongString = { viewModel.importSongString() },
-            notationPreviewState = previewState,
-            notationPreviewError = uiState.notationEditorError,
-            onImportFile = { path, name -> viewModel.importFile(path, name) },
-            selectedLength = uiState.selectedLength,
-            onLengthChanged = { newLength -> viewModel.setLength(newLength) },
-            onUseCustomRange = viewModel::useCustomRange,
-            onClearError = { viewModel.clearError() },
+            onSearchQueryChanged = viewModel::setSearchQuery,
+            onClearError = viewModel::clearError,
           )
         }
 

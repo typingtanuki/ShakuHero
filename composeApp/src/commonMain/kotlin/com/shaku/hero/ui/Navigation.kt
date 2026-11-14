@@ -15,6 +15,7 @@ import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
+import com.shaku.hero.ui.screens.ImportScreen
 import com.shaku.hero.ui.screens.PlayModeSelectionScreen
 import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.ToolsScreen
@@ -27,6 +28,7 @@ import com.shaku.hero.ui.screens.tunerScreen
 enum class AppRoute {
   MAIN_MENU,
   PLAY_MODE_SELECTION,
+  IMPORT,
   TOOLS,
   TUNER,
   HERO,
@@ -78,6 +80,7 @@ fun commonNavigation() {
           onBack = { currentRoute = AppRoute.MAIN_MENU },
           onOpenTuner = { currentRoute = AppRoute.TUNER },
           onOpenAnnotation = { currentRoute = AppRoute.ANNOTATION },
+          onOpenImport = { currentRoute = AppRoute.IMPORT },
         )
 
       AppRoute.TUNER ->
@@ -102,6 +105,7 @@ fun commonNavigation() {
           onBack = {
             currentRoute = AppRoute.PLAY_MODE_SELECTION
           },
+          initialSong = initialSong,
         )
 
       AppRoute.SETTINGS ->
@@ -117,6 +121,20 @@ fun commonNavigation() {
           onPracticeLesson = { lesson ->
             selectedPlayMode = PlayMode.PLAY_ALONG
             initialSong = lesson.song
+            currentRoute = AppRoute.HERO
+          },
+        )
+
+      AppRoute.IMPORT ->
+        ImportScreen(
+          onBack = { currentRoute = AppRoute.TOOLS },
+          onSongReady = { song ->
+            initialSong = song
+            currentRoute = AppRoute.PLAY_MODE_SELECTION
+          },
+          onReviewTranscription = {
+            initialSong = null
+            selectedPlayMode = PlayMode.PLAY_ALONG
             currentRoute = AppRoute.HERO
           },
         )

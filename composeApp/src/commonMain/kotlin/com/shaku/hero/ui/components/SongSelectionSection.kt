@@ -44,7 +44,6 @@ import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.DifficultyFilters
-import com.shaku.hero.viewmodel.SongSelectionTab
 import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
 import io.github.vinceglb.filekit.core.PickerType
 import kotlinx.coroutines.launch
@@ -76,15 +75,6 @@ fun songSelectionSection(
   onDeleteSavedSong: (String) -> Unit,
   onFiltersChanged: (DifficultyFilters) -> Unit,
   onSearchQueryChanged: (String) -> Unit,
-  onTabSelected: (SongSelectionTab) -> Unit,
-  onSongStringInputChanged: (String) -> Unit,
-  onImportSongString: () -> Unit,
-  notationPreviewState: SongPlaybackUiState,
-  notationPreviewError: String?,
-  onImportFile: (String, String) -> Unit,
-  selectedLength: ShakuhachiLength,
-  onLengthChanged: (ShakuhachiLength) -> Unit,
-  onUseCustomRange: (Boolean) -> Unit,
   onClearError: () -> Unit,
 ) {
   val clipboard = LocalClipboard.current
@@ -93,37 +83,7 @@ fun songSelectionSection(
   var songSourceFilter by remember { mutableStateOf(SongSourceFilter.ALL) }
   var songToDelete by remember { mutableStateOf<ShakuhachiSong?>(null) }
 
-  val launcher =
-    rememberFilePickerLauncher(
-      type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
-      onResult = { file ->
-        file?.path?.let { path -> onImportFile(path, file.name) }
-      },
-    )
-
-  Column(
-    modifier = Modifier.fillMaxWidth(),
-  ) {
-    TabRow(selectedTabIndex = uiState.selectedTab.ordinal) {
-      SongSelectionTab.entries.forEach { tab ->
-        Tab(
-          selected = uiState.selectedTab == tab,
-          onClick = { onTabSelected(tab) },
-          text = {
-            Text(
-              when (tab) {
-                SongSelectionTab.LIST -> "Songs"
-                SongSelectionTab.IMPORT_STRING -> "String"
-                SongSelectionTab.IMPORT_FILE -> "File"
-              },
-            )
-          },
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.height(8.dp))
-
+  Column(modifier = Modifier.fillMaxWidth()) {
     uiState.midiLoadProgress?.let { progress ->
       Text("Loading ${progress.first} (${progress.second}/${progress.third})")
       LinearProgressIndicator(
@@ -148,48 +108,21 @@ fun songSelectionSection(
       }
     }
 
-    when (uiState.selectedTab) {
-      SongSelectionTab.LIST -> {
-        songListTab(
-          songs = uiState.availableSongs,
-          savedSongs = uiState.savedSongs,
-          sourceFilter = songSourceFilter,
-          onSourceFilterChanged = { songSourceFilter = it },
-          selectedSong = uiState.selectedSong,
-          onSongSelected = onSongSelected,
-          onDeleteSavedSong = { songToDelete = it },
-          filters = uiState.filters,
-          onFiltersChanged = onFiltersChanged,
-          searchQuery = uiState.searchQuery,
-          onSearchQueryChanged = onSearchQueryChanged,
-          showFilters = showFilters,
-          onShowFiltersChanged = { showFilters = it },
-        )
-      }
-
-      SongSelectionTab.IMPORT_STRING -> {
-        importStringTab(
-          input = uiState.songStringInput,
-          onInputChanged = onSongStringInputChanged,
-          onImport = onImportSongString,
-          previewState = notationPreviewState,
-          previewError = notationPreviewError,
-        )
-      }
-
-      SongSelectionTab.IMPORT_FILE -> {
-        importFileTab(
-          importedTracks = uiState.importedMidiTracks,
-          onImportClick = { launcher.launch() },
-          onTrackSelected = onSongSelected,
-          selectedLength = selectedLength,
-          onLengthChanged = onLengthChanged,
-          onUseCustomRange = onUseCustomRange,
-          hasCustomRange = uiState.customPitchRange != null,
-          useCustomRange = uiState.useCustomRange,
-        )
-      }
-    }
+    songListTab(
+      songs = uiState.availableSongs,
+      savedSongs = uiState.savedSongs,
+      sourceFilter = songSourceFilter,
+      onSourceFilterChanged = { songSourceFilter = it },
+      selectedSong = uiState.selectedSong,
+      onSongSelected = onSongSelected,
+      onDeleteSavedSong = { songToDelete = it },
+      filters = uiState.filters,
+      onFiltersChanged = onFiltersChanged,
+      searchQuery = uiState.searchQuery,
+      onSearchQueryChanged = onSearchQueryChanged,
+      showFilters = showFilters,
+      onShowFiltersChanged = { showFilters = it },
+    )
   }
 
   songToDelete?.let { song ->
@@ -431,6 +364,84 @@ private fun songListTab(
       confirmButton = {
         TextButton(onClick = { selectedVersionGroup = null }) {
           Text("Cancel")
+        }
+      },
+    )
+  }
+}
+
+internal enum class SongImportTab {
+  STRING,
+  FILE,
+}
+
+@Composable
+fun songImportSection(
+  uiState: SongImportUiState,
+  previewState: SongPlaybackUiState,
+  previewError: String?,
+  errorTitle: String?,
+  errorMessage: String?,
+  onSongSelected: (ShakuhachiSong) -> Unit,
+  onSongStringInputChanged: (String) -> Unit,
+  onImportSongString: () -> Unit,
+  onImportFile: (String, String) -> Unit,
+  onLengthChanged: (ShakuhachiLength) -> Unit,
+  onUseCustomRange: (Boolean) -> Unit,
+  onClearError: () -> Unit,
+) {
+  var selectedTab by remember { mutableStateOf(SongImportTab.STRING) }
+  val launcher =
+    rememberFilePickerLauncher(
+      type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
+      onResult = { file ->
+        file?.path?.let { path -> onImportFile(path, file.name) }
+      },
+    )
+
+  Column(modifier = Modifier.fillMaxSize()) {
+    TabRow(selectedTabIndex = selectedTab.ordinal) {
+      SongImportTab.entries.forEach { tab ->
+        Tab(
+          selected = selectedTab == tab,
+          onClick = { selectedTab = tab },
+          text = { Text(if (tab == SongImportTab.STRING) "String" else "File") },
+        )
+      }
+    }
+
+    when (selectedTab) {
+      SongImportTab.STRING ->
+        importStringTab(
+          input = uiState.songStringInput,
+          onInputChanged = onSongStringInputChanged,
+          onImport = onImportSongString,
+          previewState = previewState,
+          previewError = previewError,
+        )
+
+      SongImportTab.FILE ->
+        importFileTab(
+          importedTracks = uiState.importedMidiTracks,
+          onImportClick = { launcher.launch() },
+          onTrackSelected = onSongSelected,
+          selectedLength = uiState.selectedLength,
+          onLengthChanged = onLengthChanged,
+          onUseCustomRange = onUseCustomRange,
+          hasCustomRange = uiState.customPitchRange != null,
+          useCustomRange = uiState.useCustomRange,
+        )
+    }
+  }
+
+  if (errorTitle != null && errorMessage != null) {
+    AlertDialog(
+      onDismissRequest = onClearError,
+      title = { Text(errorTitle) },
+      text = { Text(errorMessage) },
+      confirmButton = {
+        TextButton(onClick = onClearError) {
+          Text("OK")
         }
       },
     )
