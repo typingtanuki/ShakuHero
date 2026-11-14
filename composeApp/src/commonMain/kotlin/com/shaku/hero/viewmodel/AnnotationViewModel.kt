@@ -16,11 +16,14 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,6 +49,9 @@ data class AnnotationUiState(
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
   val spectrogram: SpectrogramData? = null,
+  val soundModelSpectrograms: List<SpectrogramData>? = null,
+  val isSoundModelPreparing: Boolean = false,
+  val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   val status: String = "Loading GOT recordings…",
 )
@@ -58,6 +64,7 @@ private val gotRecordingNamesBySongId =
   )
 
 private const val ANNOTATION_BPM = 80
+internal const val ANNOTATION_TIMELINE_ROW_DURATION_MS = 12_000L
 
 class AnnotationViewModel(
   songDatabase: ShakuhachiSongDatabase,
@@ -74,7 +81,9 @@ class AnnotationViewModel(
 
   private var analysisJob: Job? = null
   private var positionJob: Job? = null
+  private var soundModelJob: Job? = null
   private var loadGeneration = 0L
+  private var soundModelGeneration = 0L
   private var playerReady = false
   private var playerRequestActive = false
   private var analysisReady = false
@@ -167,6 +176,7 @@ class AnnotationViewModel(
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited, isAddingBoundary = false)
     currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
   }
 
   fun removeBoundary(boundaryIndex: Int) {
@@ -175,6 +185,7 @@ class AnnotationViewModel(
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited)
     currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
   }
 
   fun changeNote(
@@ -187,18 +198,73 @@ class AnnotationViewModel(
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited)
     currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
   }
 
   override fun onCleared() {
     positionJob?.cancel()
     analysisJob?.cancel()
+    soundModelJob?.cancel()
     tonePlayer.stopTone()
     audioPlayer.stop()
     super.onCleared()
   }
 
+  private fun regenerateSoundModelSpectrogram() {
+    val state = _uiState.value
+    if (state.durationMs <= 0L || selectedPitchTable.isEmpty()) return
+    val generation = ++soundModelGeneration
+    soundModelJob?.cancel()
+    val events = state.notes
+    val pitches = selectedPitchTable
+    val durationMs = state.durationMs
+    _uiState.value =
+      state.copy(
+        soundModelSpectrograms = null,
+        isSoundModelPreparing = true,
+        soundModelError = null,
+      )
+    soundModelJob =
+      viewModelScope.launch {
+        val context = currentCoroutineContext()
+        try {
+          val rows =
+            withContext(Dispatchers.Default) {
+              AnnotationSoundModelRenderer.renderRows(
+                events = events,
+                pitches = pitches,
+                durationMs = durationMs,
+                rowDurationMs = ANNOTATION_TIMELINE_ROW_DURATION_MS,
+                ensureActive = { context.ensureActive() },
+              )
+            }
+          if (generation == soundModelGeneration) {
+            _uiState.value =
+              _uiState.value.copy(
+                soundModelSpectrograms = rows,
+                isSoundModelPreparing = false,
+                soundModelError = null,
+              )
+          }
+        } catch (exception: CancellationException) {
+          throw exception
+        } catch (exception: Exception) {
+          if (generation == soundModelGeneration) {
+            _uiState.value =
+              _uiState.value.copy(
+                soundModelSpectrograms = null,
+                isSoundModelPreparing = false,
+                soundModelError = exception.message ?: "Could not render sound-model spectrogram.",
+              )
+          }
+        }
+      }
+  }
+
   private fun loadSong(song: ShakuhachiSong) {
     val generation = ++loadGeneration
+    soundModelGeneration++
+    soundModelJob?.cancel()
     playerReady = false
     analysisReady = false
     playerFailed = false
@@ -236,17 +302,18 @@ class AnnotationViewModel(
           val transcription = result.first
           val durationMs = audio.durationMs
           selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
+          val noteEvents =
+            AnnotationTimelineEditor.fromTranscription(
+              notes = transcription.notes,
+              bpm = transcription.bpm,
+              durationMs = durationMs,
+              leadingSilenceMs = transcription.leadingSilenceMs,
+            )
           analysisReady = true
           _uiState.value =
             _uiState.value.copy(
               durationMs = durationMs,
-              notes =
-                AnnotationTimelineEditor.fromTranscription(
-                  notes = transcription.notes,
-                  bpm = transcription.bpm,
-                  durationMs = durationMs,
-                  leadingSilenceMs = transcription.leadingSilenceMs,
-                ),
+              notes = noteEvents,
               spectrogram = result.second,
               shakuhachiLength = transcription.length,
               isPreparing = !playerReady && !playerFailed,
@@ -258,6 +325,7 @@ class AnnotationViewModel(
                 },
             )
           updateReadyState(durationMs)
+          regenerateSoundModelSpectrogram()
         } catch (exception: Exception) {
           if (generation == loadGeneration) {
             _uiState.value = _uiState.value.copy(isPreparing = false, status = exception.message ?: "Could not analyze recording.")

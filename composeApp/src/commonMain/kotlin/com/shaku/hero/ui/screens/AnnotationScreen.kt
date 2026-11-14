@@ -48,6 +48,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -56,7 +57,6 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
-private const val TIMELINE_ROW_DURATION_MS = 12_000L
 private val noteColors =
   listOf(
     Color(0xFF5E81AC),
@@ -145,7 +145,11 @@ fun AnnotationScreen(
     if (spectrogram == null) {
       Text("Analyzing the recording and generating the spectrogram…")
     } else {
-      val rowCount = ceil(state.durationMs.toDouble() / TIMELINE_ROW_DURATION_MS).toInt()
+      if (state.isSoundModelPreparing) {
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      }
+      state.soundModelError?.let { error -> Text("Sound-model spectrogram unavailable: $error") }
+      val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
       LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         items(rowCount) { rowIndex ->
           AnnotationTimelineRow(
@@ -185,8 +189,10 @@ private fun AnnotationTimelineRow(
   onEditNote: (Int) -> Unit,
 ) {
   val spectrogram = state.spectrogram ?: return
-  val rowStartMs = rowIndex * TIMELINE_ROW_DURATION_MS
-  val rowEndMs = min(rowStartMs + TIMELINE_ROW_DURATION_MS, state.durationMs)
+  val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
+  val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
+  val rowDurationMs = rowEndMs - rowStartMs
+  val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(rowIndex)
   val visibleEvents =
     remember(state.notes, rowStartMs, rowEndMs) {
       state.notes.mapIndexedNotNull { index, event ->
@@ -197,12 +203,31 @@ private fun AnnotationTimelineRow(
     remember(spectrogram, rowStartMs, rowEndMs) {
       { drawSpectrogramRows(spectrogram, rowStartMs, rowEndMs) }
     }
+  val drawSoundModelSpectrogram: DrawScope.() -> Unit =
+    remember(soundModelSpectrogram, rowDurationMs) {
+      { soundModelSpectrogram?.let { drawSpectrogramRows(it, 0L, rowDurationMs) } }
+    }
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Text("${formatTime(rowStartMs)} – ${formatTime(rowEndMs)}", style = MaterialTheme.typography.caption)
-    Box(modifier = Modifier.fillMaxWidth().height(124.dp)) {
+    Text("Recording", style = MaterialTheme.typography.caption)
+    Box(modifier = Modifier.fillMaxWidth().height(100.dp)) {
       Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+      }
+    }
+    Text("Sound model · generated from current notes", style = MaterialTheme.typography.caption)
+    Box(modifier = Modifier.fillMaxWidth().height(100.dp)) {
+      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawSoundModelSpectrogram)
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+      }
+      if (soundModelSpectrogram == null && state.soundModelError == null) {
+        Text(
+          text = if (state.isSoundModelPreparing) "Generating…" else "Waiting for transcription…",
+          modifier = Modifier.padding(4.dp),
+          style = MaterialTheme.typography.caption,
+        )
       }
     }
     BoxWithConstraints(
