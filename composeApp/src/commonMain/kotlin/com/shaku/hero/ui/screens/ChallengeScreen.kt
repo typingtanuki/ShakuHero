@@ -5,17 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -34,7 +28,7 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.ChallengeProgressBar
 import com.shaku.hero.ui.components.HeroSettingsPopup
-import com.shaku.hero.ui.components.HoverTooltip
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.SongPlaybackSection
 import com.shaku.hero.ui.components.SongProgressBar
 import com.shaku.hero.ui.components.permissionDialog
@@ -90,32 +84,23 @@ fun ChallengeScreen(
     modifier = Modifier.fillMaxSize(),
   ) {
     if (uiState.showSongSelection) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth().padding(8.dp),
-      ) {
-        HoverTooltip("Back to mode selection") {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Main Menu")
-          }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          "Challenge Mode",
-          style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        HeroSettingsPopup(
-          uiState = uiState,
-          showNotationSelector = false,
-          onLengthChanged = viewModel::setLength,
-          onBpmChanged = viewModel::setBpm,
-          onNotationChanged = viewModel::setNotation,
-          onUseCustomRange = viewModel::useCustomRange,
-          showTimeSignatureMarker = uiState.showTimeSignatures,
-          onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
-        )
-      }
+      PageHeader(
+        title = "Challenge Mode",
+        onBack = onBack,
+        backDescription = "Back to mode selection",
+        actions = {
+          HeroSettingsPopup(
+            uiState = uiState,
+            showNotationSelector = false,
+            onLengthChanged = viewModel::setLength,
+            onBpmChanged = viewModel::setBpm,
+            onNotationChanged = viewModel::setNotation,
+            onUseCustomRange = viewModel::useCustomRange,
+            showTimeSignatureMarker = uiState.showTimeSignatures,
+            onShowSilentBeatMarkersChanged = viewModel::setShowSilentBeatMarkers,
+          )
+        },
+      )
     }
 
     Box(

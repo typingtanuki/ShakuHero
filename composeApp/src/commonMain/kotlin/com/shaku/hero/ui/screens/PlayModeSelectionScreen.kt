@@ -2,7 +2,6 @@ package com.shaku.hero.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.PlayMode
+import com.shaku.hero.ui.components.PageHeader
 
 @Composable
 fun PlayModeSelectionScreen(
@@ -25,10 +25,7 @@ fun PlayModeSelectionScreen(
     modifier = Modifier.fillMaxSize().padding(24.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = onBack) { Text("Back") }
-      Text("Choose a mode", style = MaterialTheme.typography.h5)
-    }
+    PageHeader(title = "Choose a mode", onBack = onBack, backDescription = "Back to main menu")
     Column(
       modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(8.dp),

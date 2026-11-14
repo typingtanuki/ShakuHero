@@ -22,7 +22,6 @@ import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
@@ -44,7 +43,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.ShakuhachiNote
@@ -94,38 +92,13 @@ fun SongPlaybackSection(
   Column(
     modifier = Modifier.fillMaxWidth(),
   ) {
-    // Header with back button, song info, and play/pause/stop buttons
-    Row(
-      verticalAlignment = Alignment.CenterVertically,
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .padding(8.dp),
-    ) {
-      HoverTooltip("Back to song selection") {
-        IconButton(onClick = onBackToSelection) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to selection")
-        }
-      }
-
-      Spacer(modifier = Modifier.width(8.dp))
-
-      Column(modifier = Modifier.weight(1f)) {
-        Text(
-          uiState.selectedSong?.title.orEmpty(),
-          style = MaterialTheme.typography.subtitle2,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-          "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
-          style = MaterialTheme.typography.caption,
-          color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-        )
-      }
-
-      settingsContent()
-    }
+    PageHeader(
+      title = uiState.selectedSong?.title.orEmpty(),
+      onBack = onBackToSelection,
+      backDescription = "Back to song selection",
+      subtitle = "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
+      actions = { settingsContent() },
+    )
 
     Row(
       modifier = Modifier.fillMaxWidth(),

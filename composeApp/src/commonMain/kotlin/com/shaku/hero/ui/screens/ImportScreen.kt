@@ -3,13 +3,9 @@ package com.shaku.hero.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.Button
-import androidx.compose.material.MaterialTheme
-import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.songImportSection
 import com.shaku.hero.viewmodel.HeroViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -57,10 +54,7 @@ fun ImportScreen(
     modifier = Modifier.fillMaxSize().padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = onBack) { Text("Back") }
-      Text("Import", style = MaterialTheme.typography.h5)
-    }
+    PageHeader(title = "Import", onBack = onBack, backDescription = "Back to Tools")
 
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
       songImportSection(

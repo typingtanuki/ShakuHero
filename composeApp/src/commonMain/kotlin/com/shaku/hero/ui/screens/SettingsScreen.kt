@@ -15,15 +15,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Divider
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Scaffold
 import androidx.compose.material.Slider
 import androidx.compose.material.Text
-import androidx.compose.material.TopAppBar
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,8 +36,8 @@ import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.DynamicNoteColumn
 import com.shaku.hero.ui.components.HeroDropdown
-import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.NoteColumnsRightToLeft
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.PitchMatchPrecisionSlider
 import com.shaku.hero.ui.components.VolumeThresholdSlider
 import com.shaku.hero.ui.components.WesternNoteSheet
@@ -61,15 +56,10 @@ fun SettingsScreen(
 
   Scaffold(
     topBar = {
-      TopAppBar(
-        title = { Text("Notation Settings") },
-        navigationIcon = {
-          HoverTooltip("Back to main menu") {
-            IconButton(onClick = onBack) {
-              Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-          }
-        },
+      PageHeader(
+        title = "Notation Settings",
+        onBack = onBack,
+        backDescription = "Back to main menu",
       )
     },
   ) { padding ->

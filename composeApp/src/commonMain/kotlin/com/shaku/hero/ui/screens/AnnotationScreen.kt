@@ -55,6 +55,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
@@ -95,11 +96,14 @@ fun AnnotationScreen(
     onDispose { viewModel.onScreenExited() }
   }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(onClick = onBack) { Text("Back") }
-      Text("GOT audio annotation", style = MaterialTheme.typography.h6, modifier = Modifier.weight(1f))
-      TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
-    }
+    PageHeader(
+      title = "GOT audio annotation",
+      onBack = onBack,
+      backDescription = "Back to Tools",
+      actions = {
+        TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
+      },
+    )
     if (state.songs.isNotEmpty()) {
       HeroDropdown(
         label = "GOT recording",

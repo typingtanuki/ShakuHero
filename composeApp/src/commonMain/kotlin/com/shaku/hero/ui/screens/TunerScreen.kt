@@ -13,14 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.ButtonDefaults
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -47,7 +43,7 @@ import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.ui.components.HeroDropdown
-import com.shaku.hero.ui.components.HoverTooltip
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
@@ -228,140 +224,29 @@ fun tunerScreen(
   }
 
   // New tuner layout with 2 columns
-  Row(
-    modifier =
-      Modifier
-        .fillMaxSize()
-        .padding(16.dp),
-  ) {
-    // Left column: User settings and Clarity Gauge
-    Column(
+  Column(modifier = Modifier.fillMaxSize()) {
+    PageHeader(
+      title = "Tuner Mode",
+      onBack = onBack,
+      backDescription = "Back to Tools",
+    )
+    Row(
       modifier =
         Modifier
           .weight(1f)
-          .fillMaxHeight(),
+          .fillMaxWidth()
+          .padding(16.dp),
     ) {
-      // Header with back button
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.fillMaxWidth(),
+      // Left column: User settings and Clarity Gauge
+      Column(
+        modifier =
+          Modifier
+            .weight(1f)
+            .fillMaxHeight(),
       ) {
-        HoverTooltip("Back to tools") {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-          }
-        }
-        Spacer(modifier = Modifier.width(8.dp))
-        Text(
-          "Tuner Mode",
-          style = MaterialTheme.typography.h5.copy(fontWeight = FontWeight.Bold),
-          modifier = Modifier.weight(1f),
-        )
-      }
+        Spacer(modifier = Modifier.height(24.dp))
 
-      Spacer(modifier = Modifier.height(24.dp))
-
-      // Shakuhachi settings
-      Surface(
-        elevation = 2.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-          Text(
-            "Settings",
-            style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
-          )
-
-          Spacer(modifier = Modifier.height(16.dp))
-
-          // Length selector
-          HeroDropdown(
-            label = "Length",
-            options = ShakuhachiPitchDatabase.getAllLengths(),
-            selected = uiState.selectedLength,
-            onSelected = viewModel::setLength,
-            optionToText = { "${it.value} shaku" },
-          )
-
-          if (uiState.customPitchRange != null) {
-            Button(onClick = { viewModel.useCustomRange(!uiState.useCustomRange) }) {
-              Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
-            }
-            Text("Custom calibration covers Otsu and Kan; Dai-kan uses standard pitch targets.")
-            Spacer(modifier = Modifier.height(8.dp))
-          }
-
-          // Register selector
-          HeroDropdown(
-            label = "Register",
-            options = ShakuhachiPitchDatabase.getAllRegisters(),
-            selected = uiState.selectedRegister,
-            onSelected = viewModel::setRegister,
-            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
-          )
-          val instrumentPitchKey =
-            InstrumentPitchCalibrationKey(uiState.selectedInstrumentPitchNote, uiState.selectedLength, uiState.selectedRegister)
-          val selectedGlyphSet = uiState.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
-          HeroDropdown(
-            label = "Measured pitch note",
-            options =
-              ShakuhachiNote.entries.filter { note ->
-                note != ShakuhachiNote.REST &&
-                  note != ShakuhachiNote.PHRASE_END &&
-                  (
-                    note != ShakuhachiNote.KSK_U ||
-                      (
-                        selectedGlyphSet.supportsU() &&
-                          uiState.selectedRegister == ShakuhachiRegister.OTSU
-                      )
-                  )
-              },
-            selected = uiState.selectedInstrumentPitchNote,
-            onSelected = viewModel::setInstrumentPitchNote,
-            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, selectedGlyphSet) },
-          )
-          Button(
-            onClick = viewModel::captureInstrumentPitchTarget,
-            enabled = !uiState.instrumentPitchCaptureActive,
-            modifier = Modifier.fillMaxWidth(),
-          ) {
-            Text("MEASURE THIS INSTRUMENT'S PITCH TARGET")
-          }
-          if (uiState.instrumentPitchCaptureMessage.isNotEmpty()) {
-            Text(uiState.instrumentPitchCaptureMessage)
-          }
-          if (uiState.instrumentPitchCaptureActive) {
-            Button(
-              onClick = viewModel::cancelInstrumentPitchCapture,
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Text("CANCEL PITCH MEASUREMENT")
-            }
-          }
-          if (uiState.instrumentPitchCalibration.entryFor(instrumentPitchKey) != null) {
-            Button(
-              onClick = { viewModel.clearInstrumentPitchTarget(instrumentPitchKey) },
-              modifier = Modifier.fillMaxWidth(),
-            ) {
-              Text("Clear personal pitch target")
-            }
-          }
-        }
-      }
-
-      Button(onClick = { showTozanCalibration = true }, modifier = Modifier.fillMaxWidth()) {
-        Text("CALIBRATE TOZAN MERI / KARI")
-      }
-      if (uiState.notationSettings?.presetId == NotationPresetId.KSK) {
-        Button(onClick = { showKskCalibration = true }, modifier = Modifier.fillMaxWidth()) {
-          Text("CALIBRATE KSK TSU-MERI / U")
-        }
-      }
-
-      // Clarity Gauge (only shown when listening)
-      if (uiState.isListening) {
-        Spacer(modifier = Modifier.height(16.dp))
+        // Shakuhachi settings
         Surface(
           elevation = 2.dp,
           shape = MaterialTheme.shapes.medium,
@@ -369,120 +254,221 @@ fun tunerScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp)) {
             Text(
-              "Sound Clarity",
+              "Settings",
               style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-              progress = uiState.clarity,
-              modifier = Modifier.fillMaxWidth().height(8.dp),
-              color =
-                when {
-                  uiState.clarity > 0.8f -> Color.Green
-                  uiState.clarity > 0.5f -> Color(0xFFFFD700) // Gold
-                  else -> Color.Red
-                },
-              backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Length selector
+            HeroDropdown(
+              label = "Length",
+              options = ShakuhachiPitchDatabase.getAllLengths(),
+              selected = uiState.selectedLength,
+              onSelected = viewModel::setLength,
+              optionToText = { "${it.value} shaku" },
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-              text =
-                when {
-                  uiState.clarity > 0.8f -> "Clear"
-                  uiState.clarity > 0.5f -> "Some Interference"
-                  else -> "High Interference"
-                },
-              style = MaterialTheme.typography.caption,
-              modifier = Modifier.align(Alignment.End),
+
+            if (uiState.customPitchRange != null) {
+              Button(onClick = { viewModel.useCustomRange(!uiState.useCustomRange) }) {
+                Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
+              }
+              Text("Custom calibration covers Otsu and Kan; Dai-kan uses standard pitch targets.")
+              Spacer(modifier = Modifier.height(8.dp))
+            }
+
+            // Register selector
+            HeroDropdown(
+              label = "Register",
+              options = ShakuhachiPitchDatabase.getAllRegisters(),
+              selected = uiState.selectedRegister,
+              onSelected = viewModel::setRegister,
+              optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
             )
+            val instrumentPitchKey =
+              InstrumentPitchCalibrationKey(uiState.selectedInstrumentPitchNote, uiState.selectedLength, uiState.selectedRegister)
+            val selectedGlyphSet = uiState.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
+            HeroDropdown(
+              label = "Measured pitch note",
+              options =
+                ShakuhachiNote.entries.filter { note ->
+                  note != ShakuhachiNote.REST &&
+                    note != ShakuhachiNote.PHRASE_END &&
+                    (
+                      note != ShakuhachiNote.KSK_U ||
+                        (
+                          selectedGlyphSet.supportsU() &&
+                            uiState.selectedRegister == ShakuhachiRegister.OTSU
+                        )
+                    )
+                },
+              selected = uiState.selectedInstrumentPitchNote,
+              onSelected = viewModel::setInstrumentPitchNote,
+              optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, selectedGlyphSet) },
+            )
+            Button(
+              onClick = viewModel::captureInstrumentPitchTarget,
+              enabled = !uiState.instrumentPitchCaptureActive,
+              modifier = Modifier.fillMaxWidth(),
+            ) {
+              Text("MEASURE THIS INSTRUMENT'S PITCH TARGET")
+            }
+            if (uiState.instrumentPitchCaptureMessage.isNotEmpty()) {
+              Text(uiState.instrumentPitchCaptureMessage)
+            }
+            if (uiState.instrumentPitchCaptureActive) {
+              Button(
+                onClick = viewModel::cancelInstrumentPitchCapture,
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text("CANCEL PITCH MEASUREMENT")
+              }
+            }
+            if (uiState.instrumentPitchCalibration.entryFor(instrumentPitchKey) != null) {
+              Button(
+                onClick = { viewModel.clearInstrumentPitchTarget(instrumentPitchKey) },
+                modifier = Modifier.fillMaxWidth(),
+              ) {
+                Text("Clear personal pitch target")
+              }
+            }
           }
+        }
+
+        Button(onClick = { showTozanCalibration = true }, modifier = Modifier.fillMaxWidth()) {
+          Text("CALIBRATE TOZAN MERI / KARI")
+        }
+        if (uiState.notationSettings?.presetId == NotationPresetId.KSK) {
+          Button(onClick = { showKskCalibration = true }, modifier = Modifier.fillMaxWidth()) {
+            Text("CALIBRATE KSK TSU-MERI / U")
+          }
+        }
+
+        // Clarity Gauge (only shown when listening)
+        if (uiState.isListening) {
+          Spacer(modifier = Modifier.height(16.dp))
+          Surface(
+            elevation = 2.dp,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.fillMaxWidth(),
+          ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+              Text(
+                "Sound Clarity",
+                style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
+              )
+              Spacer(modifier = Modifier.height(8.dp))
+              LinearProgressIndicator(
+                progress = uiState.clarity,
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                color =
+                  when {
+                    uiState.clarity > 0.8f -> Color.Green
+                    uiState.clarity > 0.5f -> Color(0xFFFFD700) // Gold
+                    else -> Color.Red
+                  },
+                backgroundColor = MaterialTheme.colors.onSurface.copy(alpha = 0.1f),
+              )
+              Spacer(modifier = Modifier.height(4.dp))
+              Text(
+                text =
+                  when {
+                    uiState.clarity > 0.8f -> "Clear"
+                    uiState.clarity > 0.5f -> "Some Interference"
+                    else -> "High Interference"
+                  },
+                style = MaterialTheme.typography.caption,
+                modifier = Modifier.align(Alignment.End),
+              )
+            }
+          }
+        }
+
+        if (uiState.calibrating) {
+          Text(
+            text = "Play ${listOf(
+              "Otsu RO (lowest)",
+              "Otsu HI (highest)",
+              "Kan RO (lowest)",
+              "Kan HI (highest)",
+            ).getOrElse(uiState.calibrationStep) { "done" }} steadily for 2 seconds",
+            style = MaterialTheme.typography.subtitle1,
+          )
+        } else {
+          Button(onClick = viewModel::startCalibration, modifier = Modifier.fillMaxWidth()) {
+            Text("CALIBRATE CUSTOM RANGE")
+          }
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        // Start/stop recording button
+        Button(
+          onClick = {
+            if (!uiState.isListening) {
+              viewModel.startTuning()
+            } else {
+              viewModel.stopTuning()
+            }
+          },
+          modifier = Modifier.fillMaxWidth().height(56.dp),
+          colors =
+            ButtonDefaults.buttonColors(
+              backgroundColor =
+                if (uiState.isListening) {
+                  MaterialTheme.colors.error
+                } else {
+                  MaterialTheme.colors.primary
+                },
+              contentColor = MaterialTheme.colors.onPrimary,
+            ),
+        ) {
+          Text(
+            if (uiState.isListening) "STOP RECORDING" else "START RECORDING",
+            style = MaterialTheme.typography.button,
+          )
         }
       }
 
-      if (uiState.calibrating) {
-        Text(
-          text = "Play ${listOf(
-            "Otsu RO (lowest)",
-            "Otsu HI (highest)",
-            "Kan RO (lowest)",
-            "Kan HI (highest)",
-          ).getOrElse(uiState.calibrationStep) { "done" }} steadily for 2 seconds",
-          style = MaterialTheme.typography.subtitle1,
-        )
-      } else {
-        Button(onClick = viewModel::startCalibration, modifier = Modifier.fillMaxWidth()) {
-          Text("CALIBRATE CUSTOM RANGE")
-        }
-      }
+      Spacer(modifier = Modifier.width(16.dp))
 
-      Spacer(modifier = Modifier.weight(1f))
-
-      // Start/stop recording button
-      Button(
-        onClick = {
-          if (!uiState.isListening) {
-            viewModel.startTuning()
-          } else {
-            viewModel.stopTuning()
-          }
-        },
-        modifier = Modifier.fillMaxWidth().height(56.dp),
-        colors =
-          ButtonDefaults.buttonColors(
-            backgroundColor =
-              if (uiState.isListening) {
-                MaterialTheme.colors.error
-              } else {
-                MaterialTheme.colors.primary
-              },
-            contentColor = MaterialTheme.colors.onPrimary,
-          ),
-      ) {
-        Text(
-          if (uiState.isListening) "STOP RECORDING" else "START RECORDING",
-          style = MaterialTheme.typography.button,
-        )
-      }
-    }
-
-    Spacer(modifier = Modifier.width(16.dp))
-
-    // Right column: The scale
-    Column(
-      modifier =
-        Modifier
-          .weight(2f)
-          .fillMaxHeight(),
-    ) {
-      Text("Scale", style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold))
-      Spacer(modifier = Modifier.height(8.dp))
-
-      // Scale canvas with note labels overlay
-      androidx.compose.foundation.layout.Box(
+      // Right column: The scale
+      Column(
         modifier =
           Modifier
-            .weight(1f)
-            .fillMaxWidth(),
+            .weight(2f)
+            .fillMaxHeight(),
       ) {
-        tunerScaleCanvas(
-          uiState = uiState,
-          modifier = Modifier.fillMaxSize(),
-        )
-      }
+        Text("Scale", style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold))
+        Spacer(modifier = Modifier.height(8.dp))
 
-      // Note information display at bottom of scale
-      Surface(
-        elevation = 2.dp,
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-      ) {
-        Row(
-          modifier = Modifier.padding(16.dp),
-          horizontalArrangement = Arrangement.SpaceEvenly,
+        // Scale canvas with note labels overlay
+        androidx.compose.foundation.layout.Box(
+          modifier =
+            Modifier
+              .weight(1f)
+              .fillMaxWidth(),
         ) {
-          NoteInfoItem("Lower", if (uiState.isListening) uiState.lowerNote?.name ?: "-" else "-")
-          NoteInfoItem("Current", if (uiState.isListening) uiState.currentNote?.name ?: "-" else "-")
-          NoteInfoItem("Upper", if (uiState.isListening) uiState.upperNote?.name ?: "-" else "-")
+          tunerScaleCanvas(
+            uiState = uiState,
+            modifier = Modifier.fillMaxSize(),
+          )
+        }
+
+        // Note information display at bottom of scale
+        Surface(
+          elevation = 2.dp,
+          shape = MaterialTheme.shapes.medium,
+          modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        ) {
+          Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+          ) {
+            NoteInfoItem("Lower", if (uiState.isListening) uiState.lowerNote?.name ?: "-" else "-")
+            NoteInfoItem("Current", if (uiState.isListening) uiState.currentNote?.name ?: "-" else "-")
+            NoteInfoItem("Upper", if (uiState.isListening) uiState.upperNote?.name ?: "-" else "-")
+          }
         }
       }
     }

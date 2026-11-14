@@ -10,13 +10,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.Button
 import androidx.compose.material.Checkbox
-import androidx.compose.material.Icon
-import androidx.compose.material.IconButton
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
-import androidx.compose.material.TopAppBar
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,7 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.BeginnerCourse
 import com.shaku.hero.data.BeginnerLesson
-import com.shaku.hero.ui.components.HoverTooltip
+import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import org.koin.compose.viewmodel.koinViewModel
 
@@ -37,15 +32,10 @@ fun BeginnerCourseScreen(
 ) {
   val completed by viewModel.completedLessonIds.collectAsState()
   Column(Modifier.fillMaxSize()) {
-    TopAppBar(
-      title = { Text("Beginner course") },
-      navigationIcon = {
-        HoverTooltip("Back to main menu") {
-          IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-          }
-        }
-      },
+    PageHeader(
+      title = "Beginner course",
+      onBack = onBack,
+      backDescription = "Back to mode selection",
     )
     Text(
       "Work through lessons in order. Pitch feedback is a practice aid and does not certify playing technique.",
