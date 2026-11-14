@@ -20,7 +20,7 @@ data class SpectrogramData(
 
 /** Offline, bounded-memory STFT analyzer shared by all platforms. */
 internal object SpectrogramAnalyzer {
-  private const val FFT_SIZE = 4096
+  internal const val FFT_SIZE = 4096
   private const val HOP_SIZE = FFT_SIZE / 2
   private const val BAND_COUNT = 128
   private const val MIN_FREQUENCY_HZ = 80.0

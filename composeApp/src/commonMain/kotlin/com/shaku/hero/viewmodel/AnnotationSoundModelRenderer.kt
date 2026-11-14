@@ -60,9 +60,11 @@ internal object AnnotationSoundModelRenderer {
     while (sampleOffset < totalSampleCount) {
       ensureActive()
       val sampleCount = minOf(rowSampleCount, totalSampleCount - sampleOffset)
-      val samples = FloatArray(sampleCount)
-      for (rowIndex in samples.indices) {
-        val sampleIndex = sampleOffset + rowIndex
+      val lookaheadSampleCount = SpectrogramAnalyzer.FFT_SIZE - 1
+      require(sampleCount <= Int.MAX_VALUE - lookaheadSampleCount)
+      val samples = FloatArray(sampleCount + lookaheadSampleCount)
+
+      fun renderSample(sampleIndex: Int): Float {
         while (eventIndex < timeline.size && sampleIndex >= timeline[eventIndex].endSample) eventIndex++
         val event = timeline.getOrNull(eventIndex)
         var pressure = 0f
@@ -74,10 +76,37 @@ internal object AnnotationSoundModelRenderer {
           pressure = event.startPressure + (event.endPressure - event.startPressure) * progress
           openness = event.openness
         }
-        samples[rowIndex] = model.nextSample(currentFrequency, pressure, openness)
+        return model.nextSample(currentFrequency, pressure, openness)
+      }
+
+      for (rowIndex in 0 until sampleCount) {
+        samples[rowIndex] = renderSample(sampleOffset + rowIndex)
         if ((rowIndex and 0x3fff) == 0) ensureActive()
       }
-      rows.add(SpectrogramAnalyzer.analyze(samples, SAMPLE_RATE))
+
+      val rowEndState = model.snapshot()
+      val rowEndEventIndex = eventIndex
+      val rowEndFrequency = currentFrequency
+      for (lookaheadIndex in 0 until lookaheadSampleCount) {
+        samples[sampleCount + lookaheadIndex] = renderSample(sampleOffset + sampleCount + lookaheadIndex)
+        if ((lookaheadIndex and 0x3fff) == 0) ensureActive()
+      }
+      model.restore(rowEndState)
+      eventIndex = rowEndEventIndex
+      currentFrequency = rowEndFrequency
+
+      val analyzed = SpectrogramAnalyzer.analyze(samples, SAMPLE_RATE)
+      val visibleFrameCount = (sampleCount + analyzed.hopSizeSamples - 1) / analyzed.hopSizeSamples
+      rows.add(
+        if (visibleFrameCount == analyzed.frameCount) {
+          analyzed
+        } else {
+          analyzed.copy(
+            frameCount = visibleFrameCount,
+            magnitudes = analyzed.magnitudes.copyOf(visibleFrameCount * analyzed.frequencyBandCount),
+          )
+        },
+      )
       sampleOffset += sampleCount
     }
     return rows

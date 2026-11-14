@@ -13,6 +13,20 @@ class ShakuhachiSoundModel(
   private var currentFrequency = 440f
   private var envelope = 0f
 
+  internal data class State(
+    val phase: Double,
+    val currentFrequency: Float,
+    val envelope: Float,
+  )
+
+  internal fun snapshot(): State = State(phase, currentFrequency, envelope)
+
+  internal fun restore(state: State) {
+    phase = state.phase
+    currentFrequency = state.currentFrequency
+    envelope = state.envelope
+  }
+
   init {
     require(sampleRate > 0f)
   }

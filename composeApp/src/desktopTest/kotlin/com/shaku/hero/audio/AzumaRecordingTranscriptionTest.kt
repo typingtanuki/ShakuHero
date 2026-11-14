@@ -152,6 +152,24 @@ class AzumaRecordingTranscriptionTest {
           sourceAudio.sampleRate,
           hopSizeSamples = 512,
         )
+      if (recordingAndSong.second == "lament-of-the-storm") {
+        sourcePyinFrames
+          .filter { frame ->
+            val centerMs = (frame.startSample + 2_048) * 1_000.0 / sourceAudio.sampleRate
+            centerMs in 3_500.0..7_000.0
+          }.filterIndexed { index, _ -> index % 8 == 0 }
+          .forEach { frame ->
+            val centerMs = (frame.startSample + 2_048) * 1_000.0 / sourceAudio.sampleRate
+            val candidates =
+              frame.candidates.joinToString { candidate ->
+                "${candidate.pitchHz?.roundToInt() ?: 0}Hz:${(candidate.probability * 100).roundToInt()}%"
+              }
+            println(
+              "Lament pYIN ${centerMs.roundToInt()}ms selected=${frame.selected.pitchHz?.roundToInt()}Hz " +
+                "candidates=[$candidates] rms=${frame.signalRms}",
+            )
+          }
+      }
       val sourcePitchWindows =
         pitchWindows(sourceAudio.samples, sourceAudio.sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
       val actualEvents =
