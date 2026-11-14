@@ -192,6 +192,8 @@ fun HeroScreen(
               onSetLoopEnd = viewModel::setLoopEnd,
               onSetLoopStartAt = viewModel::setLoopStartAt,
               onSetLoopEndAt = viewModel::setLoopEndAt,
+              showLoopControls = mode != PlayMode.LISTEN,
+              showPerformanceTakeControls = mode != PlayMode.LISTEN,
               showMicrophoneControl = mode != PlayMode.LISTEN,
               onClearLoop = viewModel::clearLoop,
               settingsContent = {

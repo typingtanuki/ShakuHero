@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -65,6 +66,7 @@ fun SongPlaybackSection(
   onSetLoopEnd: () -> Unit,
   onClearLoop: () -> Unit,
   showLoopControls: Boolean = true,
+  showPerformanceTakeControls: Boolean = true,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
   onExportNotationImage: (() -> Unit)? = null,
@@ -85,6 +87,9 @@ fun SongPlaybackSection(
   var showSaveDialog by remember { mutableStateOf(false) }
   var showDeleteTakeDialog by remember { mutableStateOf(false) }
   var loopMenuNoteIndex by remember { mutableStateOf<Int?>(null) }
+  LaunchedEffect(showLoopControls) {
+    if (!showLoopControls) loopMenuNoteIndex = null
+  }
   var saveTitle by remember(uiState.selectedSong?.id) { mutableStateOf(uiState.selectedSong?.title.orEmpty()) }
   Column(
     modifier = Modifier.fillMaxWidth(),
@@ -157,7 +162,7 @@ fun SongPlaybackSection(
           )
         }
       }
-      if (uiState.canTogglePerformanceTakeControls) {
+      if (showPerformanceTakeControls && uiState.canTogglePerformanceTakeControls) {
         TextButton(
           onClick = onTogglePerformanceTakeControls,
           enabled = !uiState.isRecordingTake && !uiState.isSavingPerformanceTake,
@@ -168,7 +173,7 @@ fun SongPlaybackSection(
     }
     toolbarContent()
 
-    if (uiState.showPerformanceTakeControls) {
+    if (showPerformanceTakeControls && uiState.showPerformanceTakeControls) {
       Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
           TextButton(
@@ -242,7 +247,12 @@ fun SongPlaybackSection(
     SongNotationDisplay(
       uiState = uiState,
       onNoteClick = onNoteClick,
-      onNoteLongClick = { loopMenuNoteIndex = it },
+      onNoteLongClick =
+        if (showLoopControls) {
+          { loopMenuNoteIndex = it }
+        } else {
+          null
+        },
       modifier = Modifier.weight(1f).fillMaxWidth(),
     )
   }
@@ -260,42 +270,44 @@ fun SongPlaybackSection(
       dismissButton = { TextButton(onClick = { showDeleteTakeDialog = false }) { Text("Cancel") } },
     )
   }
-  loopMenuNoteIndex?.let { noteIndex ->
-    val note = uiState.songNotes.getOrNull(noteIndex)
-    if (note != null) {
-      val canSelectLoopPoint = !uiState.isPlaying && note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
-      AlertDialog(
-        onDismissRequest = { loopMenuNoteIndex = null },
-        title = { Text("Set loop point") },
-        text = { Text("Choose how note ${noteIndex + 1} marks the loop.") },
-        confirmButton = {
-          TextButton(
-            onClick = {
-              onSetLoopStartAt(noteIndex)
-              loopMenuNoteIndex = null
-            },
-            enabled = canSelectLoopPoint,
-          ) { Text("Loop start") }
-        },
-        dismissButton = {
-          Row(verticalAlignment = Alignment.CenterVertically) {
+  if (showLoopControls) {
+    loopMenuNoteIndex?.let { noteIndex ->
+      val note = uiState.songNotes.getOrNull(noteIndex)
+      if (note != null) {
+        val canSelectLoopPoint = !uiState.isPlaying && note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+        AlertDialog(
+          onDismissRequest = { loopMenuNoteIndex = null },
+          title = { Text("Set loop point") },
+          text = { Text("Choose how note ${noteIndex + 1} marks the loop.") },
+          confirmButton = {
             TextButton(
               onClick = {
-                onSetLoopEndAt(noteIndex)
+                onSetLoopStartAt(noteIndex)
                 loopMenuNoteIndex = null
               },
-              enabled = canSelectLoopPoint && uiState.loopStartIndex?.let { noteIndex >= it } == true,
-            ) { Text("Loop end") }
-            TextButton(
-              onClick = {
-                onClearLoop()
-                loopMenuNoteIndex = null
-              },
-              enabled = uiState.loopStartIndex != null || uiState.loopEndIndex != null,
-            ) { Text("Clear loop") }
-          }
-        },
-      )
+              enabled = canSelectLoopPoint,
+            ) { Text("Loop start") }
+          },
+          dismissButton = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              TextButton(
+                onClick = {
+                  onSetLoopEndAt(noteIndex)
+                  loopMenuNoteIndex = null
+                },
+                enabled = canSelectLoopPoint && uiState.loopStartIndex?.let { noteIndex >= it } == true,
+              ) { Text("Loop end") }
+              TextButton(
+                onClick = {
+                  onClearLoop()
+                  loopMenuNoteIndex = null
+                },
+                enabled = uiState.loopStartIndex != null || uiState.loopEndIndex != null,
+              ) { Text("Clear loop") }
+            }
+          },
+        )
+      }
     }
   }
 
