@@ -2,9 +2,9 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 5
+revision: 6
 trailingNewlines: 0
-description: "Controls, note editing, and session limits for the bundled GOT spectrogram annotation editor."
+description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference
 ---
 
@@ -32,5 +32,9 @@ Each 12-second recording row is followed by a sound-model spectrogram synthesize
 - Tap an existing boundary to merge the neighboring regions. The merged region keeps the left-hand pitch.
 - Tap a timeline event to edit it using separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
 - **Delete note** removes a pitched event and extends the immediately preceding event through its end time. The preceding event keeps its pitch, or remains REST. The first event cannot be deleted because there is no preceding event to extend; REST events cannot be deleted with this control.
+
+## Sharing timing and note data
+
+Tap **Text report** to open a selectable, scrollable text report for the currently selected recording and edited timeline. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app. The report reflects current in-memory edits and is not saved with the song.
 
 Edits are held in memory only. They are not saved to user songs or written to bundled GOT notation files.

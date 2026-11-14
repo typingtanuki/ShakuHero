@@ -12,12 +12,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.Checkbox
 import androidx.compose.material.LinearProgressIndicator
@@ -32,6 +36,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +44,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -49,9 +55,13 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.toClipEntry
+import com.shaku.hero.viewmodel.ANNOTATION_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
+import com.shaku.hero.viewmodel.AnnotationReportFormatter
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
+import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -77,6 +87,9 @@ fun AnnotationScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
+  var showReport by remember { mutableStateOf(false) }
+  val clipboard = LocalClipboard.current
+  val coroutineScope = rememberCoroutineScope()
   DisposableEffect(viewModel) {
     viewModel.onScreenEntered()
     onDispose { viewModel.onScreenExited() }
@@ -84,7 +97,8 @@ fun AnnotationScreen(
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Button(onClick = onBack) { Text("Back") }
-      Text("GOT audio annotation", style = MaterialTheme.typography.h6)
+      Text("GOT audio annotation", style = MaterialTheme.typography.h6, modifier = Modifier.weight(1f))
+      TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
     }
     if (state.songs.isNotEmpty()) {
       HeroDropdown(
@@ -192,6 +206,18 @@ fun AnnotationScreen(
         },
       )
     }
+  }
+  if (showReport) {
+    val songTitle = state.selectedSong?.title ?: "Unknown recording"
+    val report =
+      remember(songTitle, state.shakuhachiLength, state.notes) {
+        AnnotationReportFormatter.format(songTitle, state.shakuhachiLength, ANNOTATION_BPM, state.notes)
+      }
+    AnnotationReportDialog(
+      report = report,
+      onDismiss = { showReport = false },
+      onCopy = { coroutineScope.launch { clipboard.setClipEntry(report.toClipEntry()) } },
+    )
   }
 }
 
@@ -325,6 +351,45 @@ private fun AnnotationTimelineRow(
       drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
     }
     Spacer(Modifier.height(2.dp))
+  }
+}
+
+@Composable
+private fun AnnotationReportDialog(
+  report: String,
+  onDismiss: () -> Unit,
+  onCopy: () -> Unit,
+) {
+  var copied by remember(report) { mutableStateOf(false) }
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Annotation timing and notes", style = MaterialTheme.typography.h6)
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(max = 360.dp)
+              .verticalScroll(rememberScrollState()),
+        ) {
+          SelectionContainer {
+            Text(report, style = MaterialTheme.typography.body2)
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Spacer(Modifier.weight(1f))
+          TextButton(onClick = onDismiss) { Text("Close") }
+          Button(
+            onClick = {
+              onCopy()
+              copied = true
+            },
+          ) {
+            Text(if (copied) "Copied" else "Copy report")
+          }
+        }
+      }
+    }
   }
 }
 

@@ -63,7 +63,7 @@ private val gotRecordingNamesBySongId =
     "sun-warm-embrace" to "GOT-The-Suns-Warm-Embrace",
   )
 
-private const val ANNOTATION_BPM = 80
+internal const val ANNOTATION_BPM = 80
 internal const val ANNOTATION_TIMELINE_ROW_DURATION_MS = 12_000L
 
 class AnnotationViewModel(
