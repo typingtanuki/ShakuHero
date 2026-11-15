@@ -21,6 +21,7 @@ class AnnotationSoundModelRendererTest {
         noteDuration = 4,
         measuredDurationMs = 1_000L,
       )
+    val progress = mutableListOf<Float>()
     val rows =
       AnnotationSoundModelRenderer.renderRows(
         events =
@@ -31,9 +32,11 @@ class AnnotationSoundModelRendererTest {
         pitches = pitchTable,
         durationMs = 2_000L,
         rowDurationMs = 1_000L,
+        onProgress = { value -> progress.add(value) },
       )
 
     assertEquals(2, rows.size)
+    assertEquals(listOf(0.5f, 1f), progress)
     val boundaryStart = (rows[0].frameCount - 2) * rows[0].frequencyBandCount
     assertTrue(rows[0].magnitudes.take(boundaryStart).all { magnitude -> magnitude.toInt() == 0 })
     assertTrue(rows[0].magnitudes.drop(boundaryStart).any { magnitude -> (magnitude.toInt() and 0xff) > 0 })

@@ -36,13 +36,18 @@ class SpectrogramAnalyzerTest {
         (0.7 * sin(2.0 * PI * toneHz * index / sampleRate)).toFloat()
       }
 
-    val result = SpectrogramAnalyzer.analyze(samples, sampleRate)
+    val progress = mutableListOf<Float>()
+    val result =
+      SpectrogramAnalyzer.analyze(samples, sampleRate) { value ->
+        progress.add(value)
+      }
     val firstFrame = result.magnitudes.copyOfRange(0, result.frequencyBandCount)
     val peakBand = firstFrame.indices.maxByOrNull { firstFrame[it].toInt() and 0xff }!!
     val expectedBand =
       (kotlin.math.ln(toneHz / 80.0) / kotlin.math.ln(8_000.0 / 80.0) * result.frequencyBandCount).toInt()
 
     assertEquals(2, result.frameCount)
+    assertEquals(listOf(0.5f, 1f), progress)
     assertEquals(result.frameCount * result.frequencyBandCount, result.magnitudes.size)
     assertTrue(kotlin.math.abs(peakBand - expectedBand) <= 1, "peak band $peakBand should be near $expectedBand")
     assertTrue((firstFrame[peakBand].toInt() and 0xff) > 0)

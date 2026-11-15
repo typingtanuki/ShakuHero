@@ -44,13 +44,16 @@ data class AnnotationUiState(
   val playbackPositionMs: Long = 0L,
   val isPlaying: Boolean = false,
   val isPreparing: Boolean = false,
+  val isSpectrogramPreparing: Boolean = false,
   val isAudioAvailable: Boolean = false,
   val isGeneratedAudioEnabled: Boolean = false,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
   val spectrogram: SpectrogramData? = null,
+  val spectrogramGenerationProgress: Float = 0f,
   val soundModelSpectrograms: List<SpectrogramData>? = null,
   val isSoundModelPreparing: Boolean = false,
+  val soundModelGenerationProgress: Float = 0f,
   val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   val status: String = "Loading GOT recordings…",
@@ -242,6 +245,7 @@ class AnnotationViewModel(
       state.copy(
         soundModelSpectrograms = null,
         isSoundModelPreparing = true,
+        soundModelGenerationProgress = 0f,
         soundModelError = null,
       )
     soundModelJob =
@@ -256,6 +260,14 @@ class AnnotationViewModel(
                 durationMs = durationMs,
                 rowDurationMs = ANNOTATION_TIMELINE_ROW_DURATION_MS,
                 ensureActive = { context.ensureActive() },
+                onProgress = { progress ->
+                  if (generation == soundModelGeneration) {
+                    _uiState.value =
+                      _uiState.value.copy(
+                        soundModelGenerationProgress = progress.coerceIn(0f, 1f),
+                      )
+                  }
+                },
               )
             }
           if (generation == soundModelGeneration) {
@@ -263,6 +275,7 @@ class AnnotationViewModel(
               _uiState.value.copy(
                 soundModelSpectrograms = rows,
                 isSoundModelPreparing = false,
+                soundModelGenerationProgress = 1f,
                 soundModelError = null,
               )
           }
@@ -295,6 +308,7 @@ class AnnotationViewModel(
         songs = gotSongs,
         selectedSong = song,
         isPreparing = true,
+        isSpectrogramPreparing = true,
         status = "Analyzing ${song.title}…",
       )
     val recordingName = gotRecordingNamesBySongId[song.id] ?: return
@@ -315,7 +329,18 @@ class AnnotationViewModel(
                     bpmOverride = ANNOTATION_BPM,
                   )
                 }
-              val spectrogram = async(Dispatchers.Default) { SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate) }
+              val spectrogram =
+                async(Dispatchers.Default) {
+                  SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate) { progress ->
+                    if (generation == loadGeneration) {
+                      _uiState.value =
+                        _uiState.value.copy(
+                          spectrogramGenerationProgress = progress.coerceIn(0f, 1f),
+                          isSpectrogramPreparing = progress < 1f,
+                        )
+                    }
+                  }
+                }
               transcription.await() to spectrogram.await()
             }
           if (generation != loadGeneration) return@launch
@@ -335,6 +360,8 @@ class AnnotationViewModel(
               durationMs = durationMs,
               notes = noteEvents,
               spectrogram = result.second,
+              isSpectrogramPreparing = false,
+              spectrogramGenerationProgress = 1f,
               shakuhachiLength = transcription.length,
               isPreparing = !playerReady && !playerFailed,
               status =
@@ -348,7 +375,12 @@ class AnnotationViewModel(
           regenerateSoundModelSpectrogram()
         } catch (exception: Exception) {
           if (generation == loadGeneration) {
-            _uiState.value = _uiState.value.copy(isPreparing = false, status = exception.message ?: "Could not analyze recording.")
+            _uiState.value =
+              _uiState.value.copy(
+                isPreparing = false,
+                isSpectrogramPreparing = false,
+                status = exception.message ?: "Could not analyze recording.",
+              )
           }
         }
       }

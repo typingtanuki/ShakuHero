@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,6 +69,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 private val noteColors =
   listOf(
@@ -149,9 +151,6 @@ fun AnnotationScreen(
       }
     }
     Text(state.status, style = MaterialTheme.typography.caption)
-    if (state.isPreparing) {
-      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    }
     if (state.durationMs > 0L) {
       Text(
         "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge.",
@@ -171,10 +170,44 @@ fun AnnotationScreen(
     }
     val spectrogram = state.spectrogram
     if (spectrogram == null) {
-      Text("Analyzing the recording and generating the spectrogram…")
+      if (state.isSpectrogramPreparing) {
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Generating audio spectrogram", style = MaterialTheme.typography.caption)
+            Text("${(state.spectrogramGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
+          }
+          LinearProgressIndicator(
+            progress = state.spectrogramGenerationProgress,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+      }
     } else {
       if (state.isSoundModelPreparing) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text("Generating sound-model spectrograms", style = MaterialTheme.typography.caption)
+            Text("${(state.soundModelGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
+          }
+          LinearProgressIndicator(
+            progress = state.soundModelGenerationProgress,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
       }
       state.soundModelError?.let { error -> Text("Sound-model spectrogram unavailable: $error") }
       val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()

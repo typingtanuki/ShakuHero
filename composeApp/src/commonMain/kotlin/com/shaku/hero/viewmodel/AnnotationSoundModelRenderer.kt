@@ -14,6 +14,7 @@ internal object AnnotationSoundModelRenderer {
     durationMs: Long,
     rowDurationMs: Long,
     ensureActive: () -> Unit = {},
+    onProgress: (Float) -> Unit = {},
   ): List<SpectrogramData> {
     require(durationMs >= 0L)
     require(rowDurationMs > 0L)
@@ -108,6 +109,8 @@ internal object AnnotationSoundModelRenderer {
         },
       )
       sampleOffset += sampleCount
+      ensureActive()
+      onProgress(sampleOffset.toFloat() / totalSampleCount)
     }
     return rows
   }

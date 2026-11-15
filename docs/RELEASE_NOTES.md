@@ -147,3 +147,4 @@
 - Hide performance takes, loop controls, and the Piece Learning toggle in ordinary Play Along while preserving guide playback and pitch matching.
 - Standardize screen headers around a shared arrow-and-title layout while preserving each page's back destination and contextual actions.
 - Use the home screen's large, colorful icon-button treatment on the Play mode chooser and Tools screen.
+- Show percentage progress while generating source-audio and sound-model spectrograms in the annotation editor.

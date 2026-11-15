@@ -27,6 +27,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Play Along controls](reference/ui-reference/play-along-controls.md) — standard playback without take, loop, or Piece Learning controls.
 - [Shared page headers](reference/ui-reference/shared-page-headers.md) — consistent arrow/title navigation with optional subtitles and actions.
 - [Play and Tools action cards](reference/ui-reference/selection-action-cards.md) — large colorful icon buttons for mode and tool choices.
+- [Annotation generation progress](reference/ui-reference/annotation-generation-progress.md) — percentage progress for source and generated spectrograms.
 - [GOT audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
