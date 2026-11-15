@@ -113,15 +113,17 @@ fun tunerScaleCanvas(
 
     // Draw pitch mark if listening and pitch detected
     if (uiState.isListening && uiState.detectedPitch != null) {
-      val detectedFreq = uiState.detectedPitch.frequency
-      val detectedMidi = 12.0 * log2(detectedFreq.toDouble() / 440.0) + 69.0
-
-      val normalized = (detectedMidi - minMidi) / midiRange
-      val unclampedPitchPosition =
-        canvasHeight - verticalPadding - (normalized * (canvasHeight - 2 * verticalPadding)).toFloat()
-
-      // Clamp to canvas area
-      val pitchPosition = unclampedPitchPosition.coerceIn(0f, canvasHeight)
+      val detectedMidi = 12.0 * log2(uiState.detectedPitch.frequency.toDouble() / 440.0) + 69.0
+      val pitchPosition =
+        tunerPitchMarkerY(
+          detectedMidi = detectedMidi,
+          lowestPitchMidi = midiNotes.first(),
+          highestPitchMidi = midiNotes.last(),
+          minMidi = minMidi,
+          midiRange = midiRange,
+          canvasHeight = canvasHeight,
+          verticalPadding = verticalPadding,
+        )
 
       // Calculate color based on proximity to nearest semi-tone
       val pitchColor = calculatePitchColor(uiState.pitchProximity)
@@ -136,6 +138,24 @@ fun tunerScaleCanvas(
     }
   }
 }
+
+internal fun tunerPitchMarkerY(
+  detectedMidi: Double,
+  lowestPitchMidi: Double,
+  highestPitchMidi: Double,
+  minMidi: Double,
+  midiRange: Double,
+  canvasHeight: Float,
+  verticalPadding: Float,
+): Float =
+  when {
+    detectedMidi < lowestPitchMidi -> canvasHeight - verticalPadding
+    detectedMidi > highestPitchMidi -> verticalPadding
+    else -> {
+      val normalized = (detectedMidi - minMidi) / midiRange
+      canvasHeight - verticalPadding - (normalized * (canvasHeight - 2 * verticalPadding)).toFloat()
+    }
+  }
 
 /**
  * Calculate color for pitch mark based on proximity to nearest semi-tone

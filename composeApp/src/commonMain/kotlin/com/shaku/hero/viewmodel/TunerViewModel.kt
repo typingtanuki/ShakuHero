@@ -557,7 +557,7 @@ class TunerViewModel(
             detectedPitch =
               Pitch(
                 ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, glyphSet),
-                closestResult.pitch.frequency,
+                rawPitch,
               ),
             targetPitch =
               Pitch(
@@ -568,7 +568,7 @@ class TunerViewModel(
             statusMessage =
               "Detected: " +
                 "${ShakuhachiNoteNotationConverter.getLabel(closestResult.pitch.note, glyphSet)} " +
-                "(${closestResult.pitch.frequency.toInt()} Hz)",
+                "(${rawPitch.toInt()} Hz)",
             upperNote = upperNote,
             currentNote = currentNote,
             lowerNote = lowerNote,
