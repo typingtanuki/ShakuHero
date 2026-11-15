@@ -252,9 +252,12 @@ internal fun mergeShortPauses(
       val previousDurationMs = previousNote.measuredDurationMs?.toDouble() ?: previousNote.noteDuration * sixteenthNoteMs
       val pauseDurationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs
       val combinedDurationMs = previousDurationMs + pauseDurationMs
+      val mergedDurationInSixteenths = (combinedDurationMs / sixteenthNoteMs).roundToInt()
+      val minimumNoteDuration =
+        if (previousNote.volumeFadeCount > 0 || previousNote.volumeCrescendoCount > 0) 4 else 1
       result[result.lastIndex] =
         previousNote.copy(
-          noteDuration = (combinedDurationMs / sixteenthNoteMs).roundToInt().coerceAtLeast(1),
+          noteDuration = mergedDurationInSixteenths.coerceAtLeast(minimumNoteDuration),
           measuredDurationMs = combinedDurationMs.roundToLong(),
         )
     } else {

@@ -165,6 +165,23 @@ class TranscriptionArtifactFilterTest {
   }
 
   @Test
+  fun preservesVolumeMarkersWhenMergingAShortMeasuredPause() {
+    val rampedNote = note(ShakuhachiNote.RO, 4, 100L).copy(volumeFadeCount = 1)
+    val notes =
+      listOf(
+        rampedNote,
+        note(ShakuhachiNote.REST, 1, 50L),
+        note(ShakuhachiNote.TSU, 4, 500L),
+      )
+
+    val merged = mergeShortPauses(notes, quarterNoteMs = 500.0)
+
+    assertEquals(4, merged.first().noteDuration)
+    assertEquals(1, merged.first().volumeFadeCount)
+    assertEquals(150L, merged.first().measuredDurationMs)
+  }
+
+  @Test
   fun mergesAnEighthNoteMeriShiftIntoTheFollowingLongerTone() {
     val notes =
       listOf(
@@ -267,10 +284,12 @@ class TranscriptionArtifactFilterTest {
     duration: Int,
     measuredDurationMs: Long? = null,
     register: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+    volumeFadeCount: Int = 0,
   ) = ShakuhachiNoteWithRegister(
     note = pitch,
     register = register,
     noteDuration = duration,
+    volumeFadeCount = volumeFadeCount,
     measuredDurationMs = measuredDurationMs,
   )
 }

@@ -158,3 +158,4 @@
 - Replace the tuner's Start Recording button with the microphone toggle used in playback controls.
 - Keep the annotation title and back action fixed while scrolling recording controls and timeline rows together.
 - Bundle every text notation in the import resource folder as an imported song; human-validated GOT scores remain unchanged.
+- Preserve the full-note duration invariant when merging short measured pauses into volume-marked transcription events.
