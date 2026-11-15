@@ -18,6 +18,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.TozanPitchCalibration
 import com.shaku.hero.data.TozanPitchCalibrationKey
 import com.shaku.hero.data.TozanPitchModifier
+import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
@@ -101,17 +102,7 @@ class TunerViewModel(
     }
 
     processingScope.launch {
-      preferences.notation.collectLatest { notation ->
-        val state = _uiState.value
-        val selectedNote =
-          if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && !notation.noteGlyphSet.supportsU()) {
-            ShakuhachiNote.RO
-          } else {
-            state.selectedInstrumentPitchNote
-          }
-        _uiState.value = state.copy(notationSettings = notation, selectedInstrumentPitchNote = selectedNote)
-        updateAvailablePitches()
-      }
+      preferences.notation.collectLatest(::updateNotationSettings)
     }
 
     processingScope.launch {
@@ -131,6 +122,22 @@ class TunerViewModel(
         updateAvailablePitches()
       }
     }
+  }
+
+  fun setNotationPreset(preset: NotationPreset) {
+    updateNotationSettings(preset.toSettings())
+  }
+
+  private fun updateNotationSettings(notation: NotationSettings) {
+    val state = _uiState.value
+    val selectedNote =
+      if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && !notation.noteGlyphSet.supportsU()) {
+        ShakuhachiNote.RO
+      } else {
+        state.selectedInstrumentPitchNote
+      }
+    _uiState.value = state.copy(notationSettings = notation, selectedInstrumentPitchNote = selectedNote)
+    updateAvailablePitches()
   }
 
   /**

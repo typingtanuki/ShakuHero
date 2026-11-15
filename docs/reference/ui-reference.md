@@ -2,7 +2,7 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 17
+revision: 20
 trailingNewlines: 0
 description: "Current ShakuHero screens, modes, tools, imports, and user-visible behavior across practice and settings."
 quadrant: reference

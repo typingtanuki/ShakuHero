@@ -36,6 +36,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.TozanPitchCalibrationKey
 import com.shaku.hero.data.TozanPitchModifier
+import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationPresetId
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
@@ -48,6 +49,30 @@ import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.compose.viewmodel.koinViewModel
+
+private val tunerNotationPresets =
+  listOf(
+    NotationPreset.Kinko,
+    NotationPreset.Ksk,
+    NotationPreset.Chikuho,
+    NotationPreset.Tozan,
+    NotationPreset.Myoan,
+    NotationPreset.MyoanNumbers,
+    NotationPreset.Western,
+  )
+
+private fun notationPresetLabel(preset: NotationPreset): String =
+  when (preset) {
+    NotationPreset.Kinko -> "Kinko"
+    NotationPreset.Ksk -> "KSK"
+    NotationPreset.Chikuho -> "Chikuho"
+    NotationPreset.Tozan -> "Tozan"
+    NotationPreset.Myoan -> "Myōan"
+    NotationPreset.MyoanNumbers -> "Myōan numbers"
+    NotationPreset.Western -> "Western"
+    NotationPreset.Dynamic -> "Dynamic"
+    is NotationPreset.Custom -> "Custom"
+  }
 
 /**
  * Tuner screen
@@ -285,6 +310,18 @@ fun tunerScreen(
               onSelected = viewModel::setRegister,
               optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
             )
+            val notationSettings = uiState.notationSettings ?: NotationPreset.Kinko.toSettings()
+            val customNotationPreset = NotationPreset.Custom(notationSettings)
+            val selectedNotationPreset =
+              tunerNotationPresets.find { it.isSame(notationSettings) } ?: customNotationPreset
+            HeroDropdown(
+              label = "Notation",
+              options = tunerNotationPresets + customNotationPreset,
+              selected = selectedNotationPreset,
+              onSelected = viewModel::setNotationPreset,
+              optionToText = ::notationPresetLabel,
+            )
+
             val instrumentPitchKey =
               InstrumentPitchCalibrationKey(uiState.selectedInstrumentPitchNote, uiState.selectedLength, uiState.selectedRegister)
             val selectedGlyphSet = uiState.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA

@@ -96,6 +96,27 @@ private class WrongExpectedNoteDetector : ExpectedNoteDetector {
   override fun reset() = Unit
 }
 
+private class PieceLearningNearMissDetector : ExpectedNoteDetector {
+  override fun detectExpectedNote(
+    samples: FloatArray,
+    sampleRate: Int,
+    expectedFrequency: Float,
+    precision: Float,
+    expectedFrequencyRange: ClosedFloatingPointRange<Float>?,
+  ): ExpectedNoteDetector.DetectionResult {
+    val isNearMiss = samples.firstOrNull() == 0.2f
+    return ExpectedNoteDetector.DetectionResult(
+      isExpected = !isNearMiss,
+      confidence = 1f,
+      detectedFrequency = if (isNearMiss) expectedFrequency * 0.9438743f else expectedFrequency,
+      proximity = 1f,
+      timestamp = 0L,
+    )
+  }
+
+  override fun reset() = Unit
+}
+
 class FakeTonePlayer : TonePlayer {
   var stopCount = 0
   var outputLatencyMs = 0L
@@ -340,6 +361,67 @@ class HeroViewModelTest {
     assertEquals(44100, receivedSampleRate)
     assertEquals(4, receivedSampleCount)
   }
+
+  @Test
+  fun pieceLearningAdvancesByNoteOrderAndWaitsForClosePitchCorrection() =
+    runBlocking {
+      val capture = FakeAudioCapture()
+      val tonePlayer = FakeTonePlayer()
+      val learningViewModel =
+        createViewModel(
+          capture,
+          tonePlayer,
+          playbackWaitScale = 1f,
+          expectedNoteDetector = PieceLearningNearMissDetector(),
+        )
+      val song =
+        ShakuhachiSong(
+          id = "piece-learning-order",
+          title = "Piece Learning Order",
+          notes =
+            listOf(
+              ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 16),
+              ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1),
+              ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, noteDuration = 16),
+              ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 8),
+            ),
+        )
+      learningViewModel.selectSong(song)
+      withTimeout(1000) { while (learningViewModel.uiState.value.selectedSong != song) delay(5) }
+      learningViewModel.setPieceLearningMode(true)
+      learningViewModel.toggleMicrophone()
+      withTimeout(1000) { while (!learningViewModel.uiState.value.isMicrophoneEnabled) delay(5) }
+
+      fun emitPitch(
+        value: Float,
+        timestamp: Long,
+      ) {
+        capture.audioSamples.value = AudioCapture.AudioSample(FloatArray(1024) { value }, 44100, timestamp)
+      }
+
+      emitPitch(0.1f, 1)
+      withTimeout(1000) { while (learningViewModel.uiState.value.playAlongNoteIndex != 1) delay(5) }
+
+      emitPitch(0.1f, 2)
+      delay(40)
+      assertEquals(1, learningViewModel.uiState.value.playAlongNoteIndex)
+
+      repeat(4) { index ->
+        emitPitch(0.2f, index.toLong() + 3)
+        delay(15)
+      }
+      assertEquals(1, learningViewModel.uiState.value.playAlongNoteIndex)
+      assertTrue(tonePlayer.playDurations.isEmpty())
+
+      emitPitch(0.1f, 7)
+      withTimeout(1000) { while (learningViewModel.uiState.value.playAlongNoteIndex != 3) delay(5) }
+      emitPitch(0.1f, 8)
+      withTimeout(1000) {
+        while (learningViewModel.uiState.value.statusMessage != "Piece learning complete") delay(5)
+      }
+      assertEquals(3, learningViewModel.uiState.value.playAlongNoteIndex)
+      learningViewModel.cleanup()
+    }
 
   @Test
   fun pieceLearningRepeatsTargetThreeTimesAndCancelsCleanlyWhenDisabled() =

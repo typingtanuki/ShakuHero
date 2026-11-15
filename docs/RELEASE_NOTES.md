@@ -148,3 +148,5 @@
 - Standardize screen headers around a shared arrow-and-title layout while preserving each page's back destination and contextual actions.
 - Use the home screen's large, colorful icon-button treatment on the Play mode chooser and Tools screen.
 - Show percentage progress while generating source-audio and sound-model spectrograms in the annotation editor.
+- Let tuner users choose a notation preset for note labels without changing notation in other modes.
+- Make Training mode follow note order without score-duration waits, skip rests, and keep near pitch misses on the expected note.

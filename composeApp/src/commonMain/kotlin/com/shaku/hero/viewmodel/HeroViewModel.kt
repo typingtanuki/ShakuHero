@@ -67,6 +67,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.sqrt
 
 internal fun nextPlayAlongNoteIndex(
@@ -85,6 +86,47 @@ internal fun nextPlayAlongNoteIndex(
     nextIndex++
   }
   return nextIndex.takeIf { it <= endIndex }
+}
+
+private const val PIECE_LEARNING_NEAR_MISS_CENTS = 250.0
+private const val PIECE_LEARNING_REARTICULATION_CENTS = 35.0
+
+internal fun nextPieceLearningNoteIndex(
+  currentIndex: Int,
+  notes: List<ShakuhachiNoteWithRegister>,
+  loopStartIndex: Int?,
+  loopEndIndex: Int?,
+): Int? {
+  var nextIndex = nextPlayAlongNoteIndex(currentIndex, notes, loopStartIndex, loopEndIndex)
+  var checkedNotes = 0
+  while (nextIndex != null && checkedNotes < notes.size) {
+    val note = notes[nextIndex].note
+    if (note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END) return nextIndex
+    nextIndex = nextPlayAlongNoteIndex(nextIndex, notes, loopStartIndex, loopEndIndex)
+    checkedNotes++
+  }
+  return null
+}
+
+private fun firstPieceLearningNoteIndex(
+  startIndex: Int,
+  notes: List<ShakuhachiNoteWithRegister>,
+): Int? {
+  if (notes.isEmpty()) return null
+  val firstIndex = startIndex.coerceIn(0, notes.lastIndex)
+  for (index in firstIndex..notes.lastIndex) {
+    val note = notes[index].note
+    if (note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END) return index
+  }
+  return null
+}
+
+private fun centsDifference(
+  frequency: Float,
+  referenceFrequency: Float,
+): Double {
+  if (frequency <= 0f || referenceFrequency <= 0f) return Double.POSITIVE_INFINITY
+  return abs(1_200.0 * ln(frequency.toDouble() / referenceFrequency.toDouble()) / ln(2.0))
 }
 
 /**
@@ -201,6 +243,7 @@ class HeroViewModel(
   private var wrongDetectionStreak = 0
   private var recoveryJob: Job? = null
   private var isRecoveringMistake = false
+  private var pieceLearningAwaitingRearticulation = false
 
   private var currentNoteIndex: Int = 0
   private var isPaused: Boolean = false
@@ -463,6 +506,7 @@ class HeroViewModel(
     recoveryJob?.cancel()
     recoveryJob = null
     isRecoveringMistake = false
+    pieceLearningAwaitingRearticulation = false
     println("Selecting song: ${song.title}")
     songSelectionJob =
       processingScope.launch {
@@ -947,6 +991,7 @@ class HeroViewModel(
     val resumeMatching = !enabled && isRecoveringMistake && _uiState.value.isMicrophoneEnabled
     if (!enabled && isRecoveringMistake) cancelMistakeRecovery(resumeMatching = false)
     wrongDetectionStreak = 0
+    pieceLearningAwaitingRearticulation = false
     val notes = _uiState.value.songNotes
     val firstPlayable = notes.indexOfFirst { it.note != ShakuhachiNote.REST && it.note != ShakuhachiNote.PHRASE_END }.coerceAtLeast(0)
     _uiState.update {
@@ -960,7 +1005,10 @@ class HeroViewModel(
 
   fun setPieceLearningStartAtCurrentNote() {
     _uiState.update { state ->
-      state.copy(pieceLearningStartIndex = state.currentNoteIndex.coerceIn(0, (state.songNotes.size - 1).coerceAtLeast(0)))
+      val selectedIndex =
+        firstPieceLearningNoteIndex(state.currentNoteIndex, state.songNotes) ?: state.pieceLearningStartIndex
+      pieceLearningAwaitingRearticulation = false
+      state.copy(pieceLearningStartIndex = selectedIndex)
     }
   }
 
@@ -1196,13 +1244,17 @@ class HeroViewModel(
         val end = state.loopEndIndex
         val playAlongStart =
           if (state.isPieceLearningMode) {
-            state.pieceLearningStartIndex.coerceIn(0, (state.songNotes.size - 1).coerceAtLeast(0))
+            firstPieceLearningNoteIndex(
+              state.pieceLearningStartIndex,
+              state.songNotes,
+            ) ?: state.pieceLearningStartIndex.coerceIn(0, (state.songNotes.size - 1).coerceAtLeast(0))
           } else if (start != null && end != null && end >= start) {
             currentNoteIndex.coerceIn(start, end)
           } else {
             currentNoteIndex
           }
         isMicrophonePracticeActive = true
+        pieceLearningAwaitingRearticulation = false
         wrongDetectionStreak = 0
         _uiState.value =
           state.copy(
@@ -1235,6 +1287,7 @@ class HeroViewModel(
     processingScope.launch {
       audioProcessingJob?.cancel()
       audioCapture.stopCapture()
+      pieceLearningAwaitingRearticulation = false
       activeNoteDetector.reset()
       lastExpectedFrequency = null
       _uiState.value = _uiState.value.copy(isMicrophoneEnabled = false, isListening = false)
@@ -1463,8 +1516,28 @@ class HeroViewModel(
                   expectedPitch.acceptedFrequencyRange,
                 )
 
+              val detectedFrequency = detection.detectedFrequency
+              val distanceFromExpectedCents =
+                detectedFrequency?.let { centsDifference(it, expectedFrequency) } ?: Double.POSITIVE_INFINITY
+              val isNearMiss = distanceFromExpectedCents <= PIECE_LEARNING_NEAR_MISS_CENTS
               if (state.isPieceLearningMode && !isRecoveringMistake) {
-                if (detection.detectedFrequency != null && !detection.isExpected && detection.confidence > 0.2f) {
+                val articulationReleased =
+                  rms < volumeThreshold / 1000f ||
+                    (
+                      !detection.isExpected &&
+                        distanceFromExpectedCents >= PIECE_LEARNING_REARTICULATION_CENTS
+                    )
+                if (pieceLearningAwaitingRearticulation && articulationReleased) {
+                  pieceLearningAwaitingRearticulation = false
+                }
+
+                if (
+                  detectedFrequency != null &&
+                  !detection.isExpected &&
+                  detection.confidence > 0.2f &&
+                  !isNearMiss &&
+                  !pieceLearningAwaitingRearticulation
+                ) {
                   wrongDetectionStreak++
                   if (wrongDetectionStreak >= 3) startMistakeRecovery(currentIndex)
                 } else {
@@ -1472,7 +1545,6 @@ class HeroViewModel(
                 }
               }
 
-              val detectedFrequency = detection.detectedFrequency
               if (detectedFrequency != null) {
                 val closestDetected =
                   ShakuhachiPitchDatabase.findClosestPitch(
@@ -1493,35 +1565,70 @@ class HeroViewModel(
                   )
               }
 
-              if (detection.isExpected && detection.confidence > 0.2f) {
-                val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
-                val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
-                val newProgressMs = currentProgressMs + dt
-
-                if (newProgressMs >= noteDurationMs) {
-                  val nextIndex = nextPlayAlongNoteIndex(currentIndex, notes, state.loopStartIndex, state.loopEndIndex)
+              if (
+                detection.isExpected &&
+                detection.confidence > 0.2f &&
+                !(state.isPieceLearningMode && pieceLearningAwaitingRearticulation)
+              ) {
+                if (state.isPieceLearningMode) {
+                  wrongDetectionStreak = 0
+                  val nextIndex =
+                    nextPieceLearningNoteIndex(
+                      currentIndex,
+                      notes,
+                      state.loopStartIndex,
+                      state.loopEndIndex,
+                    )
                   detector.reset()
+                  lastExpectedFrequency = null
                   if (nextIndex != null) {
-                    val nextRest =
-                      notes[nextIndex].note == ShakuhachiNote.REST ||
-                        (notes[nextIndex].note == ShakuhachiNote.PHRASE_END && notes[nextIndex].noteDuration > 0)
+                    val nextNote = notes[nextIndex]
+                    pieceLearningAwaitingRearticulation =
+                      nextNote.note == currentNote.note &&
+                      nextNote.register == currentNote.register
                     _uiState.value =
                       _uiState.value.copy(
                         playAlongNoteIndex = nextIndex,
                         playAlongProgress = 0f,
-                        isPlayAlongInPause = nextRest,
+                        isPlayAlongInPause = false,
                       )
                   } else {
+                    pieceLearningAwaitingRearticulation = false
                     _uiState.value =
-                      state.copy(isListening = false, statusMessage = "Play along finished")
+                      _uiState.value.copy(isListening = false, statusMessage = "Piece learning complete")
                     audioCapture.stopCapture()
                     audioProcessingJob?.cancel()
                   }
                 } else {
-                  _uiState.value =
-                    _uiState.value.copy(
-                      playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
-                    )
+                  val noteDurationMs = (msPer16th * currentNote.noteDuration).toLong()
+                  val currentProgressMs = (state.playAlongProgress * noteDurationMs).toLong()
+                  val newProgressMs = currentProgressMs + dt
+
+                  if (newProgressMs >= noteDurationMs) {
+                    val nextIndex = nextPlayAlongNoteIndex(currentIndex, notes, state.loopStartIndex, state.loopEndIndex)
+                    detector.reset()
+                    if (nextIndex != null) {
+                      val nextRest =
+                        notes[nextIndex].note == ShakuhachiNote.REST ||
+                          (notes[nextIndex].note == ShakuhachiNote.PHRASE_END && notes[nextIndex].noteDuration > 0)
+                      _uiState.value =
+                        _uiState.value.copy(
+                          playAlongNoteIndex = nextIndex,
+                          playAlongProgress = 0f,
+                          isPlayAlongInPause = nextRest,
+                        )
+                    } else {
+                      _uiState.value =
+                        state.copy(isListening = false, statusMessage = "Play along finished")
+                      audioCapture.stopCapture()
+                      audioProcessingJob?.cancel()
+                    }
+                  } else {
+                    _uiState.value =
+                      _uiState.value.copy(
+                        playAlongProgress = newProgressMs.toFloat() / noteDurationMs,
+                      )
+                  }
                 }
               }
             } else if (currentNote.requiresTozanCalibration()) {
