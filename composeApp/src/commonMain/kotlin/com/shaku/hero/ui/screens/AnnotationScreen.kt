@@ -106,121 +106,133 @@ fun AnnotationScreen(
         TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
       },
     )
-    if (state.songs.isNotEmpty()) {
-      HeroDropdown(
-        label = "GOT recording",
-        options = state.songs,
-        selected = state.selectedSong ?: state.songs.first(),
-        onSelected = viewModel::selectSong,
-        optionToText = { song -> song.title },
-      )
-    } else {
-      Text("No GOT recordings are available in this build.")
-    }
-    if (state.spectrogram != null) {
-      HeroDropdown(
-        label = "Shakuhachi length",
-        options = ShakuhachiPitchDatabase.getAllLengths(),
-        selected = state.shakuhachiLength,
-        onSelected = viewModel::setShakuhachiLength,
-        optionToText = { length -> "${length.value} shaku" },
-      )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Button(
-        onClick = viewModel::togglePlayback,
-        enabled = state.isAudioAvailable && !state.isPreparing,
-      ) {
-        Text(if (state.isPlaying) "Pause" else "Play")
+    val rowCount =
+      if (state.spectrogram != null) {
+        ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+      } else {
+        0
       }
-      Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
-        Text("Stop")
-      }
-      Row {
-        Checkbox(
-          checked = state.isGeneratedAudioEnabled,
-          onCheckedChange = viewModel::setGeneratedAudioEnabled,
-        )
-        Text("Play generated notes in sync", modifier = Modifier.padding(top = 12.dp))
-      }
-      Button(
-        onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
-        enabled = state.notes.isNotEmpty(),
-      ) {
-        Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
-      }
-    }
-    Text(state.status, style = MaterialTheme.typography.caption)
-    if (state.durationMs > 0L) {
-      Text(
-        "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge.",
-        style = MaterialTheme.typography.caption,
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(formatTime(state.playbackPositionMs))
-        Slider(
-          value = state.playbackPositionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()),
-          onValueChange = { viewModel.seekTo(it.toLong()) },
-          valueRange = 0f..state.durationMs.toFloat(),
-          enabled = state.isAudioAvailable && !state.isPreparing,
-          modifier = Modifier.weight(1f),
-        )
-        Text(formatTime(state.durationMs))
-      }
-    }
-    val spectrogram = state.spectrogram
-    if (spectrogram == null) {
-      if (state.isSpectrogramPreparing) {
+    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      item {
         Column(
           modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text("Generating audio spectrogram", style = MaterialTheme.typography.caption)
-            Text("${(state.spectrogramGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
+          if (state.songs.isNotEmpty()) {
+            HeroDropdown(
+              label = "GOT recording",
+              options = state.songs,
+              selected = state.selectedSong ?: state.songs.first(),
+              onSelected = viewModel::selectSong,
+              optionToText = { song -> song.title },
+            )
+          } else {
+            Text("No GOT recordings are available in this build.")
           }
-          LinearProgressIndicator(
-            progress = state.spectrogramGenerationProgress,
-            modifier = Modifier.fillMaxWidth(),
-          )
+          if (state.spectrogram != null) {
+            HeroDropdown(
+              label = "Shakuhachi length",
+              options = ShakuhachiPitchDatabase.getAllLengths(),
+              selected = state.shakuhachiLength,
+              onSelected = viewModel::setShakuhachiLength,
+              optionToText = { length -> "${length.value} shaku" },
+            )
+          }
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+              onClick = viewModel::togglePlayback,
+              enabled = state.isAudioAvailable && !state.isPreparing,
+            ) {
+              Text(if (state.isPlaying) "Pause" else "Play")
+            }
+            Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
+              Text("Stop")
+            }
+            Row {
+              Checkbox(
+                checked = state.isGeneratedAudioEnabled,
+                onCheckedChange = viewModel::setGeneratedAudioEnabled,
+              )
+              Text("Play generated notes in sync", modifier = Modifier.padding(top = 12.dp))
+            }
+            Button(
+              onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
+              enabled = state.notes.isNotEmpty(),
+            ) {
+              Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
+            }
+          }
+          Text(state.status, style = MaterialTheme.typography.caption)
+          if (state.durationMs > 0L) {
+            Text(
+              "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge.",
+              style = MaterialTheme.typography.caption,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              Text(formatTime(state.playbackPositionMs))
+              Slider(
+                value = state.playbackPositionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()),
+                onValueChange = { viewModel.seekTo(it.toLong()) },
+                valueRange = 0f..state.durationMs.toFloat(),
+                enabled = state.isAudioAvailable && !state.isPreparing,
+                modifier = Modifier.weight(1f),
+              )
+              Text(formatTime(state.durationMs))
+            }
+          }
+          val spectrogram = state.spectrogram
+          if (spectrogram == null) {
+            if (state.isSpectrogramPreparing) {
+              Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text("Generating audio spectrogram", style = MaterialTheme.typography.caption)
+                  Text("${(state.spectrogramGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
+                }
+                LinearProgressIndicator(
+                  progress = state.spectrogramGenerationProgress,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+            }
+          } else {
+            if (state.isSoundModelPreparing) {
+              Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text("Generating sound-model spectrograms", style = MaterialTheme.typography.caption)
+                  Text("${(state.soundModelGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
+                }
+                LinearProgressIndicator(
+                  progress = state.soundModelGenerationProgress,
+                  modifier = Modifier.fillMaxWidth(),
+                )
+              }
+            }
+            state.soundModelError?.let { error -> Text("Sound-model spectrogram unavailable: $error") }
+          }
         }
       }
-    } else {
-      if (state.isSoundModelPreparing) {
-        Column(
-          modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Text("Generating sound-model spectrograms", style = MaterialTheme.typography.caption)
-            Text("${(state.soundModelGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
-          }
-          LinearProgressIndicator(
-            progress = state.soundModelGenerationProgress,
-            modifier = Modifier.fillMaxWidth(),
-          )
-        }
-      }
-      state.soundModelError?.let { error -> Text("Sound-model spectrogram unavailable: $error") }
-      val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-      LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(rowCount) { rowIndex ->
-          AnnotationTimelineRow(
-            state = state,
-            rowIndex = rowIndex,
-            onAddBoundary = viewModel::addBoundary,
-            onRemoveBoundary = viewModel::removeBoundary,
-            onEditNote = { index -> editingNoteIndex = index },
-          )
-        }
+      items(rowCount) { rowIndex ->
+        AnnotationTimelineRow(
+          state = state,
+          rowIndex = rowIndex,
+          onAddBoundary = viewModel::addBoundary,
+          onRemoveBoundary = viewModel::removeBoundary,
+          onEditNote = { index -> editingNoteIndex = index },
+        )
       }
     }
   }

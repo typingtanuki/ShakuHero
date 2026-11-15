@@ -156,3 +156,4 @@
 - Remove the tuner's selectable measured-pitch note; instrument pitch calibration now uses a fixed RO reference.
 - Keep the tuner indicator at the top or bottom of the scale for pitches outside the selected instrument range.
 - Replace the tuner's Start Recording button with the microphone toggle used in playback controls.
+- Keep the annotation title and back action fixed while scrolling recording controls and timeline rows together.
