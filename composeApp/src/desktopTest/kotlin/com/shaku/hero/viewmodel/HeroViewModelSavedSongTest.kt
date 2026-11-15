@@ -18,6 +18,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 
 class HeroViewModelSavedSongTest {
@@ -69,7 +70,15 @@ class HeroViewModelSavedSongTest {
 
         viewModel.shareSelectedSong()
         assertEquals(savedSong.title, shareService.sharedTitle)
-        assertEquals(savedSong, SongNotationParser.parseSongText(assertNotNull(shareService.sharedText)))
+        val sharedText = assertNotNull(shareService.sharedText)
+        assertFalse(sharedText.startsWith("@ShakuHeroSong/1\n"))
+        assertFalse(sharedText.contains("\"notes\""))
+        val sharedSong = SongNotationParser.parseSongText(sharedText)
+        assertEquals(savedSong.title, sharedSong.title)
+        assertEquals(savedSong.notes, sharedSong.notes)
+        val copiedText = viewModel.getSongNotationString()
+        assertEquals(sharedText, copiedText)
+        assertFalse(copiedText.startsWith("@ShakuHeroSong/1\n"))
 
         viewModel.deleteSavedSong(savedSong.id)
         withTimeout(3000) { viewModel.uiState.first { it.savedSongs.isEmpty() } }

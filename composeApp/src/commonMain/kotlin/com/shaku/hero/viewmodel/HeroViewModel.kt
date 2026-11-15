@@ -471,7 +471,7 @@ class HeroViewModel(
   fun shareSelectedSong() {
     val song = _uiState.value.selectedSong ?: return
     try {
-      songShareService.share(song.title, SongNotationParser.toSongText(song, _uiState.value.notation.noteGlyphSet))
+      songShareService.share(song.title, SongNotationParser.toNotationExportText(song, _uiState.value.notation.noteGlyphSet))
     } catch (e: Exception) {
       showError("Share Failed", e.message ?: "Could not share the song.")
     }
@@ -1788,7 +1788,7 @@ class HeroViewModel(
   fun getSongNotationString(): String {
     val state = _uiState.value
     val song = state.selectedSong ?: return ""
-    return SongNotationParser.toSongText(song, state.notation.noteGlyphSet)
+    return SongNotationParser.toNotationExportText(song, state.notation.noteGlyphSet)
   }
 
   override fun onCleared() {

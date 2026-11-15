@@ -64,6 +64,16 @@ class SongNotationMetadataTest {
   }
 
   @Test
+  fun exportsMetadataStartingWithQuoteWithoutChangingItsValue() {
+    val notes = SongNotationParser.parseNotation("乙ロ").second
+    val metadata = SongNotationMetadata(school = "\"Unmatched")
+    val notation = SongNotationParser.toNotationString(notes, null, metadata = metadata)
+
+    assertTrue(notation.contains("school: \"\\\"Unmatched\""))
+    assertEquals(metadata.school, SongNotationParser.parseSongText(notation).school)
+  }
+
+  @Test
   fun rejectsMetadataHeaderWithoutClosingDelimiter() {
     assertFailsWith<IllegalArgumentException> {
       SongNotationParser.parseSongText("---\nschool: Kinko-ryū\n乙ロ")

@@ -88,6 +88,17 @@ object SongNotationParser {
     )}\n$notation"
   }
 
+  fun toNotationExportText(
+    song: ShakuhachiSong,
+    glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
+  ): String =
+    toNotationString(
+      notes = song.notes,
+      songName = song.title,
+      glyphSet = glyphSet,
+      metadata = SongNotationMetadata.fromSong(song),
+    )
+
   fun parseSongText(
     text: String,
     glyphSet: NoteGlyphSet = NoteGlyphSet.KINKO_KANA,
@@ -681,7 +692,7 @@ object SongNotationParser {
   ) {
     if (value.isNullOrBlank()) return
     val encodedValue =
-      if ('\n' in value || '\r' in value || value != value.trim()) {
+      if (value.startsWith('"') || '\n' in value || '\r' in value || value != value.trim()) {
         losslessJson.encodeToString(value)
       } else {
         value
