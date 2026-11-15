@@ -217,7 +217,6 @@ fun HeroScreen(
               },
               onShareSong = viewModel::shareSelectedSong,
               onExportNotationImage = { showNotationImageExport = true },
-              onSaveSong = viewModel::saveSelectedSong,
               onClearError = viewModel::clearError,
               onTogglePerformanceTakeControls = viewModel::togglePerformanceTakeControls,
               onStartPerformanceTake = viewModel::startPerformanceTake,

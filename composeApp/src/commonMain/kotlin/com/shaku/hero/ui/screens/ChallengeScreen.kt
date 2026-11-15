@@ -162,7 +162,6 @@ fun ChallengeScreen(
               }
             },
             onShareSong = viewModel::shareSelectedSong,
-            onSaveSong = viewModel::saveSelectedSong,
             onClearError = viewModel::clearError,
           )
 

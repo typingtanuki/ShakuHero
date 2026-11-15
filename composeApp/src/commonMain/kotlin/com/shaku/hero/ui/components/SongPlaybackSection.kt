@@ -12,11 +12,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
-import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -26,9 +27,9 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
@@ -68,7 +69,6 @@ fun SongPlaybackSection(
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
   onExportNotationImage: (() -> Unit)? = null,
-  onSaveSong: (String) -> Unit,
   onClearError: () -> Unit,
   onTogglePerformanceTakeControls: () -> Unit = {},
   settingsContent: @Composable () -> Unit = {},
@@ -82,13 +82,12 @@ fun SongPlaybackSection(
   onSetLoopEndAt: (Int) -> Unit = {},
   showMicrophoneControl: Boolean = true,
 ) {
-  var showSaveDialog by remember { mutableStateOf(false) }
   var showDeleteTakeDialog by remember { mutableStateOf(false) }
   var loopMenuNoteIndex by remember { mutableStateOf<Int?>(null) }
+  var showSongActionsMenu by remember(uiState.selectedSong?.id) { mutableStateOf(false) }
   LaunchedEffect(showLoopControls) {
     if (!showLoopControls) loopMenuNoteIndex = null
   }
-  var saveTitle by remember(uiState.selectedSong?.id) { mutableStateOf(uiState.selectedSong?.title.orEmpty()) }
   Column(
     modifier = Modifier.fillMaxWidth(),
   ) {
@@ -97,7 +96,41 @@ fun SongPlaybackSection(
       onBack = onBackToSelection,
       backDescription = "Back to song selection",
       subtitle = "${uiState.currentNoteIndex + 1}/${uiState.songNotes.size} notes",
-      actions = { settingsContent() },
+      actions = {
+        settingsContent()
+        Box {
+          HoverTooltip("Copy or share song") {
+            IconButton(onClick = { showSongActionsMenu = true }) {
+              Icon(Icons.Default.MoreVert, contentDescription = "Song actions")
+            }
+          }
+          DropdownMenu(
+            expanded = showSongActionsMenu,
+            onDismissRequest = { showSongActionsMenu = false },
+          ) {
+            DropdownMenuItem(
+              onClick = {
+                showSongActionsMenu = false
+                onCopySong()
+              },
+            ) {
+              Icon(Icons.Default.ContentCopy, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Copy notation")
+            }
+            DropdownMenuItem(
+              onClick = {
+                showSongActionsMenu = false
+                onShareSong()
+              },
+            ) {
+              Icon(Icons.Default.Share, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Share song")
+            }
+          }
+        }
+      },
     )
 
     Row(
@@ -118,26 +151,11 @@ fun SongPlaybackSection(
           Icon(Icons.Default.Stop, contentDescription = "Stop")
         }
       }
-      HoverTooltip("Copy notation text") {
-        IconButton(onClick = onCopySong) {
-          Icon(Icons.Default.ContentCopy, contentDescription = "Copy song string")
-        }
-      }
-      HoverTooltip("Share song") {
-        IconButton(onClick = onShareSong) {
-          Icon(Icons.Default.Share, contentDescription = "Share song")
-        }
-      }
       onExportNotationImage?.let { onExport ->
         HoverTooltip("Export notation as an image") {
           IconButton(onClick = onExport) {
             Icon(Icons.Default.Image, contentDescription = "Export notation as image")
           }
-        }
-      }
-      HoverTooltip("Save song") {
-        IconButton(onClick = { showSaveDialog = true }) {
-          Icon(Icons.Default.Save, contentDescription = "Save song")
         }
       }
       if (showMicrophoneControl && !uiState.isDynamic) {
@@ -310,37 +328,6 @@ fun SongPlaybackSection(
         )
       }
     }
-  }
-
-  if (showSaveDialog) {
-    AlertDialog(
-      onDismissRequest = { showSaveDialog = false },
-      title = { Text("Save song") },
-      text = {
-        OutlinedTextField(
-          value = saveTitle,
-          onValueChange = { saveTitle = it },
-          label = { Text("Title") },
-          singleLine = true,
-        )
-      },
-      confirmButton = {
-        TextButton(
-          onClick = {
-            onSaveSong(saveTitle.trim())
-            showSaveDialog = false
-          },
-          enabled = saveTitle.isNotBlank(),
-        ) {
-          Text("Save")
-        }
-      },
-      dismissButton = {
-        TextButton(onClick = { showSaveDialog = false }) {
-          Text("Cancel")
-        }
-      },
-    )
   }
 
   if (uiState.errorTitle != null && uiState.errorMessage != null) {

@@ -152,3 +152,4 @@
 - Make Training mode follow note order without score-duration waits, skip rests, and keep near pitch misses on the expected note.
 - Add an inclusive maximum-star filter to song selection; the default five-star limit shows all rated songs.
 - Export songs as human-readable notation text from Copy and Share instead of the lossless JSON wrapper.
+- Remove the unusable Save action from play screens and move Copy and Share into a song-actions menu beside Settings.
