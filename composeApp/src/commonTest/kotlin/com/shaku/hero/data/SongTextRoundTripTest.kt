@@ -54,7 +54,7 @@ class SongTextRoundTripTest {
         title = "Imported",
         notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
         source = SongSource.IMPORTED,
-        notationResourcePath = "imported-notation/source.txt",
+        notationResourcePath = "import/source.txt",
       )
 
     val exportedSong = SongNotationParser.parseSongText(SongNotationParser.toSongText(song))

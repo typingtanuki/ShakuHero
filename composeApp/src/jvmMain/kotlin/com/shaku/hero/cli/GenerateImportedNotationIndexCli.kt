@@ -24,7 +24,7 @@ object GenerateImportedNotationIndexCli {
             title = sourceNames[file.name] ?: parsedSong.title,
             versionLabel = parsedSong.versionLabel ?: "audio-transcription",
             source = SongSource.IMPORTED,
-            notationResourcePath = "imported-notation/${file.name}",
+            notationResourcePath = "import/${file.name}",
           )
         }
     require(songs.isNotEmpty()) { "No imported notation files were found in $notationDirectory" }

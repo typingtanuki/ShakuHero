@@ -21,6 +21,7 @@ class ImportedGotNotationTest {
       val resourceEvents = loadedImportedSong.notes.map { note -> "${note.note}/${note.register}/${note.noteDuration}" }
 
       assertEquals(SongSource.IMPORTED, importedSong.source, "$targetId imported source")
+      assertEquals("import/$resourceName", importedSong.notationResourcePath, "$targetId resource path")
       assertEquals(SongSource.BUNDLED, referenceSong.source, "$targetId human target remains bundled")
       assertEquals("audio-transcription", importedSong.versionLabel, "$targetId import label")
       assertEquals(indexedEvents, resourceEvents, "$targetId notation resource notes")

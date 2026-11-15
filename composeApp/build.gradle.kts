@@ -157,7 +157,7 @@ tasks.register<JavaExec>("generateImportedNotationIndex") {
   group = "build"
   description = "Build a lightweight catalog for bundled text notation files"
   dependsOn("compileKotlinDesktop")
-  val notationDirectory = layout.projectDirectory.dir("src/commonMain/resources/midi/imported-notation")
+  val notationDirectory = layout.projectDirectory.dir("src/commonMain/resources/midi/import")
   val sourceNamesFile = layout.projectDirectory.file("imported-notation-source-names.json")
   inputs.dir(notationDirectory)
   inputs.file(sourceNamesFile)
