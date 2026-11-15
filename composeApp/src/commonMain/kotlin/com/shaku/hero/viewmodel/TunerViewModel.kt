@@ -130,13 +130,7 @@ class TunerViewModel(
 
   private fun updateNotationSettings(notation: NotationSettings) {
     val state = _uiState.value
-    val selectedNote =
-      if (state.selectedInstrumentPitchNote == ShakuhachiNote.KSK_U && !notation.noteGlyphSet.supportsU()) {
-        ShakuhachiNote.RO
-      } else {
-        state.selectedInstrumentPitchNote
-      }
-    _uiState.value = state.copy(notationSettings = notation, selectedInstrumentPitchNote = selectedNote)
+    _uiState.value = state.copy(notationSettings = notation)
     updateAvailablePitches()
   }
 
@@ -215,20 +209,13 @@ class TunerViewModel(
     }
   }
 
-  fun setInstrumentPitchNote(note: ShakuhachiNote) {
-    val state = _uiState.value
-    val key = InstrumentPitchCalibrationKey(note, state.selectedLength, state.selectedRegister)
-    if (!key.isSupported() || (note == ShakuhachiNote.KSK_U && state.notationSettings?.noteGlyphSet?.supportsU() != true)) return
-    _uiState.value = state.copy(selectedInstrumentPitchNote = note)
-  }
-
   fun captureInstrumentPitchTarget() {
     val state = _uiState.value
     if (state.calibrating || pendingTozanPitchKey != null || pendingKskPitchKey != null || pendingInstrumentPitchKey != null) {
       _uiState.value = state.copy(instrumentPitchCaptureMessage = "Finish the current calibration first")
       return
     }
-    val key = InstrumentPitchCalibrationKey(state.selectedInstrumentPitchNote, state.selectedLength, state.selectedRegister)
+    val key = InstrumentPitchCalibrationKey(ShakuhachiNote.RO, state.selectedLength, state.selectedRegister)
     if (!key.isSupported()) {
       _uiState.value = state.copy(instrumentPitchCaptureMessage = "This note/register combination is not supported")
       return
@@ -238,7 +225,7 @@ class TunerViewModel(
     _uiState.value =
       state.copy(
         instrumentPitchCaptureActive = true,
-        instrumentPitchCaptureMessage = "Play the selected note steadily",
+        instrumentPitchCaptureMessage = "Play RO in the selected register steadily",
       )
     startTuning()
   }
@@ -279,10 +266,6 @@ class TunerViewModel(
   }
 
   fun setRegister(register: ShakuhachiRegister) {
-    val state = _uiState.value
-    val key = InstrumentPitchCalibrationKey(state.selectedInstrumentPitchNote, state.selectedLength, register)
-    if (!key.isSupported() || (key.note == ShakuhachiNote.KSK_U && state.notationSettings?.noteGlyphSet?.supportsU() != true)) {
-    }
     processingScope.launch {
       preferences.setShakuhachiRegister(register)
     }
@@ -913,7 +896,6 @@ data class TunerUiState(
   val kskPitchCaptureActive: Boolean = false,
   val kskPitchCaptureMessage: String = "",
   val instrumentPitchCalibration: InstrumentPitchCalibration = InstrumentPitchCalibration.EMPTY,
-  val selectedInstrumentPitchNote: ShakuhachiNote = ShakuhachiNote.RO,
   val instrumentPitchCaptureActive: Boolean = false,
   val instrumentPitchCaptureMessage: String = "",
 )

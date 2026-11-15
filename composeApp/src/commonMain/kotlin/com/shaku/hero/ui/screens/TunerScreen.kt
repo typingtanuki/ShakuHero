@@ -42,7 +42,6 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
-import com.shaku.hero.data.notation.supportsU
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.permissionDialog
@@ -323,26 +322,7 @@ fun tunerScreen(
             )
 
             val instrumentPitchKey =
-              InstrumentPitchCalibrationKey(uiState.selectedInstrumentPitchNote, uiState.selectedLength, uiState.selectedRegister)
-            val selectedGlyphSet = uiState.notationSettings?.noteGlyphSet ?: NoteGlyphSet.KINKO_KANA
-            HeroDropdown(
-              label = "Measured pitch note",
-              options =
-                ShakuhachiNote.entries.filter { note ->
-                  note != ShakuhachiNote.REST &&
-                    note != ShakuhachiNote.PHRASE_END &&
-                    (
-                      note != ShakuhachiNote.KSK_U ||
-                        (
-                          selectedGlyphSet.supportsU() &&
-                            uiState.selectedRegister == ShakuhachiRegister.OTSU
-                        )
-                    )
-                },
-              selected = uiState.selectedInstrumentPitchNote,
-              onSelected = viewModel::setInstrumentPitchNote,
-              optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, selectedGlyphSet) },
-            )
+              InstrumentPitchCalibrationKey(ShakuhachiNote.RO, uiState.selectedLength, uiState.selectedRegister)
             Button(
               onClick = viewModel::captureInstrumentPitchTarget,
               enabled = !uiState.instrumentPitchCaptureActive,
