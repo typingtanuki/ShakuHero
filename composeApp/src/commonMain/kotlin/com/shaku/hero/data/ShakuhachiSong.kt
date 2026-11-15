@@ -31,6 +31,24 @@ enum class SongSource {
   IMPORTED,
 }
 
+@Serializable
+data class SongNoteFilterSummary(
+  val hasMeri: Boolean,
+  val hasDaiMeri: Boolean,
+  val hasKan: Boolean,
+  val hasDaiKan: Boolean,
+) {
+  companion object {
+    fun fromNotes(notes: List<ShakuhachiNoteWithRegister>): SongNoteFilterSummary =
+      SongNoteFilterSummary(
+        hasMeri = notes.any { note -> note.note.isMeri() && !note.note.isDaiMeri() },
+        hasDaiMeri = notes.any { note -> note.note.isDaiMeri() },
+        hasKan = notes.any { note -> note.register == ShakuhachiRegister.KAN },
+        hasDaiKan = notes.any { note -> note.register == ShakuhachiRegister.DAI_KAN },
+      )
+  }
+}
+
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @JsonIgnoreUnknownKeys
@@ -55,6 +73,7 @@ data class ShakuhachiSong(
   val history: String? = null,
   val source: SongSource = SongSource.BUNDLED,
   val notationResourcePath: String? = null,
+  val noteFilterSummary: SongNoteFilterSummary? = null,
 ) {
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {

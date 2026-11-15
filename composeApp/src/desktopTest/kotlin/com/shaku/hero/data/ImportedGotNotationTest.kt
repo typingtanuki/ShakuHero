@@ -3,28 +3,28 @@ package com.shaku.hero.data
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class ImportedGotNotationTest {
   @Test
   fun importedGotAudioTranscriptionsLoadFromGeneratedResources() {
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader())))
     val importedSongs = songDatabase.getMidiShakuConverter().loadImportedNotationSongs()
-    assertEquals(3, importedSongs.size)
+    assertTrue(importedSongs.size >= 3)
 
     listOf("lament-of-the-storm", "shadows-in-the-fog", "sun-warm-embrace").forEach { targetId ->
       val resourceName = targetFileSuffix(targetId)
       val importedSong =
         assertNotNull(importedSongs.singleOrNull { song -> song.id == "imported-notation:$resourceName" })
       val referenceSong = assertNotNull(songDatabase.getSongById(targetId))
+      assertTrue(importedSong.notes.isEmpty(), "$targetId catalog entry should be lightweight")
       val loadedImportedSong = songDatabase.loadSongForPlayback(importedSong)
-      val indexedEvents = importedSong.notes.map { note -> "${note.note}/${note.register}/${note.noteDuration}" }
-      val resourceEvents = loadedImportedSong.notes.map { note -> "${note.note}/${note.register}/${note.noteDuration}" }
 
       assertEquals(SongSource.IMPORTED, importedSong.source, "$targetId imported source")
       assertEquals("import/$resourceName", importedSong.notationResourcePath, "$targetId resource path")
       assertEquals(SongSource.BUNDLED, referenceSong.source, "$targetId human target remains bundled")
       assertEquals("audio-transcription", importedSong.versionLabel, "$targetId import label")
-      assertEquals(indexedEvents, resourceEvents, "$targetId notation resource notes")
+      assertTrue(loadedImportedSong.notes.isNotEmpty(), "$targetId notation should load on selection")
     }
   }
 

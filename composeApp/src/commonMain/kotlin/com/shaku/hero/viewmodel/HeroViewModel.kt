@@ -957,17 +957,22 @@ class HeroViewModel(
     val query = _uiState.value.searchQuery.lowercase()
     val filteredSongs =
       allSongs.filter { song ->
-        val matchesFilters = !shouldFilterSong(song.notes, currentFilters)
+        val matchesFilters = !shouldFilterSong(song, currentFilters)
         matchesFilters && song.matchesSearchQuery(query)
       }
     _uiState.update { it.copy(availableSongs = filteredSongs) }
   }
 
   private fun shouldFilterSong(
-    notes: List<ShakuhachiNoteWithRegister>,
+    song: ShakuhachiSong,
     filters: DifficultyFilters,
   ): Boolean =
-    notes.any { note ->
+    song.noteFilterSummary?.let { summary ->
+      (!filters.enableMeriFilter && summary.hasMeri) ||
+        (!filters.enableDaiMeriFilter && summary.hasDaiMeri) ||
+        (!filters.enableKanFilter && summary.hasKan) ||
+        (!filters.enableDaiKanFilter && summary.hasDaiKan)
+    } ?: song.notes.any { note ->
       (!filters.enableMeriFilter && note.note.isMeri() && !note.note.isDaiMeri()) ||
         (!filters.enableDaiMeriFilter && note.note.isDaiMeri()) ||
         (!filters.enableKanFilter && note.register == ShakuhachiRegister.KAN) ||
