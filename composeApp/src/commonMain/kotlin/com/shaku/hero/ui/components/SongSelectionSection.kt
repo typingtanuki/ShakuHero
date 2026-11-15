@@ -14,11 +14,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.RadioButton
 import androidx.compose.material.Tab
 import androidx.compose.material.TabRow
 import androidx.compose.material.Text
@@ -65,6 +67,9 @@ internal enum class SongSourceFilter(
       (includesImported && song.source == SongSource.IMPORTED)
 }
 
+internal fun List<ShakuhachiSong>.filterByMaximumStars(maximumStars: Int): List<ShakuhachiSong> =
+  filter { song -> song.difficulty <= maximumStars }
+
 /**
  * Song selection section
  */
@@ -80,6 +85,7 @@ fun songSelectionSection(
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
   var showFilters by remember { mutableStateOf(false) }
+  var maximumStars by remember { mutableStateOf(5) }
   var songSourceFilter by remember { mutableStateOf(SongSourceFilter.ALL) }
   var songToDelete by remember { mutableStateOf<ShakuhachiSong?>(null) }
 
@@ -118,6 +124,8 @@ fun songSelectionSection(
       onDeleteSavedSong = { songToDelete = it },
       filters = uiState.filters,
       onFiltersChanged = onFiltersChanged,
+      maximumStars = maximumStars,
+      onMaximumStarsChanged = { maximumStars = it },
       searchQuery = uiState.searchQuery,
       onSearchQueryChanged = onSearchQueryChanged,
       showFilters = showFilters,
@@ -173,6 +181,8 @@ private fun songListTab(
   onDeleteSavedSong: (ShakuhachiSong) -> Unit,
   filters: DifficultyFilters,
   onFiltersChanged: (DifficultyFilters) -> Unit,
+  maximumStars: Int,
+  onMaximumStarsChanged: (Int) -> Unit,
   searchQuery: String,
   onSearchQueryChanged: (String) -> Unit,
   showFilters: Boolean,
@@ -206,6 +216,15 @@ private fun songListTab(
         onExpandedChange = onShowFiltersChanged,
       ) {
         Text("Difficulty", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        Text("Maximum stars", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        (1..5).forEach { stars ->
+          DropdownMenuItem(onClick = { onMaximumStarsChanged(stars) }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              RadioButton(selected = maximumStars == stars, onClick = null)
+              Text("Up to $stars ${if (stars == 1) "star" else "stars"}")
+            }
+          }
+        }
         HeroFilterCheckboxItem("meri notes", filters.enableMeriFilter) {
           onFiltersChanged(filters.copy(enableMeriFilter = it))
         }
@@ -276,7 +295,7 @@ private fun songListTab(
 
     val visibleSavedSongs =
       if (sourceFilter.includesUserCreated) {
-        savedSongs.filter { song ->
+        savedSongs.filterByMaximumStars(maximumStars).filter { song ->
           (searchQuery.isBlank() || song.matchesSearchQuery(searchQuery)) &&
             song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
         }
@@ -287,7 +306,7 @@ private fun songListTab(
       if (sourceFilter.includesBundled || sourceFilter.includesImported) {
         groupSongsByTitle(songs.filter(sourceFilter::includesCatalogSong)).mapNotNull { group ->
           val matchingVersions =
-            group.versions.filter { song ->
+            group.versions.filterByMaximumStars(maximumStars).filter { song ->
               song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
             }
           if (matchingVersions.isEmpty()) {

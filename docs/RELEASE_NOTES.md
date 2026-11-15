@@ -150,3 +150,4 @@
 - Show percentage progress while generating source-audio and sound-model spectrograms in the annotation editor.
 - Let tuner users choose a notation preset for note labels without changing notation in other modes.
 - Make Training mode follow note order without score-duration waits, skip rests, and keep near pitch misses on the expected note.
+- Add an inclusive maximum-star filter to song selection; the default five-star limit shows all rated songs.
