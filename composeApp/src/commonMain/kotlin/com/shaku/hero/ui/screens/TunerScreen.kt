@@ -12,11 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
-import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
+import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +48,7 @@ import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
@@ -419,31 +425,27 @@ fun tunerScreen(
 
         Spacer(modifier = Modifier.weight(1f))
 
-        // Start/stop recording button
-        Button(
-          onClick = {
-            if (!uiState.isListening) {
-              viewModel.startTuning()
-            } else {
-              viewModel.stopTuning()
-            }
-          },
-          modifier = Modifier.fillMaxWidth().height(56.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              backgroundColor =
-                if (uiState.isListening) {
-                  MaterialTheme.colors.error
-                } else {
-                  MaterialTheme.colors.primary
-                },
-              contentColor = MaterialTheme.colors.onPrimary,
-            ),
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.Center,
         ) {
-          Text(
-            if (uiState.isListening) "STOP RECORDING" else "START RECORDING",
-            style = MaterialTheme.typography.button,
-          )
+          HoverTooltip("Toggle tuner microphone") {
+            IconButton(
+              onClick = {
+                if (uiState.isListening) {
+                  viewModel.stopTuning()
+                } else {
+                  viewModel.startTuning()
+                }
+              },
+            ) {
+              Icon(
+                if (uiState.isListening) Icons.Default.Mic else Icons.Default.MicOff,
+                contentDescription = "Toggle microphone",
+                tint = if (uiState.isListening) MaterialTheme.colors.primary else LocalContentColor.current,
+              )
+            }
+          }
         }
       }
 

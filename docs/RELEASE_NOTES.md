@@ -155,3 +155,4 @@
 - Remove the unusable Save action from play screens and move Copy and Share into a song-actions menu beside Settings.
 - Remove the tuner's selectable measured-pitch note; instrument pitch calibration now uses a fixed RO reference.
 - Keep the tuner indicator at the top or bottom of the scale for pitches outside the selected instrument range.
+- Replace the tuner's Start Recording button with the microphone toggle used in playback controls.
