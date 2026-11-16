@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 9
+revision: 10
 trailingNewlines: 0
 description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference
@@ -30,8 +30,8 @@ Each 12-second recording row is followed by a sound-model spectrogram synthesize
 
 - Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.
 - **Edit** opens separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
-- **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.
-- **Merge** joins the selected event with its preceding event. The merged region keeps the left-hand pitch. This also provides a keyboard and screen-reader action for merging a boundary.
+- **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. After a successful split, selection moves to the right-hand segment. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.
+- **Merge** joins the selected event with its preceding event. The merged region keeps the left-hand pitch, and selection stays on the surviving left-hand event. This also provides a keyboard and screen-reader action for merging a boundary.
 - **Delete note** removes a pitched event and extends the immediately preceding event through its end time. The preceding event keeps its pitch, or remains REST. The first event cannot be deleted because there is no preceding event to extend; REST events cannot be deleted with this control.
 
 ## Sharing timing and note data

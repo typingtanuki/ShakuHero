@@ -284,22 +284,24 @@ class AnnotationViewModel(
     _uiState.value = _uiState.value.copy(isAddingBoundary = enabled)
   }
 
-  fun addBoundary(positionMs: Long) {
+  fun addBoundary(positionMs: Long): Boolean {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.split(state.notes, positionMs)
-    if (edited === state.notes) return
+    if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited, isAddingBoundary = false)
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
+    return true
   }
 
-  fun removeBoundary(boundaryIndex: Int) {
+  fun removeBoundary(boundaryIndex: Int): Boolean {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.mergeAtBoundary(state.notes, boundaryIndex)
-    if (edited === state.notes) return
+    if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited)
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
+    return true
   }
 
   fun deleteNote(eventIndex: Int) {

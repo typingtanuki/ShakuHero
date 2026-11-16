@@ -234,7 +234,9 @@ fun AnnotationScreen(
               TextButton(
                 onClick = {
                   val midpointMs = selectedEvent.startMs + (selectedEvent.endMs - selectedEvent.startMs) / 2L
-                  viewModel.addBoundary(midpointMs)
+                  if (viewModel.addBoundary(midpointMs)) {
+                    selectedTimelineEventIndex = selectedEventIndex + 1
+                  }
                 },
                 enabled =
                   !state.isTranscriptionPreparing &&
@@ -250,8 +252,9 @@ fun AnnotationScreen(
               }
               TextButton(
                 onClick = {
-                  viewModel.removeBoundary(selectedEventIndex)
-                  selectedTimelineEventIndex = (selectedEventIndex - 1).coerceAtLeast(0)
+                  if (viewModel.removeBoundary(selectedEventIndex)) {
+                    selectedTimelineEventIndex = (selectedEventIndex - 1).coerceAtLeast(0)
+                  }
                 },
                 enabled = !state.isTranscriptionPreparing && selectedEventIndex > 0,
                 modifier =
