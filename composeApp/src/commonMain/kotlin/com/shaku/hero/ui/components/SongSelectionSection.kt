@@ -1,17 +1,22 @@
 package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.DropdownMenuItem
@@ -38,10 +43,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongFilterCategory
 import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.ui.toClipEntry
@@ -189,10 +196,9 @@ private fun songListTab(
   onShowFiltersChanged: (Boolean) -> Unit,
 ) {
   var selectedVersionGroup by remember { mutableStateOf<SongVersionGroup?>(null) }
-  var selectedCatalogs by remember { mutableStateOf(emptySet<String>()) }
-  var selectedSchools by remember { mutableStateOf(emptySet<String>()) }
-  val catalogOptions = ((songs + savedSongs).mapNotNull { it.catalog } + selectedCatalogs).distinct().sorted()
-  val schoolOptions = ((songs + savedSongs).mapNotNull { it.school } + selectedSchools).distinct().sorted()
+  var selectedCategories by remember { mutableStateOf(emptySet<SongFilterCategory>()) }
+  val listState = rememberLazyListState()
+  val listScope = rememberCoroutineScope()
   Column(modifier = Modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -237,37 +243,15 @@ private fun songListTab(
         HeroFilterCheckboxItem("dai kan register", filters.enableDaiKanFilter) {
           onFiltersChanged(filters.copy(enableDaiKanFilter = it))
         }
-        if (catalogOptions.isNotEmpty()) {
-          Text("Catalog", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-          catalogOptions.forEach { catalog ->
-            HeroFilterCheckboxItem(catalog, catalog in selectedCatalogs) { checked ->
-              selectedCatalogs =
-                if (checked) {
-                  selectedCatalogs + catalog
-                } else {
-                  selectedCatalogs - catalog
-                }
-            }
-          }
-        }
-        Text("School", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        if (schoolOptions.isEmpty()) {
-          Text(
-            "No school metadata",
-            style = MaterialTheme.typography.caption,
-            color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-          )
-        } else {
-          schoolOptions.forEach { school ->
-            HeroFilterCheckboxItem(school, school in selectedSchools) { checked ->
-              selectedSchools =
-                if (checked) {
-                  selectedSchools + school
-                } else {
-                  selectedSchools - school
-                }
-            }
+        Text("Repertoire and school", modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        SongFilterCategory.entries.forEach { category ->
+          HeroFilterCheckboxItem(category.label, category in selectedCategories) { checked ->
+            selectedCategories =
+              if (checked) {
+                selectedCategories + category
+              } else {
+                selectedCategories - category
+              }
           }
         }
       }
@@ -286,7 +270,7 @@ private fun songListTab(
       value = searchQuery,
       onValueChange = onSearchQueryChanged,
       modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-      placeholder = { Text("Search by title, artist, catalog, or century...") },
+      placeholder = { Text("Search by title, artist, catalog, school, or century...") },
       leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
       singleLine = true,
     )
@@ -295,69 +279,98 @@ private fun songListTab(
 
     val visibleSavedSongs =
       if (sourceFilter.includesUserCreated) {
-        savedSongs.filterByMaximumStars(maximumStars).filter { song ->
-          (searchQuery.isBlank() || song.matchesSearchQuery(searchQuery)) &&
-            song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
-        }
+        savedSongs
+          .filterByMaximumStars(maximumStars)
+          .filter { song ->
+            (searchQuery.isBlank() || song.matchesSearchQuery(searchQuery)) &&
+              song.matchesSongCategories(selectedCategories)
+          }.sortedBy { song -> song.title.lowercase() }
       } else {
         emptyList()
       }
     val visibleCatalogSongGroups =
       if (sourceFilter.includesBundled || sourceFilter.includesImported) {
-        groupSongsByTitle(songs.filter(sourceFilter::includesCatalogSong)).mapNotNull { group ->
-          val matchingVersions =
-            group.versions.filterByMaximumStars(maximumStars).filter { song ->
-              song.matchesSongFacetFilters(selectedCatalogs, selectedSchools)
+        groupSongsByTitle(songs.filter(sourceFilter::includesCatalogSong))
+          .mapNotNull { group ->
+            val matchingVersions =
+              group.versions.filterByMaximumStars(maximumStars).filter { song ->
+                song.matchesSongCategories(selectedCategories)
+              }
+            if (matchingVersions.isEmpty()) {
+              null
+            } else {
+              group.copy(versions = matchingVersions)
             }
-          if (matchingVersions.isEmpty()) {
-            null
-          } else {
-            group.copy(versions = matchingVersions)
-          }
-        }
+          }.sortedBy { group -> group.title.lowercase() }
       } else {
         emptyList()
       }
+    val savedSongHeaderCount = if (visibleSavedSongs.isEmpty()) 0 else 1
+    val characterIndex =
+      buildSongCharacterIndex(
+        buildList {
+          visibleSavedSongs.forEachIndexed { index, song ->
+            add(SongIndexTarget(song.title, savedSongHeaderCount + index))
+          }
+          visibleCatalogSongGroups.forEachIndexed { index, group ->
+            add(SongIndexTarget(group.title, savedSongHeaderCount + visibleSavedSongs.size + index))
+          }
+        },
+      )
 
-    LazyColumn(
+    Row(
       modifier =
         Modifier
           .fillMaxWidth()
           .weight(1f)
-          .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
+          .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium)
+          .padding(4.dp),
     ) {
-      if (visibleSavedSongs.isNotEmpty()) {
-        item {
-          Text(
-            "Saved songs",
-            style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-          )
+      LazyColumn(
+        state = listState,
+        modifier = Modifier.weight(1f),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        if (visibleSavedSongs.isNotEmpty()) {
+          item {
+            Text(
+              "Saved songs",
+              style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+          }
+          items(visibleSavedSongs, key = { it.id }) { song ->
+            songItem(
+              song = song,
+              isSelected = song == selectedSong,
+              onClick = { onSongSelected(song) },
+              onDelete = { onDeleteSavedSong(song) },
+            )
+          }
         }
-        items(visibleSavedSongs, key = { it.id }) { song ->
+        items(visibleCatalogSongGroups, key = { "catalog:${it.title}" }) { group ->
+          val onlyVersion = group.versions.singleOrNull()
           songItem(
-            song = song,
-            isSelected = song == selectedSong,
-            onClick = { onSongSelected(song) },
-            onDelete = { onDeleteSavedSong(song) },
+            song = group.versions.first(),
+            isSelected = selectedSong != null && selectedSong in group.versions,
+            onClick = {
+              if (onlyVersion == null) {
+                selectedVersionGroup = group
+              } else {
+                onSongSelected(onlyVersion)
+              }
+            },
+            displayTitle = group.title,
+            displayDifficulty = group.lowestDifficulty,
+            showRecommendedLength = false,
           )
         }
       }
-      items(visibleCatalogSongGroups, key = { "catalog:${it.title}" }) { group ->
-        val onlyVersion = group.versions.singleOrNull()
-        songItem(
-          song = group.versions.first(),
-          isSelected = selectedSong != null && selectedSong in group.versions,
-          onClick = {
-            if (onlyVersion == null) {
-              selectedVersionGroup = group
-            } else {
-              onSongSelected(onlyVersion)
-            }
-          },
-          displayTitle = group.title,
-          displayDifficulty = group.lowestDifficulty,
-          showRecommendedLength = false,
+      if (characterIndex.isNotEmpty()) {
+        SongCharacterIndexRail(
+          entries = characterIndex,
+          modifier = Modifier.fillMaxHeight().width(40.dp).padding(start = 4.dp),
+          onSelect = { itemIndex -> listScope.launch { listState.animateScrollToItem(itemIndex) } },
         )
       }
     }
@@ -367,7 +380,11 @@ private fun songListTab(
       onDismissRequest = { selectedVersionGroup = null },
       title = { Text("Select version: ${group.title}") },
       text = {
-        LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+        LazyColumn(
+          modifier = Modifier.heightIn(max = 360.dp),
+          contentPadding = PaddingValues(4.dp),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
           items(group.versions, key = { it.id }) { version ->
             songItem(
               song = version,
@@ -388,6 +405,35 @@ private fun songListTab(
         }
       },
     )
+  }
+}
+
+@Composable
+private fun SongCharacterIndexRail(
+  entries: List<SongCharacterIndexEntry>,
+  modifier: Modifier = Modifier,
+  onSelect: (Int) -> Unit,
+) {
+  LazyColumn(
+    modifier = modifier,
+    horizontalAlignment = Alignment.CenterHorizontally,
+    contentPadding = PaddingValues(vertical = 4.dp),
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+  ) {
+    items(entries, key = { entry -> entry.character }) { entry ->
+      Text(
+        text = entry.character,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clickable(onClickLabel = "Jump to ${entry.character}") { onSelect(entry.itemIndex) }
+            .padding(vertical = 4.dp)
+            .heightIn(min = 32.dp),
+        textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.caption,
+        maxLines = 1,
+      )
+    }
   }
 }
 
@@ -563,6 +609,8 @@ private fun importFileTab(
             .fillMaxWidth()
             .weight(1f)
             .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.2f), MaterialTheme.shapes.medium),
+        contentPadding = PaddingValues(4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         items(importedTracks) { song ->
           songItem(

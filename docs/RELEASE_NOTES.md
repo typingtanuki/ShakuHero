@@ -169,3 +169,4 @@
 - Overlay the GOT recording and generated sound model in a red/blue blended spectrogram, with the human-validated notation beneath the automatic transcription.
 - Reduce the annotation comparison spectrogram to 80 dp and the human score lane to one compact line.
 - Merge catalog and school filters into Folk songs, Modern, Chikuho, Kinko, Myoan, Tozan, and Other; classify Min'yo and traditionally attributed Japanese Popular Music Collection entries as Folk songs.
+- Add a scrollable song-list index built from visible title initials, including kana, kanji, and digits, with faster letter jumps and consistent row spacing.

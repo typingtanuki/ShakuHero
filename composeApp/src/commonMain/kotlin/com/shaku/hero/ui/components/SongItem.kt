@@ -52,8 +52,7 @@ fun songItem(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clickable(onClick = onClick)
-        .padding(4.dp),
+        .clickable(onClick = onClick),
   ) {
     Row(
       verticalAlignment = Alignment.CenterVertically,
