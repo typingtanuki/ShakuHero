@@ -779,6 +779,58 @@ class HeroViewModelTest {
     }
 
   @Test
+  fun challengeScoresOnlyTheDurationPlayedCorrectly() =
+    runBlocking {
+      val song =
+        ShakuhachiSong(
+          id = "challenge-partial-note",
+          title = "Partial note",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 8)),
+        )
+      val capture = FakeAudioCapture()
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
+        }
+      val challenge =
+        ChallengeViewModel(
+          capture,
+          GoertzelNoteDetector(),
+          InMemoryAppPreferences(),
+          ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          InMemorySavedSongStorage(),
+          InMemorySongShareService(),
+          FakeTonePlayer(),
+        )
+      try {
+        delay(200)
+        challenge.selectSong(song)
+        withTimeout(3000) { while (challenge.uiState.value.selectedSong != song) delay(5) }
+        challenge.playSongByMachine()
+        withTimeout(7000) { while (challenge.uiState.value.playbackNoteIndex != 0) delay(5) }
+        var sequence = 0L
+        val tone = FloatArray(4096) { index -> 0.25f * sin(2.0 * PI * 293.66 * index / 44100.0).toFloat() }
+        val silence = FloatArray(4096)
+        withTimeout(3000) {
+          while (challenge.uiState.value.isPlaying) {
+            val samples = if (challenge.uiState.value.playbackProgress < 0.2f) tone else silence
+            capture.audioSamples.value = AudioCapture.AudioSample(samples, 44100, ++sequence)
+            delay(20)
+          }
+        }
+        val accuracy =
+          challenge.uiState.value.noteAccuracy
+            .getValue(0)
+        assertTrue(accuracy > 0f && accuracy < 0.8f, "Expected partial credit, got $accuracy")
+      } finally {
+        challenge.cleanup()
+      }
+    }
+
+  @Test
   fun challengeMachinePlaybackWaitsForLeadingSourceSilenceAfterCountdown() =
     runBlocking {
       val leadingSilenceSong =

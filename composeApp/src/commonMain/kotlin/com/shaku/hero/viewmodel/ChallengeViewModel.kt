@@ -834,8 +834,6 @@ class ChallengeViewModel(
   private fun startAudioProcessing() {
     audioProcessingJob?.cancel()
     var lastProcessTime = MonotonicTime.nowMs()
-    var lastNoteIndex = Int.MIN_VALUE
-    var noteElapsedMs = 0f
     // Create Goertzel detector with current volume threshold
     val detector = GoertzelNoteDetector(volumeThreshold = volumeThreshold, useYinGuard = true)
     audioProcessingJob =
@@ -850,11 +848,6 @@ class ChallengeViewModel(
           val state = _uiState.value
           val notes = state.songNotes
           val currentIndex = state.playbackNoteIndex
-
-          if (currentIndex != lastNoteIndex) {
-            noteElapsedMs = 0f
-            lastNoteIndex = currentIndex
-          }
 
           if (currentIndex < -1 || currentIndex >= notes.size) return@collect
 
@@ -907,7 +900,6 @@ class ChallengeViewModel(
               }
 
               val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
-              noteElapsedMs = (noteElapsedMs + dt).coerceAtMost(noteDurationMs)
 
               val detection =
                 detector.detectExpectedNote(
@@ -946,11 +938,6 @@ class ChallengeViewModel(
                 val currentCorrectMs = currentProgress * noteDurationMs
                 val nextCorrectMs = currentCorrectMs + dt
                 nextProgress = (nextCorrectMs / noteDurationMs).coerceAtMost(1f)
-              }
-
-              val remainingMs = (noteDurationMs - noteElapsedMs)
-              if (nextProgress > 0f && remainingMs <= 100f) {
-                nextProgress = 1f
               }
 
               if (nextProgress != currentProgress) {

@@ -170,3 +170,4 @@
 - Reduce the annotation comparison spectrogram to 80 dp and the human score lane to one compact line.
 - Merge catalog and school filters into Folk songs, Modern, Chikuho, Kinko, Myoan, Tozan, and Other; classify Min'yo and traditionally attributed Japanese Popular Music Collection entries as Folk songs.
 - Add a scrollable song-list index built from visible title initials, including kana, kanji, and digits, with faster letter jumps and consistent row spacing.
+- Score Challenge notes by the duration played correctly instead of awarding full credit for a brief match near the end.
