@@ -175,6 +175,9 @@ class MidiTrackParser(
         heldNotesByChannel[channel]?.values?.forEach { list ->
           list.forEach(block)
         }
+        sustainedNotes[channel]?.forEach { sustainedNote ->
+          block(sustainedNote.first)
+        }
       }
 
       fun forEachActiveNoteNumber(

@@ -174,3 +174,4 @@
 - Preserve note separations across silent gaps during audio transcription instead of extending the previous pitch through silence.
 - Calculate Challenge note and rest accuracy using each event's actual playback duration, including measured durations and score timing.
 - Preserve live detected-pitch feedback when Challenge progress updates arrive.
+- Apply channel controller and pitch-bend changes to notes held by the sustain pedal until the pedal is released.

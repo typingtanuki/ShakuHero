@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class MidiTrackParserTest {
   @Test
@@ -120,6 +121,43 @@ class MidiTrackParserTest {
 
     assertEquals(1, result.notesByChannel[0]?.size)
     assertEquals(1.0 / 3.0, result.notesByChannel[0]?.single()?.durationInSixteenths)
+  }
+
+  @Test
+  fun sustainPreservesControllerAndPitchBendChangesAfterNoteOff() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        64,
+        0x00,
+        0xB0.toByte(),
+        0x40,
+        127,
+        0x0A,
+        0x80.toByte(),
+        60,
+        0,
+        0x0A,
+        0xB0.toByte(),
+        0x01,
+        127,
+        0x00,
+        0xE0.toByte(),
+        0,
+        96,
+        0x0A,
+        0xB0.toByte(),
+        0x40,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertTrue(note?.expressionCurve?.any { it.vibrato == 1.0f } == true)
+    assertTrue(note?.expressionCurve?.any { it.pitchBend == 1.0f } == true)
+    assertEquals(0.25, note?.durationInSixteenths)
   }
 
   @Test
