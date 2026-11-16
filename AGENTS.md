@@ -21,7 +21,7 @@
 
 - Before starting a unit of work, check `docs/tasks/roadmap.md`. Add the work there if it is not already tracked; keep the entry concise and scoped to the requested change.
 - Do not remove an existing roadmap item until its work is complete. On completion, run the relevant tests, `./gradlew ktlintCheck`, and update the relevant documentation (including roadmap changes). Then remove the completed item from the roadmap and add a concise entry to the project's release notes, if a release-notes file exists; if none exists, create or use the project's established release-notes location.
-- Only commit after all completion steps above succeed. If a check cannot be run or fails, report that and do not claim the work is complete or commit it. Do not commit unless the user asks for a commit.
+- Do not commit unless the user asks. When explicitly asked, make the requested commit even if checks fail or cannot run; report exact outcomes and blockers, and never claim completion while required checks are failing or blocked.
 
 ## Strategy
 
