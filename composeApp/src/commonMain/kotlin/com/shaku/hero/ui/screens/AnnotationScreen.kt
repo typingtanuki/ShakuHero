@@ -106,7 +106,6 @@ fun AnnotationScreen(
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var selectedTimelineEventIndex by remember { mutableStateOf(0) }
   var showReport by remember { mutableStateOf(false) }
-  val timelineEventIndices = remember(state.notes) { state.notes.indices.toList() }
   val selectedEventIndex = selectedTimelineEventIndex.coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
   val clipboard = LocalClipboard.current
@@ -181,14 +180,44 @@ fun AnnotationScreen(
             }
           }
           if (selectedEvent != null) {
-            HeroDropdown(
-              label = "Timeline event",
-              options = timelineEventIndices,
-              selected = selectedEventIndex,
-              onSelected = { eventIndex -> selectedTimelineEventIndex = eventIndex },
-              optionToText = { eventIndex -> annotationTimelineEventDescription(eventIndex, state.notes[eventIndex]) },
-            )
             val selectedEventDescription = annotationTimelineEventDescription(selectedEventIndex, selectedEvent)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Button(
+                onClick = { selectedTimelineEventIndex = selectedEventIndex - 1 },
+                enabled = selectedEventIndex > 0,
+                modifier =
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Previous event, currently $selectedEventDescription"
+                  },
+              ) {
+                Text("Previous")
+              }
+              Text(
+                text = selectedEventDescription,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                      contentDescription = "Selected $selectedEventDescription of ${state.notes.size} events"
+                    },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Button(
+                onClick = { selectedTimelineEventIndex = selectedEventIndex + 1 },
+                enabled = selectedEventIndex < state.notes.lastIndex,
+                modifier =
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Next event after $selectedEventDescription"
+                  },
+              ) {
+                Text("Next")
+              }
+            }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               TextButton(
                 onClick = { editingNoteIndex = selectedEventIndex },
@@ -239,7 +268,7 @@ fun AnnotationScreen(
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a note to edit its register and pitch. Keyboard and screen reader users can select a timeline event, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
+              "Tap a note to edit its register and pitch. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
