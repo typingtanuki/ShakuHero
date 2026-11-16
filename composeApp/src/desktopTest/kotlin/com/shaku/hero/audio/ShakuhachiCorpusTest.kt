@@ -122,8 +122,12 @@ class ShakuhachiCorpusTest {
         "audio duration=${recording.size * 1000.0 / sampleRate} ms, MIDI span=$midiSpanMs ms",
     )
     for (length in listOf(ShakuhachiLength.L_1_7, ShakuhachiLength.L_1_8, ShakuhachiLength.L_1_9)) {
+      // Compare with the MIDI-derived score using cleanup; normal transcription preserves detected events.
       val transcription =
-        FluteTranscriptionEngine().transcribe(
+        FluteTranscriptionEngine(
+          preserveBriefPitchExcursions = false,
+          filterPlayerArticulations = true,
+        ).transcribe(
           recording,
           sampleRate,
           FluteTranscriptionEngine.TranscriptionConfig(length, bpm = 80),

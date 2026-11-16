@@ -204,7 +204,14 @@ class AzumaRecordingTranscriptionTest {
     gotRecordings.forEach { recordingAndSong ->
       val recordingFile = File("../media/test_data/${recordingAndSong.first}")
       assertTrue(recordingFile.isFile, "Missing GOT recording: ${recordingFile.path}")
-      val transcription = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, ShakuhachiLength.L_1_8)
+      // This score-alignment diagnostic uses cleanup; default transcription preserves uncertain events.
+      val transcription =
+        AudioFileTranscriber(JvmAudioFileReader())
+          .transcribe(
+            recordingFile.path,
+            ShakuhachiLength.L_1_8,
+            cleanupMode = TranscriptionCleanupMode.AGGRESSIVE,
+          )
       val reference =
         songDatabase.getSongById(recordingAndSong.second)
           ?: error("Missing bundled GOT score ${recordingAndSong.second}")

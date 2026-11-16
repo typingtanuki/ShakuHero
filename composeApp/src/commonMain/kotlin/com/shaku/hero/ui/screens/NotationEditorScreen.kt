@@ -21,6 +21,7 @@ fun NotationEditorScreen(
   uiState: SongPlaybackUiState,
   notationText: String,
   errorMessage: String?,
+  reviewNoteNumbers: List<Int>,
   onNotationTextChanged: (String) -> Unit,
   onBack: () -> Unit,
   onUseNotation: () -> Unit,
@@ -36,6 +37,15 @@ fun NotationEditorScreen(
         }
       },
     )
+
+    if (reviewNoteNumbers.isNotEmpty()) {
+      Text(
+        "Imported audio had low-confidence pitch events at original notes ${reviewNoteNumbers.joinToString(", ")}.",
+        color = MaterialTheme.colors.error,
+        style = MaterialTheme.typography.caption,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      )
+    }
 
     OutlinedTextField(
       value = notationText,

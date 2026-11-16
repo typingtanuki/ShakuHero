@@ -22,9 +22,10 @@ class FluteTranscriptionEngine(
   private val hopSize: Int = 512,
   private val minConfidence: Float = 0.35f,
   private val maxCentsDeviation: Float = 80f,
-  private val preserveBriefPitchExcursions: Boolean = false,
+  private val preserveBriefPitchExcursions: Boolean = true,
   private val filterPlayerArticulations: Boolean = false,
   private val enableVolumeDynamics: Boolean = true,
+  private val includeTranscriptionConfidence: Boolean = false,
 ) {
   private val minimumStableFrames = 6
 
@@ -156,7 +157,7 @@ class FluteTranscriptionEngine(
           atariFiltered
         }
       val ornamentFiltered =
-        if (config.multiPass && !filterPlayerArticulations) {
+        if (config.multiPass && !preserveBriefPitchExcursions) {
           removeSubSixteenthOrnaments(
             transitionFiltered,
             msPer16th * 4.0,
@@ -165,6 +166,7 @@ class FluteTranscriptionEngine(
         } else {
           transitionFiltered
         }
+      if (!filterPlayerArticulations) return ornamentFiltered
       val pitchArtifactFiltered = filterShortPitchArtifacts(ornamentFiltered, msPer16th)
       return mergeShortPauses(
         pitchArtifactFiltered,
@@ -430,7 +432,7 @@ class FluteTranscriptionEngine(
           } else {
             null
           }
-        observations.add(Observation(timeMs, blockNote, onsetTimeMs, frameRms))
+        observations.add(Observation(timeMs, blockNote, onsetTimeMs, frameRms, result.confidence))
 
         head = (head + safeHopSize) % buffer.size
         count -= safeHopSize
@@ -442,6 +444,7 @@ class FluteTranscriptionEngine(
       val merged = mutableListOf<ShakuhachiNoteWithRegister>()
       var current = observations.first().note
       var segmentStartMs = 0.0
+      var segmentStartObservationIndex = 0
       var index = 1
 
       while (index < observations.size) {
@@ -449,8 +452,9 @@ class FluteTranscriptionEngine(
         if (candidate == current) {
           val onsetTimeMs = observations[index].onsetTimeMs
           if (onsetTimeMs != null && onsetTimeMs > segmentStartMs) {
-            merged.add(toNote(current, onsetTimeMs - segmentStartMs))
+            merged.add(toNote(current, onsetTimeMs - segmentStartMs, meanConfidence(segmentStartObservationIndex, index)))
             segmentStartMs = onsetTimeMs
+            segmentStartObservationIndex = index
           }
           index++
           continue
@@ -460,26 +464,38 @@ class FluteTranscriptionEngine(
         while (runEnd < observations.size && observations[runEnd].note == candidate) runEnd++
         if (runEnd - index >= minimumStableFrames) {
           val boundaryMs = observations[index].onsetTimeMs ?: observations[index].timeMs
-          merged.add(toNote(current, boundaryMs - segmentStartMs))
+          merged.add(toNote(current, boundaryMs - segmentStartMs, meanConfidence(segmentStartObservationIndex, index)))
           current = candidate
           segmentStartMs = boundaryMs
+          segmentStartObservationIndex = index
         }
         index = runEnd
       }
 
-      merged.add(toNote(current, totalDurationMs - segmentStartMs))
+      merged.add(toNote(current, totalDurationMs - segmentStartMs, meanConfidence(segmentStartObservationIndex, observations.size)))
       return merged
+    }
+
+    private fun meanConfidence(
+      startIndex: Int,
+      endIndex: Int,
+    ): Float {
+      var confidenceTotal = 0.0
+      for (index in startIndex until endIndex) confidenceTotal += observations[index].confidence.coerceIn(0f, 1f)
+      return (confidenceTotal / (endIndex - startIndex).coerceAtLeast(1)).toFloat()
     }
 
     private fun toNote(
       note: BlockNote,
       durationMs: Double,
+      confidence: Float,
     ): ShakuhachiNoteWithRegister =
       ShakuhachiNoteWithRegister(
         note = note.note,
         register = note.register ?: ShakuhachiRegister.OTSU,
         noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
         measuredDurationMs = durationMs.roundToLong().coerceAtLeast(1L),
+        transcriptionConfidence = confidence.takeIf { includeTranscriptionConfidence },
       )
 
     private fun calculateRms(
@@ -610,6 +626,7 @@ class FluteTranscriptionEngine(
     val note: BlockNote,
     val onsetTimeMs: Double?,
     val rms: Float,
+    val confidence: Float,
   )
 
   private data class VolumeEstimate(

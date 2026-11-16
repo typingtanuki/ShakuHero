@@ -21,6 +21,28 @@ data class AudioTranscription(
   val leadingSilenceMs: Long = 0L,
 )
 
+enum class TranscriptionCleanupMode {
+  PRESERVE_EVENTS,
+  AGGRESSIVE,
+}
+
+internal const val TRANSCRIPTION_REVIEW_CONFIDENCE_THRESHOLD = 0.5f
+
+internal fun uncertainTranscriptionNoteNumbers(notes: List<ShakuhachiNoteWithRegister>): List<Int> =
+  notes.mapIndexedNotNull { index, note ->
+    val confidence = note.transcriptionConfidence
+    if (
+      note.note != ShakuhachiNote.REST &&
+      note.note != ShakuhachiNote.PHRASE_END &&
+      confidence != null &&
+      confidence < TRANSCRIPTION_REVIEW_CONFIDENCE_THRESHOLD
+    ) {
+      index + 1
+    } else {
+      null
+    }
+  }
+
 data class RecordingTuningEstimate(
   val offsetCents: Float,
   val stableNonMeriPitchCount: Int,
@@ -58,6 +80,7 @@ class AudioFileTranscriber(
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
+    cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
   ): AudioTranscription {
     var tempoSession: TempoDetector.Session? = null
     var sampleRate = 0
@@ -102,6 +125,7 @@ class AudioFileTranscriber(
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
       forcedLength = null,
+      cleanupMode = cleanupMode,
     )
   }
 
@@ -113,6 +137,7 @@ class AudioFileTranscriber(
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
     forcedLength: ShakuhachiLength? = null,
+    cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
     val bpm =
@@ -136,6 +161,7 @@ class AudioFileTranscriber(
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
       forcedLength = forcedLength,
+      cleanupMode = cleanupMode,
     )
   }
 
@@ -147,6 +173,7 @@ class AudioFileTranscriber(
     multiPass: Boolean,
     disableVolumeDynamics: Boolean,
     forcedLength: ShakuhachiLength?,
+    cleanupMode: TranscriptionCleanupMode,
   ): AudioTranscription {
     val pyinDetector = PyinPitchDetector(frameSizeSamples = ANALYSIS_FRAME_SIZE)
     val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, ANALYSIS_HOP_SIZE)
@@ -176,12 +203,15 @@ class AudioFileTranscriber(
     restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
     stabilizeVibratoPitch(frames = candidateFrames, minimumRecoveryRms = minimumRecoveryRms)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
+    val aggressiveCleanup = cleanupMode == TranscriptionCleanupMode.AGGRESSIVE
     val session =
       FluteTranscriptionEngine(
         pitchDetector = CandidateSequenceDetector(candidateFrames, 0f),
         minConfidence = 0f,
-        filterPlayerArticulations = true,
+        preserveBriefPitchExcursions = !aggressiveCleanup,
+        filterPlayerArticulations = aggressiveCleanup,
         enableVolumeDynamics = !disableVolumeDynamics,
+        includeTranscriptionConfidence = true,
       ).createSession(
         FluteTranscriptionEngine.TranscriptionConfig(length = selectedLength, bpm = bpm, multiPass = multiPass),
         sampleRate,
@@ -207,8 +237,9 @@ class AudioFileTranscriber(
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
+    cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
   ): AudioTranscription {
-    val transcription = transcribe(filePath, preferredLength, bpmOverride, multiPass, disableVolumeDynamics)
+    val transcription = transcribe(filePath, preferredLength, bpmOverride, multiPass, disableVolumeDynamics, cleanupMode)
     return transcription.copy(notes = mergeInternalRestGaps(transcription.notes))
   }
 

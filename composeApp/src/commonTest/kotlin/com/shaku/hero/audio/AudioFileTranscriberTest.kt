@@ -156,6 +156,7 @@ class AudioFileTranscriberTest {
       transcription.notes.any { note -> note.note == pitch.note && note.register == pitch.register },
       "A pitched attack-and-decay signal was suppressed: ${transcription.notes}",
     )
+    assertNotNull(transcription.notes.first { note -> note.note == pitch.note }.transcriptionConfidence)
   }
 
   @Test
@@ -209,6 +210,53 @@ class AudioFileTranscriberTest {
       transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note },
       "Real pitch transition changed under vibrato stabilization: ${transcription.notes}",
     )
+  }
+
+  @Test
+  fun preservesInteriorSilenceByDefaultAndExposesAggressiveCleanup() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val firstPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
+    val secondPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.CHI && pitch.register == ShakuhachiRegister.OTSU }
+    val samples =
+      vibratoSignal(firstPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0) +
+        FloatArray(sampleRate * 200 / 1_000) +
+        vibratoSignal(secondPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0)
+
+    val preserved = transcribeSamples(samples, sampleRate, length, durationMs = 1_400L)
+    val aggressivelyCleaned =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        length,
+        durationMs = 1_400L,
+        cleanupMode = TranscriptionCleanupMode.AGGRESSIVE,
+      )
+
+    assertTrue(
+      preserved.notes.any { note -> note.note == ShakuhachiNote.REST },
+      "Default transcription removed the interior rest: ${preserved.notes}",
+    )
+    assertTrue(
+      aggressivelyCleaned.notes.none { note -> note.note == ShakuhachiNote.REST },
+      "Explicit aggressive cleanup should merge the short interior rest: ${aggressivelyCleaned.notes}",
+    )
+    assertTrue(preserved.notes.any { note -> note.transcriptionConfidence != null })
+  }
+
+  @Test
+  fun listsOnlyLowConfidencePitchEventsForReview() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 500L).copy(transcriptionConfidence = 0.8f),
+        note(ShakuhachiNote.REST, 1, 100L).copy(transcriptionConfidence = 0.1f),
+        note(ShakuhachiNote.RE, 2, 250L).copy(transcriptionConfidence = 0.2f),
+        note(ShakuhachiNote.CHI, 4, 500L).copy(transcriptionConfidence = 0.5f),
+        note(ShakuhachiNote.RI, 4, 500L),
+      )
+
+    assertEquals(listOf(3), uncertainTranscriptionNoteNumbers(notes))
   }
 
   @Test
@@ -693,6 +741,7 @@ class AudioFileTranscriberTest {
     preferredLength: ShakuhachiLength,
     durationMs: Long,
     disableVolumeDynamics: Boolean = false,
+    cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
   ): AudioTranscription =
     AudioFileTranscriber(
       object : AudioFileReader {
@@ -705,7 +754,13 @@ class AudioFileTranscriberTest {
           onSamples(samples)
         }
       },
-    ).transcribe("memory.wav", preferredLength, bpmOverride = 80, disableVolumeDynamics = disableVolumeDynamics)
+    ).transcribe(
+      "memory.wav",
+      preferredLength,
+      bpmOverride = 80,
+      disableVolumeDynamics = disableVolumeDynamics,
+      cleanupMode = cleanupMode,
+    )
 
   private fun note(
     note: ShakuhachiNote,

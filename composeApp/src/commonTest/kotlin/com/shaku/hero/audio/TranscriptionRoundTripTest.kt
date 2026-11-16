@@ -448,11 +448,9 @@ class TranscriptionRoundTripTest {
         FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, 120),
       )
 
-    assertEquals(
-      expected.filter { it.note != ShakuhachiNote.REST }.map { it.note },
-      transcribed.map { it.note },
-    )
-    assertTrue(transcribed.none { it.note == ShakuhachiNote.REST }, "A sub-quarter pause was retained: $transcribed")
+    assertEquals(expected.map { it.note }, transcribed.map { it.note })
+    val transcribedRest = transcribed.single { it.note == ShakuhachiNote.REST }
+    assertEquals(2, transcribedRest.noteDuration)
     assertTrue(abs(transcribed[0].volume - 0.5f) < 0.15f, "First note volume: ${transcribed[0].volume}")
     assertTrue(abs(transcribed[1].volume - 1f) < 0.15f, "Loudest note volume: ${transcribed[1].volume}")
     assertTrue(abs(transcribed[2].volume - 0.4f) < 0.2f, "Crescendo starting volume: ${transcribed[2].volume}")
