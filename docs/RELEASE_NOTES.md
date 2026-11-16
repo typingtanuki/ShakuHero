@@ -163,3 +163,4 @@
 - Bundle every text notation in the import resource folder as an imported song; human-validated GOT scores remain unchanged.
 - Keep imported song catalogs compact with note-filter summaries and load full notation only when selected, avoiding startup crashes with large import collections.
 - Save notation image exports directly to Pictures/Shaku Hero on Android instead of opening the system share chooser.
+- Let users manually choose the shakuhachi length in annotation mode; the recording is re-transcribed at that length and generated tones/spectrograms are refreshed.

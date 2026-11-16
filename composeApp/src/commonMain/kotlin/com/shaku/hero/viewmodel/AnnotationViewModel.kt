@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.max
 
 data class AnnotationNoteEvent(
   val startMs: Long,
@@ -43,6 +42,8 @@ data class AnnotationUiState(
   val durationMs: Long = 0L,
   val playbackPositionMs: Long = 0L,
   val isPlaying: Boolean = false,
+  val isTranscriptionPreparing: Boolean = false,
+  val pendingShakuhachiLength: ShakuhachiLength? = null,
   val isPreparing: Boolean = false,
   val isSpectrogramPreparing: Boolean = false,
   val isAudioAvailable: Boolean = false,
@@ -95,6 +96,10 @@ class AnnotationViewModel(
   private var currentToneEvent = -1
   private var playerRequestGeneration = 0L
   private var selectedPitchTable: List<ShakuhachiPitchWithRegister> = emptyList()
+  private var lengthTranscriptionJob: Job? = null
+  private var lengthTranscriptionGeneration = 0L
+  private var manuallySelectedLength: ShakuhachiLength? = null
+  private var loadedAudio: LoadedAnnotationAudio? = null
 
   init {
     gotSongs.firstOrNull()?.let(::loadSong)
@@ -109,13 +114,96 @@ class AnnotationViewModel(
 
   fun setShakuhachiLength(length: ShakuhachiLength) {
     val state = _uiState.value
-    if (state.shakuhachiLength == length) return
-    selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
-    _uiState.value = state.copy(shakuhachiLength = length)
+    if (state.pendingShakuhachiLength == null && state.shakuhachiLength == length) {
+      manuallySelectedLength = length
+      return
+    }
+
+    val generation = ++lengthTranscriptionGeneration
+    lengthTranscriptionJob?.cancel()
+    lengthTranscriptionJob = null
+    if (state.shakuhachiLength == length) {
+      manuallySelectedLength = length
+      currentToneEvent = -1
+      _uiState.value =
+        state.copy(
+          isTranscriptionPreparing = false,
+          pendingShakuhachiLength = null,
+          status = readyStatus(length),
+        )
+      if (state.isPlaying && state.isGeneratedAudioEnabled) playGeneratedNoteAt(state.playbackPositionMs)
+      return
+    }
+
+    val audio = loadedAudio
+    if (audio == null) {
+      manuallySelectedLength = length
+      selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+      _uiState.value = state.copy(shakuhachiLength = length)
+      return
+    }
+
     currentToneEvent = -1
     tonePlayer.stopTone()
-    regenerateSoundModelSpectrogram()
-    if (state.isPlaying && state.isGeneratedAudioEnabled) playGeneratedNoteAt(state.playbackPositionMs)
+    _uiState.value =
+      state.copy(
+        isTranscriptionPreparing = true,
+        pendingShakuhachiLength = length,
+        status = "Transcribing at ${length.value} shaku…",
+      )
+    lengthTranscriptionJob =
+      viewModelScope.launch {
+        try {
+          val transcription =
+            withContext(Dispatchers.Default) {
+              AudioFileTranscriber(audioFileReader).transcribeSamples(
+                audioSamples = audio.samples,
+                sampleRate = audio.sampleRate,
+                preferredLength = length,
+                bpmOverride = ANNOTATION_BPM,
+                forcedLength = length,
+              )
+            }
+          if (generation != lengthTranscriptionGeneration) return@launch
+          val noteEvents =
+            AnnotationTimelineEditor.fromTranscription(
+              notes = transcription.notes,
+              bpm = transcription.bpm,
+              durationMs = audio.durationMs,
+              leadingSilenceMs = transcription.leadingSilenceMs,
+            )
+          selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
+          manuallySelectedLength = transcription.length
+          val updatedState =
+            _uiState.value.copy(
+              notes = noteEvents,
+              shakuhachiLength = transcription.length,
+              isTranscriptionPreparing = false,
+              pendingShakuhachiLength = null,
+              status = readyStatus(transcription.length),
+            )
+          _uiState.value = updatedState
+          regenerateSoundModelSpectrogram()
+          if (updatedState.isPlaying && updatedState.isGeneratedAudioEnabled) {
+            playGeneratedNoteAt(updatedState.playbackPositionMs)
+          }
+        } catch (exception: CancellationException) {
+          throw exception
+        } catch (exception: Exception) {
+          if (generation == lengthTranscriptionGeneration) {
+            val currentState =
+              _uiState.value.copy(
+                isTranscriptionPreparing = false,
+                pendingShakuhachiLength = null,
+                status = "Could not transcribe at ${length.value} shaku: ${exception.message ?: "Unknown error"}",
+              )
+            _uiState.value = currentState
+            if (currentState.isPlaying && currentState.isGeneratedAudioEnabled) {
+              playGeneratedNoteAt(currentState.playbackPositionMs)
+            }
+          }
+        }
+      }
   }
 
   fun onScreenEntered() {
@@ -133,6 +221,17 @@ class AnnotationViewModel(
     playerReady = false
     playerRequestActive = false
     _uiState.value = _uiState.value.copy(isAudioAvailable = false, isPreparing = false)
+    lengthTranscriptionJob?.cancel()
+    lengthTranscriptionGeneration++
+    lengthTranscriptionJob = null
+    val currentState = _uiState.value
+    if (currentState.isTranscriptionPreparing) {
+      _uiState.value =
+        currentState.copy(
+          isTranscriptionPreparing = false,
+          pendingShakuhachiLength = null,
+        )
+    }
   }
 
   fun togglePlayback() {
@@ -227,6 +326,7 @@ class AnnotationViewModel(
   override fun onCleared() {
     positionJob?.cancel()
     analysisJob?.cancel()
+    lengthTranscriptionJob?.cancel()
     soundModelJob?.cancel()
     tonePlayer.stopTone()
     audioPlayer.stop()
@@ -295,6 +395,10 @@ class AnnotationViewModel(
   }
 
   private fun loadSong(song: ShakuhachiSong) {
+    lengthTranscriptionGeneration++
+    lengthTranscriptionJob?.cancel()
+    lengthTranscriptionJob = null
+    loadedAudio = null
     val generation = ++loadGeneration
     soundModelGeneration++
     soundModelJob?.cancel()
@@ -309,8 +413,10 @@ class AnnotationViewModel(
         selectedSong = song,
         isPreparing = true,
         isSpectrogramPreparing = true,
+        shakuhachiLength = manuallySelectedLength ?: ShakuhachiLength.L_1_8,
         status = "Analyzing ${song.title}…",
       )
+    val forcedLength = manuallySelectedLength
     val recordingName = gotRecordingNamesBySongId[song.id] ?: return
     preparePlayer(generation, recordingName)
     analysisJob?.cancel()
@@ -325,8 +431,9 @@ class AnnotationViewModel(
                   AudioFileTranscriber(audioFileReader).transcribeSamples(
                     audioSamples = audio.samples,
                     sampleRate = audio.sampleRate,
-                    preferredLength = ShakuhachiLength.L_1_8,
+                    preferredLength = forcedLength ?: ShakuhachiLength.L_1_8,
                     bpmOverride = ANNOTATION_BPM,
+                    forcedLength = forcedLength,
                   )
                 }
               val spectrogram =
@@ -344,6 +451,7 @@ class AnnotationViewModel(
               transcription.await() to spectrogram.await()
             }
           if (generation != loadGeneration) return@launch
+          loadedAudio = audio
           val transcription = result.first
           val durationMs = audio.durationMs
           selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
@@ -391,12 +499,16 @@ class AnnotationViewModel(
     val state = _uiState.value
     _uiState.value =
       state.copy(
-        durationMs = max(state.durationMs, playerDurationMs),
-        isPreparing = false,
-        isAudioAvailable = true,
-        status = "Ready · ${state.shakuhachiLength.value} shaku · $ANNOTATION_BPM BPM.",
+        status = if (state.isTranscriptionPreparing) state.status else readyStatus(state.shakuhachiLength),
       )
   }
+
+  private fun readyStatus(length: ShakuhachiLength): String =
+    when {
+      playerReady -> "Ready · ${length.value} shaku · $ANNOTATION_BPM BPM."
+      playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
+      else -> "Preparing audio player…"
+    }
 
   private fun preparePlayer(
     generation: Long,
@@ -474,6 +586,7 @@ class AnnotationViewModel(
 
   private fun playGeneratedNoteAt(positionMs: Long) {
     val state = _uiState.value
+    if (state.isTranscriptionPreparing) return
     val index = state.notes.indexOfFirst { event -> positionMs >= event.startMs && positionMs < event.endMs }
     if (index == currentToneEvent) return
     currentToneEvent = index

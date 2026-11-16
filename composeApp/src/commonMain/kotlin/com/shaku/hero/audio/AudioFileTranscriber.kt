@@ -98,6 +98,7 @@ class AudioFileTranscriber(
       bpm = bpm,
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
+      forcedLength = null,
     )
   }
 
@@ -108,6 +109,7 @@ class AudioFileTranscriber(
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
+    forcedLength: ShakuhachiLength? = null,
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
     val bpm =
@@ -130,6 +132,7 @@ class AudioFileTranscriber(
       bpm = bpm,
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
+      forcedLength = forcedLength,
     )
   }
 
@@ -140,11 +143,17 @@ class AudioFileTranscriber(
     bpm: Int,
     multiPass: Boolean,
     disableVolumeDynamics: Boolean,
+    forcedLength: ShakuhachiLength?,
   ): AudioTranscription {
     val pyinDetector = PyinPitchDetector(frameSizeSamples = ANALYSIS_FRAME_SIZE)
     val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, ANALYSIS_HOP_SIZE)
     val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames)
-    val lengthFit = chooseLengthFit(candidateFrames, preferredLength, minimumRecoveryRms)
+    val lengthFit =
+      if (forcedLength == null) {
+        chooseLengthFit(candidateFrames, preferredLength, minimumRecoveryRms)
+      } else {
+        evaluateLengthFit(candidateFrames, forcedLength, preferredLength, minimumRecoveryRms)
+      }
     val selectedLength = lengthFit.length
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(selectedLength)
     var confidenceTotal = 0.0

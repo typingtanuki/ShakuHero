@@ -133,7 +133,7 @@ fun AnnotationScreen(
             HeroDropdown(
               label = "Shakuhachi length",
               options = ShakuhachiPitchDatabase.getAllLengths(),
-              selected = state.shakuhachiLength,
+              selected = state.pendingShakuhachiLength ?: state.shakuhachiLength,
               onSelected = viewModel::setShakuhachiLength,
               optionToText = { length -> "${length.value} shaku" },
             )
@@ -157,7 +157,7 @@ fun AnnotationScreen(
             }
             Button(
               onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
-              enabled = state.notes.isNotEmpty(),
+              enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing,
             ) {
               Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
             }
@@ -225,14 +225,23 @@ fun AnnotationScreen(
           }
         }
       }
-      items(rowCount) { rowIndex ->
-        AnnotationTimelineRow(
-          state = state,
-          rowIndex = rowIndex,
-          onAddBoundary = viewModel::addBoundary,
-          onRemoveBoundary = viewModel::removeBoundary,
-          onEditNote = { index -> editingNoteIndex = index },
-        )
+      if (state.durationMs > 0L && state.spectrogram != null) {
+        val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+        items(rowCount) { rowIndex ->
+          AnnotationTimelineRow(
+            state = state,
+            rowIndex = rowIndex,
+            onAddBoundary = { positionMs ->
+              if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
+            },
+            onRemoveBoundary = { boundaryIndex ->
+              if (!state.isTranscriptionPreparing) viewModel.removeBoundary(boundaryIndex)
+            },
+            onEditNote = { index ->
+              if (!state.isTranscriptionPreparing) editingNoteIndex = index
+            },
+          )
+        }
       }
     }
   }

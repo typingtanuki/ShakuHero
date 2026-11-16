@@ -193,6 +193,29 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun manualLengthOverrideTakesPrecedenceOverAutomaticPitchFit() {
+    val sampleRate = 44_100
+    val sourceLength = ShakuhachiLength.L_1_8
+    val sourcePitch =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(sourceLength)
+        .first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
+    val forcedLength = ShakuhachiLength.L_2_4
+    val samples = vibratoSignal(sourcePitch.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0)
+
+    val transcription =
+      emptyTranscriber().transcribeSamples(
+        audioSamples = samples,
+        sampleRate = sampleRate,
+        preferredLength = sourceLength,
+        bpmOverride = 80,
+        forcedLength = forcedLength,
+      )
+
+    assertEquals(forcedLength, transcription.length)
+  }
+
+  @Test
   fun lengthSelectionUsesSupportedCandidatesOnlyAboveRecoveryFloor() {
     val pitchSets =
       ShakuhachiLength.allLengths.map { length ->
