@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.components.ActionCardButton
 import com.shaku.hero.ui.components.PageHeader
@@ -41,7 +40,7 @@ fun ToolsScreen(
         icon = Icons.Default.Tune,
         onClick = onOpenTuner,
         backgroundColor = MaterialTheme.colors.secondary,
-        contentColor = Color.White,
+        contentColor = MaterialTheme.colors.onSecondary,
         modifier = Modifier.fillMaxWidth(),
       )
       ActionCardButton(
@@ -49,7 +48,7 @@ fun ToolsScreen(
         icon = Icons.Default.Edit,
         onClick = onOpenAnnotation,
         backgroundColor = MaterialTheme.colors.primary,
-        contentColor = Color.White,
+        contentColor = MaterialTheme.colors.onPrimary,
         modifier = Modifier.fillMaxWidth(),
       )
       Text("Import", style = MaterialTheme.typography.h6)

@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.ui.PlayMode
 import com.shaku.hero.ui.components.ActionCardButton
@@ -53,10 +52,10 @@ fun PlayModeSelectionScreen(
             PlayMode.LEARN -> MaterialTheme.colors.surface
           }
         val contentColor =
-          if (mode == PlayMode.LEARN) {
-            MaterialTheme.colors.onSurface
-          } else {
-            Color.White
+          when (mode) {
+            PlayMode.LISTEN, PlayMode.PLAY_ALONG -> MaterialTheme.colors.onSecondary
+            PlayMode.TRAINING, PlayMode.CHALLENGE -> MaterialTheme.colors.onPrimary
+            PlayMode.LEARN -> MaterialTheme.colors.onSurface
           }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
           ActionCardButton(

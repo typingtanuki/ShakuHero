@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +84,7 @@ fun mainMenuScreen(
         icon = Icons.Default.MusicNote,
         onClick = onNavigateToPlay,
         backgroundColor = MaterialTheme.colors.secondary,
-        contentColor = Color.White,
+        contentColor = MaterialTheme.colors.onSecondary,
         modifier = Modifier.weight(1f),
       )
       ActionCardButton(
@@ -93,7 +92,7 @@ fun mainMenuScreen(
         icon = Icons.Default.Tune,
         onClick = onNavigateToTools,
         backgroundColor = MaterialTheme.colors.primary,
-        contentColor = Color.White,
+        contentColor = MaterialTheme.colors.onPrimary,
         modifier = Modifier.weight(1f),
       )
       ActionCardButton(
