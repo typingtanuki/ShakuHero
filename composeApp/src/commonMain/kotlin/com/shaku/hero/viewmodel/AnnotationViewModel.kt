@@ -499,6 +499,8 @@ class AnnotationViewModel(
     val state = _uiState.value
     _uiState.value =
       state.copy(
+        isPreparing = false,
+        isAudioAvailable = true,
         status = if (state.isTranscriptionPreparing) state.status else readyStatus(state.shakuhachiLength),
       )
   }
@@ -531,6 +533,7 @@ class AnnotationViewModel(
       },
       onFailure = { message ->
         if (generation == loadGeneration && requestGeneration == playerRequestGeneration) {
+          pausePlayback()
           playerRequestActive = false
           playerReady = false
           playerFailed = true
