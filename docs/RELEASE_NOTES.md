@@ -173,3 +173,4 @@
 - Score Challenge notes by the duration played correctly instead of awarding full credit for a brief match near the end.
 - Preserve note separations across silent gaps during audio transcription instead of extending the previous pitch through silence.
 - Calculate Challenge note and rest accuracy using each event's actual playback duration, including measured durations and score timing.
+- Preserve live detected-pitch feedback when Challenge progress updates arrive.

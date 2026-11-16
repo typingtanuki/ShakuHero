@@ -842,6 +842,7 @@ class HeroViewModelTest {
             delay(20)
           }
         }
+
         val noteAccuracy =
           challenge.uiState.value.noteAccuracy
             .getValue(0)
@@ -850,6 +851,62 @@ class HeroViewModelTest {
             .getValue(1)
         assertTrue(noteAccuracy > 0f && noteAccuracy < 0.4f, "Expected note credit scaled by playback duration, got $noteAccuracy")
         assertTrue(restAccuracy > 0f && restAccuracy < 0.4f, "Expected rest credit scaled by playback duration, got $restAccuracy")
+      } finally {
+        challenge.cleanup()
+      }
+    }
+
+  @Test
+  fun challengeProgressUpdatePreservesDetectedPitch() =
+    runBlocking {
+      val song =
+        ShakuhachiSong(
+          id = "challenge-pitch-state",
+          title = "Pitch state",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 8)),
+        )
+      val capture = FakeAudioCapture()
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
+        }
+      val challenge =
+        ChallengeViewModel(
+          capture,
+          GoertzelNoteDetector(),
+          InMemoryAppPreferences(),
+          ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          InMemorySavedSongStorage(),
+          InMemorySongShareService(),
+          FakeTonePlayer(),
+        )
+      try {
+        delay(200)
+        challenge.selectSong(song)
+        withTimeout(3000) { while (challenge.uiState.value.selectedSong != song) delay(5) }
+        challenge.playSongByMachine()
+        withTimeout(7000) { while (challenge.uiState.value.playbackNoteIndex != 0) delay(5) }
+
+        val tone =
+          FloatArray(4096) { index ->
+            0.25f * sin(2.0 * PI * 293.66 * index / 44100.0).toFloat()
+          }
+        var sequence = 0L
+        withTimeout(3000) {
+          while (
+            challenge.uiState.value.lastDetectedPitch == null ||
+            (challenge.uiState.value.noteCorrectDurationProgress[0] ?: 0f) == 0f
+          ) {
+            capture.audioSamples.value = AudioCapture.AudioSample(tone, 44100, ++sequence)
+            delay(20)
+          }
+        }
+
+        assertTrue(challenge.uiState.value.lastDetectedPitch != null, "Detected pitch should remain visible")
+        assertTrue((challenge.uiState.value.noteCorrectDurationProgress[0] ?: 0f) > 0f, "Correct-duration progress should update")
       } finally {
         challenge.cleanup()
       }

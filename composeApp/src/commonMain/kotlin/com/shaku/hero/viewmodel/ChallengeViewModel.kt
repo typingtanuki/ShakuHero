@@ -51,6 +51,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -958,11 +959,12 @@ class ChallengeViewModel(
               }
 
               if (nextProgress != currentProgress) {
-                _uiState.value =
-                  state.copy(
+                _uiState.update { currentState ->
+                  currentState.copy(
                     noteCorrectDurationProgress =
-                      state.noteCorrectDurationProgress + (currentIndex to nextProgress),
+                      currentState.noteCorrectDurationProgress + (currentIndex to nextProgress),
                   )
+                }
               }
             } else if (currentNote.requiresTozanCalibration()) {
               _uiState.value = _uiState.value.copy(statusMessage = "Calibrate this Tozan pitch in Tuner")
