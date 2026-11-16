@@ -164,3 +164,5 @@
 - Keep imported song catalogs compact with note-filter summaries and load full notation only when selected, avoiding startup crashes with large import collections.
 - Save notation image exports directly to Pictures/Shaku Hero on Android instead of opening the system share chooser.
 - Let users manually choose the shakuhachi length in annotation mode; the recording is re-transcribed at that length and generated tones/spectrograms are refreshed.
+- Show an 80 BPM sixteenth-note grid across annotation spectrograms and note timelines, with stronger lines on beats.
+- Overlay the GOT recording and generated sound model in a red/blue blended spectrogram, with the human-validated notation beneath the automatic transcription.

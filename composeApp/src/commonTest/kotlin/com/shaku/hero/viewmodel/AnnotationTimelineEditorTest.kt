@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,6 +31,25 @@ class AnnotationTimelineEditorTest {
       listOf(
         AnnotationNoteEvent(0L, 400L, null),
         AnnotationNoteEvent(400L, 1_200L, sourceNote),
+      ),
+      events,
+    )
+  }
+
+  @Test
+  fun humanScoreTimelineUsesSixteenthDurationsAndAlignsToAudioOffset() {
+    val ro = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 2)
+    val rest = ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, noteDuration = 1)
+    val tsu = ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 3)
+    val song = ShakuhachiSong(id = "reference", title = "Reference", notes = listOf(ro, rest, tsu))
+
+    val events = AnnotationTimelineEditor.fromScore(song, bpm = 80, startOffsetMs = 400L)
+
+    assertEquals(
+      listOf(
+        AnnotationNoteEvent(400L, 775L, ro),
+        AnnotationNoteEvent(775L, 962L, null),
+        AnnotationNoteEvent(962L, 1_525L, tsu),
       ),
       events,
     )

@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.roundToInt
 
@@ -22,6 +23,35 @@ internal object AnnotationTimelineEditor {
       val endMs = (cursorMs + noteDurationMs).coerceAtMost(durationMs)
       events.add(AnnotationNoteEvent(cursorMs, endMs, if (note.note == ShakuhachiNote.REST) null else note))
       cursorMs = endMs
+    }
+    return events
+  }
+
+  fun fromScore(
+    song: ShakuhachiSong,
+    bpm: Int,
+    startOffsetMs: Long,
+  ): List<AnnotationNoteEvent> {
+    require(bpm > 0)
+    val events = ArrayList<AnnotationNoteEvent>(song.notes.size)
+    var sequentialStart = 0.0
+    song.notes.forEachIndexed { index, note ->
+      val start =
+        if (song.kinkoScoreTiming == null) {
+          sequentialStart
+        } else {
+          song.noteStartInSixteenths(index)
+        }
+      val duration = song.noteDurationInSixteenths(index)
+      val end = start + duration
+      if (note.note != ShakuhachiNote.PHRASE_END && duration > 0.0) {
+        val startMs = startOffsetMs + song.durationMsAt(0.0, start, bpm.toFloat())
+        val endMs = startOffsetMs + song.durationMsAt(0.0, end, bpm.toFloat())
+        if (endMs > startMs) {
+          events.add(AnnotationNoteEvent(startMs, endMs, note.takeUnless { it.note == ShakuhachiNote.REST }))
+        }
+      }
+      sequentialStart = end
     }
     return events
   }

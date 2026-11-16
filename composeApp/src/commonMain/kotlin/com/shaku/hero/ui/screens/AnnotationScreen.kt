@@ -60,7 +60,9 @@ import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
+import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationReportFormatter
+import com.shaku.hero.viewmodel.AnnotationTimelineEditor
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
 import kotlinx.coroutines.launch
@@ -89,6 +91,16 @@ fun AnnotationScreen(
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
+  val humanReferenceEvents =
+    remember(state.selectedSong, state.notes) {
+      val song = state.selectedSong
+      if (song == null) {
+        emptyList()
+      } else {
+        val firstAudioNoteMs = state.notes.firstOrNull { event -> event.note != null }?.startMs ?: 0L
+        AnnotationTimelineEditor.fromScore(song, ANNOTATION_BPM, firstAudioNoteMs)
+      }
+    }
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var showReport by remember { mutableStateOf(false) }
   val clipboard = LocalClipboard.current
@@ -165,7 +177,7 @@ fun AnnotationScreen(
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge.",
+              "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -230,6 +242,7 @@ fun AnnotationScreen(
         items(rowCount) { rowIndex ->
           AnnotationTimelineRow(
             state = state,
+            humanReferenceEvents = humanReferenceEvents,
             rowIndex = rowIndex,
             onAddBoundary = { positionMs ->
               if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
@@ -283,6 +296,7 @@ fun AnnotationScreen(
 private fun AnnotationTimelineRow(
   state: AnnotationUiState,
   rowIndex: Int,
+  humanReferenceEvents: List<AnnotationNoteEvent>,
   onAddBoundary: (Long) -> Unit,
   onRemoveBoundary: (Int) -> Unit,
   onEditNote: (Int) -> Unit,
@@ -291,6 +305,7 @@ private fun AnnotationTimelineRow(
   val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
   val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
   val rowDurationMs = rowEndMs - rowStartMs
+  val gridColor = MaterialTheme.colors.onSurface
   val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(rowIndex)
   val visibleEvents =
     remember(state.notes, rowStartMs, rowEndMs) {
@@ -298,27 +313,27 @@ private fun AnnotationTimelineRow(
         if (event.endMs <= rowStartMs || event.startMs >= rowEndMs) null else index to event
       }
     }
-  val drawSpectrogram: DrawScope.() -> Unit =
-    remember(spectrogram, rowStartMs, rowEndMs) {
-      { drawSpectrogramRows(spectrogram, rowStartMs, rowEndMs) }
-    }
-  val drawSoundModelSpectrogram: DrawScope.() -> Unit =
-    remember(soundModelSpectrogram, rowDurationMs) {
-      { soundModelSpectrogram?.let { drawSpectrogramRows(it, 0L, rowDurationMs) } }
-    }
-  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Text("${formatTime(rowStartMs)} – ${formatTime(rowEndMs)}", style = MaterialTheme.typography.caption)
-    Text("Recording", style = MaterialTheme.typography.caption)
-    Box(modifier = Modifier.fillMaxWidth().height(100.dp)) {
-      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawSpectrogram)
-      Canvas(modifier = Modifier.fillMaxSize()) {
-        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+  val visibleHumanEvents =
+    remember(humanReferenceEvents, rowStartMs, rowEndMs) {
+      humanReferenceEvents.mapIndexedNotNull { index, event ->
+        if (event.endMs <= rowStartMs || event.startMs >= rowEndMs) null else index to event
       }
     }
-    Text("Sound model · generated from current notes", style = MaterialTheme.typography.caption)
-    Box(modifier = Modifier.fillMaxWidth().height(100.dp)) {
-      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawSoundModelSpectrogram)
+  val drawComparisonSpectrogram: DrawScope.() -> Unit =
+    remember(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) {
+      { drawComparisonSpectrogramRows(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) }
+    }
+  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+      Text("Audio", style = MaterialTheme.typography.caption, color = Color(0xFFFF4040))
+      Text("+", style = MaterialTheme.typography.caption)
+      Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF4488FF))
+      Text("· overlap blends purple", style = MaterialTheme.typography.caption)
+    }
+    Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
+        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
       }
       if (soundModelSpectrogram == null && state.soundModelError == null) {
@@ -329,6 +344,7 @@ private fun AnnotationTimelineRow(
         )
       }
     }
+    Text("Automatic audio transcription", style = MaterialTheme.typography.caption)
     BoxWithConstraints(
       modifier =
         Modifier
@@ -367,17 +383,8 @@ private fun AnnotationTimelineRow(
           val visibleEnd = min(event.endMs, rowEndMs)
           val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
           val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
-          val pitchKey = event.note?.let { it.note.intervalFromRo + it.register.registerShift } ?: 0
-          val noteColorIndex =
-            (pitchKey % noteColors.size).let { index -> if (index < 0) index + noteColors.size else index }
-          val color =
-            if (event.note == null) {
-              Color(0xFF3B4252)
-            } else {
-              noteColors[noteColorIndex]
-            }
           drawRect(
-            color = color.copy(alpha = 0.72f),
+            color = annotationNoteColor(event).copy(alpha = 0.72f),
             topLeft = Offset(startX, 0f),
             size = Size((endX - startX).coerceAtLeast(1f), size.height),
           )
@@ -385,9 +392,57 @@ private fun AnnotationTimelineRow(
             drawLine(Color.White.copy(alpha = 0.85f), Offset(startX, 0f), Offset(startX, size.height), strokeWidth = 2f)
           }
         }
+        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
       }
       visibleEvents.forEach { indexedEvent ->
+        val event = indexedEvent.second
+        val visibleStart = max(event.startMs, rowStartMs)
+        val visibleEnd = min(event.endMs, rowEndMs)
+        val x = rowWidth * ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
+        val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
+        if (width >= 28.dp) {
+          Text(
+            text = event.note?.let { "${it.note.name} ${it.register.name}" } ?: "REST",
+            modifier = Modifier.offset(x = x, y = 6.dp).width(width).padding(horizontal = 2.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Clip,
+            style = MaterialTheme.typography.caption,
+            color = Color.White,
+          )
+        }
+      }
+    }
+    Text("Human-validated notation", style = MaterialTheme.typography.caption)
+    BoxWithConstraints(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .height(64.dp)
+          .background(MaterialTheme.colors.surface, RoundedCornerShape(4.dp)),
+    ) {
+      val rowWidth = maxWidth
+      Canvas(modifier = Modifier.fillMaxSize()) {
+        visibleHumanEvents.forEach { indexedEvent ->
+          val eventIndex = indexedEvent.first
+          val event = indexedEvent.second
+          val visibleStart = max(event.startMs, rowStartMs)
+          val visibleEnd = min(event.endMs, rowEndMs)
+          val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+          val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+          drawRect(
+            color = annotationNoteColor(event).copy(alpha = 0.72f),
+            topLeft = Offset(startX, 0f),
+            size = Size((endX - startX).coerceAtLeast(1f), size.height),
+          )
+          if (eventIndex > 0 && event.startMs >= rowStartMs) {
+            drawLine(Color.White.copy(alpha = 0.85f), Offset(startX, 0f), Offset(startX, size.height), strokeWidth = 2f)
+          }
+        }
+        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
+        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+      }
+      visibleHumanEvents.forEach { indexedEvent ->
         val event = indexedEvent.second
         val visibleStart = max(event.startMs, rowStartMs)
         val visibleEnd = min(event.endMs, rowEndMs)
@@ -505,30 +560,88 @@ private fun NoteChoiceDialog(
   }
 }
 
-private fun DrawScope.drawSpectrogramRows(
-  spectrogram: SpectrogramData,
+private fun annotationNoteColor(event: AnnotationNoteEvent): Color {
+  val note = event.note ?: return Color(0xFF3B4252)
+  val pitchKey = note.note.intervalFromRo + note.register.registerShift
+  val colorIndex = (pitchKey % noteColors.size).let { index -> if (index < 0) index + noteColors.size else index }
+  return noteColors[colorIndex]
+}
+
+private fun DrawScope.drawComparisonSpectrogramRows(
+  audio: SpectrogramData,
+  generated: SpectrogramData?,
   rowStartMs: Long,
   rowEndMs: Long,
 ) {
-  val hopMs = spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate
-  val startFrame = (rowStartMs / hopMs).toInt().coerceAtLeast(0)
-  val endFrame = ceil(rowEndMs / hopMs).toInt().coerceAtMost(spectrogram.frameCount)
-  val visibleFrameCount = (endFrame - startFrame).coerceAtLeast(1)
+  if (rowEndMs <= rowStartMs || audio.frameCount == 0 || audio.frequencyBandCount == 0) return
+  val audioHopMs = audio.hopSizeSamples * 1000.0 / audio.sampleRate
+  val startFrame = (rowStartMs.toDouble() / audioHopMs).toInt().coerceAtLeast(0)
+  val endFrame = ceil(rowEndMs.toDouble() / audioHopMs).toInt().coerceAtMost(audio.frameCount)
+  if (endFrame <= startFrame) return
+  val visibleFrameCount = endFrame - startFrame
   val cellWidth = size.width / visibleFrameCount
-  val cellHeight = size.height / spectrogram.frequencyBandCount
+  val cellHeight = size.height / audio.frequencyBandCount
+  val generatedHopMs =
+    generated
+      ?.takeIf { spectrogram -> spectrogram.frameCount > 0 && spectrogram.frequencyBandCount > 0 }
+      ?.let { spectrogram -> spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate }
   for (frame in startFrame until endFrame) {
     val x = (frame - startFrame) * cellWidth
-    val offset = frame * spectrogram.frequencyBandCount
-    for (band in 0 until spectrogram.frequencyBandCount) {
-      val magnitude = spectrogram.magnitudes[offset + band].toInt() and 0xff
-      val level = magnitude / 255f
-      val color = Color(red = level, green = level * 0.55f, blue = 0.18f + level * 0.82f)
+    val relativeTimeMs = (frame * audioHopMs - rowStartMs).coerceAtLeast(0.0)
+    val generatedFrame =
+      if (generated != null && generatedHopMs != null) {
+        (relativeTimeMs / generatedHopMs).toInt().coerceIn(0, generated.frameCount - 1)
+      } else {
+        -1
+      }
+    val audioOffset = frame * audio.frequencyBandCount
+    val generatedOffset = if (generatedFrame >= 0) generatedFrame * (generated?.frequencyBandCount ?: 0) else 0
+    for (band in 0 until audio.frequencyBandCount) {
+      val audioLevel = (audio.magnitudes[audioOffset + band].toInt() and 0xff) / 255f
+      val generatedBand =
+        if (generated != null && generated.frequencyBandCount > 0) {
+          band * generated.frequencyBandCount / audio.frequencyBandCount
+        } else {
+          0
+        }
+      val generatedLevel =
+        if (generated != null && generatedFrame >= 0) {
+          (generated.magnitudes[generatedOffset + generatedBand].toInt() and 0xff) / 255f
+        } else {
+          0f
+        }
       drawRect(
-        color = color,
+        color = Color(red = audioLevel, green = 0f, blue = generatedLevel),
         topLeft = Offset(x, size.height - (band + 1) * cellHeight),
         size = Size(cellWidth + 1f, cellHeight + 1f),
       )
     }
+  }
+}
+
+private fun DrawScope.drawSixteenthGrid(
+  rowStartMs: Long,
+  rowEndMs: Long,
+  color: Color,
+) {
+  if (rowEndMs <= rowStartMs) return
+  val sixteenthDurationMs = 60_000.0 / (ANNOTATION_BPM * 4.0)
+  var divisionIndex = ceil(rowStartMs.toDouble() / sixteenthDurationMs).toInt()
+  while (true) {
+    val divisionTimeMs = divisionIndex * sixteenthDurationMs
+    if (divisionTimeMs >= rowEndMs.toDouble()) break
+    val x =
+      (
+        (divisionTimeMs - rowStartMs.toDouble()) / (rowEndMs - rowStartMs).toDouble() * size.width
+      ).toFloat()
+    val isBeat = divisionIndex % 4 == 0
+    drawLine(
+      color = color.copy(alpha = if (isBeat) 0.48f else 0.24f),
+      start = Offset(x, 0f),
+      end = Offset(x, size.height),
+      strokeWidth = if (isBeat) 1.5f else 1f,
+    )
+    divisionIndex++
   }
 }
 
