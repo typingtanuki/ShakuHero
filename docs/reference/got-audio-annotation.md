@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 6
+revision: 8
 trailingNewlines: 0
 description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference
@@ -14,7 +14,7 @@ The main menu opens an annotation editor for Lament of the Storm, Shadows in the
 
 ## Analysis view
 
-The editor analyzes each bundled recording with the offline pYIN transcription pipeline and displays a spectrogram above the corresponding detected-note timeline. The chart is divided into 12-second rows so long recordings fit the screen. Note labels include shakuhachi register when the event is wide enough to display them. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
+The editor analyzes each bundled recording with the offline pYIN transcription pipeline and displays a spectrogram above the corresponding detected-note timeline. The chart is divided into 12-second rows so long recordings fit the screen. Timeline labels include shakuhachi register when the event is wide enough to display them. Narrow events remain available in the **Timeline event** selector, which identifies each event by its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
 
 The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
@@ -28,9 +28,10 @@ Each 12-second recording row is followed by a sound-model spectrogram synthesize
 
 ## Editing
 
-- Tap **Add boundary**, then tap within a note region to split it. Splits closer than 50 ms to either end are ignored.
-- Tap an existing boundary to merge the neighboring regions. The merged region keeps the left-hand pitch.
-- Tap a timeline event to edit it using separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
+- Use the **Timeline event** selector to choose any event. The **Edit**, **Split**, and **Merge** buttons work with keyboard focus and expose event-specific labels to screen readers, including for narrow events whose canvas labels are hidden.
+- **Edit** opens separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
+- **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.
+- **Merge** joins the selected event with its preceding event. The merged region keeps the left-hand pitch. This also provides a keyboard and screen-reader action for merging a boundary.
 - **Delete note** removes a pitched event and extends the immediately preceding event through its end time. The preceding event keeps its pitch, or remains REST. The first event cannot be deleted because there is no preceding event to extend; REST events cannot be deleted with this control.
 
 ## Sharing timing and note data

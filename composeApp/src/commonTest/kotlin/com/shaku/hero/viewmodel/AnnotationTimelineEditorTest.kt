@@ -6,7 +6,9 @@ import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class AnnotationTimelineEditorTest {
   @Test
@@ -77,6 +79,13 @@ class AnnotationTimelineEditorTest {
     assertSame(events, AnnotationTimelineEditor.split(events, 20L))
     assertSame(events, AnnotationTimelineEditor.split(events, 490L))
     assertSame(events, AnnotationTimelineEditor.split(events, 500L))
+  }
+
+  @Test
+  fun midpointSplitIsAvailableOnlyWhenBothSegmentsMeetTheMinimumDuration() {
+    assertTrue(AnnotationTimelineEditor.canSplitAtMidpoint(listOf(event(0L, 100L, ShakuhachiNote.RO)), 0))
+    assertFalse(AnnotationTimelineEditor.canSplitAtMidpoint(listOf(event(0L, 99L, ShakuhachiNote.RO)), 0))
+    assertFalse(AnnotationTimelineEditor.canSplitAtMidpoint(listOf(event(0L, 100L, ShakuhachiNote.RO)), 1))
   }
 
   @Test

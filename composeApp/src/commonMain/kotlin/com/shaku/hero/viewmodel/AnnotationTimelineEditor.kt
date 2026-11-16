@@ -61,13 +61,33 @@ internal object AnnotationTimelineEditor {
     positionMs: Long,
   ): List<AnnotationNoteEvent> {
     val index = events.indexOfFirst { event -> positionMs > event.startMs && positionMs < event.endMs }
-    if (index < 0) return events
+    if (index < 0 || !canSplitAt(events, index, positionMs)) return events
     val event = events[index]
-    if (positionMs - event.startMs < MIN_SEGMENT_MS || event.endMs - positionMs < MIN_SEGMENT_MS) return events
     return events.toMutableList().apply {
       this[index] = eventWithDuration(event, event.startMs, positionMs)
       add(index + 1, eventWithDuration(event, positionMs, event.endMs))
     }
+  }
+
+  fun canSplitAtMidpoint(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+  ): Boolean {
+    val event = events.getOrNull(eventIndex) ?: return false
+    val midpointMs = event.startMs + (event.endMs - event.startMs) / 2L
+    return canSplitAt(events, eventIndex, midpointMs)
+  }
+
+  private fun canSplitAt(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    positionMs: Long,
+  ): Boolean {
+    val event = events.getOrNull(eventIndex) ?: return false
+    return positionMs > event.startMs &&
+      positionMs < event.endMs &&
+      positionMs - event.startMs >= MIN_SEGMENT_MS &&
+      event.endMs - positionMs >= MIN_SEGMENT_MS
   }
 
   fun mergeAtBoundary(

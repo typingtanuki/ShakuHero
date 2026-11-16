@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -102,7 +104,11 @@ fun AnnotationScreen(
       }
     }
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
+  var selectedTimelineEventIndex by remember { mutableStateOf(0) }
   var showReport by remember { mutableStateOf(false) }
+  val timelineEventIndices = remember(state.notes) { state.notes.indices.toList() }
+  val selectedEventIndex = selectedTimelineEventIndex.coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
+  val selectedEvent = state.notes.getOrNull(selectedEventIndex)
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
   DisposableEffect(viewModel) {
@@ -174,10 +180,66 @@ fun AnnotationScreen(
               Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
             }
           }
+          if (selectedEvent != null) {
+            HeroDropdown(
+              label = "Timeline event",
+              options = timelineEventIndices,
+              selected = selectedEventIndex,
+              onSelected = { eventIndex -> selectedTimelineEventIndex = eventIndex },
+              optionToText = { eventIndex -> annotationTimelineEventDescription(eventIndex, state.notes[eventIndex]) },
+            )
+            val selectedEventDescription = annotationTimelineEventDescription(selectedEventIndex, selectedEvent)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+              TextButton(
+                onClick = { editingNoteIndex = selectedEventIndex },
+                enabled = !state.isTranscriptionPreparing,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                      contentDescription = "Edit $selectedEventDescription"
+                    },
+              ) {
+                Text("Edit")
+              }
+              TextButton(
+                onClick = {
+                  val midpointMs = selectedEvent.startMs + (selectedEvent.endMs - selectedEvent.startMs) / 2L
+                  viewModel.addBoundary(midpointMs)
+                },
+                enabled =
+                  !state.isTranscriptionPreparing &&
+                    AnnotationTimelineEditor.canSplitAtMidpoint(state.notes, selectedEventIndex),
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                      contentDescription = "Split $selectedEventDescription at midpoint"
+                    },
+              ) {
+                Text("Split")
+              }
+              TextButton(
+                onClick = {
+                  viewModel.removeBoundary(selectedEventIndex)
+                  selectedTimelineEventIndex = (selectedEventIndex - 1).coerceAtLeast(0)
+                },
+                enabled = !state.isTranscriptionPreparing && selectedEventIndex > 0,
+                modifier =
+                  Modifier
+                    .weight(1f)
+                    .semantics(mergeDescendants = true) {
+                      contentDescription = "Merge $selectedEventDescription with the previous event"
+                    },
+              ) {
+                Text("Merge")
+              }
+            }
+          }
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a note to edit its register and pitch. Delete a note to extend the previous event; use Add boundary to split or tap a boundary to merge. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
+              "Tap a note to edit its register and pitch. Keyboard and screen reader users can select a timeline event, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -559,6 +621,14 @@ private fun NoteChoiceDialog(
       }
     }
   }
+}
+
+private fun annotationTimelineEventDescription(
+  eventIndex: Int,
+  event: AnnotationNoteEvent,
+): String {
+  val noteDescription = event.note?.let { note -> "${note.note.name} ${note.register.name}" } ?: "REST"
+  return "Event ${eventIndex + 1}: $noteDescription"
 }
 
 private fun annotationNoteColor(event: AnnotationNoteEvent): Color {

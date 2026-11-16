@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add keyboard- and screen-reader-accessible annotation timeline selection and edit, split, and merge actions.
 - Replace marker-only GOT annotation with a landscape spectrogram editor, pYIN note timeline editing, source playback controls, scrubbing, and synchronized generated-tone comparison. Edits are session-local and leave bundled notation unchanged.
 - Give the annotation spectrogram a black background, bright red/blue track colors, and bright green overlap.
 - Merge short meri-only pitch shifts into the following longer tone and filter short register excursions bracketed by notes in the same register.
