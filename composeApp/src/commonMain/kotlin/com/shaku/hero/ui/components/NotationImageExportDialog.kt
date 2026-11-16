@@ -59,7 +59,7 @@ fun NotationImageExportDialog(
       color = MaterialTheme.colors.surface,
     ) {
       Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Export notation image", style = MaterialTheme.typography.h6)
+        Text("Save notation image to gallery", style = MaterialTheme.typography.h6)
         Text(title, style = MaterialTheme.typography.caption)
         Box(
           modifier =
@@ -109,7 +109,7 @@ fun NotationImageExportDialog(
             if (isExporting) {
               CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp), strokeWidth = 2.dp)
             } else {
-              Text("Export PNG")
+              Text("Save to Gallery")
             }
           }
         }

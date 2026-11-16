@@ -1,12 +1,13 @@
 package com.shaku.hero.data
 
+import android.content.ContentValues
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
-import androidx.core.content.FileProvider
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class AndroidNotationImageExportService(
   private val context: Context,
@@ -20,31 +21,44 @@ class AndroidNotationImageExportService(
     require(width > 0 && height > 0) { "Image dimensions must be positive." }
     require(argbPixels.size == width * height) { "Pixel count does not match image dimensions." }
 
-    val imageUri =
-      withContext(Dispatchers.IO) {
-        val imageDirectory = File(context.cacheDir, "notation-images")
-        if (!imageDirectory.exists() && !imageDirectory.mkdirs()) {
-          error("Could not create the notation image cache directory.")
+    withContext(Dispatchers.IO) {
+      val values =
+        ContentValues().apply {
+          put(MediaStore.Images.Media.DISPLAY_NAME, "${safeFileName(title)}.png")
+          put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Shaku Hero")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+          }
         }
-        val imageFile = File(imageDirectory, "${safeFileName(title)}.png")
-        val bitmap = Bitmap.createBitmap(argbPixels, width, height, Bitmap.Config.ARGB_8888)
-        imageFile.outputStream().use { output ->
-          check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) { "Could not encode the notation image." }
-        }
-        FileProvider.getUriForFile(context, "${context.packageName}.notation-export", imageFile)
-      }
+      val resolver = context.contentResolver
+      val imageUri =
+        resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+          ?: error("Could not create a gallery image.")
 
-    val sendIntent =
-      Intent(Intent.ACTION_SEND).apply {
-        type = "image/png"
-        putExtra(Intent.EXTRA_STREAM, imageUri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      try {
+        val bitmap = Bitmap.createBitmap(argbPixels, width, height, Bitmap.Config.ARGB_8888)
+        try {
+          val output =
+            resolver.openOutputStream(imageUri)
+              ?: error("Could not open the gallery image for writing.")
+          output.use {
+            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Could not encode the notation image." }
+          }
+        } finally {
+          bitmap.recycle()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          val readyValues = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+          check(resolver.update(imageUri, readyValues, null, null) == 1) {
+            "Could not publish the gallery image."
+          }
+        }
+      } catch (exception: Exception) {
+        resolver.delete(imageUri, null, null)
+        throw exception
       }
-    context.startActivity(
-      Intent
-        .createChooser(sendIntent, "Share notation image")
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-    )
+    }
     return true
   }
 }
