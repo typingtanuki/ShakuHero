@@ -330,7 +330,7 @@ private fun AnnotationTimelineRow(
       Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF4488FF))
       Text("· overlap blends purple", style = MaterialTheme.typography.caption)
     }
-    Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
+    Box(modifier = Modifier.fillMaxWidth().height(80.dp)) {
       Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
         drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
@@ -418,7 +418,7 @@ private fun AnnotationTimelineRow(
       modifier =
         Modifier
           .fillMaxWidth()
-          .height(64.dp)
+          .height(24.dp)
           .background(MaterialTheme.colors.surface, RoundedCornerShape(4.dp)),
     ) {
       val rowWidth = maxWidth
@@ -451,7 +451,7 @@ private fun AnnotationTimelineRow(
         if (width >= 28.dp) {
           Text(
             text = event.note?.let { "${it.note.name} ${it.register.name}" } ?: "REST",
-            modifier = Modifier.offset(x = x, y = 6.dp).width(width).padding(horizontal = 2.dp),
+            modifier = Modifier.offset(x = x, y = 2.dp).width(width).padding(horizontal = 2.dp),
             maxLines = 1,
             overflow = TextOverflow.Clip,
             style = MaterialTheme.typography.caption,

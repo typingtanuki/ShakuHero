@@ -166,3 +166,4 @@
 - Let users manually choose the shakuhachi length in annotation mode; the recording is re-transcribed at that length and generated tones/spectrograms are refreshed.
 - Show an 80 BPM sixteenth-note grid across annotation spectrograms and note timelines, with stronger lines on beats.
 - Overlay the GOT recording and generated sound model in a red/blue blended spectrogram, with the human-validated notation beneath the automatic transcription.
+- Reduce the annotation comparison spectrogram to 80 dp and the human score lane to one compact line.
