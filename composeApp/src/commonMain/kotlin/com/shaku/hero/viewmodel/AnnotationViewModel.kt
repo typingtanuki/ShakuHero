@@ -7,6 +7,7 @@ import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -161,7 +162,7 @@ class AnnotationViewModel(
                 sampleRate = audio.sampleRate,
                 preferredLength = length,
                 bpmOverride = ANNOTATION_BPM,
-                forcedLength = length,
+                lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
               )
             }
           if (generation != lengthTranscriptionGeneration) return@launch
@@ -433,7 +434,12 @@ class AnnotationViewModel(
                     sampleRate = audio.sampleRate,
                     preferredLength = forcedLength ?: ShakuhachiLength.L_1_8,
                     bpmOverride = ANNOTATION_BPM,
-                    forcedLength = forcedLength,
+                    lengthSelectionMode =
+                      if (forcedLength == null) {
+                        TranscriptionLengthMode.AUTOMATIC
+                      } else {
+                        TranscriptionLengthMode.KNOWN_LENGTH
+                      },
                   )
                 }
               val spectrogram =

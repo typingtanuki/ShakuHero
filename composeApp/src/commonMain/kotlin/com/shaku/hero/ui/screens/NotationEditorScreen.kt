@@ -22,6 +22,7 @@ fun NotationEditorScreen(
   notationText: String,
   errorMessage: String?,
   reviewNoteNumbers: List<Int>,
+  transcriptionLengthWarning: String?,
   onNotationTextChanged: (String) -> Unit,
   onBack: () -> Unit,
   onUseNotation: () -> Unit,
@@ -37,6 +38,14 @@ fun NotationEditorScreen(
         }
       },
     )
+    if (transcriptionLengthWarning != null) {
+      Text(
+        transcriptionLengthWarning,
+        color = MaterialTheme.colors.error,
+        style = MaterialTheme.typography.caption,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+      )
+    }
 
     if (reviewNoteNumbers.isNotEmpty()) {
       Text(

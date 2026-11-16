@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 5
+revision: 6
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
@@ -27,16 +27,13 @@ This is ShakuHero's pYIN-style probabilistic YIN implementation, not a call to a
 
 ## Selecting the shakuhachi length
 
-For every supported standard length, the transcriber builds the pitch table for all represented registers and filters it to non-meri identities. Each frame with sufficient RMS contributes at most one match:
+File transcription can use either a known length or automatic inference. The Tools > Import UI defaults to **Use selected length**, which evaluates only the selected flute's pitch table; **Detect automatically** compares all supported lengths. The desktop transcription CLI defaults to automatic inference. Its `--length <ShakuhachiLength>` option fixes a known length, while `--auto-length` explicitly selects automatic inference.
 
-1. If the Viterbi-selected candidate lies within 80 cents of a supported non-meri pitch, use it for the fit count.
-2. Otherwise, choose the highest-probability candidate in that frame that lies within 80 cents of a supported non-meri pitch.
-3. Count the frame when any non-meri pitch for that length is within the 80-cent tolerance.
-4. Select the length with the largest matched-frame count. If counts tie, prefer the caller's requested length; the default request is 1.8 shaku.
+For automatic inference, each supported length is evaluated against its complete pitch/register table, including meri and dai-meri identities. Every frame above the recovery RMS threshold contributes at most one match: the highest-probability pYIN candidate that lies within 80 cents of a supported pitch after applying that length's recording-tuning estimate, when available. Lengths rank first by matched-frame count, then by mean absolute pitch error.
 
-The match count is frame-based, not a count of distinct note events. Meri/dai-meri matches do not increase this length-fit score. The procedure selects the best-fitting theoretical pitch table, not the flute's physical calibration.
+The transcriber retains alternative lengths when they are within one percent of the best matched-frame count (at least one frame) and within 15 cents of the best mean pitch error. When more than one length is plausible, the requested length is used only as a display fallback if it is among those candidates; otherwise the best-scoring length is shown. The result marks the selection ambiguous and keeps each candidate's tuning estimate, but withholds a single recording-tuning estimate. Identical or insufficient pitch evidence cannot establish the physical flute length.
 
-A recording-tuning estimate is also computed from stable non-meri matches. It is reported only when at least three distinct non-meri pitches each have at least four candidate frames, the per-pitch offsets are within ±40 cents, and their median offsets agree within 15 cents. This value is diagnostic: it is not applied to selected pitches or length selection.
+The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. The estimate helps compare length hypotheses but is not applied to note classification; ambiguities remain visible rather than being hidden by the preferred length.
 
 ## Supported pitch choice and meri mapping
 

@@ -1,6 +1,7 @@
 package com.shaku.hero.ui.components
 
 import com.shaku.hero.audio.SongToneStyle
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.SavedSongLoadIssue
 import com.shaku.hero.data.ShakuhachiLength
@@ -28,6 +29,7 @@ interface SongImportUiState {
   val customPitchRange: CustomPitchRange?
   val useCustomRange: Boolean
   val selectedLength: ShakuhachiLength
+  val lengthSelectionMode: TranscriptionLengthMode
   val songStringInput: String
   val importedMidiTracks: List<ShakuhachiSong>
 }

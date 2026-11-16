@@ -10,6 +10,7 @@ import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PerformanceTakeRecorder
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.uncertainTranscriptionNoteNumbers
 import com.shaku.hero.audio.withPhraseBreathPauses
@@ -140,6 +141,7 @@ data class HeroUiState(
   val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   val transcriptionReviewNoteNumbers: List<Int> = emptyList(),
   val notationEditorError: String? = null,
+  val transcriptionLengthWarning: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongLoadIssues: List<SavedSongLoadIssue> = emptyList(),
@@ -160,6 +162,7 @@ data class HeroUiState(
   override val lastDetectedPitch: Pair<String, Float>? = null,
   override val pitchProximity: Float = 0.0f,
   override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  override val lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.KNOWN_LENGTH,
   override val customPitchRange: CustomPitchRange? = null,
   val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
   val kskPitchCalibration: KskPitchCalibration = KskPitchCalibration(),
@@ -994,6 +997,10 @@ class HeroViewModel(
     }
   }
 
+  fun setLengthSelectionMode(mode: TranscriptionLengthMode) {
+    _uiState.update { it.copy(lengthSelectionMode = mode) }
+  }
+
   fun setPieceLearningMode(enabled: Boolean) {
     val resumeMatching = !enabled && isRecoveringMistake && _uiState.value.isMicrophoneEnabled
     if (!enabled && isRecoveringMistake) cancelMistakeRecovery(resumeMatching = false)
@@ -1688,6 +1695,7 @@ class HeroViewModel(
         notationPreviewNotes = emptyList(),
         notationEditorError = null,
         transcriptionReviewNoteNumbers = emptyList(),
+        transcriptionLengthWarning = null,
       )
   }
 
@@ -1748,9 +1756,24 @@ class HeroViewModel(
               _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
             }
           } else if (extension == "wav" || extension == "mp3") {
-            val transcription = AudioFileTranscriber(audioFileReader).transcribe(filePath, _uiState.value.selectedLength)
+            val state = _uiState.value
+            val transcription =
+              AudioFileTranscriber(audioFileReader).transcribe(
+                filePath,
+                state.selectedLength,
+                lengthSelectionMode = state.lengthSelectionMode,
+              )
             currentCoroutineContext().ensureActive()
-            _uiState.update { state -> state.copy(selectedLength = transcription.length) }
+            val lengthWarning =
+              if (transcription.lengthIsAmbiguous) {
+                val alternatives = transcription.lengthCandidates.joinToString { candidate -> "${candidate.length.value} shaku" }
+                "Flute length is ambiguous among $alternatives; preview uses ${transcription.length.value} shaku."
+              } else {
+                null
+              }
+            _uiState.update {
+              it.copy(selectedLength = transcription.length, transcriptionLengthWarning = lengthWarning)
+            }
             val song =
               ShakuhachiSong(
                 id = "transcribed_${System.currentTimeMillis()}",

@@ -2,7 +2,7 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 25
+revision: 26
 trailingNewlines: 0
 description: "Current ShakuHero screens, modes, tools, imports, and user-visible behavior across practice and settings."
 quadrant: reference
@@ -20,7 +20,7 @@ The home screen has exactly three primary actions: **Play**, **Tools**, and **Se
 
 - **Tuner** opens the existing real-time pitch and calibration screen.
 - **Annotation** opens the GOT spectrogram and note-annotation editor.
-- **Import** opens the **String** and **File** import workflows. String accepts notation text and shows a live notation preview. File accepts MIDI, WAV, and MP3; MIDI import lists convertible tracks, while WAV/MP3 import transcribes the audio and opens the notation review editor. The file workflow retains the shakuhachi-length and custom-tuning-range controls. After importing notation text or selecting a MIDI track, the app returns to the Play mode chooser so the imported song can be opened in Listen, Training, Play Along, or Challenge. Audio transcription opens the review editor in Play Along; **Use notation** opens the reviewed song for playback.
+- **Import** opens the **String** and **File** import workflows. String accepts notation text and shows a live notation preview. File accepts MIDI, WAV, and MP3; MIDI import lists convertible tracks, while WAV/MP3 import transcribes the audio and opens the notation review editor. The file workflow offers **Use selected length** and **Detect automatically** modes beside the Shakuhachi Length and custom-tuning-range controls. Automatic length ambiguity is shown in notation review. After importing notation text or selecting a MIDI track, the app returns to the Play mode chooser so the imported song can be opened in Listen, Training, Play Along, or Challenge. Audio transcription opens the review editor in Play Along; **Use notation** opens the reviewed song for playback.
 
 ## Tuner
 
@@ -41,7 +41,7 @@ The home screen has exactly three primary actions: **Play**, **Tools**, and **Se
 - Song rows show available school, catalog, artist, and century metadata. The generic `Traditional / Anonymous` artist attribution is omitted from the row. Metadata is not inferred when it is unknown.
 - The filter menu contains the existing difficulty checkboxes for meri, dai-meri, Kan, and dai-kan notes, plus multi-select **Catalog** and **School** checkboxes when values are available. Catalog and school selections combine as filters; multiple selections within one category match any selected value. These filters preserve the source and text-search controls.
 - Search matches title, Japanese title, artist, catalog, school, and century.
-- String and file imports are no longer tabs in the mode song selector. Use **Tools > Import**; text input, preview, MIDI track selection, audio transcription, length selection, and custom-range controls are described under [Tools](#tools).
+- String and file imports are no longer tabs in the mode song selector. Use **Tools > Import**; text input, preview, MIDI track selection, known or automatic audio length selection, and custom-range controls are described under [Tools](#tools).
 - Imported WAV/MP3 audio opens the notation review editor before playback. The **Use notation** action opens the resulting song for practice.
 
 Bundled English/Japanese titles, catalogs, centuries, and artist/composer metadata come from the build-time song catalog. School labels are included only where the catalog identifies them; see [Data models](data-models.md).

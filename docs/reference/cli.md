@@ -2,8 +2,9 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 15
+revision: 17
 trailingNewlines: 0
+description: "Documents desktop audio/MIDI transcription and notation playback commands, flags, and defaults."
 quadrant: reference
 ---
 
@@ -19,7 +20,7 @@ Run the desktop Gradle task with input and output paths:
 ./gradlew :composeApp:transcribe -PaudioFile=/path/to/recording.wav -PoutputFile=/path/to/notation.txt
 ```
 
-The `file` project property aliases `audioFile`; `outputFile` is required for both input paths. Supported inputs are WAV, MP3, MIDI (`.mid`), and MIDI (`.midi`), with MIDI extensions recognized case-insensitively. For WAV/MP3, the CLI estimates tempo and uses 80 BPM when confidence is low, or accepts an explicit tempo from 40 through 120 BPM. Audio transcription defaults to 1.8 shaku (`L_1_8`); `length` selects a `ShakuhachiLength` enum. MIDI conversion uses tempo stored in the file and chooses its best-fitting supported length.
+The `file` project property aliases `audioFile`; `outputFile` is required for both input paths. Supported inputs are WAV, MP3, MIDI (`.mid`), and MIDI (`.midi`), with MIDI extensions recognized case-insensitively. For WAV/MP3, the CLI estimates tempo and uses 80 BPM when confidence is low, or accepts an explicit tempo from 40 through 120 BPM. Audio transcription defaults to automatic length selection; Gradle property `length` selects a known `ShakuhachiLength`, and the direct CLI accepts `--length` or `--auto-length`. MIDI conversion uses tempo stored in the file and chooses its best-fitting supported length.
 
 For MIDI, use the same task and output property with a MIDI path:
 
@@ -53,7 +54,7 @@ Example metadata properties:
   -Phistory=notes -Pcatalog=Kinko-Honkyoku -Pcentury=Edo-period -Partist=Anonymous
 ```
 
-The direct `TranscribeCli` entry point takes `<input-file> <notation-output-file>` and accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--multi-pass`, `--disable-volume`, and `--help`/`-h`. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell. The `TranscribeCli` usage text currently omits some accepted metadata options.
+The direct `TranscribeCli` entry point takes `<input-file> <notation-output-file>` and accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, and `--help`/`-h`. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell. The `TranscribeCli` usage text currently omits some accepted metadata options.
 
 ### Audio detector confidence
 

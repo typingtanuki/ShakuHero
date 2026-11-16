@@ -19,7 +19,22 @@ data class AudioTranscription(
   val meanPitchConfidence: Float,
   val recordingTuning: RecordingTuningEstimate? = null,
   val leadingSilenceMs: Long = 0L,
+  val lengthCandidates: List<TranscriptionLengthCandidate> = emptyList(),
+  val lengthIsAmbiguous: Boolean = false,
 )
+
+data class TranscriptionLengthCandidate(
+  val length: ShakuhachiLength,
+  val matchedFrameCount: Int,
+  val totalVoicedFrameCount: Int,
+  val meanAbsolutePitchErrorCents: Float?,
+  val recordingTuning: RecordingTuningEstimate?,
+)
+
+enum class TranscriptionLengthMode {
+  AUTOMATIC,
+  KNOWN_LENGTH,
+}
 
 enum class TranscriptionCleanupMode {
   PRESERVE_EVENTS,
@@ -54,6 +69,8 @@ private const val MAX_STABLE_CANDIDATE_RECOVERY_CENTS = 35.0
 private const val MIN_RESTORATION_PERIODICITY_EVIDENCE = 0.5f
 private const val RECOVERY_RMS_NOISE_FLOOR_RATIO = 0.6f
 private const val RECOVERY_RMS_PERCENTILE = 0.1
+private const val LENGTH_SELECTION_MATCH_SHARE_MARGIN = 0.01
+private const val LENGTH_SELECTION_ERROR_MARGIN_CENTS = 15.0
 private val LOW_RMS_UNVOICED_CANDIDATE = PyinPitchDetector.Candidate(null, 0f)
 
 internal fun estimateRecoveryRmsThreshold(frames: List<PyinPitchDetector.FrameResult>): Float {
@@ -81,6 +98,7 @@ class AudioFileTranscriber(
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
   ): AudioTranscription {
     var tempoSession: TempoDetector.Session? = null
     var sampleRate = 0
@@ -124,8 +142,8 @@ class AudioFileTranscriber(
       bpm = bpm,
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
-      forcedLength = null,
       cleanupMode = cleanupMode,
+      lengthSelectionMode = lengthSelectionMode,
     )
   }
 
@@ -136,7 +154,7 @@ class AudioFileTranscriber(
     bpmOverride: Int? = null,
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
-    forcedLength: ShakuhachiLength? = null,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
@@ -160,7 +178,7 @@ class AudioFileTranscriber(
       bpm = bpm,
       multiPass = multiPass,
       disableVolumeDynamics = disableVolumeDynamics,
-      forcedLength = forcedLength,
+      lengthSelectionMode = lengthSelectionMode,
       cleanupMode = cleanupMode,
     )
   }
@@ -172,19 +190,19 @@ class AudioFileTranscriber(
     bpm: Int,
     multiPass: Boolean,
     disableVolumeDynamics: Boolean,
-    forcedLength: ShakuhachiLength?,
+    lengthSelectionMode: TranscriptionLengthMode,
     cleanupMode: TranscriptionCleanupMode,
   ): AudioTranscription {
     val pyinDetector = PyinPitchDetector(frameSizeSamples = ANALYSIS_FRAME_SIZE)
     val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, ANALYSIS_HOP_SIZE)
     val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames)
-    val lengthFit =
-      if (forcedLength == null) {
-        chooseLengthFit(candidateFrames, preferredLength, minimumRecoveryRms)
+    val lengthSelection =
+      if (lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
+        evaluateKnownLength(candidateFrames, preferredLength, minimumRecoveryRms)
       } else {
-        evaluateLengthFit(candidateFrames, forcedLength, preferredLength, minimumRecoveryRms)
+        chooseLengthSelection(candidateFrames, preferredLength, minimumRecoveryRms)
       }
-    val selectedLength = lengthFit.length
+    val selectedLength = lengthSelection.length
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(selectedLength)
     var confidenceTotal = 0.0
     var confidentFrameCount = 0
@@ -225,8 +243,10 @@ class AudioFileTranscriber(
       length = selectedLength,
       meanPitchConfidence =
         if (confidentFrameCount == 0) 0f else (confidenceTotal / confidentFrameCount).toFloat(),
-      recordingTuning = lengthFit.tuningEstimate,
+      recordingTuning = lengthSelection.recordingTuning,
       leadingSilenceMs = session.leadingSilenceMs,
+      lengthCandidates = lengthSelection.candidates,
+      lengthIsAmbiguous = lengthSelection.isAmbiguous,
     )
   }
 
@@ -238,8 +258,18 @@ class AudioFileTranscriber(
     multiPass: Boolean = false,
     disableVolumeDynamics: Boolean = false,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
   ): AudioTranscription {
-    val transcription = transcribe(filePath, preferredLength, bpmOverride, multiPass, disableVolumeDynamics, cleanupMode)
+    val transcription =
+      transcribe(
+        filePath = filePath,
+        preferredLength = preferredLength,
+        bpmOverride = bpmOverride,
+        multiPass = multiPass,
+        disableVolumeDynamics = disableVolumeDynamics,
+        cleanupMode = cleanupMode,
+        lengthSelectionMode = lengthSelectionMode,
+      )
     return transcription.copy(notes = mergeInternalRestGaps(transcription.notes))
   }
 
@@ -478,7 +508,7 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     preferredLength: ShakuhachiLength,
     minimumRecoveryRms: Float = MIN_RECOVERY_RMS_FLOOR,
-  ): ShakuhachiLength = chooseLengthFit(frames, preferredLength, minimumRecoveryRms).length
+  ): ShakuhachiLength = chooseLengthSelection(frames, preferredLength, minimumRecoveryRms).length
 
   internal fun estimateRecordingTuning(
     frames: List<PyinPitchDetector.FrameResult>,
@@ -516,51 +546,78 @@ class AudioFileTranscriber(
     return RecordingTuningEstimate(median(consensusOffsets).toFloat(), consensusOffsets.size)
   }
 
-  private fun chooseLengthFit(
+  private fun chooseLengthSelection(
     frames: List<PyinPitchDetector.FrameResult>,
     preferredLength: ShakuhachiLength,
     minimumRecoveryRms: Float,
-  ): LengthFit {
-    if (frames.isEmpty()) return LengthFit(preferredLength, null, 0, true)
-    val fits = ShakuhachiLength.allLengths.map { length -> evaluateLengthFit(frames, length, preferredLength, minimumRecoveryRms) }
-    val bestFit =
-      fits.maxWithOrNull(
-        compareBy<LengthFit> { fit -> fit.matchedFrameCount }
-          .thenBy { fit -> if (fit.isPreferred) 1 else 0 },
-      ) ?: return LengthFit(preferredLength, null, 0, true)
-    return bestFit
+  ): LengthSelection {
+    val fits = ShakuhachiLength.allLengths.map { length -> evaluateLengthFit(frames, length, minimumRecoveryRms) }
+    val rankedFits =
+      fits.sortedWith(
+        compareByDescending<LengthFit> { fit -> fit.matchedFrameCount }
+          .thenBy { fit -> fit.meanAbsolutePitchErrorCents ?: Double.POSITIVE_INFINITY },
+      )
+    val bestFit = rankedFits.first()
+    val matchCountMargin =
+      maxOf(1, (bestFit.totalVoicedFrameCount * LENGTH_SELECTION_MATCH_SHARE_MARGIN).roundToInt())
+    val candidates =
+      rankedFits.filter { fit ->
+        bestFit.matchedFrameCount - fit.matchedFrameCount <= matchCountMargin &&
+          (
+            bestFit.meanAbsolutePitchErrorCents == null ||
+              fit.meanAbsolutePitchErrorCents == null ||
+              fit.meanAbsolutePitchErrorCents <= bestFit.meanAbsolutePitchErrorCents + LENGTH_SELECTION_ERROR_MARGIN_CENTS
+          )
+      }
+    val isAmbiguous = candidates.size > 1
+    val selectedFit =
+      if (isAmbiguous) {
+        candidates.firstOrNull { fit -> fit.length == preferredLength } ?: bestFit
+      } else {
+        bestFit
+      }
+    return LengthSelection(
+      length = selectedFit.length,
+      candidates = (if (isAmbiguous) candidates else listOf(bestFit)).map { fit -> fit.toCandidate() },
+      isAmbiguous = isAmbiguous,
+      recordingTuning = if (isAmbiguous) null else selectedFit.tuningEstimate,
+    )
+  }
+
+  private fun evaluateKnownLength(
+    frames: List<PyinPitchDetector.FrameResult>,
+    length: ShakuhachiLength,
+    minimumRecoveryRms: Float,
+  ): LengthSelection {
+    val fit = evaluateLengthFit(frames, length, minimumRecoveryRms)
+    return LengthSelection(length, listOf(fit.toCandidate()), false, fit.tuningEstimate)
   }
 
   private fun evaluateLengthFit(
     frames: List<PyinPitchDetector.FrameResult>,
     length: ShakuhachiLength,
-    preferredLength: ShakuhachiLength,
     minimumRecoveryRms: Float,
   ): LengthFit {
     val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
-    val nonMeriPitches = pitches.filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
     val tuningEstimate = estimateRecordingTuning(frames, length, minimumRecoveryRms)
+    val tuningOffsetCents = tuningEstimate?.offsetCents?.toDouble() ?: 0.0
     var matchedFrameCount = 0
+    var totalVoicedFrameCount = 0
+    var totalAbsolutePitchErrorCents = 0.0
     frames.forEach { frame ->
       if (frame.signalRms < minimumRecoveryRms) return@forEach
-      val candidate =
-        if (isSupportedCandidate(frame.selected, nonMeriPitches)) {
-          frame.selected
-        } else {
-          bestSupportedCandidate(frame.candidates, nonMeriPitches)
-        } ?: return@forEach
-      val detectedHz = candidate.pitchHz ?: return@forEach
-      if (
-        nonMeriPitches.any { pitch -> centsDistance(detectedHz, pitch.frequency) <= MAX_CENTS_DEVIATION }
-      ) {
-        matchedFrameCount++
-      }
+      totalVoicedFrameCount++
+      val match = bestTunedSupportedCandidate(frame.candidates, pitches, tuningOffsetCents) ?: return@forEach
+      matchedFrameCount++
+      totalAbsolutePitchErrorCents += match.absoluteErrorCents
     }
     return LengthFit(
       length = length,
       tuningEstimate = tuningEstimate,
       matchedFrameCount = matchedFrameCount,
-      isPreferred = length == preferredLength,
+      totalVoicedFrameCount = totalVoicedFrameCount,
+      meanAbsolutePitchErrorCents =
+        if (matchedFrameCount == 0) null else totalAbsolutePitchErrorCents / matchedFrameCount,
     )
   }
 
@@ -642,7 +699,24 @@ class AudioFileTranscriber(
     val length: ShakuhachiLength,
     val tuningEstimate: RecordingTuningEstimate?,
     val matchedFrameCount: Int,
-    val isPreferred: Boolean,
+    val totalVoicedFrameCount: Int,
+    val meanAbsolutePitchErrorCents: Double?,
+  ) {
+    fun toCandidate() =
+      TranscriptionLengthCandidate(
+        length = length,
+        matchedFrameCount = matchedFrameCount,
+        totalVoicedFrameCount = totalVoicedFrameCount,
+        meanAbsolutePitchErrorCents = meanAbsolutePitchErrorCents?.toFloat(),
+        recordingTuning = tuningEstimate,
+      )
+  }
+
+  private data class LengthSelection(
+    val length: ShakuhachiLength,
+    val candidates: List<TranscriptionLengthCandidate>,
+    val isAmbiguous: Boolean,
+    val recordingTuning: RecordingTuningEstimate?,
   )
 
   private class CandidateSequenceDetector(

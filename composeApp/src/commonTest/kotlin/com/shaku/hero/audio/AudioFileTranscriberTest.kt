@@ -15,6 +15,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -282,42 +283,45 @@ class AudioFileTranscriberTest {
   }
 
   @Test
-  fun manualLengthOverrideTakesPrecedenceOverAutomaticPitchFit() {
+  fun knownLengthSelectionTakesPrecedenceOverAutomaticPitchFit() {
     val sampleRate = 44_100
     val sourceLength = ShakuhachiLength.L_1_8
     val sourcePitch =
       ShakuhachiPitchDatabase
         .getPitchesWithRegister(sourceLength)
         .first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
-    val forcedLength = ShakuhachiLength.L_2_4
+    val knownLength = ShakuhachiLength.L_2_4
     val samples = vibratoSignal(sourcePitch.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0)
 
     val transcription =
       emptyTranscriber().transcribeSamples(
         audioSamples = samples,
         sampleRate = sampleRate,
-        preferredLength = sourceLength,
+        preferredLength = knownLength,
         bpmOverride = 80,
-        forcedLength = forcedLength,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
       )
 
-    assertEquals(forcedLength, transcription.length)
+    assertEquals(knownLength, transcription.length)
+    assertFalse(transcription.lengthIsAmbiguous)
+    assertEquals(knownLength, transcription.lengthCandidates.single().length)
   }
 
   @Test
-  fun lengthSelectionUsesSupportedCandidatesOnlyAboveRecoveryFloor() {
+  fun lengthSelectionUsesMeriPitchesAndSupportedCandidatesAboveRecoveryFloor() {
     val pitchSets =
       ShakuhachiLength.allLengths.map { length ->
-        length to
-          ShakuhachiPitchDatabase
-            .getPitchesWithRegister(length)
-            .filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
+        length to ShakuhachiPitchDatabase.getPitchesWithRegister(length)
       }
     val target =
       pitchSets
         .asSequence()
-        .flatMap { entry -> entry.second.asSequence().map { pitch -> entry.first to pitch } }
-        .firstOrNull { candidate ->
+        .flatMap { entry ->
+          entry.second
+            .asSequence()
+            .filter { pitch -> pitch.note.meriLevel != MeriLevel.NONE }
+            .map { pitch -> entry.first to pitch }
+        }.firstOrNull { candidate ->
           pitchSets.count { entry ->
             entry.second.any { pitch ->
               kotlin.math.abs(
@@ -325,7 +329,7 @@ class AudioFileTranscriberTest {
               ) <= 80.0
             }
           } == 1
-        } ?: error("Expected one shakuhachi pitch to uniquely identify a length")
+        } ?: error("Expected a meri pitch to uniquely identify a shakuhachi length")
     val frames =
       List(8) { index ->
         PyinPitchDetector.FrameResult(
@@ -378,6 +382,23 @@ class AudioFileTranscriberTest {
         minimumRecoveryRms = 0.001f,
       ),
     )
+  }
+
+  @Test
+  fun automaticLengthSelectionRetainsUnidentifiableLengthsAsAmbiguous() {
+    val transcription =
+      emptyTranscriber().transcribeSamples(
+        audioSamples = FloatArray(8_000),
+        sampleRate = 8_000,
+        preferredLength = ShakuhachiLength.L_1_8,
+        bpmOverride = 80,
+        lengthSelectionMode = TranscriptionLengthMode.AUTOMATIC,
+      )
+
+    assertTrue(transcription.lengthIsAmbiguous)
+    assertEquals(ShakuhachiLength.allLengths.toSet(), transcription.lengthCandidates.map { candidate -> candidate.length }.toSet())
+    assertNull(transcription.recordingTuning)
+    assertTrue(transcription.lengthCandidates.all { candidate -> candidate.recordingTuning == null })
   }
 
   @Test
@@ -481,6 +502,7 @@ class AudioFileTranscriberTest {
         sampleRate = sampleRate,
         preferredLength = length,
         durationMs = notes.size * 600L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
       )
 
     assertEquals(length, result.length)
@@ -742,6 +764,7 @@ class AudioFileTranscriberTest {
     durationMs: Long,
     disableVolumeDynamics: Boolean = false,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
   ): AudioTranscription =
     AudioFileTranscriber(
       object : AudioFileReader {
@@ -760,6 +783,7 @@ class AudioFileTranscriberTest {
       bpmOverride = 80,
       disableVolumeDynamics = disableVolumeDynamics,
       cleanupMode = cleanupMode,
+      lengthSelectionMode = lengthSelectionMode,
     )
 
   private fun note(

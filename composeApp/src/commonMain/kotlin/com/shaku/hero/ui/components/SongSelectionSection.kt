@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
@@ -454,6 +455,7 @@ fun songImportSection(
   onImportSongString: () -> Unit,
   onImportFile: (String, String) -> Unit,
   onLengthChanged: (ShakuhachiLength) -> Unit,
+  onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
   onClearError: () -> Unit,
 ) {
@@ -494,6 +496,8 @@ fun songImportSection(
           onTrackSelected = onSongSelected,
           selectedLength = uiState.selectedLength,
           onLengthChanged = onLengthChanged,
+          lengthSelectionMode = uiState.lengthSelectionMode,
+          onLengthModeChanged = onLengthModeChanged,
           onUseCustomRange = onUseCustomRange,
           hasCustomRange = uiState.customPitchRange != null,
           useCustomRange = uiState.useCustomRange,
@@ -565,6 +569,8 @@ private fun importFileTab(
   onTrackSelected: (ShakuhachiSong) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
+  lengthSelectionMode: TranscriptionLengthMode,
+  onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
   hasCustomRange: Boolean,
   useCustomRange: Boolean,
@@ -579,7 +585,17 @@ private fun importFileTab(
 
     Spacer(modifier = Modifier.height(16.dp))
 
-    // Shakuhachi length selector (used for audio transcription)
+    HeroDropdown(
+      label = "Length selection",
+      options = TranscriptionLengthMode.entries,
+      selected = lengthSelectionMode,
+      onSelected = onLengthModeChanged,
+      modifier = Modifier.fillMaxWidth(),
+      optionToText = { mode ->
+        if (mode == TranscriptionLengthMode.KNOWN_LENGTH) "Use selected length" else "Detect automatically"
+      },
+    )
+
     HeroDropdown(
       label = "Shakuhachi Length",
       options = ShakuhachiLength.allLengths,

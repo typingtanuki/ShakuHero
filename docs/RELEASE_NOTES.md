@@ -177,3 +177,4 @@
 - Calculate Challenge note and rest accuracy using each event's actual playback duration, including measured durations and score timing.
 - Preserve live detected-pitch feedback when Challenge progress updates arrive.
 - Apply channel controller and pitch-bend changes to notes held by the sustain pedal until the pedal is released.
+- Honor an explicitly selected shakuhachi length, score automatic inference against meri and non-meri pitch evidence, and report ambiguous length choices for review.

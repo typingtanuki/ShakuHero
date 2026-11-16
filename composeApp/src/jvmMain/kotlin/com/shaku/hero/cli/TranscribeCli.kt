@@ -4,6 +4,7 @@ package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
@@ -40,9 +41,23 @@ object TranscribeCli {
     val transcription =
       try {
         if (parsed.continuousMelody) {
-          transcriber.transcribeContinuousMelody(path, parsed.length, parsed.bpm, parsed.multiPass, parsed.disableVolume)
+          transcriber.transcribeContinuousMelody(
+            path,
+            parsed.length,
+            parsed.bpm,
+            parsed.multiPass,
+            parsed.disableVolume,
+            lengthSelectionMode = parsed.lengthSelectionMode,
+          )
         } else {
-          transcriber.transcribe(path, parsed.length, parsed.bpm, parsed.multiPass, parsed.disableVolume)
+          transcriber.transcribe(
+            path,
+            parsed.length,
+            parsed.bpm,
+            parsed.multiPass,
+            parsed.disableVolume,
+            lengthSelectionMode = parsed.lengthSelectionMode,
+          )
         }
       } catch (e: Exception) {
         System.err.println("Failed to decode audio: ${e.message}")
@@ -138,6 +153,7 @@ object TranscribeCli {
   internal fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
     var length = ShakuhachiLength.L_1_8
+    var lengthSelectionMode = TranscriptionLengthMode.AUTOMATIC
     var school: String? = null
     var englishTitle: String? = null
     var japaneseTitle: String? = null
@@ -214,11 +230,16 @@ object TranscribeCli {
           i += 2
         }
 
+        "--auto-length" -> {
+          lengthSelectionMode = TranscriptionLengthMode.AUTOMATIC
+          i += 1
+        }
         "--length" -> {
           val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --length")
           length =
             ShakuhachiLength.entries.firstOrNull { it.name.equals(value, ignoreCase = true) }
               ?: printUsageAndExit("Invalid length: $value")
+          lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH
           i += 2
         }
 
@@ -244,6 +265,7 @@ object TranscribeCli {
       outputPath = outputPath,
       bpm = bpm,
       length = length,
+      lengthSelectionMode = lengthSelectionMode,
       disableVolume = disableVolume,
       multiPass = multiPass,
       continuousMelody = continuousMelody,
@@ -280,7 +302,7 @@ object TranscribeCli {
     System.err.println(
       """
       Usage:
-        transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>]
+        transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length]
           [--school <value>] [--song <value>] [--song-japanese <value>]
           [--disable-volume] [--multi-pass] [--continuous-melody]
 
@@ -294,6 +316,7 @@ object TranscribeCli {
         - --multi-pass runs a finer pitch pass to recover supported short passing notes
         - --continuous-melody collapses interior rests into the preceding pitch; use only for uninterrupted melodies
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
+        - Audio transcription selects flute length automatically unless --length specifies a known length; --auto-length overrides it
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
         - The 80% confidence gate applies only to audio.
@@ -311,6 +334,7 @@ object TranscribeCli {
     val outputPath: String?,
     val bpm: Int?,
     val length: ShakuhachiLength,
+    val lengthSelectionMode: TranscriptionLengthMode,
     val disableVolume: Boolean,
     val multiPass: Boolean,
     val continuousMelody: Boolean,

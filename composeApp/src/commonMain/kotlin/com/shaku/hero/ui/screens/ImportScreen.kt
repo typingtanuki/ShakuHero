@@ -75,6 +75,7 @@ fun ImportScreen(
         onImportSongString = viewModel::importSongString,
         onImportFile = viewModel::importFile,
         onLengthChanged = viewModel::setLength,
+        onLengthModeChanged = viewModel::setLengthSelectionMode,
         onUseCustomRange = viewModel::useCustomRange,
         onClearError = viewModel::clearError,
       )

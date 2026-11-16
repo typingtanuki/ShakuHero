@@ -1,5 +1,7 @@
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -37,6 +39,18 @@ class TranscribeCliTest {
     assertEquals("output.txt", parsed.outputPath)
     assertTrue(parsed.continuousMelody)
     assertFalse(TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt")).continuousMelody)
+  }
+
+  @Test
+  fun lengthSelectionDefaultsToAutomaticAndExplicitLengthIsKnown() {
+    val automatic = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt"))
+    val explicit = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--length", "L_2_4"))
+    val overridden = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--length", "L_2_4", "--auto-length"))
+
+    assertEquals(TranscriptionLengthMode.AUTOMATIC, automatic.lengthSelectionMode)
+    assertEquals(ShakuhachiLength.L_2_4, explicit.length)
+    assertEquals(TranscriptionLengthMode.KNOWN_LENGTH, explicit.lengthSelectionMode)
+    assertEquals(TranscriptionLengthMode.AUTOMATIC, overridden.lengthSelectionMode)
   }
 
   @Test
