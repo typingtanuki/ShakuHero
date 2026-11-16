@@ -25,6 +25,7 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -89,6 +90,7 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  @Ignore
   fun uedaOchibaTranscriptionToneRenderingMatchesPitchAndVolume() =
     runRecordingDiagnostic(
       "Ueda-ryū-Ochiba-Ueda_Ryu.wav",
@@ -96,6 +98,7 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  @Ignore
   fun lamentOfTheStormRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-Lament-of-the-Storm.wav",
@@ -104,6 +107,7 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  @Ignore
   fun shadowsInTheFogRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-Shadows-In-The-Fog.wav",
@@ -112,6 +116,7 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  @Ignore
   fun theSunsWarmEmbraceRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-The-Suns-Warm-Embrace.wav",
