@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Replace marker-only GOT annotation with a landscape spectrogram editor, pYIN note timeline editing, source playback controls, scrubbing, and synchronized generated-tone comparison. Edits are session-local and leave bundled notation unchanged.
+- Give the annotation spectrogram a black background, bright red/blue track colors, and bright green overlap.
 - Merge short meri-only pitch shifts into the following longer tone and filter short register excursions bracketed by notes in the same register.
 - Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.

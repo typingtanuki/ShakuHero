@@ -325,15 +325,15 @@ private fun AnnotationTimelineRow(
     }
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text("Audio", style = MaterialTheme.typography.caption, color = Color(0xFFFF4040))
+      Text("Audio", style = MaterialTheme.typography.caption, color = Color(0xFFFF2020))
       Text("+", style = MaterialTheme.typography.caption)
-      Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF4488FF))
-      Text("· overlap blends purple", style = MaterialTheme.typography.caption)
+      Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF0080FF))
+      Text("· overlap is green", style = MaterialTheme.typography.caption)
     }
-    Box(modifier = Modifier.fillMaxWidth().height(80.dp)) {
+    Box(modifier = Modifier.fillMaxWidth().height(80.dp).background(Color.Black)) {
       Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
-        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
+        drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
       }
       if (soundModelSpectrogram == null && state.soundModelError == null) {
@@ -341,6 +341,7 @@ private fun AnnotationTimelineRow(
           text = if (state.isSoundModelPreparing) "Generating…" else "Waiting for transcription…",
           modifier = Modifier.padding(4.dp),
           style = MaterialTheme.typography.caption,
+          color = Color.White,
         )
       }
     }
@@ -610,14 +611,29 @@ private fun DrawScope.drawComparisonSpectrogramRows(
         } else {
           0f
         }
+      val audioDisplayLevel = spectrogramDisplayLevel(audioLevel)
+      val generatedDisplayLevel = spectrogramDisplayLevel(generatedLevel)
+      val comparisonColor =
+        when {
+          audioDisplayLevel > 0f && generatedDisplayLevel > 0f ->
+            Color(0xFF00FF00).copy(alpha = min(audioDisplayLevel, generatedDisplayLevel))
+          audioDisplayLevel > 0f -> Color(0xFFFF2020).copy(alpha = audioDisplayLevel)
+          generatedDisplayLevel > 0f -> Color(0xFF0080FF).copy(alpha = generatedDisplayLevel)
+          else -> Color.Black
+        }
       drawRect(
-        color = Color(red = audioLevel, green = 0f, blue = generatedLevel),
+        color = comparisonColor,
         topLeft = Offset(x, size.height - (band + 1) * cellHeight),
         size = Size(cellWidth + 1f, cellHeight + 1f),
       )
     }
   }
 }
+
+private const val SPECTROGRAM_NOISE_FLOOR = 0.05f
+
+private fun spectrogramDisplayLevel(level: Float): Float =
+  ((level - SPECTROGRAM_NOISE_FLOOR) / (1f - SPECTROGRAM_NOISE_FLOOR)).coerceIn(0f, 1f)
 
 private fun DrawScope.drawSixteenthGrid(
   rowStartMs: Long,
