@@ -76,13 +76,14 @@ class MidiShakuConverterTest {
     assertNull(result.error)
     // MIDI Gaps are now separate REST notes if they are significant.
     // In this test there are no gaps.
-    assertEquals(10, result.notes.size)
+    assertEquals(9, result.notes.size)
     assertEquals(ShakuhachiNote.RO, result.notes[0].note)
     assertEquals(ShakuhachiNote.TSU, result.notes[1].note)
     assertEquals(ShakuhachiNote.RE, result.notes[2].note)
     assertEquals(ShakuhachiNote.CHI, result.notes[3].note)
     assertEquals(ShakuhachiNote.RI, result.notes[4].note)
     assertEquals(ShakuhachiNote.HI, result.notes[5].note)
+    assertEquals(KinkoNoteTiming(20, 8), result.noteTimings[5])
     assertEquals(result.notes.size, result.noteTimings.size)
     assertEquals(KinkoNoteTiming(0, 4), result.noteTimings.first())
 
@@ -303,10 +304,11 @@ class MidiShakuConverterTest {
     assertNull(result.error)
     assertEquals(ShakuhachiNote.TSU_DM, result.notes[1].note)
     val standardPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
-    for (index in midiNotes.indices) {
+    val mergedPitches = listOf(62, 63, 67, 69, 72, 74, 72, 69, 67)
+    for (index in mergedPitches.indices) {
       val resultNote = result.notes[index]
       val pitch = standardPitches.first { it.note == resultNote.note && it.register == resultNote.register }
-      assertEquals(midiNotes[index].midiNumber, NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency))
+      assertEquals(mergedPitches[index], NoteFrequencyConverter.frequencyToMidiNote(pitch.frequency))
     }
   }
 

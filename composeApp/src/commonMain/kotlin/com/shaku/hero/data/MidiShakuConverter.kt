@@ -567,7 +567,6 @@ class MidiShakuConverter(
             durationMs = (newEndTime - current.startTimeMs).toInt(),
             durationInSixteenths = mergedDurationInSixteenths,
           )
-        preProcessedNotes.add(current)
       } else {
         if (gap < 0) {
           current =
