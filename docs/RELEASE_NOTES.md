@@ -8,6 +8,7 @@
 - Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
+- Reject prior-only pYIN noise candidates while retaining acoustically weak pitches supported by a stable four-frame candidate run.
 - Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
 - Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
 - Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.

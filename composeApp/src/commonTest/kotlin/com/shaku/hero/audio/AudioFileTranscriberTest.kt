@@ -12,6 +12,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -115,6 +116,46 @@ class AudioFileTranscriberTest {
       "Expected roughly 200ms of leading silence, got ${transcription.leadingSilenceMs}ms.",
     )
     assertTrue(transcription.notes.first().note != ShakuhachiNote.REST)
+  }
+
+  @Test
+  fun breathLikeAndBackgroundNoiseDoNotBecomePitchEvents() {
+    val sampleRate = 8_000
+    val random = Random(73)
+    val noise =
+      FloatArray(sampleRate) { index ->
+        val breathEnvelope = 0.5 + 0.5 * abs(sin(2.0 * PI * 2.0 * index / sampleRate))
+        (random.nextFloat() * 2.0f - 1.0f) * (0.08 * breathEnvelope).toFloat()
+      }
+    val transcription = transcribeSamples(noise, sampleRate, ShakuhachiLength.L_1_8, durationMs = 1_000L)
+
+    assertTrue(
+      transcription.notes.none { note -> note.note != ShakuhachiNote.REST },
+      "Unvoiced breath-like noise became pitches: ${transcription.notes}",
+    )
+  }
+
+  @Test
+  fun retainsPitchedNoteWithAttackAndExponentialDecay() {
+    val sampleRate = 8_000
+    val length = ShakuhachiLength.L_1_8
+    val pitch =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(length)
+        .first { candidate -> candidate.note == ShakuhachiNote.RO && candidate.register == ShakuhachiRegister.OTSU }
+    val samples =
+      FloatArray(sampleRate) { index ->
+        val timeSeconds = index.toDouble() / sampleRate
+        val attack = (timeSeconds / 0.08).coerceAtMost(1.0)
+        val decay = kotlin.math.exp(-timeSeconds / 4.0)
+        (0.5 * attack * decay * sin(2.0 * PI * pitch.frequency * timeSeconds)).toFloat()
+      }
+    val transcription = transcribeSamples(samples, sampleRate, length, durationMs = 1_000L)
+
+    assertTrue(
+      transcription.notes.any { note -> note.note == pitch.note && note.register == pitch.register },
+      "A pitched attack-and-decay signal was suppressed: ${transcription.notes}",
+    )
   }
 
   @Test
@@ -432,6 +473,60 @@ class AudioFileTranscriberTest {
     )
 
     assertEquals(null, frames.single().selected.pitchHz)
+  }
+
+  @Test
+  fun doesNotRestorePitchWhenOnlyTheAbsolutePriorSupportsIt() {
+    val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val pitch = supportedPitches.first().frequency
+    val weakCandidate = PyinPitchDetector.Candidate(pitch, 0.9f, periodicityEvidence = 0.01f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.1f)
+    val frame = PyinPitchDetector.FrameResult(0, listOf(weakCandidate, unvoiced), unvoiced, 0.02f)
+    val transcriber =
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      )
+
+    transcriber.restoreSupportedCandidates(listOf(frame), supportedPitches, minimumRecoveryRms = 0.001f, sampleRate = 44_100)
+
+    assertEquals(null, frame.selected.pitchHz)
+  }
+
+  @Test
+  fun restoresWeakCandidatesOnlyWhenTheirPitchIsTemporallyStable() {
+    val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val pitch = supportedPitches.first().frequency
+    val weakCandidate = PyinPitchDetector.Candidate(pitch, 0.01f, periodicityEvidence = 0f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+    val frames =
+      List(4) { index ->
+        PyinPitchDetector.FrameResult(
+          startSample = index * 512,
+          candidates = listOf(weakCandidate, unvoiced),
+          selected = unvoiced,
+          signalRms = 0.02f,
+        )
+      }
+    val transcriber =
+      AudioFileTranscriber(
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) = Unit
+        },
+      )
+
+    transcriber.restoreSupportedCandidates(frames, supportedPitches, minimumRecoveryRms = 0.001f, sampleRate = 44_100)
+
+    assertEquals(List(4) { pitch }, frames.map { frame -> frame.selected.pitchHz })
   }
 
   @Test

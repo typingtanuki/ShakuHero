@@ -25,6 +25,14 @@ class PyinPitchDetector(
     val pitchHz: Float?,
     /** Normalized frame emission probability, before temporal decoding. */
     val probability: Float,
+    /** Fraction of pYIN's weighted thresholds that accepted this periodic candidate. */
+    val periodicityEvidence: Float = if (pitchHz == null) 0f else probability,
+  )
+
+  private data class CandidatePeak(
+    val pitchHz: Float,
+    val probabilityMass: Float,
+    val periodicityEvidence: Float,
   )
 
   data class FrameResult(
@@ -135,6 +143,7 @@ class PyinPitchDetector(
     }
 
     val candidateMass = FloatArray(maxLag + 1)
+    val acceptedThresholdMass = FloatArray(maxLag + 1)
     var unvoicedMass = 0f
     for (thresholdIndex in thresholdWeights.indices) {
       val threshold = MIN_THRESHOLD + thresholdIndex * THRESHOLD_STEP
@@ -151,6 +160,7 @@ class PyinPitchDetector(
         unvoicedMass += mass
       } else {
         candidateMass[selectedLag] += mass
+        acceptedThresholdMass[selectedLag] += mass
       }
     }
 
@@ -158,7 +168,7 @@ class PyinPitchDetector(
     for (lag in minLag + 1..maxLag) if (cmndf[lag] < cmndf[bestLag]) bestLag = lag
     candidateMass[bestLag] += totalThresholdWeight * ABSOLUTE_MINIMUM_PRIOR
 
-    val peaks = ArrayList<Pair<Float, Float>>(localMinima.size)
+    val peaks = ArrayList<CandidatePeak>(localMinima.size)
     for (minimumIndex in localMinima.indices) {
       val lag = localMinima[minimumIndex]
       val mass = candidateMass[lag]
@@ -173,18 +183,32 @@ class PyinPitchDetector(
         unvoicedMass += mass
         continue
       }
-      peaks.add(Pair(pitch.coerceIn(minHz, maxHz), mass))
+      peaks.add(
+        CandidatePeak(
+          pitchHz = pitch.coerceIn(minHz, maxHz),
+          probabilityMass = mass,
+          periodicityEvidence = acceptedThresholdMass[lag] / totalThresholdWeight,
+        ),
+      )
     }
-    peaks.sortByDescending { it.second }
+    peaks.sortByDescending { it.probabilityMass }
     while (peaks.size > maxCandidatesPerFrame) {
-      unvoicedMass += peaks.removeAt(peaks.lastIndex).second
+      unvoicedMass += peaks.removeAt(peaks.lastIndex).probabilityMass
     }
 
     var voicedMass = 0f
-    for (peak in peaks) voicedMass += peak.second
+    for (peak in peaks) voicedMass += peak.probabilityMass
     val total = voicedMass + unvoicedMass
     val candidates = ArrayList<Candidate>(peaks.size + 1)
-    for (peak in peaks) candidates.add(Candidate(peak.first, peak.second / total))
+    for (peak in peaks) {
+      candidates.add(
+        Candidate(
+          pitchHz = peak.pitchHz,
+          probability = peak.probabilityMass / total,
+          periodicityEvidence = peak.periodicityEvidence,
+        ),
+      )
+    }
     candidates.add(Candidate(null, unvoicedMass / total))
     return FrameResult(start, candidates, candidates.last(), rms.toFloat())
   }

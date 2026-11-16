@@ -33,6 +33,7 @@ class PyinPitchDetectorTest {
           pitch != null && kotlin.math.abs(pitch - pitchHz) < 5f
         }
       assertNotNull(matchingCandidate, "Expected a 440 Hz candidate at ${frame.startSample}")
+      assertTrue(matchingCandidate.periodicityEvidence > 0.5f, "Expected strong periodicity support for a clean tone")
       assertTrue(matchingCandidate.probability > 0.95f, "Expected threshold mass on the first qualifying pitch")
       val totalProbability = frame.candidates.sumOf { candidate -> candidate.probability.toDouble() }
       assertTrue(kotlin.math.abs(totalProbability - 1.0) < 0.0001, "Candidate probabilities sum to $totalProbability")
@@ -73,6 +74,19 @@ class PyinPitchDetectorTest {
       limitedCandidates.candidates.last().probability > allCandidates.candidates.last().probability,
       "Discarded pitch mass was not assigned to the unvoiced hypothesis",
     )
+  }
+
+  @Test
+  fun broadbandNoiseHasInsufficientPeriodicityEvidenceForPitchRecovery() {
+    val sampleRate = 8_000
+    val random = kotlin.random.Random(41)
+    val noise = FloatArray(2_048) { random.nextFloat() * 0.2f - 0.1f }
+    val frame =
+      PyinPitchDetector(frameSizeSamples = 2_048)
+        .analyze(noise, sampleRate, 512, minFrequencyHz = 150f, maxFrequencyHz = 900f)
+        .first()
+
+    assertTrue(frame.candidates.filter { candidate -> candidate.pitchHz != null }.all { candidate -> candidate.periodicityEvidence < 0.5f })
   }
 
   @Test

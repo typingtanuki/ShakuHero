@@ -27,6 +27,9 @@ data class RecordingTuningEstimate(
 )
 
 private const val MIN_RECOVERY_RMS_FLOOR = 0.001f
+private const val MIN_STABLE_CANDIDATE_RECOVERY_FRAMES = 4
+private const val MAX_STABLE_CANDIDATE_RECOVERY_CENTS = 35.0
+private const val MIN_RESTORATION_PERIODICITY_EVIDENCE = 0.5f
 private const val RECOVERY_RMS_NOISE_FLOOR_RATIO = 0.6f
 private const val RECOVERY_RMS_PERCENTILE = 0.1
 private val LOW_RMS_UNVOICED_CANDIDATE = PyinPitchDetector.Candidate(null, 0f)
@@ -253,11 +256,20 @@ class AudioFileTranscriber(
     minimumRecoveryRms: Float,
     sampleRate: Int,
   ) {
-    frames.forEach { frame ->
+    frames.forEachIndexed { frameIndex, frame ->
       if (frame.signalRms < minimumRecoveryRms) {
         frame.selected = LOW_RMS_UNVOICED_CANDIDATE
       } else if (!isSupportedCandidate(frame.selected, supportedPitches)) {
-        bestSupportedCandidate(frame.candidates, supportedPitches)?.let { candidate -> frame.selected = candidate }
+        bestSupportedCandidate(frame.candidates, supportedPitches)
+          ?.takeIf { candidate ->
+            candidate.periodicityEvidence >= MIN_RESTORATION_PERIODICITY_EVIDENCE ||
+              hasStableCandidateRecoveryRun(
+                frames,
+                frameIndex,
+                supportedPitches,
+                minimumRecoveryRms,
+              )
+          }?.let { candidate -> frame.selected = candidate }
       }
     }
     val decodedPath = frames.map { frame -> frame.selected }
@@ -311,6 +323,39 @@ class AudioFileTranscriber(
         if (recoveredCandidate != null) frame.selected = recoveredCandidate
       }
     }
+  }
+
+  private fun hasStableCandidateRecoveryRun(
+    frames: List<PyinPitchDetector.FrameResult>,
+    frameIndex: Int,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    minimumRecoveryRms: Float,
+  ): Boolean {
+    val lastWindowStart = frames.size - MIN_STABLE_CANDIDATE_RECOVERY_FRAMES
+    val firstWindowStart = maxOf(0, frameIndex - MIN_STABLE_CANDIDATE_RECOVERY_FRAMES + 1)
+    for (windowStart in firstWindowStart..minOf(frameIndex, lastWindowStart)) {
+      val firstCandidate =
+        bestSupportedCandidate(frames[windowStart].candidates, supportedPitches)
+          ?.takeIf { candidate -> frames[windowStart].signalRms >= minimumRecoveryRms }
+          ?: continue
+      val referencePitchHz = firstCandidate.pitchHz ?: continue
+      var stableRun = true
+      for (offset in 1 until MIN_STABLE_CANDIDATE_RECOVERY_FRAMES) {
+        val nextFrame = frames[windowStart + offset]
+        val nextPitchHz =
+          bestSupportedCandidate(nextFrame.candidates, supportedPitches)?.pitchHz
+        if (
+          nextFrame.signalRms < minimumRecoveryRms ||
+          nextPitchHz == null ||
+          centsDistance(referencePitchHz, nextPitchHz) > MAX_STABLE_CANDIDATE_RECOVERY_CENTS
+        ) {
+          stableRun = false
+          break
+        }
+      }
+      if (stableRun) return true
+    }
+    return false
   }
 
   private fun stabilizeVibratoPitch(
