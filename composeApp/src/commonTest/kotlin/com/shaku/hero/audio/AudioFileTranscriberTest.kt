@@ -214,6 +214,38 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun preservesPitchChangeTimingAcrossSampleRates() {
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val firstPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
+    val secondPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.TSU && pitch.register == ShakuhachiRegister.OTSU }
+    for (sampleRate in listOf(8_000, 44_100, 48_000)) {
+      val samples =
+        vibratoSignal(firstPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0) +
+          vibratoSignal(secondPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0)
+      val transcription =
+        transcribeSamples(
+          samples,
+          sampleRate,
+          length,
+          durationMs = 1_200L,
+          lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+        )
+      val pitchedNotes = transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }
+
+      assertEquals(
+        listOf(firstPitch.note, secondPitch.note),
+        pitchedNotes.map { note -> note.note },
+        "Pitch transitions changed at $sampleRate Hz: ${transcription.notes}",
+      )
+      assertTrue(
+        abs((pitchedNotes.first().measuredDurationMs ?: 0L) - 600L) <= 100L,
+        "Pitch transition timing changed at $sampleRate Hz: ${pitchedNotes.first()}",
+      )
+    }
+  }
+
+  @Test
   fun preservesInteriorSilenceByDefaultAndExposesAggressiveCleanup() {
     val sampleRate = 44_100
     val length = ShakuhachiLength.L_1_8

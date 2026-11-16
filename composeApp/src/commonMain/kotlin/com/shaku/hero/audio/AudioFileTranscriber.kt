@@ -193,8 +193,10 @@ class AudioFileTranscriber(
     lengthSelectionMode: TranscriptionLengthMode,
     cleanupMode: TranscriptionCleanupMode,
   ): AudioTranscription {
-    val pyinDetector = PyinPitchDetector(frameSizeSamples = ANALYSIS_FRAME_SIZE)
-    val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, ANALYSIS_HOP_SIZE)
+    val analysisFrameSize = scaleAnalysisSamples(ANALYSIS_FRAME_SIZE, sampleRate).coerceAtLeast(MIN_ANALYSIS_FRAME_SIZE)
+    val analysisHopSize = scaleAnalysisSamples(ANALYSIS_HOP_SIZE, sampleRate).coerceAtLeast(1)
+    val pyinDetector = PyinPitchDetector(frameSizeSamples = analysisFrameSize)
+    val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, analysisHopSize)
     val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames)
     val lengthSelection =
       if (lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
@@ -224,7 +226,13 @@ class AudioFileTranscriber(
     val aggressiveCleanup = cleanupMode == TranscriptionCleanupMode.AGGRESSIVE
     val session =
       FluteTranscriptionEngine(
-        pitchDetector = CandidateSequenceDetector(candidateFrames, 0f),
+        pitchDetector =
+          CandidateSequenceDetector(
+            candidateFrames,
+            0f,
+            analysisFrameSize,
+            audioSamples.size,
+          ),
         minConfidence = 0f,
         preserveBriefPitchExcursions = !aggressiveCleanup,
         filterPlayerArticulations = aggressiveCleanup,
@@ -722,6 +730,8 @@ class AudioFileTranscriber(
   private class CandidateSequenceDetector(
     private val frames: List<PyinPitchDetector.FrameResult>,
     recordingTuningCents: Float,
+    private val analysisFrameSizeSamples: Int,
+    private val totalSamples: Int,
   ) : PitchDetector {
     private val pitchNormalization = exp(-recordingTuningCents * LN_TWO / 1_200.0).toFloat()
     private var index = 0
@@ -732,14 +742,20 @@ class AudioFileTranscriber(
     ): PitchDetector.PitchResult {
       val frame = frames.getOrNull(index++)
       val selected = frame?.selected
+      val availableSamples =
+        frame?.let { result -> minOf(analysisFrameSizeSamples, totalSamples - result.startSample) } ?: 0
+      val analysisTimeMs =
+        frame?.let { result -> (result.startSample.toLong() + availableSamples / 2L) * 1000L / sampleRate }
       return PitchDetector.PitchResult(
-        selected?.pitchHz?.times(pitchNormalization),
-        selected?.probability ?: 0f,
-        frame
-          ?.startSample
-          ?.toLong()
-          ?.times(1000L)
-          ?.div(sampleRate) ?: 0L,
+        pitch = selected?.pitchHz?.times(pitchNormalization),
+        confidence = selected?.probability ?: 0f,
+        timestamp =
+          frame
+            ?.startSample
+            ?.toLong()
+            ?.times(1000L)
+            ?.div(sampleRate) ?: 0L,
+        analysisTimeMs = analysisTimeMs,
       )
     }
 
@@ -756,8 +772,10 @@ class AudioFileTranscriber(
   }
 
   private companion object {
+    const val ANALYSIS_REFERENCE_SAMPLE_RATE = 48_000
     const val ANALYSIS_FRAME_SIZE = 4_096
     const val ANALYSIS_HOP_SIZE = 512
+    const val MIN_ANALYSIS_FRAME_SIZE = 128
     const val MAX_CENTS_DEVIATION = 80.0
     const val MAX_RECORDING_TUNING_CENTS = 40.0
     const val MAX_TUNING_OFFSET_DISAGREEMENT_CENTS = 15.0
@@ -770,6 +788,11 @@ class AudioFileTranscriber(
     const val MIN_VIBRATO_DIRECTION_REVERSALS = 2
     const val MIN_VIBRATO_STEP_CENTS = 3.0
     const val LN_TWO = 0.6931471805599453
+
+    fun scaleAnalysisSamples(
+      samples: Int,
+      sampleRate: Int,
+    ): Int = (samples * sampleRate.toDouble() / ANALYSIS_REFERENCE_SAMPLE_RATE).roundToInt()
 
     fun centsDistance(
       detectedHz: Float,

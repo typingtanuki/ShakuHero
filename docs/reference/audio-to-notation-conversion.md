@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 6
+revision: 7
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
@@ -18,7 +18,7 @@ The decoder provides sample-rate metadata and sample chunks. The transcriber acc
 
 | Stage | Current behavior |
 |---|---|
-| Pitch frame | 4096 samples per frame, advanced by 512 samples; default search range 80–2500 Hz. |
+| Pitch frame | 4096 samples per frame and 512-sample hop at a 48 kHz reference rate; both scale with the recording sample rate. The default search range is 80–2500 Hz. |
 | Candidate generation | Compute a YIN difference function and cumulative-mean-normalized difference curve. Test 49 thresholds from 0.02 through 0.50, with Gaussian weights centered at 0.15 (standard deviation 0.08). Each accepted local minimum contributes probability mass; a small 1% prior is reserved for the global minimum. |
 | Per-frame output | Keep up to five voiced pitch candidates plus an unvoiced candidate. Probabilities are normalized within the frame. |
 | Temporal path | A Viterbi decoder selects a voiced/unvoiced candidate sequence. Same-state voiced/unvoiced transitions are favored over switching; voiced transitions are penalized by squared semitone distance, with a three-semitone transition-width parameter. |
@@ -51,7 +51,7 @@ The estimate is a single initial BPM for this transcription result. It does not 
 
 ## Note boundaries and duration values
 
-The selected pYIN frames are fed to the shared note-grouping engine. That engine uses a 2048-sample frame and 512-sample hop to calculate energy and boundary cues while consuming one selected candidate per hop. A new pitch/register must persist for six frames before it replaces the current group; short unstable runs are not promoted by the coarse pass. Two quiet hops followed by renewed energy create an onset cue. Boundaries otherwise follow the first frame of a stable new pitch. The first and final boundaries are constrained by the recording start and end.
+The selected pYIN frames are fed to the shared note-grouping engine. Its frame and hop sizes scale from a 48 kHz reference (2048/512 samples) to the recording sample rate, preserving their durations. It consumes one selected pYIN candidate per hop, using the candidate’s actual analysis-window center as its timestamp rather than the shorter grouping-window center. A new pitch/register must persist for six frames before it replaces the current group; those six frames span five hops, about 53 ms at the 48 kHz reference rate. Two quiet hops followed by renewed energy create an onset cue. Boundaries otherwise follow the first frame of a stable new pitch. At finish, zero-padded partial grouping frames are processed until every candidate hop before the recording end is consumed. The first and final boundaries are constrained by the recording start and end.
 
 Each event stores `measuredDurationMs` from those boundaries. Its `noteDuration` is a separate approximate sixteenth-note value: round `durationMs / (15,000 / BPM)` and clamp to at least one unit. A quarter note is four units. Displayed notation may therefore be quantized even while playback retains measured milliseconds. Leading and trailing REST spans are trimmed; interior rests initially remain explicit.
 
@@ -67,7 +67,7 @@ The default file-transcription path enables player-articulation filtering. Curre
 | Transition ornament | An event of at most 80 ms whose note identity differs from both neighbors is removed when the neighboring notes themselves differ in note identity or register. | Its duration is added to the following event. |
 | Short meri change | A note of at most two sixteenth units is merged into a longer following event in the same register when one is meri and the other is not, and both identities resolve to the same modeled mouth-position semitone. | The longer following note supplies the resulting pitch identity. This is an app approximation, not observed fingering. |
 | Short register excursion | An event of at most two sixteenth units in a different register from same-register neighbors is merged when it is shorter than both. | Its time is added to the longer adjacent event, whose pitch/register is retained; ties favor the preceding event. |
-| Interior REST | Merge the REST into the preceding playable note when `rest duration + timing uncertainty < one quarter note`. The default uncertainty is one 2048-sample grouping frame. | The gap disappears from the output. At 44.1 kHz and 80 BPM the threshold is about 704 ms; this can merge a musically meaningful pause shorter than that. |
+| Interior REST | Merge the REST into the preceding playable note when `rest duration + timing uncertainty < one quarter note`. The default uncertainty is one sample-rate-scaled grouping frame (about 42.7 ms at the 48 kHz reference rate). | The gap disappears from the output. At 44.1 kHz and 80 BPM the threshold is about 704 ms; this can merge a musically meaningful pause shorter than that. |
 
 These filters reduce common Atari, transition, meri-mouth-position, register-harmonic, and low-energy-gap artifacts. They can also remove real short notes or rests that satisfy the same pattern. The note boundaries should be reviewed against audio when the distinction matters.
 

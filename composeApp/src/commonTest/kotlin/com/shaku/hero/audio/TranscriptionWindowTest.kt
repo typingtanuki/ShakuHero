@@ -6,6 +6,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import kotlin.math.PI
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -13,6 +14,42 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class TranscriptionWindowTest {
+  @Test
+  fun transcriptionTimingAndTailFrameCountAreStableAcrossSampleRates() {
+    val sampleRates = listOf(8_000, 44_100, 48_000)
+    val firstPitch = pitchFor(ShakuhachiNote.RO)
+    val secondPitch = pitchFor(ShakuhachiNote.TSU)
+    for (sampleRate in sampleRates) {
+      val hopSize = (HOP_SIZE * sampleRate.toDouble() / SAMPLE_RATE).roundToInt()
+      val sampleCount = sampleRate * 2 + hopSize / 3
+      val detector =
+        ScriptedPitchDetector(
+          pitchAtFrame = { frame ->
+            if (frame.toLong() * hopSize * 1_000L / sampleRate < 1_000L) firstPitch else secondPitch
+          },
+          confidenceAtFrame = { 0.9f },
+        )
+
+      val notes =
+        FluteTranscriptionEngine(pitchDetector = detector).transcribe(
+          FloatArray(sampleCount),
+          sampleRate,
+          FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 120),
+        )
+
+      assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU), notes.map { note -> note.note })
+      assertTrue(
+        kotlin.math.abs((notes.first().measuredDurationMs ?: 0L) - 1_000L) <= 60L,
+        "First note timing changed at $sampleRate Hz: ${notes.first()}",
+      )
+      assertEquals(
+        (sampleCount + hopSize - 1) / hopSize,
+        detector.detectionCount,
+        "Final partial analysis hops were not consumed at $sampleRate Hz",
+      )
+    }
+  }
+
   @Test
   fun lowConfidenceDetectionMatchingPreviousPitchContinuesTheNote() {
     val length = ShakuhachiLength.L_1_8
@@ -156,6 +193,8 @@ class TranscriptionWindowTest {
     private val confidenceAtFrame: (Int) -> Float,
   ) : PitchDetector {
     private var frame = 0
+    val detectionCount: Int
+      get() = frame
 
     override fun detectPitch(
       samples: FloatArray,

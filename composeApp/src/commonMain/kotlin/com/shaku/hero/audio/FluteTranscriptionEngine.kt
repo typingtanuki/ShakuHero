@@ -15,6 +15,13 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val NON_MERI_PREFERENCE_CENTS = 5.0
+private const val REFERENCE_SAMPLE_RATE = 48_000
+private const val MIN_FRAME_SIZE = 256
+
+private fun scaleSamples(
+  samples: Int,
+  sampleRate: Int,
+): Int = (samples * sampleRate.toDouble() / REFERENCE_SAMPLE_RATE).roundToInt()
 
 class FluteTranscriptionEngine(
   private val pitchDetector: PitchDetector = YinPitchDetector(),
@@ -69,9 +76,9 @@ class FluteTranscriptionEngine(
     private val sampleRate: Int,
     private val totalDurationMs: Long?,
   ) {
-    private val safeFrameSize = frameSize.coerceAtLeast(256)
-    private val safeHopSize = hopSize.coerceAtLeast(128).coerceAtMost(safeFrameSize)
-    private val refinementFrameSize = (safeFrameSize / 2).coerceAtLeast(512)
+    private val safeFrameSize = scaleSamples(frameSize, sampleRate).coerceAtLeast(MIN_FRAME_SIZE)
+    private val safeHopSize = scaleSamples(hopSize, sampleRate).coerceAtLeast(1).coerceAtMost(safeFrameSize)
+    private val refinementFrameSize = (safeFrameSize / 2).coerceAtLeast(MIN_FRAME_SIZE)
     private val pitchRange = ShakuhachiPitchDatabase.getPitchesWithRegister(config.length)
     private val minimumPitchFrequency = pitchRange.minOf { it.frequency }
     private val maximumPitchFrequency = pitchRange.maxOf { it.frequency }
@@ -96,9 +103,8 @@ class FluteTranscriptionEngine(
     private val refinementSession =
       if (config.multiPass) {
         FluteTranscriptionEngine(
-          pitchDetector = YinPitchDetector(),
-          frameSize = refinementFrameSize,
-          hopSize = (safeHopSize / 2).coerceAtLeast(128),
+          frameSize = (frameSize / 2).coerceAtLeast(MIN_FRAME_SIZE),
+          hopSize = (hopSize / 2).coerceAtLeast(1),
           minConfidence = 0.55f,
           maxCentsDeviation = maxCentsDeviation,
           preserveBriefPitchExcursions = true,
@@ -133,7 +139,7 @@ class FluteTranscriptionEngine(
     }
 
     fun finish(): List<ShakuhachiNoteWithRegister> {
-      processFrames()
+      processFrames(includePartialTail = true)
       val fineNotes = refinementSession?.finish().orEmpty()
       if (observations.isEmpty()) return finalizeNotes(fineNotes)
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
@@ -388,14 +394,18 @@ class FluteTranscriptionEngine(
       return VolumeEstimate(estimatedStart, estimatedEnd, linearTrend)
     }
 
-    private fun processFrames() {
-      while (count >= safeFrameSize) {
-        for (i in 0 until safeFrameSize) {
+    private fun processFrames(includePartialTail: Boolean = false) {
+      while (count >= safeFrameSize || (includePartialTail && count > 0 && processedSamples < totalSamples)) {
+        val availableSamples = min(count, safeFrameSize)
+        for (i in 0 until availableSamples) {
           frame[i] = buffer[(head + i) % buffer.size]
         }
+        for (i in availableSamples until safeFrameSize) {
+          frame[i] = 0f
+        }
 
-        val shortRms = calculateRms(frame, safeHopSize)
-        val frameRms = calculateRms(frame, safeFrameSize)
+        val shortRms = calculateRms(frame, min(safeHopSize, availableSamples))
+        val frameRms = calculateRms(frame, availableSamples)
         val quietThreshold = maxOf(0.005f, recentPeakRms * 0.2f)
         if (shortRms < quietThreshold) {
           quietHopCount++
@@ -412,7 +422,9 @@ class FluteTranscriptionEngine(
             minimumDetectionFrequency,
             maximumDetectionFrequency,
           )
-        val timeMs = ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
+        val timeMs =
+          result.analysisTimeMs?.toDouble()
+            ?: ((processedSamples + (safeFrameSize / 2)) * 1000.0) / sampleRate.toDouble()
         val confidentBlockNote = classifyPitch(result.pitch, result.confidence, pitchRange)
         val blockNote =
           if (confidentBlockNote.note == ShakuhachiNote.REST && result.confidence < minConfidence) {
@@ -435,7 +447,8 @@ class FluteTranscriptionEngine(
         observations.add(Observation(timeMs, blockNote, onsetTimeMs, frameRms, result.confidence))
 
         head = (head + safeHopSize) % buffer.size
-        count -= safeHopSize
+        val consumedSamples = min(safeHopSize, count)
+        count -= consumedSamples
         processedSamples += safeHopSize.toLong()
       }
     }

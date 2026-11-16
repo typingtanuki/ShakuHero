@@ -14,6 +14,7 @@ interface PitchDetector {
     val pitch: Float?,
     val confidence: Float,
     val timestamp: Long,
+    val analysisTimeMs: Long? = null,
   )
 
   /**

@@ -8,6 +8,7 @@
 - Give the annotation spectrogram a black background, bright red/blue track colors, and bright green overlap.
 - Merge short meri-only pitch shifts into the following longer tone and filter short register excursions bracketed by notes in the same register.
 - Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
+- Scale transcription windows and hops with source sample rate, honor pYIN analysis timestamps, and consume final partial grouping frames.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
 - Preserve detected rests and short pitch events by default, expose aggressive cleanup explicitly, and flag low-support pitch events for review in the notation editor.
