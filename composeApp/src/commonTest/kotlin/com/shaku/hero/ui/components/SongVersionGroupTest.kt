@@ -1,6 +1,8 @@
 package com.shaku.hero.ui.components
 
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongFilterCategory
+import com.shaku.hero.data.SongLibraryTaxonomy
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,25 +29,82 @@ class SongVersionGroupTest {
   }
 
   @Test
-  fun facetFiltersCombineCatalogAndSchoolSelections() {
-    val kinkoSong =
+  fun catalogAndSchoolMetadataMapIntoOneFilterWithFineSchoolLabels() {
+    val minyo = ShakuhachiSong(id = "minyo", title = "Folk song", notes = emptyList(), school = "Min'yo", catalog = "Min'yo")
+    val folk = ShakuhachiSong(id = "folk", title = "Folk collection", notes = emptyList(), catalog = "Folk collection")
+    val modern = ShakuhachiSong(id = "modern", title = "Modern", notes = emptyList(), catalog = "Japanese Popular Music Collection")
+    val chikuho = ShakuhachiSong(id = "chikuho", title = "Chikuho", notes = emptyList(), school = "Chikuho-ryū (KSK)")
+    val kinko = ShakuhachiSong(id = "kinko", title = "Kinko", notes = emptyList(), school = "Kinko-ryū (Seien-ha)")
+    val myoan = ShakuhachiSong(id = "myoan", title = "Myoan", notes = emptyList(), school = "Myōan-ryū")
+    val tozan = ShakuhachiSong(id = "tozan", title = "Tozan", notes = emptyList(), school = "Tozan-ryū")
+    val other = ShakuhachiSong(id = "other", title = "Shakuhachi", notes = emptyList(), catalog = "Shakuhachi")
+    val folkFromArtist =
       ShakuhachiSong(
-        id = "kinko",
-        title = "Honkyoku",
+        id = "folk-artist",
+        title = "Folk song from anthology",
         notes = emptyList(),
-        catalog = "Kinko collection",
-        school = "Kinko-ryū",
+        catalog = "Japanese Popular Music Collection",
+        artist = "Kōsaku Yamada / Min'yō",
       )
-    val folkSong =
+    val traditionalCollection =
       ShakuhachiSong(
-        id = "folk",
-        title = "Folk song",
+        id = "traditional-collection",
+        title = "Traditional collection entry",
         notes = emptyList(),
-        catalog = "Folk collection",
+        catalog = "Japanese Popular Music Collection",
+        century = "19th century (Edo / Meiji period)",
+        artist = "Traditional / Anonymous",
       )
+    val modernCollection =
+      ShakuhachiSong(
+        id = "modern-collection",
+        title = "Modern collection entry",
+        notes = emptyList(),
+        catalog = "Japanese Popular Music Collection",
+        century = "20th century (1901)",
+        artist = "Rentarō Taki",
+      )
+    val unclassified = ShakuhachiSong(id = "unclassified", title = "Unclassified", notes = emptyList())
 
-    assertTrue(kinkoSong.matchesSongFacetFilters(setOf("Kinko collection", "Folk collection"), setOf("Kinko-ryū")))
-    assertFalse(folkSong.matchesSongFacetFilters(setOf("Kinko collection", "Folk collection"), setOf("Kinko-ryū")))
-    assertTrue(folkSong.matchesSongFacetFilters(emptySet(), emptySet()))
+    assertEquals(
+      listOf("Folk songs", "Modern", "Chikuho", "Kinko", "Myoan", "Tozan", "Other"),
+      SongFilterCategory.entries.map { category -> category.label },
+    )
+    assertTrue(minyo.matchesSongCategories(setOf(SongFilterCategory.FOLK_SONGS)))
+    assertTrue(folk.matchesSongCategories(setOf(SongFilterCategory.FOLK_SONGS)))
+    assertTrue(modern.matchesSongCategories(setOf(SongFilterCategory.MODERN)))
+    assertTrue(traditionalCollection.matchesSongCategories(setOf(SongFilterCategory.FOLK_SONGS)))
+    assertTrue(modernCollection.matchesSongCategories(setOf(SongFilterCategory.MODERN)))
+    assertEquals(
+      "Folk songs",
+      SongLibraryTaxonomy.listLabel(
+        traditionalCollection.school,
+        traditionalCollection.catalog,
+        traditionalCollection.artist,
+        traditionalCollection.century,
+      ),
+    )
+    assertTrue(folkFromArtist.matchesSongCategories(setOf(SongFilterCategory.FOLK_SONGS)))
+    assertEquals("Folk songs", SongLibraryTaxonomy.listLabel(null, folkFromArtist.catalog, folkFromArtist.artist))
+    assertTrue(chikuho.matchesSongCategories(setOf(SongFilterCategory.CHIKUHO)))
+    assertTrue(kinko.matchesSongCategories(setOf(SongFilterCategory.KINKO)))
+    assertTrue(myoan.matchesSongCategories(setOf(SongFilterCategory.MYOAN)))
+    assertTrue(tozan.matchesSongCategories(setOf(SongFilterCategory.TOZAN)))
+    assertTrue(other.matchesSongCategories(setOf(SongFilterCategory.OTHER)))
+    assertTrue(unclassified.matchesSongCategories(setOf(SongFilterCategory.OTHER)))
+    assertTrue(minyo.matchesSongCategories(setOf(SongFilterCategory.KINKO, SongFilterCategory.FOLK_SONGS)))
+    assertFalse(minyo.matchesSongCategories(setOf(SongFilterCategory.MODERN)))
+    assertTrue(unclassified.matchesSongCategories(emptySet()))
+  }
+
+  @Test
+  fun songRowsPreferSchoolAndShowOnlyNormalizedCatalogFallbacks() {
+    assertEquals("Folk songs", SongLibraryTaxonomy.listLabel("Min'yo", null))
+    assertEquals("Kinko-ryū (Seien-ha)", SongLibraryTaxonomy.listLabel("Kinko-ryū (Seien-ha)", "Kinko Honkyoku"))
+    assertEquals("Modern", SongLibraryTaxonomy.listLabel(null, "Modern Instrumental Arrangements"))
+    assertEquals("Shakuhachi", SongLibraryTaxonomy.listLabel(null, "Unknown legacy catalog"))
+    assertEquals(null, SongLibraryTaxonomy.listLabel(null, null))
+    assertEquals("Kinko-ryū", SongLibraryTaxonomy.schoolFromCatalog("Kinko-ryū Honkyoku"))
+    assertEquals(null, SongLibraryTaxonomy.schoolFromCatalog("Min'yo"))
   }
 }

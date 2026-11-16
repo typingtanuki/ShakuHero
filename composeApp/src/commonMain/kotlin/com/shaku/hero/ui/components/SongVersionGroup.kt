@@ -1,6 +1,8 @@
 package com.shaku.hero.ui.components
 
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongFilterCategory
+import com.shaku.hero.data.SongLibraryTaxonomy
 
 internal data class SongVersionGroup(
   val title: String,
@@ -8,12 +10,8 @@ internal data class SongVersionGroup(
   val lowestDifficulty: Int = versions.minOf { it.difficulty },
 )
 
-internal fun ShakuhachiSong.matchesSongFacetFilters(
-  selectedCatalogs: Set<String>,
-  selectedSchools: Set<String>,
-): Boolean =
-  (selectedCatalogs.isEmpty() || catalog in selectedCatalogs) &&
-    (selectedSchools.isEmpty() || school in selectedSchools)
+internal fun ShakuhachiSong.matchesSongCategories(selectedCategories: Set<SongFilterCategory>): Boolean =
+  selectedCategories.isEmpty() || SongLibraryTaxonomy.category(school, catalog, artist, century) in selectedCategories
 
 internal fun groupSongsByTitle(songs: List<ShakuhachiSong>): List<SongVersionGroup> =
   songs

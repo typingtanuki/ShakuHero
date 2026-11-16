@@ -43,7 +43,7 @@ class SongTextRoundTripTest {
     assertTrue(text.startsWith("@ShakuHeroSong/1\n"))
     assertTrue(text.contains("Artist / Composer: Test Artist"))
     assertTrue(text.contains("history: \"First line\\nSecond line\""))
-    assertEquals(song, SongNotationParser.parseSongText(text))
+    assertEquals(song.copy(catalog = "Shakuhachi"), SongNotationParser.parseSongText(text))
   }
 
   @Test

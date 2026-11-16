@@ -34,14 +34,19 @@ class BundledSongCatalogTest {
     assertEquals("荒城の月", kojoNoTsuki.japaneseTitle)
     assertEquals("Rentarō Taki", kojoNoTsuki.artist)
     assertEquals("20th century (1901)", kojoNoTsuki.century)
+    assertEquals("Folk songs", packagedSongs.single { it.title == "Banzai Bushi" }.catalog)
     assertTrue(
       packagedSongs.all {
         !it.japaneseTitle.isNullOrBlank() && !it.catalog.isNullOrBlank() && !it.century.isNullOrBlank()
       },
       "Every bundled song needs its source catalog metadata",
     )
+    assertTrue(
+      packagedSongs.all { song -> song.catalog in setOf("Folk songs", "Modern", "Shakuhachi") },
+      "Catalog metadata must use only the supported catalog choices",
+    )
     assertTrue(kojoNoTsuki.matchesSearchQuery("Rentarō Taki"))
-    assertTrue(kojoNoTsuki.matchesSearchQuery("Japanese Popular Music Collection"))
+    assertTrue(kojoNoTsuki.matchesSearchQuery("Modern"))
     assertTrue(kojoNoTsuki.matchesSearchQuery("1901"))
 
     val notation =
@@ -61,11 +66,7 @@ class BundledSongCatalogTest {
     val yuuyakeVersions = packagedSongs.filter { it.title == "Yuuyake Koyake" }
     assertEquals(3, yuuyakeVersions.size)
     assertEquals(
-      listOf(
-        "Modern Instrumental Arrangements",
-        "Japanese Popular Music Collection (Seiyō Gakufu Nihon Zokkyokushū)",
-        "Japanese Popular Music Collection (Seiyō Gakufu Nihon Zokkyokushū)",
-      ),
+      listOf("Modern", "Folk songs", "Modern"),
       yuuyakeVersions.map { it.catalog },
     )
     assertEquals(

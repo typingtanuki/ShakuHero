@@ -105,21 +105,22 @@ object SongNotationParser {
   ): ShakuhachiSong {
     if (text.startsWith("$LOSSLESS_TEXT_HEADER\n")) {
       val json = text.substringAfter('\n').substringBefore('\n')
-      return losslessJson.decodeFromString(json)
+      return SongLibraryTaxonomy.normalizeSongMetadata(losslessJson.decodeFromString(json))
     }
     val parsedText = parseMetadataHeader(text)
     val parsed = parseNotation(parsedText.notation, glyphSet)
     require(parsed.second.isNotEmpty()) { "No valid notes found in the input string." }
     val metadata = parsedText.metadata
+    val libraryMetadata = SongLibraryTaxonomy.normalizeMetadata(metadata?.school, metadata?.catalog, metadata?.artist, metadata?.century)
     return ShakuhachiSong(
       id = "imported_${System.currentTimeMillis()}",
       title = metadata?.englishTitle?.takeIf { it.isNotBlank() } ?: parsed.first ?: "Imported Song",
       notes = parsed.second,
       difficulty = MidiShakuConverter.computeSongComplexity(parsed.second),
       japaneseTitle = metadata?.japaneseTitle,
-      school = metadata?.school,
+      school = libraryMetadata.school,
       history = metadata?.history,
-      catalog = metadata?.catalog,
+      catalog = libraryMetadata.catalog,
       century = metadata?.century,
       artist = metadata?.artist,
     )
@@ -675,11 +676,12 @@ object SongNotationParser {
     metadata: SongNotationMetadata,
   ) {
     sb.append("---\n")
-    appendMetadataField(sb, "school", metadata.school)
+    val libraryMetadata = SongLibraryTaxonomy.normalizeMetadata(metadata.school, metadata.catalog, metadata.artist, metadata.century)
+    appendMetadataField(sb, "school", libraryMetadata.school)
     appendMetadataField(sb, "song (english)", metadata.englishTitle)
     appendMetadataField(sb, "song (japanese)", metadata.japaneseTitle)
     appendMetadataField(sb, "history", metadata.history)
-    appendMetadataField(sb, "Catalog", metadata.catalog)
+    appendMetadataField(sb, "Catalog", libraryMetadata.catalog)
     appendMetadataField(sb, "Century", metadata.century)
     appendMetadataField(sb, "Artist / Composer", metadata.artist)
     sb.append("---\n")

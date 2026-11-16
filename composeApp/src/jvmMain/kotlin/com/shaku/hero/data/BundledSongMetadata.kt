@@ -25,12 +25,18 @@ internal fun applyBundledSongMetadata(
     val rowIndex = songIndices.getOrDefault(baseTitle, 0)
     songIndices[baseTitle] = rowIndex + 1
     val metadata = metadataRows[rowIndex.coerceAtMost(metadataRows.lastIndex)]
-
+    val libraryMetadata =
+      SongLibraryTaxonomy.normalizeMetadata(
+        school = SongLibraryTaxonomy.schoolFromCatalog(metadata.catalog),
+        catalog = metadata.catalog,
+        artist = metadata.artist,
+        century = metadata.century,
+      )
     song.copy(
       title = metadata.englishTitle,
       japaneseTitle = metadata.japaneseTitle,
-      catalog = metadata.catalog,
-      school = metadata.catalog.takeIf { it.startsWith("Kinko-ryū") }?.substringBefore(" Honkyoku"),
+      catalog = libraryMetadata.catalog,
+      school = libraryMetadata.school,
       century = metadata.century,
       artist = metadata.artist,
     )

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongLibraryTaxonomy
 
 /**
  * Individual song item
@@ -35,10 +36,9 @@ fun songItem(
   val displayedDifficulty = displayDifficulty.coerceAtMost(5)
   val provenance =
     listOfNotNull(
-      song.school?.takeIf { it.isNotBlank() }?.let { "School: $it" },
-      song.catalog?.takeIf { it.isNotBlank() }?.let { "Catalog: $it" },
-      song.artist?.takeIf { it.isNotBlank() && it != "Traditional / Anonymous" }?.let { "Artist: $it" },
-      song.century?.takeIf { it.isNotBlank() }?.let { "Century: $it" },
+      SongLibraryTaxonomy.listLabel(song.school, song.catalog, song.artist, song.century),
+      song.artist?.takeIf { it.isNotBlank() && it != "Traditional / Anonymous" },
+      song.century?.takeIf { it.isNotBlank() },
     ).joinToString(" · ")
 
   Surface(

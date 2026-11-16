@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SongNotationMetadataTest {
@@ -29,10 +30,47 @@ class SongNotationMetadataTest {
     assertEquals("霧海箎", song.japaneseTitle)
     assertEquals("Kinko-ryū", song.school)
     assertEquals("First line\nSecond line: with a colon", song.history)
-    assertEquals("Kinko Honkyoku", song.catalog)
+    assertEquals("Shakuhachi", song.catalog)
     assertEquals("Edo period", song.century)
     assertEquals("Traditional / Anonymous", song.artist)
     assertEquals(song.notes, SongNotationParser.parseNotation(text).second)
+  }
+
+  @Test
+  fun minyoNotationMetadataIsCatalogNotSchool() {
+    val notation =
+      """
+      ---
+      school: Min'yo
+      song (english): Minyo tune
+      catalog: Min'yo
+      ---
+      乙ロ
+      """.trimIndent()
+
+    val song = SongNotationParser.parseSongText(notation)
+
+    assertNull(song.school)
+    assertEquals("Folk songs", song.catalog)
+  }
+
+  @Test
+  fun minyoArtistOverridesModernAnthologyAndClearsSchool() {
+    val notation =
+      """
+      ---
+      school: Kinko-ryū
+      song (english): Folk tune from anthology
+      catalog: Japanese Popular Music Collection
+      artist / composer: Kōsaku Yamada / Min'yō
+      ---
+      乙ロ
+      """.trimIndent()
+
+    val song = SongNotationParser.parseSongText(notation)
+
+    assertNull(song.school)
+    assertEquals("Folk songs", song.catalog)
   }
 
   @Test
@@ -52,12 +90,13 @@ class SongNotationMetadataTest {
 
     assertTrue(notation.startsWith("---\nschool: Kinko-ryū\nsong (english): Misty Sea\n"))
     assertTrue(notation.contains("history: \"First line\\nSecond line\""))
+    assertTrue(notation.contains("Catalog: Shakuhachi"))
     val song = SongNotationParser.parseSongText(notation)
     assertEquals(metadata.englishTitle, song.title)
     assertEquals(metadata.japaneseTitle, song.japaneseTitle)
     assertEquals(metadata.school, song.school)
     assertEquals(metadata.history, song.history)
-    assertEquals(metadata.catalog, song.catalog)
+    assertEquals("Shakuhachi", song.catalog)
     assertEquals(metadata.century, song.century)
     assertEquals(metadata.artist, song.artist)
     assertEquals(notes, song.notes)
