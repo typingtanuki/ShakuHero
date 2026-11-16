@@ -73,6 +73,7 @@ data class ChallengeUiState(
   override val currentNoteIndex: Int = 0,
   override val playbackNoteIndex: Int = -1,
   override val playbackProgress: Float = 0f,
+  val playbackNoteDurationMs: Long = 0L,
   override val isPlaybackInPause: Boolean = false,
   override val totalNotes: Int = 0,
   override val isPlaying: Boolean = false,
@@ -339,6 +340,7 @@ class ChallengeViewModel(
           songNotes = songNotes,
           currentNoteIndex = 0,
           playbackNoteIndex = -1,
+          playbackNoteDurationMs = 0L,
           totalNotes = songNotes.size,
           noteCorrectDurationProgress = emptyMap(),
           noteAccuracy = emptyMap(),
@@ -358,6 +360,7 @@ class ChallengeViewModel(
         _uiState.value.copy(
           playbackNoteIndex = if (currentNoteIndex == 0) -1 else currentNoteIndex,
           playbackProgress = 0f,
+          playbackNoteDurationMs = 0L,
           isPlaybackInPause =
             currentNoteIndex == 0 &&
               _uiState.value.songNotes
@@ -370,6 +373,7 @@ class ChallengeViewModel(
         _uiState.value.copy(
           playbackNoteIndex = -1,
           playbackProgress = 0f,
+          playbackNoteDurationMs = 0L,
           isPlaybackInPause = true,
           noteCorrectDurationProgress = emptyMap(),
           noteAccuracy = emptyMap(),
@@ -433,6 +437,7 @@ class ChallengeViewModel(
               playbackNoteIndex = -1,
               isPlaybackInPause = true,
               playbackProgress = leadingSilenceProgress,
+              playbackNoteDurationMs = leadingSilenceMs,
             )
           val leadingSilenceStartTime = MonotonicTime.nowMs()
           val leadingSilenceEndTime = leadingSilenceStartTime + remainingLeadingSilenceMs
@@ -542,6 +547,7 @@ class ChallengeViewModel(
               playbackNoteIndex = noteIndex,
               isPlaybackInPause = isRest,
               playbackProgress = startNoteProgress,
+              playbackNoteDurationMs = noteDurationMs,
             )
 
           while (MonotonicTime.nowMs() < playbackEndTime && _uiState.value.isPlaying) {
@@ -604,6 +610,7 @@ class ChallengeViewModel(
           currentNoteIndex = 0,
           playbackNoteIndex = -1,
           playbackProgress = 0f,
+          playbackNoteDurationMs = 0L,
           lastDetectedPitch = null,
           pitchProximity = 0.0f,
           countdownSeconds = 0,
@@ -865,7 +872,12 @@ class ChallengeViewModel(
             if (rms < volumeThreshold / 1000f) {
               val pauseDurationUnits =
                 if (currentIndex == -1) state.leadInUnits else currentNote?.noteDuration ?: 0
-              val pauseDurationMs = (msPer16th * pauseDurationUnits).toFloat()
+              val pauseDurationMs =
+                if (state.playbackNoteDurationMs > 0L) {
+                  state.playbackNoteDurationMs.toFloat()
+                } else {
+                  (msPer16th * pauseDurationUnits).toFloat()
+                }
 
               if (pauseDurationMs > 0) {
                 val currentCorrectMs =
@@ -899,7 +911,12 @@ class ChallengeViewModel(
                 lastExpectedFrequency = expectedFrequency
               }
 
-              val noteDurationMs = (msPer16th * currentNote.noteDuration).toFloat()
+              val noteDurationMs =
+                if (state.playbackNoteDurationMs > 0L) {
+                  state.playbackNoteDurationMs.toFloat()
+                } else {
+                  (msPer16th * currentNote.noteDuration).toFloat()
+                }
 
               val detection =
                 detector.detectExpectedNote(

@@ -785,7 +785,22 @@ class HeroViewModelTest {
         ShakuhachiSong(
           id = "challenge-partial-note",
           title = "Partial note",
-          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 8)),
+          notes =
+            listOf(
+              ShakuhachiNoteWithRegister(
+                ShakuhachiNote.RO,
+                ShakuhachiRegister.OTSU,
+                noteDuration = 8,
+                measuredDurationMs = 4000L,
+              ),
+              ShakuhachiNoteWithRegister(
+                ShakuhachiNote.REST,
+                ShakuhachiRegister.OTSU,
+                noteDuration = 8,
+                measuredDurationMs = 4000L,
+              ),
+            ),
+          initialTempoBpm = 100f,
         )
       val capture = FakeAudioCapture()
       val reader =
@@ -814,17 +829,27 @@ class HeroViewModelTest {
         var sequence = 0L
         val tone = FloatArray(4096) { index -> 0.25f * sin(2.0 * PI * 293.66 * index / 44100.0).toFloat() }
         val silence = FloatArray(4096)
-        withTimeout(3000) {
+        withTimeout(12000) {
           while (challenge.uiState.value.isPlaying) {
-            val samples = if (challenge.uiState.value.playbackProgress < 0.2f) tone else silence
+            val state = challenge.uiState.value
+            val samples =
+              when (state.playbackNoteIndex) {
+                0 -> if (state.playbackProgress < 0.2f) tone else silence
+                1 -> if (state.playbackProgress < 0.2f) silence else tone
+                else -> silence
+              }
             capture.audioSamples.value = AudioCapture.AudioSample(samples, 44100, ++sequence)
             delay(20)
           }
         }
-        val accuracy =
+        val noteAccuracy =
           challenge.uiState.value.noteAccuracy
             .getValue(0)
-        assertTrue(accuracy > 0f && accuracy < 0.8f, "Expected partial credit, got $accuracy")
+        val restAccuracy =
+          challenge.uiState.value.noteAccuracy
+            .getValue(1)
+        assertTrue(noteAccuracy > 0f && noteAccuracy < 0.4f, "Expected note credit scaled by playback duration, got $noteAccuracy")
+        assertTrue(restAccuracy > 0f && restAccuracy < 0.4f, "Expected rest credit scaled by playback duration, got $restAccuracy")
       } finally {
         challenge.cleanup()
       }
