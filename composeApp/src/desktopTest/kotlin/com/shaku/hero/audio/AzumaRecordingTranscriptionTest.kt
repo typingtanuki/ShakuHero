@@ -25,7 +25,6 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -96,7 +95,6 @@ class AzumaRecordingTranscriptionTest {
       "Ueda-ryū Ochiba",
     )
 
-  @Ignore("Rain and thunder in this recording may affect transcription; revisit when isolated audio is available.")
   @Test
   fun lamentOfTheStormRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
@@ -113,7 +111,6 @@ class AzumaRecordingTranscriptionTest {
       bundledSongId = "shadows-in-the-fog",
     )
 
-  @Ignore("Transcription currently reports a 3.7 s pitch gap; re-enable after fixing this regression.")
   @Test
   fun theSunsWarmEmbraceRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
@@ -334,14 +331,15 @@ class AzumaRecordingTranscriptionTest {
   ) {
     assertTrue(recordingFile.isFile, "Missing test recording: ${recordingFile.path}")
     val recording = readMonoPcm16(recordingFile)
-    val length = ShakuhachiLength.L_1_8
+    val preferredLength = ShakuhachiLength.L_1_8
     val sourceStart =
       firstVoicedSample(recording.samples, recording.sampleRate)
         ?: error("No voiced start was detected in $trackName.")
     val source = recording.samples.copyOfRange(sourceStart, recording.samples.size)
     val tempoEstimate = TempoDetector.detect(recording.samples, recording.sampleRate)
     val detectedBpm = TempoDetector.bpmOrDefault(tempoEstimate)
-    val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, length)
+    val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, preferredLength)
+    val length = production.length
     println("$trackName pYIN fit: length=${production.length.value}, tuning=${production.recordingTuning}")
     val referenceSong =
       bundledSongs.singleOrNull { song -> song.id == bundledSongId } ?: error("Missing bundled reference song $bundledSongId")
@@ -411,6 +409,9 @@ class AzumaRecordingTranscriptionTest {
         assertTrue(alignment.matchedNoteCount > 0, "No bundled score passage matched the transcription for $trackName at $bpm BPM")
         val passageRange =
           actualEvents[alignment.actualStartEvent].second..actualEvents[alignment.actualEndEventExclusive - 1].second
+        if (!multiPass && bpm == production.bpm) {
+          printScorePassageEventDiagnostics(trackName, expectedPassage, actualEvents, notationNotes, alignment, bpm)
+        }
         val scoreMatchPercent = alignment.scoreMatchPercent
         val rendered = ToneGeneratorTestRenderer.renderNotes(notationNotes, length, bpm, recording.sampleRate)
         val renderedStart =
@@ -526,27 +527,77 @@ class AzumaRecordingTranscriptionTest {
   ): ScorePassageAlignment {
     val minimumWindowSize = maxOf(1, expected.size / 2)
     val maximumWindowSize = minOf(actual.size, maxOf(minimumWindowSize, expected.size * 3 / 2))
-    var bestMatchedIndices = emptyList<Int>()
+    var bestMatchedPairs = emptyList<Pair<Int, Int>>()
     for (windowSize in minimumWindowSize..maximumWindowSize) {
       for (start in 0..actual.size - windowSize) {
         val matches =
-          longestCommonSubsequenceActualIndices(
+          longestCommonSubsequenceEventIndices(
             expected,
             actual.subList(start, start + windowSize),
-          ).map { index -> index + start }
-        val bestSpan = bestMatchedIndices.lastOrNull()?.minus(bestMatchedIndices.first()) ?: Int.MAX_VALUE
-        val matchSpan = matches.lastOrNull()?.minus(matches.firstOrNull() ?: 0) ?: Int.MAX_VALUE
-        if (matches.size > bestMatchedIndices.size || matches.size == bestMatchedIndices.size && matchSpan < bestSpan) {
-          bestMatchedIndices = matches
+          ).map { pair -> pair.first to pair.second + start }
+        val bestSpan =
+          bestMatchedPairs.lastOrNull()?.second?.minus(bestMatchedPairs.first().second) ?: Int.MAX_VALUE
+        val matchSpan = matches.lastOrNull()?.second?.minus(matches.firstOrNull()?.second ?: 0) ?: Int.MAX_VALUE
+        if (matches.size > bestMatchedPairs.size || matches.size == bestMatchedPairs.size && matchSpan < bestSpan) {
+          bestMatchedPairs = matches
         }
       }
     }
     return ScorePassageAlignment(
-      actualStartEvent = bestMatchedIndices.firstOrNull() ?: 0,
-      actualEndEventExclusive = (bestMatchedIndices.lastOrNull() ?: -1) + 1,
-      matchedNoteCount = bestMatchedIndices.size,
-      scoreMatchPercent = if (expected.isEmpty()) 0f else bestMatchedIndices.size * 100f / expected.size,
+      actualStartEvent = bestMatchedPairs.firstOrNull()?.second ?: 0,
+      actualEndEventExclusive = (bestMatchedPairs.lastOrNull()?.second ?: -1) + 1,
+      matchedNoteCount = bestMatchedPairs.size,
+      scoreMatchPercent = if (expected.isEmpty()) 0f else bestMatchedPairs.size * 100f / expected.size,
+      matchedPairs = bestMatchedPairs,
     )
+  }
+
+  private fun printScorePassageEventDiagnostics(
+    trackName: String,
+    expected: List<Pair<ShakuhachiNote, ShakuhachiRegister>>,
+    actual: List<Pair<Pair<ShakuhachiNote, ShakuhachiRegister>, Int>>,
+    actualNotes: List<ShakuhachiNoteWithRegister>,
+    alignment: ScorePassageAlignment,
+    bpm: Int,
+  ) {
+    val matchedScoreIndices = alignment.matchedPairs.map { pair -> pair.first }.toSet()
+    val matchedActualIndices = alignment.matchedPairs.map { pair -> pair.second }.toSet()
+    val passageIndices = alignment.actualStartEvent until alignment.actualEndEventExclusive
+
+    fun pitchLabel(pitch: Pair<ShakuhachiNote, ShakuhachiRegister>): String = "${pitch.first}/${pitch.second}"
+
+    val expectedEvents =
+      expected.mapIndexed { index, pitch ->
+        "$index=${pitchLabel(pitch)}${if (index in matchedScoreIndices) "" else "*"}"
+      }
+    val detectedEvents =
+      passageIndices.map { eventIndex ->
+        val event = actual[eventIndex]
+        val note = actualNotes[event.second]
+        val durationMs = note.measuredDurationMs ?: note.noteDuration * 15_000.0 / bpm
+        "$eventIndex=${pitchLabel(event.first)}(${event.second},${"%.0f".format(durationMs)}ms)" +
+          if (eventIndex in matchedActualIndices) "" else "*"
+      }
+    val missingScoreEvents =
+      expected.indices
+        .filter { index -> index !in matchedScoreIndices }
+        .joinToString { index -> "$index=${pitchLabel(expected[index])}" }
+    val extraDetectedEvents =
+      passageIndices
+        .filter { index -> index !in matchedActualIndices }
+        .joinToString { index -> "$index=${pitchLabel(actual[index].first)}" }
+    val matchedEvents =
+      alignment.matchedPairs.joinToString { pair ->
+        "${pair.first}=${pitchLabel(expected[pair.first])} -> " +
+          "${pair.second}=${pitchLabel(actual[pair.second].first)}"
+      }
+
+    println("$trackName score alignment (exact-pitch LCS; * = unmatched)")
+    println("$trackName human events: ${expectedEvents.joinToString(" | ")}")
+    println("$trackName detected passage: ${detectedEvents.joinToString(" | ")}")
+    println("$trackName matched events: $matchedEvents")
+    println("$trackName missing human events: ${missingScoreEvents.ifEmpty { "none" }}")
+    println("$trackName extra detected events: ${extraDetectedEvents.ifEmpty { "none" }}")
   }
 
   private fun selectSourceWindow(
@@ -1708,10 +1759,10 @@ class AzumaRecordingTranscriptionTest {
       result
     }
 
-  private fun <T> longestCommonSubsequenceActualIndices(
+  private fun <T> longestCommonSubsequenceEventIndices(
     expected: List<T>,
     actual: List<T>,
-  ): List<Int> {
+  ): List<Pair<Int, Int>> {
     val lengths = Array(expected.size + 1) { IntArray(actual.size + 1) }
     for (expectedIndex in expected.indices.reversed()) {
       for (actualIndex in actual.indices.reversed()) {
@@ -1723,7 +1774,7 @@ class AzumaRecordingTranscriptionTest {
           }
       }
     }
-    val matches = mutableListOf<Int>()
+    val matches = mutableListOf<Pair<Int, Int>>()
     var expectedIndex = 0
     var actualIndex = 0
     while (expectedIndex < expected.size && actualIndex < actual.size) {
@@ -1731,8 +1782,9 @@ class AzumaRecordingTranscriptionTest {
         expected[expectedIndex] == actual[actualIndex] &&
         lengths[expectedIndex][actualIndex] == lengths[expectedIndex + 1][actualIndex + 1] + 1
       ) {
-        matches.add(actualIndex++)
+        matches.add(expectedIndex to actualIndex)
         expectedIndex++
+        actualIndex++
       } else if (lengths[expectedIndex + 1][actualIndex] >= lengths[expectedIndex][actualIndex + 1]) {
         expectedIndex++
       } else {
@@ -2377,6 +2429,7 @@ class AzumaRecordingTranscriptionTest {
     val actualEndEventExclusive: Int,
     val matchedNoteCount: Int,
     val scoreMatchPercent: Float,
+    val matchedPairs: List<Pair<Int, Int>>,
   )
 
   private data class WindowComparison(

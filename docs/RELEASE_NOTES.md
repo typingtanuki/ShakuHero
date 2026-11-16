@@ -150,6 +150,9 @@
 - Show percentage progress while generating source-audio and sound-model spectrograms in the annotation editor.
 - Let tuner users choose a notation preset for note labels without changing notation in other modes.
 - Make Training mode follow note order without score-duration waits, skip rests, and keep near pitch misses on the expected note.
+
+- Re-enable the Lament, Shadows, and Sun GOT transcription regressions with event-level score alignment and feature diagnostics; render comparisons at the pYIN-selected shakuhachi length.
+- Preserve the full-note duration invariant when merging short measured pauses into volume-marked transcription events.
 - Add an inclusive maximum-star filter to song selection; the default five-star limit shows all rated songs.
 - Export songs as human-readable notation text from Copy and Share instead of the lossless JSON wrapper.
 - Remove the unusable Save action from play screens and move Copy and Share into a song-actions menu beside Settings.
@@ -160,4 +163,3 @@
 - Bundle every text notation in the import resource folder as an imported song; human-validated GOT scores remain unchanged.
 - Keep imported song catalogs compact with note-filter summaries and load full notation only when selected, avoiding startup crashes with large import collections.
 - Save notation image exports directly to Pictures/Shaku Hero on Android instead of opening the system share chooser.
-- Preserve the full-note duration invariant when merging short measured pauses into volume-marked transcription events.
