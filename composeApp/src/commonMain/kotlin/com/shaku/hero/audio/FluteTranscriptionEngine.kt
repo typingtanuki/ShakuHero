@@ -169,7 +169,7 @@ class FluteTranscriptionEngine(
       return mergeShortPauses(
         pitchArtifactFiltered,
         msPer16th * 4.0,
-        timingUncertaintyMs = safeFrameSize * 1000.0 / sampleRate,
+        timingUncertaintyMs = (safeFrameSize + safeHopSize) * 1000.0 / sampleRate,
       )
     }
 

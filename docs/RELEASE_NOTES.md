@@ -171,3 +171,4 @@
 - Merge catalog and school filters into Folk songs, Modern, Chikuho, Kinko, Myoan, Tozan, and Other; classify Min'yo and traditionally attributed Japanese Popular Music Collection entries as Folk songs.
 - Add a scrollable song-list index built from visible title initials, including kana, kanji, and digits, with faster letter jumps and consistent row spacing.
 - Score Challenge notes by the duration played correctly instead of awarding full credit for a brief match near the end.
+- Preserve note separations across silent gaps during audio transcription instead of extending the previous pitch through silence.

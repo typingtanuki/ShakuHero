@@ -30,8 +30,6 @@ class KojoSyntheticTranscriptionTest {
         FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm),
       )
     val actual = collapseRepeatedNotes(detected)
-    println("SOURCE EVENTS: " + song.notes.joinToString("\n"))
-    println("DETECTED EVENTS: " + detected.joinToString("\n"))
 
     assertEquals(expected, actual, "Synthetic Kojo note sequence should be detected without pitch errors")
   }
