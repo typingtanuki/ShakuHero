@@ -82,6 +82,12 @@ data class NotationSettings(
   val notationFontScale: Float = 1f,
 )
 
+fun NotationSettings.withSharedAppearanceFrom(activeSettings: NotationSettings): NotationSettings =
+  copy(
+    notationFont = activeSettings.notationFont,
+    notationFontScale = activeSettings.notationFontScale,
+  )
+
 fun NotationSettings.withKskGlyphSetMigration(): NotationSettings =
   if (presetId == NotationPresetId.KSK && noteGlyphSet == NoteGlyphSet.KINKO_KANA) {
     copy(noteGlyphSet = NoteGlyphSet.KSK_KANA)

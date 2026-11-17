@@ -189,3 +189,4 @@
 - Export selected songs and audio-derived transcriptions as MIDI, preserving measured or score-grid timing and supported MIDI expression.
 - Show a Pause icon, tooltip, and accessibility label during playback countdown so the pending start can be canceled.
 - Preserve import and beginner-course navigation origins and restore song payloads after activity recreation.
+- Clarify Custom notation scope and keep shared font/size across Play Along preset changes and Challenge dynamic notation.

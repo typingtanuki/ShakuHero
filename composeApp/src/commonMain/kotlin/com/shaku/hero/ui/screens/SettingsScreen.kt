@@ -79,6 +79,14 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
+        Text(
+          text = "Custom preset",
+          style = MaterialTheme.typography.h6,
+        )
+        Text(
+          text = "Note, register, card, and timing styles apply when Custom notation is selected.",
+          style = MaterialTheme.typography.body2,
+        )
         HeroDropdown(
           label = "Note Style",
           options = NoteGlyphSet.entries,
@@ -111,15 +119,23 @@ fun SettingsScreen(
           optionToText = { it.name.replace("_", " ") },
         )
 
+        Text(
+          text = "Shared appearance",
+          style = MaterialTheme.typography.h6,
+        )
+        Text(
+          text = "Font and size apply to the active notation and stay consistent when switching presets.",
+          style = MaterialTheme.typography.body2,
+        )
         HeroDropdown(
-          label = "Notation Font",
+          label = "Font (all presets)",
           options = NotationFont.entries,
           selected = customNotation.notationFont,
           onSelected = viewModel::updateNotationFont,
           optionToText = { if (it == NotationFont.READABLE) "Modern" else "Classic" },
         )
 
-        Text("Notation size: ${(customNotation.notationFontScale * 100).toInt()}%")
+        Text("Notation size (all presets): ${(customNotation.notationFontScale * 100).toInt()}%")
         Slider(
           value = customNotation.notationFontScale.coerceIn(0.75f, 1.5f),
           onValueChange = viewModel::updateNotationFontScale,

@@ -35,6 +35,7 @@ import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteLayout
 import com.shaku.hero.data.notation.ShakuhachiNotation
 import com.shaku.hero.data.notation.supportsU
+import com.shaku.hero.data.notation.withSharedAppearanceFrom
 import com.shaku.hero.data.requiresTozanCalibration
 import com.shaku.hero.data.resolvePitchTarget
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -241,9 +242,9 @@ class ChallengeViewModel(
 
   fun setNotation(notation: NotationSettings?) {
     processingScope.launch {
-      val targetNotation =
-        notation ?: _uiState.value.customNotation
-      preferences.setNotation(targetNotation)
+      val targetNotation = notation ?: _uiState.value.customNotation
+      val selectedNotation = targetNotation.withSharedAppearanceFrom(_uiState.value.notation)
+      preferences.setNotation(selectedNotation)
     }
   }
 
