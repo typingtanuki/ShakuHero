@@ -204,3 +204,4 @@
 - Verify annotation timeline labels and edit/split/merge state transitions on Android 16 with TalkBack enabled.
 
 - Add an optional local solo-versus-mixed shakuhachi recording classifier, explicit shakuhachi-presence guard, and limited held-out evaluation.
+- Add San-ya, Asuka Reibo, and Taki Ochi as Taizan-ha solo recordings in the annotation tool.

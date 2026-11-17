@@ -8,12 +8,15 @@ import kotlin.test.assertTrue
 
 class AnnotationAudioResourceTest {
   @Test
-  fun bundledGOTRecordingsAreReadableThroughTheAnnotationResourcePath() {
+  fun bundledAnnotationRecordingsAreReadableThroughTheAnnotationResourcePath() {
     val recordings =
       listOf(
         "GOT-Lament-of-the-Storm",
         "GOT-Shadows-In-The-Fog",
         "GOT-The-Suns-Warm-Embrace",
+        "Taizan-ha-San-ya",
+        "Taizan-ha-Asuka-Reibo",
+        "Taizan-ha-Taki-Ochi",
       )
     val reader = JvmAudioFileReader()
 

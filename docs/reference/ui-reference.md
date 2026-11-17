@@ -2,7 +2,7 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 38
+revision: 39
 trailingNewlines: 0
 description: "Current ShakuHero screens, modes, tools, imports, and user-visible behavior across practice and settings."
 quadrant: reference
@@ -14,12 +14,12 @@ This page describes user-facing screens and controls currently present in ShakuH
 
 ## Main menu
 
-The home screen has exactly three primary actions: **Play**, **Tools**, and **Settings**. **Play** opens a mode chooser with **Listen**, **Training**, **Play Along**, **Challenge**, and **Learn**. Listen opens the song playback screen without microphone pitch matching controls. Training opens Play Along with Piece Learning enabled. Play Along opens the ordinary Hero experience with Piece Learning initially off. Challenge opens Challenge Mode; Learn opens the beginner course. **Tools** opens the tuner, GOT annotation editor, and song import tools. Settings continues to open the existing settings screen.
+The home screen has exactly three primary actions: **Play**, **Tools**, and **Settings**. **Play** opens a mode chooser with **Listen**, **Training**, **Play Along**, **Challenge**, and **Learn**. Listen opens the song playback screen without microphone pitch matching controls. Training opens Play Along with Piece Learning enabled. Play Along opens the ordinary Hero experience with Piece Learning initially off. Challenge opens Challenge Mode; Learn opens the beginner course. **Tools** opens the tuner, audio annotation editor, and song import tools. Settings continues to open the existing settings screen.
 
 ## Tools
 
 - **Tuner** opens the existing real-time pitch and calibration screen.
-- **Annotation** opens the GOT spectrogram and note-annotation editor.
+- **Annotation** opens the spectrogram and note-annotation editor for bundled recordings.
 - **Import** opens the **String** and **File** import workflows. String accepts notation text and shows a live notation preview. File accepts MIDI, WAV, and MP3; MIDI import lists convertible tracks, while WAV/MP3 import transcribes the audio and opens the notation review editor. The file workflow offers **Use selected length** and **Detect automatically** modes beside the Shakuhachi Length and custom-tuning-range controls. Automatic length ambiguity is shown in notation review. After importing notation text or selecting a MIDI track, the app returns to the Play mode chooser so the imported song can be opened in Listen, Training, Play Along, or Challenge. Audio transcription opens the review editor in Play Along; **Use notation** opens the reviewed song for playback.
 
 ## Tuner

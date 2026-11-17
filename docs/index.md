@@ -39,7 +39,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Annotation generation progress](reference/ui-reference/annotation-generation-progress.md) — percentage progress for source and generated spectrograms.
 - [Responsive screen layouts](reference/ui-reference/responsive-layouts.md) — scrollable main menu, adaptive settings panes, and wrapping annotation actions.
 - [Tuner notation selection](reference/ui-reference/tuner-notation-selection.md) — choose the note and register style displayed in tuner mode.
-- [GOT audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
+- [Audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
 - [Android TalkBack validation](reference/got-audio-annotation/android-talkback-validation.md) — Android 16 accessibility labels and annotation actions checked on device.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.

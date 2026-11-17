@@ -32,7 +32,7 @@ class AndroidAnnotationAudioPlayer(
         if (activePlayer === failed) {
           activePlayer = null
           failed.release()
-          onFailure("Could not play GOT recording $recordingName")
+          onFailure("Could not play annotation recording $recordingName")
         }
         true
       }
@@ -42,7 +42,7 @@ class AndroidAnnotationAudioPlayer(
       player.prepareAsync()
     } catch (exception: Exception) {
       stop()
-      onFailure(exception.message ?: "Could not open GOT recording $recordingName")
+      onFailure(exception.message ?: "Could not open annotation recording $recordingName")
     }
   }
 

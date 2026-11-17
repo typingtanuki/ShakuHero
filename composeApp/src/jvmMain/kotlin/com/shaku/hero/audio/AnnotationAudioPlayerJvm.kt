@@ -23,7 +23,7 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
     try {
       val resource =
         javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
-          ?: error("GOT recording $recordingName is not packaged")
+          ?: error("Annotation recording $recordingName is not packaged")
       val clip =
         BufferedInputStream(resource).use { input ->
           AudioSystem.getAudioInputStream(input).use { stream ->
@@ -42,7 +42,7 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
       onPrepared(clip.microsecondLength / 1000L)
     } catch (exception: Exception) {
       stop()
-      onFailure(exception.message ?: "Could not open GOT recording $recordingName")
+      onFailure(exception.message ?: "Could not open annotation recording $recordingName")
     }
   }
 

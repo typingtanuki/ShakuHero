@@ -12,7 +12,7 @@ val bundledSongAssets = layout.buildDirectory.dir("generated/bundled-song-assets
 extensions.configure<ApplicationExtension> {
   namespace = "com.shaku.hero"
   sourceSets.getByName("main").assets.setSrcDirs(
-    listOf(bundledSongAssets, project(":composeApp").layout.buildDirectory.dir("generated/got-annotation-audio")),
+    listOf(bundledSongAssets, project(":composeApp").layout.buildDirectory.dir("generated/annotation-audio")),
   )
   androidResources {
     noCompress += "wav"
@@ -72,6 +72,6 @@ tasks.register<Copy>("copyBundledSongCatalogToAndroidAssets") {
 }
 
 tasks.named("preBuild") {
-  dependsOn(":composeApp:copyGotAnnotationAudio")
+  dependsOn(":composeApp:copyAnnotationAudio")
   dependsOn("copyBundledSongCatalogToAndroidAssets")
 }

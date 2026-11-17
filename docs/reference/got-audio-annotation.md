@@ -1,16 +1,16 @@
 ---
 
 id: "got-audio-annotation"
-title: "GOT audio annotation editor"
-revision: 13
+title: "Audio annotation editor"
+revision: 15
 trailingNewlines: 0
-description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
+description: "Controls, note editing, report sharing, and session limits for bundled GOT and Taizan-ha solo shakuhachi recordings."
 quadrant: reference
 ---
 
-# GOT audio annotation editor
+# Audio annotation editor
 
-The main menu opens an annotation editor for Lament of the Storm, Shadows in the Fog, and The Sun Warm Embrace. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
+The main menu opens an annotation editor for the three GOT songs Lament of the Storm, Shadows in the Fog, and The Sun Warm Embrace, plus the Taizan-ha solo shakuhachi recordings San-ya, Asuka Reibo, and Taki Ochi. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
 
 ## Analysis view
 
@@ -38,6 +38,6 @@ Each 12-second recording row is followed by a sound-model spectrogram synthesize
 
 Tap **Text report** to open a selectable, scrollable text report for the currently selected recording and edited timeline. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app. The report reflects current in-memory edits and is not saved with the song.
 
-Edits are held in memory only. They are not saved to user songs or written to bundled GOT notation files.
+Edits are held in memory only. They are not saved to user songs or written to bundled recording or notation assets.
 
 For pitch identity ambiguity and manual review, see [Reviewing acoustic pitch identity](got-audio-annotation/pitch-identity-review.md).

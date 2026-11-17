@@ -62,15 +62,46 @@ data class AnnotationUiState(
   val soundModelGenerationProgress: Float = 0f,
   val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
-  val status: String = "Loading GOT recordings…",
+  val status: String = "Loading annotation recordings…",
 )
 
-private val gotRecordingNamesBySongId =
+private val annotationRecordingNamesBySongId =
   mapOf(
     "lament-of-the-storm" to "GOT-Lament-of-the-Storm",
     "shadows-in-the-fog" to "GOT-Shadows-In-The-Fog",
     "sun-warm-embrace" to "GOT-The-Suns-Warm-Embrace",
+    "taizan-ha-san-ya" to "Taizan-ha-San-ya",
+    "taizan-ha-asuka-reibo" to "Taizan-ha-Asuka-Reibo",
+    "taizan-ha-taki-ochi" to "Taizan-ha-Taki-Ochi",
   )
+
+private val taizanHaAnnotationSongs =
+  listOf(
+    ShakuhachiSong(
+      id = "taizan-ha-san-ya",
+      title = "San-ya (Taizan-ha)",
+      notes = emptyList(),
+      catalog = "Taizan-ha",
+      school = "Taizan-ha",
+    ),
+    ShakuhachiSong(
+      id = "taizan-ha-asuka-reibo",
+      title = "Asuka Reibo (Taizan-ha)",
+      notes = emptyList(),
+      catalog = "Taizan-ha",
+      school = "Taizan-ha",
+    ),
+    ShakuhachiSong(
+      id = "taizan-ha-taki-ochi",
+      title = "Taki Ochi (Taizan-ha)",
+      notes = emptyList(),
+      catalog = "Taizan-ha",
+      school = "Taizan-ha",
+    ),
+  )
+
+internal fun annotationSongsFor(availableSongs: List<ShakuhachiSong>): List<ShakuhachiSong> =
+  availableSongs.filter { song -> song.id in annotationRecordingNamesBySongId } + taizanHaAnnotationSongs
 
 internal const val ANNOTATION_BPM = 80
 internal const val ANNOTATION_TIMELINE_ROW_DURATION_MS = 12_000L
@@ -81,11 +112,8 @@ class AnnotationViewModel(
   private val audioFileReader: AudioFileReader,
   private val tonePlayer: TonePlayer,
 ) : ViewModel() {
-  private val gotSongs =
-    songDatabase
-      .getAllSongs()
-      .filter { song -> song.id in gotRecordingNamesBySongId }
-  private val _uiState = MutableStateFlow(AnnotationUiState(gotSongs, gotSongs.firstOrNull()))
+  private val annotationSongs = annotationSongsFor(songDatabase.getAllSongs())
+  private val _uiState = MutableStateFlow(AnnotationUiState(annotationSongs, annotationSongs.firstOrNull()))
   val uiState: StateFlow<AnnotationUiState> = _uiState.asStateFlow()
 
   private var analysisJob: Job? = null
@@ -107,11 +135,11 @@ class AnnotationViewModel(
   private var loadedAudio: LoadedAnnotationAudio? = null
 
   init {
-    gotSongs.firstOrNull()?.let(::loadSong)
+    annotationSongs.firstOrNull()?.let(::loadSong)
   }
 
   fun selectSong(song: ShakuhachiSong) {
-    if (song !in gotSongs || song == _uiState.value.selectedSong) return
+    if (song !in annotationSongs || song == _uiState.value.selectedSong) return
     stopPlayback()
     audioPlayer.stop()
     loadSong(song)
@@ -216,7 +244,7 @@ class AnnotationViewModel(
   fun onScreenEntered() {
     val song = _uiState.value.selectedSong ?: return
     if (!playerReady && !playerRequestActive && !playerFailed) {
-      val recordingName = gotRecordingNamesBySongId[song.id] ?: return
+      val recordingName = annotationRecordingNamesBySongId[song.id] ?: return
       preparePlayer(loadGeneration, recordingName)
     }
   }
@@ -418,7 +446,7 @@ class AnnotationViewModel(
     selectedPitchTable = emptyList()
     _uiState.value =
       AnnotationUiState(
-        songs = gotSongs,
+        songs = annotationSongs,
         selectedSong = song,
         isPreparing = true,
         isSpectrogramPreparing = true,
@@ -426,7 +454,7 @@ class AnnotationViewModel(
         status = "Analyzing ${song.title}…",
       )
     val forcedLength = manuallySelectedLength
-    val recordingName = gotRecordingNamesBySongId[song.id] ?: return
+    val recordingName = annotationRecordingNamesBySongId[song.id] ?: return
     preparePlayer(generation, recordingName)
     analysisJob?.cancel()
     analysisJob =
@@ -584,7 +612,7 @@ class AnnotationViewModel(
         sampleCount = required
       },
     )
-    require(sampleRate > 0) { "Failed to decode bundled GOT audio." }
+    require(sampleRate > 0) { "Failed to decode bundled annotation audio." }
     val preciseSamples = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
     val resolvedDuration = durationMs ?: preciseSamples.size * 1000L / sampleRate
     return LoadedAnnotationAudio(preciseSamples, sampleRate, resolvedDuration)

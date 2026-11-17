@@ -143,14 +143,14 @@ fun AnnotationScreen(
         ) {
           if (state.songs.isNotEmpty()) {
             HeroDropdown(
-              label = "GOT recording",
+              label = "Annotation recording",
               options = state.songs,
               selected = state.selectedSong ?: state.songs.first(),
               onSelected = viewModel::selectSong,
               optionToText = { song -> song.title },
             )
           } else {
-            Text("No GOT recordings are available in this build.")
+            Text("No annotation recordings are available in this build.")
           }
           if (state.spectrogram != null) {
             HeroDropdown(
