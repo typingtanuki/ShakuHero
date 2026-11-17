@@ -197,3 +197,4 @@
 - Stack or wrap crowded controls on narrow screens and keep the main menu scrollable at enlarged text sizes.
 - Make Challenge playback tests deterministic by injecting a test dispatcher and skipping the countdown delay.
 - Add an experimental desktop solo-audio screening core with pinned YAMNet event scores, acoustic pitch evidence, and conservative uncertain outcomes.
+- Add a batch screening CLI for local WAV/MP3 files with outcome filtering and a hash/path-keyed JSON manifest.
