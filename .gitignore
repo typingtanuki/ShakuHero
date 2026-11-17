@@ -10,6 +10,7 @@ composeApp/src/commonMain/composeResources/drawable/logo.png
 .idea/caches
 How to shakuhachi*.pdf
 screenshots
+.kotlin/errors
 
 # Beads / Dolt files (added by bd init)
 .dolt/
