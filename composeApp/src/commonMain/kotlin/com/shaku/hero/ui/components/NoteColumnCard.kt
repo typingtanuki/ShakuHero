@@ -79,7 +79,7 @@ fun NoteColumnCard(
   isRepeat: Boolean = false,
   markup: DurationMarkup,
   notation: ShakuhachiNotation,
-  onClick: () -> Unit = {},
+  onClick: (() -> Unit)? = null,
   isLoopEndpoint: Boolean = false,
   onLongClick: (() -> Unit)? = null,
   showPillBackground: Boolean = false,
@@ -107,11 +107,17 @@ fun NoteColumnCard(
       CardSize.PROPORTIONAL -> (20 + duration * 5).dp.coerceAtMost(60.dp)
     }
 
+  val interactionModifier =
+    if (onClick != null || onLongClick != null) {
+      Modifier.combinedClickable(
+        onClick = { onClick?.invoke() },
+        onLongClick = onLongClick,
+      )
+    } else {
+      Modifier
+    }
   Box(
-    modifier =
-      modifier
-        .hoverable(interactionSource)
-        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    modifier = modifier.hoverable(interactionSource).then(interactionModifier),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),

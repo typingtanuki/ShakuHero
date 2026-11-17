@@ -531,22 +531,18 @@ private fun importStringTab(
     modifier = Modifier.fillMaxSize().padding(16.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    OutlinedTextField(
+    NotationTextInput(
       value = input,
       onValueChange = onInputChanged,
+      errorMessage = previewError,
+      label = "Song String",
+      placeholder = "Enter notation string...",
       modifier = Modifier.fillMaxWidth().weight(1f),
-      label = { Text("Song String") },
-      placeholder = { Text("Enter notation string...") },
-      isError = previewError != null,
     )
-    if (previewError != null) {
-      Text(
-        previewError,
-        color = MaterialTheme.colors.error,
-        style = MaterialTheme.typography.caption,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-      )
-    }
+    NotationTextError(
+      errorMessage = previewError,
+      modifier = Modifier.padding(horizontal = 8.dp),
+    )
     Button(
       onClick = onImport,
       modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -554,9 +550,8 @@ private fun importStringTab(
     ) {
       Text("Load Song")
     }
-    SongNotationDisplay(
+    SongNotationPreview(
       uiState = previewState,
-      onNoteClick = {},
       modifier = Modifier.fillMaxWidth().weight(2f),
     )
   }

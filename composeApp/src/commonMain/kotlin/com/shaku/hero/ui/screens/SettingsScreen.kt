@@ -218,19 +218,19 @@ fun PreviewNotation(uiState: HeroUiState) {
         NoteLayout.DYNAMIC ->
           DynamicNoteColumn(
             uiState = uiState,
-            onNoteClick = {},
+            onNoteClick = null,
           )
 
         NoteLayout.WESTERN ->
           WesternNoteSheet(
             uiState = uiState,
-            onNoteClick = {},
+            onNoteClick = null,
           )
 
         NoteLayout.CARD ->
           NoteColumnsRightToLeft(
             uiState = uiState,
-            onNoteClick = {},
+            onNoteClick = null,
           )
       }
     }

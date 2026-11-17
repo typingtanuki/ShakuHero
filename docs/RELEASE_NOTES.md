@@ -190,3 +190,4 @@
 - Show a Pause icon, tooltip, and accessibility label during playback countdown so the pending start can be canceled.
 - Preserve import and beginner-course navigation origins and restore song payloads after activity recreation.
 - Clarify Custom notation scope and keep shared font/size across Play Along preset changes and Challenge dynamic notation.
+- Share notation text and error components, and make entry previews genuinely non-clickable.

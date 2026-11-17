@@ -68,7 +68,7 @@ private data class WesternElementInfo(
 @Composable
 fun WesternNoteSheet(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)? = null,
   onNoteLongClick: ((Int) -> Unit)? = null,
   verticalScrollingEnabled: Boolean = true,
 ) {
@@ -80,7 +80,7 @@ fun WesternNoteSheet(
 @Composable
 private fun WesternNoteSheetContent(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)?,
   onNoteLongClick: ((Int) -> Unit)?,
   verticalScrollingEnabled: Boolean,
 ) {
@@ -275,7 +275,7 @@ private fun WesternNoteSheetContent(
                         playbackProgress = pbProg,
                         playAlongProgress = paProg,
                         isPlayed = isPlayed,
-                        onClick = { onNoteClick(ni) },
+                        onClick = onNoteClick?.let { callback -> { callback(ni) } },
                         onLongClick = onNoteLongClick?.let { callback -> { callback(ni) } },
                         modifier = Modifier.fillMaxSize(),
                       )
@@ -303,7 +303,7 @@ private fun WesternNoteSheetContent(
                           isCurrent = isCurrent,
                           isPlayed = isPlayed,
                           hasTie = !info.isLastSegment,
-                          onClick = { onNoteClick(ni) },
+                          onClick = onNoteClick?.let { callback -> { callback(ni) } },
                           onLongClick = onNoteLongClick?.let { callback -> { callback(ni) } },
                           modifier = Modifier.width(symbolWidth).fillMaxHeight(),
                           fontFamily = notationFontFamily,
@@ -427,7 +427,7 @@ private fun PauseOnStaff(
   playbackProgress: Float,
   playAlongProgress: Float,
   isPlayed: Boolean,
-  onClick: () -> Unit,
+  onClick: (() -> Unit)?,
   onLongClick: (() -> Unit)?,
   modifier: Modifier,
 ) {
@@ -439,11 +439,17 @@ private fun PauseOnStaff(
   val interactionSource = remember { MutableInteractionSource() }
   val isHovered by interactionSource.collectIsHoveredAsState()
 
+  val interactionModifier =
+    if (onClick != null || onLongClick != null) {
+      Modifier.combinedClickable(
+        onClick = { onClick?.invoke() },
+        onLongClick = onLongClick,
+      )
+    } else {
+      Modifier
+    }
   Box(
-    modifier =
-      modifier
-        .hoverable(interactionSource = interactionSource)
-        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    modifier = modifier.hoverable(interactionSource = interactionSource).then(interactionModifier),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),
@@ -505,7 +511,7 @@ private fun NoteSymbol(
   isCurrent: Boolean,
   isPlayed: Boolean,
   hasTie: Boolean = false,
-  onClick: () -> Unit,
+  onClick: (() -> Unit)?,
   onLongClick: (() -> Unit)?,
   modifier: Modifier,
   fontFamily: FontFamily,
@@ -522,11 +528,17 @@ private fun NoteSymbol(
 
   val textMeasurer = rememberTextMeasurer()
 
+  val interactionModifier =
+    if (onClick != null || onLongClick != null) {
+      Modifier.combinedClickable(
+        onClick = { onClick?.invoke() },
+        onLongClick = onLongClick,
+      )
+    } else {
+      Modifier
+    }
   Box(
-    modifier =
-      modifier
-        .hoverable(interactionSource = interactionSource)
-        .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+    modifier = modifier.hoverable(interactionSource = interactionSource).then(interactionModifier),
   ) {
     Canvas(
       modifier = Modifier.fillMaxSize(),

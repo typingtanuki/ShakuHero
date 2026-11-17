@@ -366,7 +366,7 @@ private fun formatTakeDuration(durationMs: Long): String {
 @Composable
 fun SongNotationDisplay(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)? = null,
   modifier: Modifier = Modifier,
   onNoteLongClick: ((Int) -> Unit)? = null,
 ) {

@@ -130,13 +130,13 @@ internal fun NotationImageSheet(
         NoteLayout.DYNAMIC ->
           DynamicNoteColumn(
             uiState = exportState,
-            onNoteClick = {},
+            onNoteClick = null,
             verticalScrollingEnabled = false,
           )
         NoteLayout.WESTERN ->
-          WesternNoteSheet(uiState = exportState, onNoteClick = {}, verticalScrollingEnabled = false)
+          WesternNoteSheet(uiState = exportState, onNoteClick = null, verticalScrollingEnabled = false)
         NoteLayout.CARD ->
-          NoteColumnsRightToLeft(uiState = exportState, onNoteClick = {}, verticalScrollingEnabled = false)
+          NoteColumnsRightToLeft(uiState = exportState, onNoteClick = null, verticalScrollingEnabled = false)
       }
     }
   }

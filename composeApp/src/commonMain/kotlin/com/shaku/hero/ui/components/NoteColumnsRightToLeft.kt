@@ -42,7 +42,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 @Composable
 fun NoteColumnsRightToLeft(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)? = null,
   onNoteLongClick: ((Int) -> Unit)? = null,
   verticalScrollingEnabled: Boolean = true,
 ) {
@@ -54,7 +54,7 @@ fun NoteColumnsRightToLeft(
 @Composable
 private fun NoteColumnsRightToLeftContent(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)?,
   onNoteLongClick: ((Int) -> Unit)?,
   verticalScrollingEnabled: Boolean,
 ) {
@@ -388,7 +388,12 @@ private fun NoteColumnsRightToLeftContent(
                       markup = markup,
                       notation = notation,
                       playAlongProgress = paProg,
-                      onClick = { if (ni >= 0) onNoteClick(ni) },
+                      onClick =
+                        if (ni >= 0) {
+                          onNoteClick?.let { callback -> { callback(ni) } }
+                        } else {
+                          null
+                        },
                       onLongClick = if (ni >= 0) onNoteLongClick?.let { callback -> { callback(ni) } } else null,
                       isLoopEndpoint =
                         uiState.loopStartIndex != null &&

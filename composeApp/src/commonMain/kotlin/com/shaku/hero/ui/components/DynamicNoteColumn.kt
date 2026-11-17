@@ -37,7 +37,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 @Composable
 fun DynamicNoteColumn(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)? = null,
   onNoteLongClick: ((Int) -> Unit)? = null,
   verticalScrollingEnabled: Boolean = true,
 ) {
@@ -49,7 +49,7 @@ fun DynamicNoteColumn(
 @Composable
 private fun DynamicNoteColumnContent(
   uiState: SongPlaybackUiState,
-  onNoteClick: (Int) -> Unit,
+  onNoteClick: ((Int) -> Unit)?,
   onNoteLongClick: ((Int) -> Unit)?,
   verticalScrollingEnabled: Boolean,
 ) {
@@ -234,7 +234,12 @@ private fun DynamicNoteColumnContent(
                 isRepeat = card.type == CardType.NOTE && ni >= 0 && isRep[ni],
                 markup = markup,
                 notation = notation,
-                onClick = { if (ni >= 0) onNoteClick(ni) },
+                onClick =
+                  if (ni >= 0) {
+                    onNoteClick?.let { callback -> { callback(ni) } }
+                  } else {
+                    null
+                  },
                 onLongClick = if (ni >= 0) onNoteLongClick?.let { callback -> { callback(ni) } } else null,
                 isLoopEndpoint =
                   uiState.loopStartIndex != null &&
