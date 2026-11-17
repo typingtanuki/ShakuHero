@@ -89,6 +89,13 @@ kotlin {
     val commonTest by getting {
       dependencies {
         implementation(kotlin("test"))
+        implementation(libs.compose.ui.test)
+      }
+    }
+
+    val desktopTest by getting {
+      dependencies {
+        implementation(compose.desktop.currentOs)
       }
     }
 

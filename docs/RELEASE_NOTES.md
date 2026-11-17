@@ -192,3 +192,4 @@
 - Clarify Custom notation scope and keep shared font/size across Play Along preset changes and Challenge dynamic notation.
 - Share notation text and error components, and make entry previews genuinely non-clickable.
 - Share shakuhachi length, custom-range, and notation preset controls across Tuner, Play Along, and import.
+- Make annotation, lesson-completion, and song-setting checkbox/switch labels toggle their controls as one accessible target.

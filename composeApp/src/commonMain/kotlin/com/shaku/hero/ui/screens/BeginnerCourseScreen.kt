@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.Button
-import androidx.compose.material.Checkbox
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.BeginnerCourse
 import com.shaku.hero.data.BeginnerLesson
+import com.shaku.hero.ui.components.LabeledCheckboxRow
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import org.koin.compose.viewmodel.koinViewModel
@@ -51,12 +51,12 @@ fun BeginnerCourseScreen(
           Text(lesson.instructions)
           Row(verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = { onPracticeLesson(lesson) }, enabled = available) { Text("Practice passage") }
-            Checkbox(
+            LabeledCheckboxRow(
+              label = "Completed",
               checked = lesson.id in completed,
               onCheckedChange = { viewModel.toggleCompletion(lesson.id) },
               enabled = available,
             )
-            Text("Completed")
           }
           if (!available) Text("Complete the prerequisite lesson first.", color = MaterialTheme.colors.onSurface.copy(alpha = 0.6f))
         }

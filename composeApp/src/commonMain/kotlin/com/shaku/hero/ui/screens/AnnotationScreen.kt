@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
-import androidx.compose.material.Checkbox
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Slider
@@ -60,6 +59,7 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.LabeledCheckboxRow
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
@@ -168,13 +168,11 @@ fun AnnotationScreen(
             Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
               Text("Stop")
             }
-            Row {
-              Checkbox(
-                checked = state.isGeneratedAudioEnabled,
-                onCheckedChange = viewModel::setGeneratedAudioEnabled,
-              )
-              Text("Play generated notes in sync", modifier = Modifier.padding(top = 12.dp))
-            }
+            LabeledCheckboxRow(
+              label = "Play generated notes in sync",
+              checked = state.isGeneratedAudioEnabled,
+              onCheckedChange = viewModel::setGeneratedAudioEnabled,
+            )
             Button(
               onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
               enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing,

@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
-import androidx.compose.material.Switch
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -165,10 +164,12 @@ fun HeroSettingsSection(
             )
           }
 
-          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text("Show silent beat markers", modifier = Modifier.weight(1f))
-            Switch(checked = uiState.showSilentBeatMarkers, onCheckedChange = onShowSilentBeatMarkersChanged)
-          }
+          LabeledSwitchRow(
+            label = "Show silent beat markers",
+            checked = uiState.showSilentBeatMarkers,
+            onCheckedChange = onShowSilentBeatMarkersChanged,
+            modifier = Modifier.fillMaxWidth(),
+          )
 
           if (showSongToneStyle) {
             HeroDropdown(
