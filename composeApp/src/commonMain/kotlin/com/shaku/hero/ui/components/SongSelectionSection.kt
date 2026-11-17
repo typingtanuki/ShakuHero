@@ -591,20 +591,17 @@ private fun importFileTab(
       },
     )
 
-    HeroDropdown(
-      label = "Shakuhachi Length",
-      options = ShakuhachiLength.allLengths,
-      selected = selectedLength,
-      onSelected = onLengthChanged,
+    ShakuhachiLengthSelector(
+      selectedLength = selectedLength,
+      onLengthSelected = onLengthChanged,
       modifier = Modifier.fillMaxWidth(),
-      optionToText = { "${it.value} shaku" },
     )
 
-    if (hasCustomRange) {
-      androidx.compose.material.TextButton(onClick = { onUseCustomRange(!useCustomRange) }) {
-        Text(if (useCustomRange) "Using custom range" else "Use custom tuning range")
-      }
-    }
+    CustomPitchRangeToggle(
+      isAvailable = hasCustomRange,
+      isEnabled = useCustomRange,
+      onEnabledChange = onUseCustomRange,
+    )
 
     Spacer(modifier = Modifier.height(16.dp))
 

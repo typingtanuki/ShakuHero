@@ -191,3 +191,4 @@
 - Preserve import and beginner-course navigation origins and restore song payloads after activity recreation.
 - Clarify Custom notation scope and keep shared font/size across Play Along preset changes and Challenge dynamic notation.
 - Share notation text and error components, and make entry previews genuinely non-clickable.
+- Share shakuhachi length, custom-range, and notation preset controls across Tuner, Play Along, and import.

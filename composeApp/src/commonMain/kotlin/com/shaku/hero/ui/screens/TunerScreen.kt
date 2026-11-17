@@ -47,37 +47,17 @@ import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.ShakuhachiNoteNotationConverter
 import com.shaku.hero.data.notation.ShakuhachiRegisterNotationConverter
+import com.shaku.hero.ui.components.CustomPitchRangeToggle
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.HoverTooltip
+import com.shaku.hero.ui.components.NotationPresetCatalog
+import com.shaku.hero.ui.components.NotationPresetSelector
 import com.shaku.hero.ui.components.PageHeader
+import com.shaku.hero.ui.components.ShakuhachiLengthSelector
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
 import com.shaku.hero.viewmodel.TunerViewModel
 import org.koin.compose.viewmodel.koinViewModel
-
-private val tunerNotationPresets =
-  listOf(
-    NotationPreset.Kinko,
-    NotationPreset.Ksk,
-    NotationPreset.Chikuho,
-    NotationPreset.Tozan,
-    NotationPreset.Myoan,
-    NotationPreset.MyoanNumbers,
-    NotationPreset.Western,
-  )
-
-private fun notationPresetLabel(preset: NotationPreset): String =
-  when (preset) {
-    NotationPreset.Kinko -> "Kinko"
-    NotationPreset.Ksk -> "KSK"
-    NotationPreset.Chikuho -> "Chikuho"
-    NotationPreset.Tozan -> "Tozan"
-    NotationPreset.Myoan -> "Myōan"
-    NotationPreset.MyoanNumbers -> "Myōan numbers"
-    NotationPreset.Western -> "Western"
-    NotationPreset.Dynamic -> "Dynamic"
-    is NotationPreset.Custom -> "Custom"
-  }
 
 /**
  * Tuner screen
@@ -291,18 +271,17 @@ fun tunerScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             // Length selector
-            HeroDropdown(
-              label = "Length",
-              options = ShakuhachiPitchDatabase.getAllLengths(),
-              selected = uiState.selectedLength,
-              onSelected = viewModel::setLength,
-              optionToText = { "${it.value} shaku" },
+            ShakuhachiLengthSelector(
+              selectedLength = uiState.selectedLength,
+              onLengthSelected = viewModel::setLength,
             )
 
+            CustomPitchRangeToggle(
+              isAvailable = uiState.customPitchRange != null,
+              isEnabled = uiState.useCustomRange,
+              onEnabledChange = viewModel::useCustomRange,
+            )
             if (uiState.customPitchRange != null) {
-              Button(onClick = { viewModel.useCustomRange(!uiState.useCustomRange) }) {
-                Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
-              }
               Text("Custom calibration covers Otsu and Kan; Dai-kan uses standard pitch targets.")
               Spacer(modifier = Modifier.height(8.dp))
             }
@@ -318,13 +297,11 @@ fun tunerScreen(
             val notationSettings = uiState.notationSettings ?: NotationPreset.Kinko.toSettings()
             val customNotationPreset = NotationPreset.Custom(notationSettings)
             val selectedNotationPreset =
-              tunerNotationPresets.find { it.isSame(notationSettings) } ?: customNotationPreset
-            HeroDropdown(
-              label = "Notation",
-              options = tunerNotationPresets + customNotationPreset,
-              selected = selectedNotationPreset,
-              onSelected = viewModel::setNotationPreset,
-              optionToText = ::notationPresetLabel,
+              NotationPresetCatalog.matchingBuiltIn(notationSettings) ?: customNotationPreset
+            NotationPresetSelector(
+              options = NotationPresetCatalog.builtInPresets + customNotationPreset,
+              selectedPreset = selectedNotationPreset,
+              onPresetSelected = { preset -> preset?.let(viewModel::setNotationPreset) },
             )
 
             val instrumentPitchKey =

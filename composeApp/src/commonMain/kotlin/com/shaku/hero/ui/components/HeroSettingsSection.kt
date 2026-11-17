@@ -12,7 +12,6 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Surface
 import androidx.compose.material.Switch
 import androidx.compose.material.Text
-import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -21,9 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.TimeSignature
-import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.notation.NotationSettings
 import com.shaku.hero.data.notation.NoteGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
@@ -79,11 +76,11 @@ fun HeroSettingsSection(
         Spacer(modifier = Modifier.height(8.dp))
       }
 
-      if (uiState.customPitchRange != null) {
-        TextButton(onClick = { onUseCustomRange(!uiState.useCustomRange) }) {
-          Text(if (uiState.useCustomRange) "Using custom tuning range" else "Use custom tuning range")
-        }
-      }
+      CustomPitchRangeToggle(
+        isAvailable = uiState.customPitchRange != null,
+        isEnabled = uiState.useCustomRange,
+        onEnabledChange = onUseCustomRange,
+      )
 
       if (isCompact) {
         Row(
@@ -91,12 +88,9 @@ fun HeroSettingsSection(
           modifier = Modifier.fillMaxWidth(),
         ) {
           // Length
-          HeroDropdown(
-            label = "Length",
-            options = ShakuhachiPitchDatabase.getAllLengths(),
-            selected = selectedLength,
-            onSelected = onLengthChanged,
-            optionToText = { "${it.value} shaku" },
+          ShakuhachiLengthSelector(
+            selectedLength = selectedLength,
+            onLengthSelected = onLengthChanged,
             modifier = Modifier.weight(1f),
           )
 
@@ -148,12 +142,9 @@ fun HeroSettingsSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),
           ) {
-            HeroDropdown(
-              label = "Length",
-              options = ShakuhachiPitchDatabase.getAllLengths(),
-              selected = selectedLength,
-              onSelected = onLengthChanged,
-              optionToText = { "${it.value} shaku" },
+            ShakuhachiLengthSelector(
+              selectedLength = selectedLength,
+              onLengthSelected = onLengthChanged,
               modifier = Modifier.weight(1f),
             )
             HeroDropdown(
@@ -238,40 +229,13 @@ private fun NotationStyleDropdown(
   onNotationChanged: (NotationSettings?) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val presets =
-    listOf(
-      NotationPreset.Kinko,
-      NotationPreset.Ksk,
-      NotationPreset.Chikuho,
-      NotationPreset.Tozan,
-      NotationPreset.Myoan,
-      NotationPreset.MyoanNumbers,
-      NotationPreset.Western,
-    )
-
-  val selectedPreset = presets.find { it.isSame(notation) }
+  val selectedPreset = NotationPresetCatalog.matchingBuiltIn(notation)
 
   Column(modifier = modifier) {
-    HeroDropdown(
-      label = "Notation",
-      options = presets + listOf(null), // null for custom
-      selected = selectedPreset,
-      onSelected = { preset ->
-        onNotationChanged(preset?.toSettings())
-      },
-      optionToText = { preset ->
-        when (preset) {
-          NotationPreset.Kinko -> "Kinko"
-          NotationPreset.Ksk -> "KSK"
-          NotationPreset.Chikuho -> "Chikuho"
-          NotationPreset.Tozan -> "Tozan"
-          NotationPreset.Myoan -> "Myōan"
-          NotationPreset.MyoanNumbers -> "Myōan numbers"
-          NotationPreset.Western -> "Western"
-          null -> "Custom"
-          else -> "Unknown"
-        }
-      },
+    NotationPresetSelector(
+      options = NotationPresetCatalog.builtInPresets + listOf(null),
+      selectedPreset = selectedPreset,
+      onPresetSelected = { preset -> onNotationChanged(preset?.toSettings()) },
     )
 
     if (notation.noteGlyphSet == NoteGlyphSet.KSK_KANA) {
