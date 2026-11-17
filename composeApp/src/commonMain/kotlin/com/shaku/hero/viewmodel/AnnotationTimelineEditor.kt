@@ -1,5 +1,6 @@
 package com.shaku.hero.viewmodel
 
+import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -12,17 +13,26 @@ internal object AnnotationTimelineEditor {
     bpm: Int,
     durationMs: Long,
     leadingSilenceMs: Long,
+    notePitchEstimates: List<AcousticPitchEstimate?> = emptyList(),
   ): List<AnnotationNoteEvent> {
     val events = mutableListOf<AnnotationNoteEvent>()
     var cursorMs = leadingSilenceMs.coerceIn(0L, durationMs)
     if (cursorMs > 0L) events.add(AnnotationNoteEvent(0L, cursorMs, null))
-    for (note in notes) {
-      if (cursorMs >= durationMs) break
-      val noteDurationMs =
-        (note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)).coerceAtLeast(1L)
-      val endMs = (cursorMs + noteDurationMs).coerceAtMost(durationMs)
-      events.add(AnnotationNoteEvent(cursorMs, endMs, if (note.note == ShakuhachiNote.REST) null else note))
-      cursorMs = endMs
+    notes.forEachIndexed { index, note ->
+      if (cursorMs < durationMs) {
+        val noteDurationMs =
+          (note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)).coerceAtLeast(1L)
+        val endMs = (cursorMs + noteDurationMs).coerceAtMost(durationMs)
+        events.add(
+          AnnotationNoteEvent(
+            startMs = cursorMs,
+            endMs = endMs,
+            note = if (note.note == ShakuhachiNote.REST) null else note,
+            acousticPitchEstimate = notePitchEstimates.getOrNull(index),
+          ),
+        )
+        cursorMs = endMs
+      }
     }
     return events
   }

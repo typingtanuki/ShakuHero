@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.PitchContourPoint
@@ -36,6 +37,7 @@ data class AnnotationNoteEvent(
   val startMs: Long,
   val endMs: Long,
   val note: ShakuhachiNoteWithRegister?,
+  val acousticPitchEstimate: AcousticPitchEstimate? = null,
 )
 
 data class AnnotationUiState(
@@ -174,6 +176,7 @@ class AnnotationViewModel(
               bpm = transcription.bpm,
               durationMs = audio.durationMs,
               leadingSilenceMs = transcription.leadingSilenceMs,
+              notePitchEstimates = transcription.notePitchEstimates,
             )
           selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
           manuallySelectedLength = transcription.length
@@ -472,6 +475,7 @@ class AnnotationViewModel(
               bpm = transcription.bpm,
               durationMs = durationMs,
               leadingSilenceMs = transcription.leadingSilenceMs,
+              notePitchEstimates = transcription.notePitchEstimates,
             )
           analysisReady = true
           _uiState.value =

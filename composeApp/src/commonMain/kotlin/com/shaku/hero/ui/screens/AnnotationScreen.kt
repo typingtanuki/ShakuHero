@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.data.ShakuhachiLength
@@ -361,6 +362,7 @@ fun AnnotationScreen(
       NoteChoiceDialog(
         length = state.shakuhachiLength,
         currentPitch = currentPitch,
+        acousticPitchEstimate = state.notes[index].acousticPitchEstimate,
         canDelete = index > 0 && currentPitch != null,
         onDismiss = { editingNoteIndex = null },
         onChoose = { note, register ->
@@ -520,7 +522,10 @@ private fun AnnotationTimelineRow(
         val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
         if (width >= 28.dp) {
           Text(
-            text = event.note?.let { "${it.note.name} ${it.register.name}" } ?: "REST",
+            text =
+              event.note?.let { "${it.note.name} ${it.register.name}" }?.let { noteLabel ->
+                if ((event.acousticPitchEstimate?.pitchTableAlternatives?.size ?: 0) > 1) "? $noteLabel" else noteLabel
+              } ?: "REST",
             modifier = Modifier.offset(x = x, y = 6.dp).width(width).padding(horizontal = 2.dp),
             maxLines = 1,
             overflow = TextOverflow.Clip,
@@ -627,6 +632,7 @@ private fun AnnotationReportDialog(
 private fun NoteChoiceDialog(
   length: ShakuhachiLength,
   currentPitch: ShakuhachiNoteWithRegister?,
+  acousticPitchEstimate: AcousticPitchEstimate?,
   canDelete: Boolean,
   onDismiss: () -> Unit,
   onChoose: (ShakuhachiNote, ShakuhachiRegister) -> Unit,
@@ -661,6 +667,17 @@ private fun NoteChoiceDialog(
           onSelected = { note -> selectedNote = note },
           optionToText = { note -> note.name },
         )
+        acousticPitchEstimate?.let { estimate ->
+          Text("Acoustic F0 median: ${estimate.medianFrequencyHz} Hz")
+          if (estimate.pitchTableAlternatives.size > 1) {
+            val candidates =
+              estimate.pitchTableAlternatives.joinToString { candidate ->
+                "${candidate.note.name} ${candidate.register.name} (${candidate.centsFromMedian} cents)"
+              }
+            Text("Similar pitch-table identities (within 5 cents of closest): $candidates")
+            Text("Pitch matching does not determine fingering or player intent. Confirm the notation manually.")
+          }
+        }
         if (currentPitch != null && !canDelete) {
           Text("The first event cannot be deleted because it has no previous duration to extend.")
         }
@@ -682,7 +699,15 @@ private fun annotationTimelineEventDescription(
   event: AnnotationNoteEvent,
 ): String {
   val noteDescription = event.note?.let { note -> "${note.note.name} ${note.register.name}" } ?: "REST"
-  return "Event ${eventIndex + 1}: $noteDescription"
+  val alternatives = event.acousticPitchEstimate?.pitchTableAlternatives.orEmpty()
+  val ambiguityDescription =
+    if (alternatives.size > 1) {
+      val candidates = alternatives.joinToString { candidate -> "${candidate.note.name} ${candidate.register.name}" }
+      ", ambiguous pitch-table identity; measured F0 ${event.acousticPitchEstimate?.medianFrequencyHz} Hz; candidates $candidates"
+    } else {
+      ""
+    }
+  return "Event ${eventIndex + 1}: $noteDescription$ambiguityDescription"
 }
 
 private fun annotationNoteColor(event: AnnotationNoteEvent): Color {

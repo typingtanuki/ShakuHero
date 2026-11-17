@@ -6,6 +6,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiPitchWithRegister
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.exp
@@ -25,6 +26,20 @@ data class AudioTranscription(
   val lengthCandidates: List<TranscriptionLengthCandidate> = emptyList(),
   val lengthIsAmbiguous: Boolean = false,
   val pitchContour: List<PitchContourPoint> = emptyList(),
+  /** Per-event acoustic F0 medians and equally close pitch-table identities; no fingering is inferred. */
+  val notePitchEstimates: List<AcousticPitchEstimate?> = emptyList(),
+)
+
+data class AcousticPitchEstimate(
+  val medianFrequencyHz: Float,
+  val pitchTableAlternatives: List<PitchIdentityAlternative>,
+)
+
+data class PitchIdentityAlternative(
+  val note: ShakuhachiNote,
+  val register: ShakuhachiRegister,
+  val referenceFrequencyHz: Float,
+  val centsFromMedian: Float,
 )
 
 data class PitchContourPoint(
@@ -281,7 +296,80 @@ class AudioFileTranscriber(
       lengthCandidates = lengthSelection.candidates,
       lengthIsAmbiguous = lengthSelection.isAmbiguous,
       pitchContour = pitchContour,
+      notePitchEstimates =
+        estimateNotePitchIdentities(
+          notes = notes,
+          pitchContour = pitchContour,
+          pitches = supportedPitches,
+          bpm = bpm,
+          leadingSilenceMs = session.leadingSilenceMs,
+        ),
     )
+  }
+
+  private val pitchIdentityAmbiguityMarginCents = 5.0
+
+  private fun estimateNotePitchIdentities(
+    notes: List<ShakuhachiNoteWithRegister>,
+    pitchContour: List<PitchContourPoint>,
+    pitches: List<ShakuhachiPitchWithRegister>,
+    bpm: Int,
+    leadingSilenceMs: Long,
+  ): List<AcousticPitchEstimate?> {
+    val estimates = ArrayList<AcousticPitchEstimate?>(notes.size)
+    var cursorMs = leadingSilenceMs.toDouble()
+    var contourIndex = 0
+    notes.forEach { note ->
+      val durationMs = (note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)).coerceAtLeast(1L)
+      val startMs = cursorMs
+      cursorMs += durationMs
+      while (contourIndex < pitchContour.size && pitchContour[contourIndex].timeMs < startMs) {
+        contourIndex++
+      }
+      val frequencies = ArrayList<Double>()
+      while (contourIndex < pitchContour.size && pitchContour[contourIndex].timeMs < cursorMs) {
+        pitchContour[contourIndex].frequencyHz?.let { frequency -> frequencies.add(frequency.toDouble()) }
+        contourIndex++
+      }
+      if (
+        note.note == ShakuhachiNote.REST ||
+        note.note == ShakuhachiNote.PHRASE_END ||
+        frequencies.isEmpty() ||
+        pitches.isEmpty()
+      ) {
+        estimates.add(null)
+      } else {
+        frequencies.sort()
+        val middle = frequencies.size / 2
+        val medianFrequencyHz =
+          if (frequencies.size % 2 == 0) {
+            ((frequencies[middle - 1] + frequencies[middle]) / 2.0).toFloat()
+          } else {
+            frequencies[middle].toFloat()
+          }
+        var closestError = Double.MAX_VALUE
+        pitches.forEach { pitch ->
+          val cents = 1_200.0 * ln(pitch.frequency.toDouble() / medianFrequencyHz) / 0.6931471805599453
+          closestError = minOf(closestError, abs(cents))
+        }
+        val alternatives = ArrayList<PitchIdentityAlternative>()
+        pitches.forEach { pitch ->
+          val cents = (1_200.0 * ln(pitch.frequency.toDouble() / medianFrequencyHz) / 0.6931471805599453).toFloat()
+          if (abs(cents) <= closestError + pitchIdentityAmbiguityMarginCents) {
+            alternatives.add(
+              PitchIdentityAlternative(
+                note = pitch.note,
+                register = pitch.register,
+                referenceFrequencyHz = pitch.frequency,
+                centsFromMedian = cents,
+              ),
+            )
+          }
+        }
+        estimates.add(AcousticPitchEstimate(medianFrequencyHz, alternatives))
+      }
+    }
+    return estimates
   }
 
   // Use only when the score is known to be an uninterrupted melody; normal transcription preserves interior rests.
@@ -304,7 +392,18 @@ class AudioFileTranscriber(
         cleanupMode = cleanupMode,
         lengthSelectionMode = lengthSelectionMode,
       )
-    return transcription.copy(notes = mergeInternalRestGaps(transcription.notes))
+    val notes = mergeInternalRestGaps(transcription.notes)
+    return transcription.copy(
+      notes = notes,
+      notePitchEstimates =
+        estimateNotePitchIdentities(
+          notes = notes,
+          pitchContour = transcription.pitchContour,
+          pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length),
+          bpm = transcription.bpm,
+          leadingSilenceMs = transcription.leadingSilenceMs,
+        ),
+    )
   }
 
   internal fun mergeInternalRestGaps(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {

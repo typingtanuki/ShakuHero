@@ -1,5 +1,7 @@
 package com.shaku.hero.viewmodel
 
+import com.shaku.hero.audio.AcousticPitchEstimate
+import com.shaku.hero.audio.PitchIdentityAlternative
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
@@ -36,6 +38,31 @@ class AnnotationTimelineEditorTest {
       ),
       events,
     )
+  }
+
+  @Test
+  fun transcriptionTimelineKeepsAcousticPitchIdentityCandidatesWithTheirEvent() {
+    val estimate =
+      AcousticPitchEstimate(
+        medianFrequencyHz = 440f,
+        pitchTableAlternatives =
+          listOf(
+            PitchIdentityAlternative(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 440f, 0f),
+            PitchIdentityAlternative(ShakuhachiNote.RE, ShakuhachiRegister.KAN, 440f, 0f),
+          ),
+      )
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 4, measuredDurationMs = 800L)
+
+    val events =
+      AnnotationTimelineEditor.fromTranscription(
+        notes = listOf(note),
+        bpm = 80,
+        durationMs = 1_200L,
+        leadingSilenceMs = 400L,
+        notePitchEstimates = listOf(estimate),
+      )
+
+    assertEquals(estimate, events.last().acousticPitchEstimate)
   }
 
   @Test

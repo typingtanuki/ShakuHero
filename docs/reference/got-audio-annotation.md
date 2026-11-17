@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 10
+revision: 12
 trailingNewlines: 0
 description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference
@@ -39,3 +39,5 @@ Each 12-second recording row is followed by a sound-model spectrogram synthesize
 Tap **Text report** to open a selectable, scrollable text report for the currently selected recording and edited timeline. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app. The report reflects current in-memory edits and is not saved with the song.
 
 Edits are held in memory only. They are not saved to user songs or written to bundled GOT notation files.
+
+For pitch identity ambiguity and manual review, see [Reviewing acoustic pitch identity](got-audio-annotation/pitch-identity-review.md).

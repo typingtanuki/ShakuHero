@@ -6,10 +6,12 @@ import com.shaku.hero.data.MeriLevel
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
@@ -360,6 +362,48 @@ class AudioFileTranscriberTest {
 
     assertTrue(transcription.notes.any { note -> note.note != ShakuhachiNote.REST })
     assertTrue(transcription.notes.all { note -> note.volume == 1f && note.volumeFadeCount == 0 && note.volumeCrescendoCount == 0 })
+  }
+
+  @Test
+  fun preservesAcousticPitchAndReportsPitchTableIdentityAmbiguity() {
+    val sampleRate = 44_100
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    var firstPitch: ShakuhachiPitchWithRegister? = null
+    var secondPitch: ShakuhachiPitchWithRegister? = null
+    for (index in pitches.indices) {
+      for (candidateIndex in index + 1 until pitches.size) {
+        val first = pitches[index]
+        val second = pitches[candidateIndex]
+        val cents = abs(1_200.0 * ln(first.frequency.toDouble() / second.frequency.toDouble()) / 0.6931471805599453)
+        if (cents <= 0.01 && (first.note != second.note || first.register != second.register)) {
+          firstPitch = first
+          secondPitch = second
+          break
+        }
+      }
+      if (firstPitch != null) break
+    }
+    val first = assertNotNull(firstPitch, "Expected a pitch-table collision to exercise ambiguous identity.")
+    val second = assertNotNull(secondPitch)
+    val frequencyHz = (first.frequency + second.frequency) / 2f
+    val transcription =
+      transcribeSamples(
+        samples = vibratoSignal(frequencyHz, sampleRate, 1_200, 0.0, 5.0, 0, 0),
+        sampleRate = sampleRate,
+        preferredLength = ShakuhachiLength.L_1_8,
+        durationMs = 1_200L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+
+    val estimate = assertNotNull(transcription.notePitchEstimates.firstOrNull { candidate -> candidate != null })
+    assertTrue(abs(estimate.medianFrequencyHz - frequencyHz) < 1f)
+    assertTrue(
+      estimate.pitchTableAlternatives.any { candidate -> candidate.note == first.note && candidate.register == first.register },
+    )
+    assertTrue(
+      estimate.pitchTableAlternatives.any { candidate -> candidate.note == second.note && candidate.register == second.register },
+    )
+    assertTrue(estimate.pitchTableAlternatives.size > 1)
   }
 
   @Test

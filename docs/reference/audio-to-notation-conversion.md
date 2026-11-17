@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 12
+revision: 14
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
@@ -88,3 +88,5 @@ The result contains note events, selected length, initial BPM, mean supported-ca
 - pYIN candidate support, frame recovery, vibrato stabilization, onset grouping, and artifact merging are heuristics. A high candidate probability is not proof of a correct note.
 - Some note identity ambiguity is unavoidable when two register/note combinations share nearly the same pitch, or when an overtone is stronger than the fundamental.
 - The generated sixteenth-grid notation is an approximation. Measured milliseconds are retained separately; the selected BPM does not prove that every onset lies on a rigid grid.
+
+For pitch identity ambiguity and manual review, see [Acoustic pitch and notation identity](audio-to-notation-conversion/pitch-identity-ambiguity.md).

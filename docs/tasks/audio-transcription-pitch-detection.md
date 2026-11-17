@@ -19,6 +19,8 @@ For audio input, the CLI reports the mean probability score of the best supporte
 
 `AudioTranscription` retains the pYIN-selected F0 at every analysis-window center before supported-note promotion and vibrato smoothing. The annotation editor overlays this raw, non-semitone-quantized contour on the source spectrogram while keeping automatic and human note labels in separate lanes; line opacity shows pYIN periodicity support, not correctness confidence. This makes bends, vibrato, attacks, and low-energy gaps inspectable without asserting gesture labels. Existing GOT scores do not annotate sub-note gestures, so they cannot validate automatic gesture segmentation.
 
+For events with selected F0 frames, the transcription result also retains their median acoustic F0 and the pitch-table identities within five cents of the closest table match. The annotation timeline marks multi-identity events with `?` and exposes the candidates for manual review; these are pitch-table matches, not inferred fingerings or school-specific notation.
+
 ## Multi-recording diagnostics
 
 - The current desktop suite reports diagnostic metrics for eight non-Azuma recordings through the pYIN file-transcription path. Earlier ten-recording YIN metrics are retained as historical data in the [audio transcription diagnostics](../explanations/audio-transcription-diagnostics.md); they are not current acceptance results or human-reviewed ground truth. Current quality checks use human-validated GOT passages and deterministic MIDI-to-tone roundtrips. Audio/score alignment is explored by the GOT passage and sixteenth-grid diagnostics; results remain sensitive to performance timing and recording conditions.
