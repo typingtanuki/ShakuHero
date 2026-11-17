@@ -196,3 +196,4 @@
 - Share the countdown overlay and Tozan/KSK calibration dialog shell while retaining their distinct selectors and callbacks.
 - Stack or wrap crowded controls on narrow screens and keep the main menu scrollable at enlarged text sizes.
 - Make Challenge playback tests deterministic by injecting a test dispatcher and skipping the countdown delay.
+- Add an experimental desktop solo-audio screening core with pinned YAMNet event scores, acoustic pitch evidence, and conservative uncertain outcomes.
