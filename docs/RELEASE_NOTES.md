@@ -198,3 +198,4 @@
 - Make Challenge playback tests deterministic by injecting a test dispatcher and skipping the countdown delay.
 - Add an experimental desktop solo-audio screening core with pinned YAMNet event scores, acoustic pitch evidence, and conservative uncertain outcomes.
 - Add a batch screening CLI for local WAV/MP3 files with outcome filtering and a hash/path-keyed JSON manifest.
+- Document that no rights-cleared, human-reviewed held-out screening corpus is established in-repo; thresholds and performance metrics remain unvalidated.

@@ -2,9 +2,9 @@
 
 id: "solo-audio-screening"
 title: "Solo-audio screening"
-revision: 2
+revision: 3
 trailingNewlines: 0
-description: "Explains the experimental generic event/pitch evidence, local model use, output fields, and validation limits of the desktop solo-audio screening component."
+description: "Explains the screening model, evidence boundaries, privacy, and current lack of a rights-cleared held-out validation set."
 quadrant: explanation
 ---
 
@@ -29,3 +29,11 @@ The screening module does not consume pYIN note sequences, inferred shakuhachi n
 ## Validation boundary
 
 Window size, active-audio RMS, event-score cutoffs, pitch thresholds, and harmonic filtering are engineering defaults, not calibrated operating points. Validate on labeled solo, ensemble, non-shakuhachi, speech, silence, and noisy recordings before using the outcome for automated acceptance or user-facing claims.
+
+## Current validation status
+
+No screening-specific, held-out evaluation set with human-reviewed labels and documented reuse rights is present in the repository. `media/test_data/` contains WAV/Opus fixtures without an in-repository per-recording provenance, rights, and screening-label manifest; existing transcription labels do not establish screening labels. The seven clips under `media/shakuhachi-riley-lee/` are traced to UNSW and performer Riley Lee in [their README](../../media/shakuhachi-riley-lee/README.md), but that record does not document a reuse license or permission. These collections therefore do not qualify as rights-cleared evaluation data based on the evidence currently recorded in the repository.
+
+The screening tests use generated signals and a fixed event classifier; they verify implementation behavior, not detection accuracy. With no eligible held-out recordings and screening labels, precision, recall, and uncertainty coverage are not reported. Keep the current thresholds provisional and `solo-screening-v1-unvalidated`; ambiguous or conflicting evidence must continue to produce `uncertain` rather than being treated as accepted solo shakuhachi.
+
+A valid evaluation set needs documented rights and source provenance plus human review for solo shakuhachi, shakuhachi with koto/other accompaniment, singing, percussion, multiple shakuhachi, poor/noisy audio, and non-shakuhachi. Split by performer, recording, and source before calibration; report held-out precision, recall, and uncertainty coverage without reusing transcription-evaluation labels.
