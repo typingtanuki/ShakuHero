@@ -12,6 +12,7 @@
 - Report pYIN candidate score and supported-pitch coverage separately, surface ambiguous length inference, and remove the uncalibrated 80% transcription-score exit gate.
 - Retain raw pYIN F0 contours alongside quantized transcription labels and overlay periodicity support in GOT annotation for manual gesture review.
 - Keep per-event acoustic F0 separate from ambiguous pitch-table identities, mark ambiguous annotation events, and expose candidates for manual review without inferring fingering.
+- Share pitch-fit, fingering/meri, register and transition scoring between MIDI import and audio transcription; retain ambiguous candidates for manual review.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
 - Preserve detected rests and short pitch events by default, expose aggressive cleanup explicitly, and flag low-support pitch events for review in the notation editor.

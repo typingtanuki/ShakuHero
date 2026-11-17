@@ -5,8 +5,10 @@ import com.shaku.hero.data.MeriLevel
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
+import com.shaku.hero.data.ShakuhachiPitchSequenceCandidate
 import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSequencePitchMapper
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.exp
@@ -282,7 +284,16 @@ class AudioFileTranscriber(
         audioSamples.size * 1000L / sampleRate,
       )
     session.addSamples(audioSamples)
-    val notes = session.finish()
+    val sourceNotes = session.finish()
+    val notePitchEstimates =
+      estimateNotePitchIdentities(
+        notes = sourceNotes,
+        pitchContour = pitchContour,
+        pitches = supportedPitches,
+        bpm = bpm,
+        leadingSilenceMs = session.leadingSilenceMs,
+      )
+    val notes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, supportedPitches)
     return AudioTranscription(
       notes = notes,
       bpm = bpm,
@@ -296,14 +307,7 @@ class AudioFileTranscriber(
       lengthCandidates = lengthSelection.candidates,
       lengthIsAmbiguous = lengthSelection.isAmbiguous,
       pitchContour = pitchContour,
-      notePitchEstimates =
-        estimateNotePitchIdentities(
-          notes = notes,
-          pitchContour = pitchContour,
-          pitches = supportedPitches,
-          bpm = bpm,
-          leadingSilenceMs = session.leadingSilenceMs,
-        ),
+      notePitchEstimates = notePitchEstimates,
     )
   }
 
@@ -372,6 +376,80 @@ class AudioFileTranscriber(
     return estimates
   }
 
+  private fun mapAudioNotesWithSequence(
+    notes: List<ShakuhachiNoteWithRegister>,
+    estimates: List<AcousticPitchEstimate?>,
+    pitches: List<ShakuhachiPitchWithRegister>,
+  ): List<ShakuhachiNoteWithRegister> {
+    if (notes.isEmpty() || notes.size != estimates.size) return notes
+    val mappedNotes = notes.toMutableList()
+    var segmentStart = 0
+    while (segmentStart < notes.size) {
+      val segmentNote = notes[segmentStart]
+      if (
+        segmentNote.note == ShakuhachiNote.REST ||
+        segmentNote.note == ShakuhachiNote.PHRASE_END ||
+        estimates[segmentStart] == null
+      ) {
+        segmentStart++
+        continue
+      }
+      val observedMidiPositions = ArrayList<Double>()
+      val candidatesByEvent = ArrayList<List<ShakuhachiPitchSequenceCandidate>>()
+      var hasAmbiguousEvent = false
+      var segmentEnd = segmentStart
+      while (segmentEnd < notes.size) {
+        val note = notes[segmentEnd]
+        val estimate = estimates[segmentEnd] ?: break
+        if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) break
+        val currentIdentityIsCandidate =
+          estimate.pitchTableAlternatives.any { alternative ->
+            alternative.note == note.note && alternative.register == note.register
+          }
+        val candidateOptions =
+          if (estimate.pitchTableAlternatives.size > 1 && currentIdentityIsCandidate) {
+            hasAmbiguousEvent = true
+            estimate.pitchTableAlternatives.map { alternative ->
+              ShakuhachiPitchSequenceCandidate(
+                note = alternative.note,
+                register = alternative.register,
+                midiPosition = frequencyToMidiPosition(alternative.referenceFrequencyHz),
+              )
+            }
+          } else {
+            val pitch =
+              pitches.firstOrNull { candidate ->
+                candidate.note == note.note && candidate.register == note.register
+              } ?: break
+            listOf(
+              ShakuhachiPitchSequenceCandidate(
+                note = pitch.note,
+                register = pitch.register,
+                midiPosition = frequencyToMidiPosition(pitch.frequency),
+              ),
+            )
+          }
+        observedMidiPositions.add(frequencyToMidiPosition(estimate.medianFrequencyHz))
+        candidatesByEvent.add(candidateOptions)
+        segmentEnd++
+      }
+      if (hasAmbiguousEvent) {
+        val mappedSequence = ShakuhachiSequencePitchMapper.mapSequence(observedMidiPositions, candidatesByEvent)
+        mappedSequence?.forEachIndexed { index, candidate ->
+          val eventIndex = segmentStart + index
+          mappedNotes[eventIndex] =
+            mappedNotes[eventIndex].copy(note = candidate.note, register = candidate.register)
+        }
+      }
+      segmentStart = if (segmentEnd == segmentStart) segmentStart + 1 else segmentEnd
+    }
+    return mappedNotes
+  }
+
+  private fun frequencyToMidiPosition(frequencyHz: Float): Double = 69.0 + semitoneDistanceFromA4(frequencyHz)
+
+  private fun semitoneDistanceFromA4(frequencyHz: Float): Double = 12.0 * ln(frequencyHz.toDouble() / 440.0) / LN_TWO
+
   // Use only when the score is known to be an uninterrupted melody; normal transcription preserves interior rests.
   internal fun transcribeContinuousMelody(
     filePath: String,
@@ -392,17 +470,19 @@ class AudioFileTranscriber(
         cleanupMode = cleanupMode,
         lengthSelectionMode = lengthSelectionMode,
       )
-    val notes = mergeInternalRestGaps(transcription.notes)
+    val sourceNotes = mergeInternalRestGaps(transcription.notes)
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
+    val notePitchEstimates =
+      estimateNotePitchIdentities(
+        notes = sourceNotes,
+        pitchContour = transcription.pitchContour,
+        pitches = pitches,
+        bpm = transcription.bpm,
+        leadingSilenceMs = transcription.leadingSilenceMs,
+      )
     return transcription.copy(
-      notes = notes,
-      notePitchEstimates =
-        estimateNotePitchIdentities(
-          notes = notes,
-          pitchContour = transcription.pitchContour,
-          pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length),
-          bpm = transcription.bpm,
-          leadingSilenceMs = transcription.leadingSilenceMs,
-        ),
+      notes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, pitches),
+      notePitchEstimates = notePitchEstimates,
     )
   }
 

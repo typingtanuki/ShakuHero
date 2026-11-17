@@ -100,6 +100,32 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun representsPositiveMidiNoteGapAsRest() {
+    val midiNotes =
+      listOf(
+        MidiNote(62, 0, 250),
+        MidiNote(65, 500, 500),
+        MidiNote(67, 1_000, 500),
+        MidiNote(69, 1_500, 500),
+        MidiNote(72, 2_000, 500),
+        MidiNote(74, 2_500, 500),
+        MidiNote(74, 3_000, 500),
+        MidiNote(72, 3_500, 500),
+        MidiNote(69, 4_000, 500),
+        MidiNote(67, 4_500, 500),
+      )
+
+    val result = converter.convertMidiToShakuhachiNotes(midiNotes, tempoBPM = 120f)
+
+    assertNull(result.error)
+    assertEquals(ShakuhachiNote.RO, result.notes[0].note)
+    assertEquals(ShakuhachiNote.REST, result.notes[1].note)
+    assertEquals(KinkoNoteTiming(2, 2), result.noteTimings[1])
+    assertEquals(ShakuhachiNote.TSU, result.notes[2].note)
+    assertEquals(KinkoNoteTiming(4, 4), result.noteTimings[2])
+  }
+
+  @Test
   fun preservesMidiVolumeCurveThroughSongConversion() {
     val midiNotes =
       listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)

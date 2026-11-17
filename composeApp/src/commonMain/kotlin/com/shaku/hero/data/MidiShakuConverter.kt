@@ -192,22 +192,7 @@ class MidiShakuConverter(
   private fun fingeringCost(
     note: ShakuhachiNote,
     register: ShakuhachiRegister,
-  ): Int {
-    if (note == ShakuhachiNote.REST) return 0
-    val registerCost =
-      when (register) {
-        ShakuhachiRegister.OTSU -> 0
-        ShakuhachiRegister.KAN -> 6
-        ShakuhachiRegister.DAI_KAN -> 40
-      }
-    val meriCost =
-      when {
-        note.isDaiMeri() -> 12
-        note.isMeri() -> 4
-        else -> 0
-      }
-    return registerCost + meriCost
-  }
+  ): Int = ShakuhachiSequencePitchMapper.fingeringCost(note, register)
 
   private fun absolutePitchCost(
     midiNote: MidiNote,
@@ -215,8 +200,8 @@ class MidiShakuConverter(
   ): Int {
     val shakuhachiMidiPosition =
       roMidi + candidate.first.intervalFromRo + candidate.second.registerShift
-    val midiPosition = midiNote.midiNumber + midiNote.pitchBend
-    return (abs(shakuhachiMidiPosition - midiPosition) * 100.0).roundToInt()
+    val midiPosition = midiNote.midiNumber.toDouble() + midiNote.pitchBend
+    return ShakuhachiSequencePitchMapper.pitchFitCost(midiPosition, shakuhachiMidiPosition.toDouble())
   }
 
   private fun transitionCost(
@@ -224,19 +209,7 @@ class MidiShakuConverter(
     prevRegister: ShakuhachiRegister,
     nextNote: ShakuhachiNote,
     nextRegister: ShakuhachiRegister,
-  ): Int {
-    if (prevNote == ShakuhachiNote.REST || nextNote == ShakuhachiNote.REST) return 0
-    val holeChanges =
-      prevNote.holeStates
-        .zip(nextNote.holeStates)
-        .count { it.first != it.second }
-    val partialUsePenalty =
-      prevNote.holeStates
-        .zip(nextNote.holeStates)
-        .count { it.first == HoleState.PARTIALLY_CLOSED || it.second == HoleState.PARTIALLY_CLOSED }
-    val registerShift = if (prevRegister != nextRegister) 6 else 0
-    return (holeChanges * 2) + partialUsePenalty + registerShift
-  }
+  ): Int = ShakuhachiSequencePitchMapper.transitionCost(prevNote, prevRegister, nextNote, nextRegister)
 
   fun listTrackForInstrument(
     tracks: List<TrackInfo>,

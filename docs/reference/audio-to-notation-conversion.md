@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 14
+revision: 15
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
