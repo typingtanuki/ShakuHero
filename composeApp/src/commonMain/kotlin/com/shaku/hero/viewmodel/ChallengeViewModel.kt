@@ -127,6 +127,7 @@ class ChallengeViewModel(
   private val savedSongStorage: SavedSongStorage,
   private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
+  private val countdownDurationMs: Long = 5000L,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ChallengeUiState())
   val uiState: StateFlow<ChallengeUiState> = _uiState.asStateFlow()
@@ -394,14 +395,15 @@ class ChallengeViewModel(
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
         // Countdown for Challenge Mode
         if (_uiState.value.playbackNoteIndex == -1 && !(resuming && leadingSilenceWaitInProgress)) {
-          val countdownMs = 5000L
+          val countdownMs = countdownDurationMs.coerceAtLeast(0L)
+          val countdownSeconds = ((countdownMs + 999L) / 1000L).toInt()
           val leadInUnits = (countdownMs / msPer16th).toInt().coerceAtLeast(1)
           _uiState.value = _uiState.value.copy(leadInUnits = leadInUnits)
 
           val startTime = MonotonicTime.nowMs()
           while (MonotonicTime.nowMs() - startTime < countdownMs) {
             val elapsed = MonotonicTime.nowMs() - startTime
-            val remainingSeconds = 5 - (elapsed / 1000).toInt()
+            val remainingSeconds = countdownSeconds - (elapsed / 1000).toInt()
             _uiState.value =
               _uiState.value.copy(
                 countdownSeconds = remainingSeconds.coerceAtLeast(1),

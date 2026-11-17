@@ -29,6 +29,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.math.PI
@@ -791,13 +792,13 @@ class HeroViewModelTest {
                 ShakuhachiNote.RO,
                 ShakuhachiRegister.OTSU,
                 noteDuration = 8,
-                measuredDurationMs = 4000L,
+                measuredDurationMs = 2000L,
               ),
               ShakuhachiNoteWithRegister(
                 ShakuhachiNote.REST,
                 ShakuhachiRegister.OTSU,
                 noteDuration = 8,
-                measuredDurationMs = 4000L,
+                measuredDurationMs = 2000L,
               ),
             ),
           initialTempoBpm = 100f,
@@ -819,13 +820,13 @@ class HeroViewModelTest {
           InMemorySavedSongStorage(),
           InMemorySongShareService(),
           FakeTonePlayer(),
+          countdownDurationMs = 0L,
         )
       try {
-        delay(200)
         challenge.selectSong(song)
-        withTimeout(3000) { while (challenge.uiState.value.selectedSong != song) delay(5) }
+        withTimeout(3000) { challenge.uiState.first { it.selectedSong == song } }
         challenge.playSongByMachine()
-        withTimeout(7000) { while (challenge.uiState.value.playbackNoteIndex != 0) delay(5) }
+        withTimeout(3000) { challenge.uiState.first { it.playbackNoteIndex == 0 } }
         var sequence = 0L
         val tone = FloatArray(4096) { index -> 0.25f * sin(2.0 * PI * 293.66 * index / 44100.0).toFloat() }
         val silence = FloatArray(4096)
@@ -882,13 +883,13 @@ class HeroViewModelTest {
           InMemorySavedSongStorage(),
           InMemorySongShareService(),
           FakeTonePlayer(),
+          countdownDurationMs = 0L,
         )
       try {
-        delay(200)
         challenge.selectSong(song)
-        withTimeout(3000) { while (challenge.uiState.value.selectedSong != song) delay(5) }
+        withTimeout(3000) { challenge.uiState.first { it.selectedSong == song } }
         challenge.playSongByMachine()
-        withTimeout(7000) { while (challenge.uiState.value.playbackNoteIndex != 0) delay(5) }
+        withTimeout(3000) { challenge.uiState.first { it.playbackNoteIndex == 0 } }
 
         val tone =
           FloatArray(4096) { index ->
