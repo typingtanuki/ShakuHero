@@ -12,12 +12,14 @@ import com.shaku.hero.data.BeginnerCourseProgressStorage
 import com.shaku.hero.data.JvmAppPreferences
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmBeginnerCourseProgressStorage
+import com.shaku.hero.data.JvmMidiExportService
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.JvmNotationImageExportService
 import com.shaku.hero.data.JvmNotationSettingsRepository
 import com.shaku.hero.data.JvmPerformanceTakeStorage
 import com.shaku.hero.data.JvmSavedSongStorage
 import com.shaku.hero.data.JvmSongShareService
+import com.shaku.hero.data.MidiExportService
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationImageExportService
 import com.shaku.hero.data.NotationSettingsRepository
@@ -35,6 +37,7 @@ actual fun platformModule(): Module =
     single<BeginnerCourseProgressStorage> { JvmBeginnerCourseProgressStorage() }
     single<PerformanceTakeStorage> { JvmPerformanceTakeStorage() }
     single<NotationImageExportService> { JvmNotationImageExportService() }
+    single<MidiExportService> { JvmMidiExportService() }
     single<SongShareService> { JvmSongShareService() }
     single<MidiResourceReader> { JvmMidiResourceReader() }
     single<AudioCapture> { DesktopAudioCapture() }

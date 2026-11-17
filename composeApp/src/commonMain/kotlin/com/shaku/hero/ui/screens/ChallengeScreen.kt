@@ -8,14 +8,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -23,6 +28,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.MidiExportService
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
@@ -36,7 +42,9 @@ import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.averageAccuracyPercent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -52,6 +60,8 @@ fun ChallengeScreen(
   val uiState by viewModel.uiState.collectAsState()
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
+  val midiExportService = koinInject<MidiExportService>()
+  var midiExportError by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(initialSong?.id) {
     initialSong?.let(viewModel::selectSong)
   }
@@ -162,6 +172,20 @@ fun ChallengeScreen(
               }
             },
             onShareSong = viewModel::shareSelectedSong,
+            onExportMidi = {
+              uiState.selectedSong?.let { selectedSong ->
+                scope.launch {
+                  midiExportError = null
+                  try {
+                    midiExportService.exportSong(selectedSong, uiState.bpm.toFloat())
+                  } catch (exception: CancellationException) {
+                    throw exception
+                  } catch (exception: Exception) {
+                    midiExportError = exception.message ?: "Could not save the MIDI file."
+                  }
+                }
+              }
+            },
             onClearError = viewModel::clearError,
           )
 
@@ -205,5 +229,17 @@ fun ChallengeScreen(
         Text(averageAccuracy?.let { "Accuracy $it%" } ?: "Accuracy —")
       }
     }
+  }
+  midiExportError?.let { errorMessage ->
+    AlertDialog(
+      onDismissRequest = { midiExportError = null },
+      title = { Text("MIDI export failed") },
+      text = { Text(errorMessage) },
+      confirmButton = {
+        TextButton(onClick = { midiExportError = null }) {
+          Text("OK")
+        }
+      },
+    )
   }
 }

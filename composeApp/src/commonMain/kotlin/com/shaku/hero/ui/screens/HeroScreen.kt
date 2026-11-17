@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -26,6 +28,7 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.shaku.hero.data.MidiExportService
 import com.shaku.hero.data.NotationImageExportService
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
@@ -39,6 +42,7 @@ import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.HeroViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -58,7 +62,9 @@ fun HeroScreen(
   val clipboard = LocalClipboard.current
   val scope = rememberCoroutineScope()
   val notationImageExportService = koinInject<NotationImageExportService>()
+  val midiExportService = koinInject<MidiExportService>()
   var showNotationImageExport by remember { mutableStateOf(false) }
+  var midiExportError by remember { mutableStateOf<String?>(null) }
 
   LaunchedEffect(mode) {
     viewModel.setPieceLearningMode(mode == PlayMode.TRAINING)
@@ -217,6 +223,20 @@ fun HeroScreen(
                   clipboard.setClipEntry(songString.toClipEntry())
                 }
               },
+              onExportMidi = {
+                uiState.selectedSong?.let { selectedSong ->
+                  scope.launch {
+                    midiExportError = null
+                    try {
+                      midiExportService.exportSong(selectedSong, uiState.bpm.toFloat())
+                    } catch (exception: CancellationException) {
+                      throw exception
+                    } catch (exception: Exception) {
+                      midiExportError = exception.message ?: "Could not save the MIDI file."
+                    }
+                  }
+                }
+              },
               onShareSong = viewModel::shareSelectedSong,
               onExportNotationImage = { showNotationImageExport = true },
               onClearError = viewModel::clearError,
@@ -265,5 +285,17 @@ fun HeroScreen(
         onDismiss = { showNotationImageExport = false },
       )
     }
+  }
+  midiExportError?.let { errorMessage ->
+    AlertDialog(
+      onDismissRequest = { midiExportError = null },
+      title = { Text("MIDI export failed") },
+      text = { Text(errorMessage) },
+      confirmButton = {
+        TextButton(onClick = { midiExportError = null }) {
+          Text("OK")
+        }
+      },
+    )
   }
 }

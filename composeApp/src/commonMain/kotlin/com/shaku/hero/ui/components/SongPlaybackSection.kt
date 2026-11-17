@@ -24,6 +24,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MicOff
@@ -68,6 +69,7 @@ fun SongPlaybackSection(
   showPerformanceTakeControls: Boolean = true,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
+  onExportMidi: () -> Unit = {},
   onExportNotationImage: (() -> Unit)? = null,
   onClearError: () -> Unit,
   onTogglePerformanceTakeControls: () -> Unit = {},
@@ -99,7 +101,7 @@ fun SongPlaybackSection(
       actions = {
         settingsContent()
         Box {
-          HoverTooltip("Copy or share song") {
+          HoverTooltip("Copy, share, or export song") {
             IconButton(onClick = { showSongActionsMenu = true }) {
               Icon(Icons.Default.MoreVert, contentDescription = "Song actions")
             }
@@ -127,6 +129,16 @@ fun SongPlaybackSection(
               Icon(Icons.Default.Share, contentDescription = null)
               Spacer(modifier = Modifier.width(8.dp))
               Text("Share song")
+            }
+            DropdownMenuItem(
+              onClick = {
+                showSongActionsMenu = false
+                onExportMidi()
+              },
+            ) {
+              Icon(Icons.Default.FileDownload, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Export MIDI")
             }
           }
         }

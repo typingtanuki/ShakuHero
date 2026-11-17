@@ -9,6 +9,7 @@ import com.shaku.hero.audio.TonePlayerAndroid
 import com.shaku.hero.data.AndroidAppPreferences
 import com.shaku.hero.data.AndroidAudioFileReader
 import com.shaku.hero.data.AndroidBeginnerCourseProgressStorage
+import com.shaku.hero.data.AndroidMidiExportService
 import com.shaku.hero.data.AndroidMidiResourceReader
 import com.shaku.hero.data.AndroidNotationImageExportService
 import com.shaku.hero.data.AndroidNotationSettingsRepository
@@ -18,6 +19,7 @@ import com.shaku.hero.data.AndroidSongShareService
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.BeginnerCourseProgressStorage
+import com.shaku.hero.data.MidiExportService
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.NotationImageExportService
 import com.shaku.hero.data.NotationSettingsRepository
@@ -36,6 +38,7 @@ actual fun platformModule(): Module =
     single<BeginnerCourseProgressStorage> { AndroidBeginnerCourseProgressStorage(androidContext()) }
     single<PerformanceTakeStorage> { AndroidPerformanceTakeStorage(androidContext()) }
     single<NotationImageExportService> { AndroidNotationImageExportService(androidContext()) }
+    single<MidiExportService> { AndroidMidiExportService(androidContext()) }
     single<SongShareService> { AndroidSongShareService(androidContext()) }
     single<MidiResourceReader> { AndroidMidiResourceReader(androidContext()) }
     single<AudioCapture> { AndroidAudioCapture(androidContext()) }
