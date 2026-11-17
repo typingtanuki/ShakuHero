@@ -2,7 +2,7 @@ package com.shaku.hero.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.Button
@@ -28,7 +28,7 @@ fun ActionCardButton(
 ) {
   Button(
     onClick = onClick,
-    modifier = Modifier.height(80.dp).padding(4.dp).then(modifier),
+    modifier = Modifier.heightIn(min = 80.dp).padding(4.dp).then(modifier),
     colors = ButtonDefaults.buttonColors(backgroundColor = backgroundColor, contentColor = contentColor),
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {

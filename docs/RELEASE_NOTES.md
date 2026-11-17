@@ -194,3 +194,4 @@
 - Share shakuhachi length, custom-range, and notation preset controls across Tuner, Play Along, and import.
 - Make annotation, lesson-completion, and song-setting checkbox/switch labels toggle their controls as one accessible target.
 - Share the countdown overlay and Tozan/KSK calibration dialog shell while retaining their distinct selectors and callbacks.
+- Stack or wrap crowded controls on narrow screens and keep the main menu scrollable at enlarged text sizes.

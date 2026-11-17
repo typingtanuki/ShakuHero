@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,6 +92,7 @@ private val noteColors =
     Color(0xFFD8DEE9),
   )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnnotationScreen(
   onBack: () -> Unit,
@@ -158,7 +161,11 @@ fun AnnotationScreen(
               optionToText = { length -> "${length.value} shaku" },
             )
           }
-          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
             Button(
               onClick = viewModel::togglePlayback,
               enabled = state.isAudioAvailable && !state.isPreparing,

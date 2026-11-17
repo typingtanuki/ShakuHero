@@ -3,6 +3,7 @@ package com.shaku.hero.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -53,7 +55,83 @@ fun SettingsScreen(
   val customNotation by viewModel.customNotation.collectAsState()
   val pitchMatchPrecision by viewModel.pitchMatchPrecision.collectAsState()
   val volumeThreshold by viewModel.volumeThreshold.collectAsState()
-
+  val settingsControls: @Composable (Modifier) -> Unit = { modifier ->
+    Column(
+      modifier = modifier,
+      verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+      Text("Custom preset", style = MaterialTheme.typography.h6)
+      Text(
+        text = "Note, register, card, and timing styles apply when Custom notation is selected.",
+        style = MaterialTheme.typography.body2,
+      )
+      HeroDropdown(
+        label = "Note Style",
+        options = NoteGlyphSet.entries,
+        selected = customNotation.noteGlyphSet,
+        onSelected = viewModel::updateNoteGlyphSet,
+        optionToText = { it.name.replace("_", " ") },
+      )
+      HeroDropdown(
+        label = "Register Style",
+        options = RegisterGlyphSet.entries,
+        selected = customNotation.registerGlyphSet,
+        onSelected = viewModel::updateRegisterGlyphSet,
+        optionToText = { it.name.replace("_", " ") },
+      )
+      HeroDropdown(
+        label = "Card Style",
+        options = CardSize.entries,
+        selected = customNotation.cardSize,
+        onSelected = viewModel::updateCardSize,
+        optionToText = { it.name.replace("_", " ") },
+      )
+      HeroDropdown(
+        label = "Timing Style",
+        options = TimingNotation.entries,
+        selected = customNotation.timingNotation,
+        onSelected = viewModel::updateTimingNotation,
+        optionToText = { it.name.replace("_", " ") },
+      )
+      Text("Shared appearance", style = MaterialTheme.typography.h6)
+      Text(
+        text = "Font and size apply to the active notation and stay consistent when switching presets.",
+        style = MaterialTheme.typography.body2,
+      )
+      HeroDropdown(
+        label = "Font (all presets)",
+        options = NotationFont.entries,
+        selected = customNotation.notationFont,
+        onSelected = viewModel::updateNotationFont,
+        optionToText = { if (it == NotationFont.READABLE) "Modern" else "Classic" },
+      )
+      Text("Notation size (all presets): ${(customNotation.notationFontScale * 100).toInt()}%")
+      Slider(
+        value = customNotation.notationFontScale.coerceIn(0.75f, 1.5f),
+        onValueChange = viewModel::updateNotationFontScale,
+        valueRange = 0.75f..1.5f,
+        steps = 2,
+      )
+      Spacer(modifier = Modifier.height(24.dp))
+      Text("Audio Settings", style = MaterialTheme.typography.h6)
+      PitchMatchPrecisionSlider(
+        value = pitchMatchPrecision,
+        onValueChange = viewModel::updatePitchMatchPrecision,
+      )
+      VolumeThresholdSlider(
+        value = volumeThreshold,
+        onValueChange = viewModel::updateVolumeThreshold,
+      )
+    }
+  }
+  val previewPanel: @Composable (Modifier) -> Unit = { modifier ->
+    Box(
+      modifier = modifier.background(MaterialTheme.colors.surface),
+      contentAlignment = Alignment.Center,
+    ) {
+      PreviewNotation(uiState = HeroUiState(notation = customNotation, songNotes = PREVIEW_NOTES))
+    }
+  }
   Scaffold(
     topBar = {
       PageHeader(
@@ -63,121 +141,38 @@ fun SettingsScreen(
       )
     },
   ) { padding ->
-    Row(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .padding(padding),
-    ) {
-      // Left side: Settings Selectors
-      Column(
-        modifier =
+    ResponsiveSettingsLayout(
+      modifier = Modifier.fillMaxSize().padding(padding),
+      settingsContent = settingsControls,
+      previewContent = previewPanel,
+    )
+  }
+}
+
+@Composable
+internal fun ResponsiveSettingsLayout(
+  modifier: Modifier = Modifier,
+  settingsContent: @Composable (Modifier) -> Unit,
+  previewContent: @Composable (Modifier) -> Unit,
+) {
+  BoxWithConstraints(modifier = modifier) {
+    if (maxWidth < 800.dp) {
+      Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        settingsContent(Modifier.fillMaxWidth().padding(16.dp))
+        Divider(modifier = Modifier.fillMaxWidth())
+        previewContent(Modifier.fillMaxWidth().heightIn(min = 320.dp))
+      }
+    } else {
+      Row(modifier = Modifier.fillMaxSize()) {
+        settingsContent(
           Modifier
             .weight(1f)
             .fillMaxHeight()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-      ) {
-        Text(
-          text = "Custom preset",
-          style = MaterialTheme.typography.h6,
         )
-        Text(
-          text = "Note, register, card, and timing styles apply when Custom notation is selected.",
-          style = MaterialTheme.typography.body2,
-        )
-        HeroDropdown(
-          label = "Note Style",
-          options = NoteGlyphSet.entries,
-          selected = customNotation.noteGlyphSet,
-          onSelected = viewModel::updateNoteGlyphSet,
-          optionToText = { it.name.replace("_", " ") },
-        )
-
-        HeroDropdown(
-          label = "Register Style",
-          options = RegisterGlyphSet.entries,
-          selected = customNotation.registerGlyphSet,
-          onSelected = viewModel::updateRegisterGlyphSet,
-          optionToText = { it.name.replace("_", " ") },
-        )
-
-        HeroDropdown(
-          label = "Card Style",
-          options = CardSize.entries,
-          selected = customNotation.cardSize,
-          onSelected = viewModel::updateCardSize,
-          optionToText = { it.name.replace("_", " ") },
-        )
-
-        HeroDropdown(
-          label = "Timing Style",
-          options = TimingNotation.entries,
-          selected = customNotation.timingNotation,
-          onSelected = viewModel::updateTimingNotation,
-          optionToText = { it.name.replace("_", " ") },
-        )
-
-        Text(
-          text = "Shared appearance",
-          style = MaterialTheme.typography.h6,
-        )
-        Text(
-          text = "Font and size apply to the active notation and stay consistent when switching presets.",
-          style = MaterialTheme.typography.body2,
-        )
-        HeroDropdown(
-          label = "Font (all presets)",
-          options = NotationFont.entries,
-          selected = customNotation.notationFont,
-          onSelected = viewModel::updateNotationFont,
-          optionToText = { if (it == NotationFont.READABLE) "Modern" else "Classic" },
-        )
-
-        Text("Notation size (all presets): ${(customNotation.notationFontScale * 100).toInt()}%")
-        Slider(
-          value = customNotation.notationFontScale.coerceIn(0.75f, 1.5f),
-          onValueChange = viewModel::updateNotationFontScale,
-          valueRange = 0.75f..1.5f,
-          steps = 2,
-        )
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-          text = "Audio Settings",
-          style = MaterialTheme.typography.h6,
-        )
-
-        PitchMatchPrecisionSlider(
-          value = pitchMatchPrecision,
-          onValueChange = viewModel::updatePitchMatchPrecision,
-        )
-
-        VolumeThresholdSlider(
-          value = volumeThreshold,
-          onValueChange = viewModel::updateVolumeThreshold,
-        )
-      }
-
-      Divider(
-        modifier =
-          Modifier
-            .fillMaxHeight()
-            .width(1.dp),
-      )
-
-      // Right side: Preview
-      Box(
-        modifier =
-          Modifier
-            .weight(1.5f)
-            .fillMaxHeight()
-            .background(MaterialTheme.colors.surface),
-        contentAlignment = Alignment.Center,
-      ) {
-        PreviewNotation(uiState = HeroUiState(notation = customNotation, songNotes = PREVIEW_NOTES))
+        Divider(modifier = Modifier.fillMaxHeight().width(1.dp))
+        previewContent(Modifier.weight(1.5f).fillMaxHeight())
       }
     }
   }
