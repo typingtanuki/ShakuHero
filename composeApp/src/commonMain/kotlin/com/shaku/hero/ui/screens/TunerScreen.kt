@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
 import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
@@ -53,6 +52,8 @@ import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.NotationPresetCatalog
 import com.shaku.hero.ui.components.NotationPresetSelector
 import com.shaku.hero.ui.components.PageHeader
+import com.shaku.hero.ui.components.PitchCalibrationDialog
+import com.shaku.hero.ui.components.PitchCalibrationRangeSummary
 import com.shaku.hero.ui.components.ShakuhachiLengthSelector
 import com.shaku.hero.ui.components.permissionDialog
 import com.shaku.hero.ui.components.tunerScaleCanvas
@@ -90,140 +91,108 @@ fun tunerScreen(
   if (showTozanCalibration) {
     val key = TozanPitchCalibrationKey(tozanBaseNote, tozanModifier, tozanRegister)
     val entry = uiState.tozanPitchCalibration.entryFor(key)
-    AlertDialog(
-      onDismissRequest = {
+    val clearTarget = entry?.let { { viewModel.clearTozanPitchTarget(key) } }
+    PitchCalibrationDialog(
+      title = "Tozan pitch calibration",
+      description = "Play each selected modifier and register steadily to record its target and observed range.",
+      savedTargetRange =
+        entry?.let { calibration ->
+          PitchCalibrationRangeSummary(
+            centerCents = calibration.centerCents,
+            minimumCents = calibration.minimumCents,
+            maximumCents = calibration.maximumCents,
+          )
+        },
+      message = uiState.tozanPitchCaptureMessage,
+      isCaptureActive = uiState.tozanPitchCaptureActive,
+      isListening = uiState.isListening,
+      onCaptureTarget = { viewModel.captureTozanPitchTarget(tozanBaseNote, tozanModifier, tozanRegister) },
+      onClearTarget = clearTarget,
+      onClose = {
         viewModel.cancelTozanPitchCapture()
         showTozanCalibration = false
       },
-      title = { Text("Tozan pitch calibration") },
-      text = {
-        Column {
-          Text("Play each selected modifier and register steadily to record its target and observed range.")
-          HeroDropdown(
-            label = "Base note",
-            options =
-              listOf(
-                ShakuhachiNote.RO,
-                ShakuhachiNote.TSU,
-                ShakuhachiNote.RE,
-                ShakuhachiNote.CHI,
-                ShakuhachiNote.RI,
-                ShakuhachiNote.HI,
-              ),
-            selected = tozanBaseNote,
-            onSelected = { tozanBaseNote = it },
-            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.TOZAN_KANA) },
-          )
-          HeroDropdown(
-            label = "Modifier",
-            options = TozanPitchModifier.entries,
-            selected = tozanModifier,
-            onSelected = { tozanModifier = it },
-            optionToText = { it.name.replace('_', ' ') },
-          )
-          HeroDropdown(
-            label = "Register",
-            options = ShakuhachiPitchDatabase.getAllRegisters(),
-            selected = tozanRegister,
-            onSelected = { tozanRegister = it },
-            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
-          )
-          if (entry != null) {
-            Text("Saved: center ${entry.centerCents.toInt()}¢, range ${entry.minimumCents.toInt()}–${entry.maximumCents.toInt()}¢")
-          }
-          if (uiState.tozanPitchCaptureMessage.isNotEmpty()) {
-            Text(uiState.tozanPitchCaptureMessage)
-          }
-        }
-      },
-      confirmButton = {
-        Button(
-          enabled = !uiState.tozanPitchCaptureActive || !uiState.isListening,
-          onClick = { viewModel.captureTozanPitchTarget(tozanBaseNote, tozanModifier, tozanRegister) },
-        ) {
-          Text(if (uiState.tozanPitchCaptureActive && uiState.isListening) "Listening..." else "Capture target")
-        }
-      },
-      dismissButton = {
-        Row {
-          if (entry != null) {
-            Button(onClick = { viewModel.clearTozanPitchTarget(key) }) {
-              Text("Clear")
-            }
-          }
-          Button(
-            onClick = {
-              viewModel.cancelTozanPitchCapture()
-              showTozanCalibration = false
-            },
-          ) {
-            Text("Close")
-          }
-        }
-      },
-    )
+    ) {
+      HeroDropdown(
+        label = "Base note",
+        options =
+          listOf(
+            ShakuhachiNote.RO,
+            ShakuhachiNote.TSU,
+            ShakuhachiNote.RE,
+            ShakuhachiNote.CHI,
+            ShakuhachiNote.RI,
+            ShakuhachiNote.HI,
+          ),
+        selected = tozanBaseNote,
+        onSelected = { tozanBaseNote = it },
+        optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.TOZAN_KANA) },
+      )
+      HeroDropdown(
+        label = "Modifier",
+        options = TozanPitchModifier.entries,
+        selected = tozanModifier,
+        onSelected = { tozanModifier = it },
+        optionToText = { it.name.replace('_', ' ') },
+      )
+      HeroDropdown(
+        label = "Register",
+        options = ShakuhachiPitchDatabase.getAllRegisters(),
+        selected = tozanRegister,
+        onSelected = { tozanRegister = it },
+        optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.ROMAJI) },
+      )
+    }
   }
 
   if (showKskCalibration) {
     val key = KskPitchCalibrationKey(kskNote, kskRegister)
     val entry = uiState.kskPitchCalibration.entryFor(key)
-    AlertDialog(
-      onDismissRequest = {
+    val clearTarget = entry?.let { { viewModel.clearKskPitchTarget(key) } }
+    PitchCalibrationDialog(
+      title = "KSK meri pitch calibration",
+      description = "Record your instrument's Tsu-meri or U target and accepted range. Kinko targets are unchanged.",
+      savedTargetRange =
+        entry?.let { calibration ->
+          PitchCalibrationRangeSummary(
+            centerCents = calibration.centerCents,
+            minimumCents = calibration.minimumCents,
+            maximumCents = calibration.maximumCents,
+          )
+        },
+      message = uiState.kskPitchCaptureMessage,
+      isCaptureActive = uiState.kskPitchCaptureActive,
+      isListening = uiState.isListening,
+      onCaptureTarget = { viewModel.captureKskPitchTarget(kskNote, kskRegister) },
+      onClearTarget = clearTarget,
+      onClose = {
         viewModel.cancelKskPitchCapture()
         showKskCalibration = false
       },
-      title = { Text("KSK meri pitch calibration") },
-      text = {
-        Column {
-          Text("Record your instrument's Tsu-meri or U target and accepted range. Kinko targets are unchanged.")
-          HeroDropdown(
-            label = "KSK note",
-            options = listOf(ShakuhachiNote.TSU_M, ShakuhachiNote.KSK_U),
-            selected = kskNote,
-            onSelected = {
-              kskNote = it
-              if (it == ShakuhachiNote.KSK_U) kskRegister = ShakuhachiRegister.OTSU
-            },
-            optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.KSK_KANA) },
-          )
-          HeroDropdown(
-            label = "Register",
-            options =
-              if (kskNote == ShakuhachiNote.KSK_U) {
-                listOf(ShakuhachiRegister.OTSU)
-              } else {
-                ShakuhachiPitchDatabase.getAllRegisters()
-              },
-            selected = kskRegister,
-            onSelected = { kskRegister = it },
-            optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.KANJI) },
-          )
-          if (entry != null) {
-            Text("Saved: center ${entry.centerCents.toInt()}¢, range ${entry.minimumCents.toInt()}–${entry.maximumCents.toInt()}¢")
-          }
-          if (uiState.kskPitchCaptureMessage.isNotEmpty()) Text(uiState.kskPitchCaptureMessage)
-        }
-      },
-      confirmButton = {
-        Button(
-          enabled = !uiState.kskPitchCaptureActive || !uiState.isListening,
-          onClick = { viewModel.captureKskPitchTarget(kskNote, kskRegister) },
-        ) {
-          Text(if (uiState.kskPitchCaptureActive && uiState.isListening) "Listening..." else "Capture target")
-        }
-      },
-      dismissButton = {
-        Row {
-          if (entry != null) Button(onClick = { viewModel.clearKskPitchTarget(key) }) { Text("Clear") }
-          Button(
-            onClick = {
-              viewModel.cancelKskPitchCapture()
-              showKskCalibration = false
-            },
-          ) { Text("Close") }
-        }
-      },
-    )
+    ) {
+      HeroDropdown(
+        label = "KSK note",
+        options = listOf(ShakuhachiNote.TSU_M, ShakuhachiNote.KSK_U),
+        selected = kskNote,
+        onSelected = {
+          kskNote = it
+          if (it == ShakuhachiNote.KSK_U) kskRegister = ShakuhachiRegister.OTSU
+        },
+        optionToText = { ShakuhachiNoteNotationConverter.getLabel(it, NoteGlyphSet.KSK_KANA) },
+      )
+      HeroDropdown(
+        label = "Register",
+        options =
+          if (kskNote == ShakuhachiNote.KSK_U) {
+            listOf(ShakuhachiRegister.OTSU)
+          } else {
+            ShakuhachiPitchDatabase.getAllRegisters()
+          },
+        selected = kskRegister,
+        onSelected = { kskRegister = it },
+        optionToText = { ShakuhachiRegisterNotationConverter.getLabel(it, RegisterGlyphSet.KANJI) },
+      )
+    }
   }
 
   // Clean up when screen is disposed (e.g., navigating away)

@@ -1,6 +1,5 @@
 package com.shaku.hero.ui.screens
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.AlertDialog
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
@@ -21,18 +19,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboard
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.shaku.hero.data.MidiExportService
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.BackHandler
 import com.shaku.hero.ui.components.ChallengeProgressBar
+import com.shaku.hero.ui.components.CountdownOverlay
 import com.shaku.hero.ui.components.HeroSettingsPopup
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.SongPlaybackSection
@@ -190,20 +185,7 @@ fun ChallengeScreen(
           )
 
           if (uiState.countdownSeconds > 0) {
-            Box(
-              modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)),
-              contentAlignment = Alignment.Center,
-            ) {
-              Text(
-                text = uiState.countdownSeconds.toString(),
-                style =
-                  MaterialTheme.typography.h1.copy(
-                    color = Color.White,
-                    fontSize = 120.sp,
-                    fontWeight = FontWeight.Bold,
-                  ),
-              )
-            }
+            CountdownOverlay(seconds = uiState.countdownSeconds)
           }
         }
       }
