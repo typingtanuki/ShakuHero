@@ -62,6 +62,7 @@ interface SongPlaybackUiState {
   val selectedLength: ShakuhachiLength
   val totalNotes: Int
   val countdownSeconds: Int
+  val shouldShowPauseAction: Boolean get() = isPlaying || countdownSeconds > 0
   val leadInUnits: Int
   val showSilentBeatMarkers: Boolean
   val canTogglePerformanceTakeControls: Boolean get() = false

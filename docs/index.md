@@ -23,6 +23,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
 - [MIDI export](reference/ui-reference/midi-export.md) — export selected songs as MIDI; Android uses Music storage.
+- [Playback action during countdown](reference/ui-reference/countdown-playback-action.md) — pause controls cancel a pending countdown in Play Along and Challenge.
 - [Listen mode controls](reference/ui-reference/listen-mode-controls.md) — controls hidden in Listen mode and retained in practice modes.
 - [Training mode controls](reference/ui-reference/training-mode-controls.md) — Piece Learning remains enabled while its toggle is hidden.
 - [Desktop hover tooltips](reference/ui-reference/desktop-hover-tooltips.md) — hover help for icon-only and compact actions without changing touch behavior.

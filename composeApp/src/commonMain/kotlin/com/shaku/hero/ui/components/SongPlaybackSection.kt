@@ -150,11 +150,11 @@ fun SongPlaybackSection(
       horizontalArrangement = Arrangement.SpaceEvenly,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      HoverTooltip(if (uiState.isPlaying) "Pause playback" else "Start playback") {
+      HoverTooltip(if (uiState.shouldShowPauseAction) "Pause playback" else "Start playback") {
         IconButton(onClick = onPlayPause) {
           Icon(
-            if (uiState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-            contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            if (uiState.shouldShowPauseAction) Icons.Default.Pause else Icons.Default.PlayArrow,
+            contentDescription = if (uiState.shouldShowPauseAction) "Pause" else "Play",
           )
         }
       }
