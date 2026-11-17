@@ -27,6 +27,7 @@ import com.shaku.hero.data.notation.RegisterGlyphSet
 import com.shaku.hero.data.notation.TimingNotation
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -821,6 +822,7 @@ class HeroViewModelTest {
           InMemorySongShareService(),
           FakeTonePlayer(),
           countdownDurationMs = 0L,
+          processingDispatcher = Dispatchers.Unconfined,
         )
       try {
         challenge.selectSong(song)
@@ -884,6 +886,7 @@ class HeroViewModelTest {
           InMemorySongShareService(),
           FakeTonePlayer(),
           countdownDurationMs = 0L,
+          processingDispatcher = Dispatchers.Unconfined,
         )
       try {
         challenge.selectSong(song)

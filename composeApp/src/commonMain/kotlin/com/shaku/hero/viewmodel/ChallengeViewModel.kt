@@ -43,6 +43,7 @@ import com.shaku.hero.ui.components.HeroSettingsUiState
 import com.shaku.hero.ui.components.SongPlaybackUiState
 import com.shaku.hero.ui.components.SongSelectionUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -128,12 +129,13 @@ class ChallengeViewModel(
   private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
   private val countdownDurationMs: Long = 5000L,
+  private val processingDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(ChallengeUiState())
   val uiState: StateFlow<ChallengeUiState> = _uiState.asStateFlow()
 
   private var audioProcessingJob: Job? = null
-  private val processingScope = CoroutineScope(Dispatchers.Default)
+  private val processingScope = CoroutineScope(processingDispatcher)
   private var pitchMatchPrecision: Float = 0.8f
   private var volumeThreshold: Float = 5.0f
   private var useCustomRangePreference = false
@@ -324,7 +326,7 @@ class ChallengeViewModel(
     processingScope.launch {
       val playableSong =
         try {
-          withContext(Dispatchers.Default) { songDatabase.loadSongForPlayback(song) }
+          withContext(processingDispatcher) { songDatabase.loadSongForPlayback(song) }
         } catch (error: CancellationException) {
           throw error
         } catch (error: Exception) {
