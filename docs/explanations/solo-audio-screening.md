@@ -2,9 +2,9 @@
 
 id: "solo-audio-screening"
 title: "Solo-audio screening"
-revision: 3
+revision: 6
 trailingNewlines: 0
-description: "Explains the screening model, evidence boundaries, privacy, and current lack of a rights-cleared held-out validation set."
+description: "Explains screening evidence, privacy, and limits of available local evaluation data."
 quadrant: explanation
 ---
 
@@ -37,3 +37,5 @@ No screening-specific, held-out evaluation set with human-reviewed labels and do
 The screening tests use generated signals and a fixed event classifier; they verify implementation behavior, not detection accuracy. With no eligible held-out recordings and screening labels, precision, recall, and uncertainty coverage are not reported. Keep the current thresholds provisional and `solo-screening-v1-unvalidated`; ambiguous or conflicting evidence must continue to produce `uncertain` rather than being treated as accepted solo shakuhachi.
 
 A valid evaluation set needs documented rights and source provenance plus human review for solo shakuhachi, shakuhachi with koto/other accompaniment, singing, percussion, multiple shakuhachi, poor/noisy audio, and non-shakuhachi. Split by performer, recording, and source before calibration; report held-out precision, recall, and uncertainty coverage without reusing transcription-evaluation labels.
+
+See [Local corpus limits](solo-audio-screening/local-corpus-validation.md) for the user-provided local evaluation corpus and its constraints.

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Document the private local evaluation corpus's reuse limits and coverage gaps.
 - Improve primary and secondary action-card text/icon contrast across light and dark themes to at least 4.5:1.
 - Add keyboard- and screen-reader-accessible annotation timeline selection and edit, split, and merge actions.
 - Replace marker-only GOT annotation with a landscape spectrogram editor, pYIN note timeline editing, source playback controls, scrubbing, and synchronized generated-tone comparison. Edits are session-local and leave bundled notation unchanged.
