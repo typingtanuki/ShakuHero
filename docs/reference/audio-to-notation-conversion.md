@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 9
+revision: 12
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
@@ -48,6 +48,10 @@ Before note grouping, the transcriber estimates a low-energy recovery threshold 
 The tempo detector accumulates 10 ms RMS envelope frames and uses positive RMS increases as onset strength. It autocorrelates that onset sequence over candidate periods. Candidate tempo search is 40–240 BPM; a faster half-, third-, or quarter-period is accepted only when its score is at least 75% of the strongest score. If the resulting score is no more than 1.5 times the score at 80 BPM and the 80 BPM score is nonzero, the detector selects 80 BPM. If the estimate confidence is below 0.2 or no estimate is available, the fallback is 80 BPM. The audio transcription result is then bounded to 40–120 BPM. The CLI/API may override tempo within 40–120; that override controls duration quantization but does not change the pYIN pitch candidates. See [CLI options](cli.md#end-user-audio-and-midi-transcription-cli).
 
 The estimate is a single initial BPM for this transcription result. It does not infer a full tempo map from expressive rubato. The detector's confidence is onset-envelope periodicity, not score accuracy.
+
+## Continuous F0 contour and annotation review
+
+`AudioTranscription` retains the Viterbi-selected pYIN fundamental frequency at each analysis-window center before supported-note promotion and vibrato smoothing. The annotation editor overlays this raw contour on the source spectrogram while keeping automatic transcription labels and human reference labels in separate lanes. The contour is not quantized to note-table semitones; gaps remain visible as breaks. Line opacity reflects pYIN periodicity support, not probability of correctness. This lets reviewers inspect bends, vibrato, attacks, and low-energy gaps without the app asserting gesture labels. Existing human-validated GOT scores do not annotate sub-note gestures and cannot validate automatic gesture segmentation.
 
 ## Note boundaries and duration values
 

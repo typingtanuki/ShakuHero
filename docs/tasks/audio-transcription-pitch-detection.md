@@ -15,6 +15,10 @@ At the 48 kHz reference rate, six-frame confirmation spans five hop intervals (a
 
 For audio input, the CLI reports the mean probability score of the best supported pYIN candidate across all frames above the recovery RMS threshold; a frame without a supported candidate contributes zero. It also reports the fraction of those frames with a supported pitch candidate and whether shakuhachi-length inference is ambiguous. These are detector-support diagnostics, not calibrated probabilities of note correctness. The 80% exit gate was removed because no independent held-out annotation set is available to calibrate it; audio with no detected notes still exits unsuccessfully.
 
+## Continuous pitch contour and annotation review
+
+`AudioTranscription` retains the pYIN-selected F0 at every analysis-window center before supported-note promotion and vibrato smoothing. The annotation editor overlays this raw, non-semitone-quantized contour on the source spectrogram while keeping automatic and human note labels in separate lanes; line opacity shows pYIN periodicity support, not correctness confidence. This makes bends, vibrato, attacks, and low-energy gaps inspectable without asserting gesture labels. Existing GOT scores do not annotate sub-note gestures, so they cannot validate automatic gesture segmentation.
+
 ## Multi-recording diagnostics
 
 - The current desktop suite reports diagnostic metrics for eight non-Azuma recordings through the pYIN file-transcription path. Earlier ten-recording YIN metrics are retained as historical data in the [audio transcription diagnostics](../explanations/audio-transcription-diagnostics.md); they are not current acceptance results or human-reviewed ground truth. Current quality checks use human-validated GOT passages and deterministic MIDI-to-tone roundtrips. Audio/score alignment is explored by the GOT passage and sixteenth-grid diagnostics; results remain sensitive to performance timing and recording conditions.

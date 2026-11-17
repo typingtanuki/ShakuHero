@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -71,6 +72,7 @@ import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.abs
 import kotlin.math.ceil
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -413,10 +415,18 @@ private fun AnnotationTimelineRow(
         if (event.endMs <= rowStartMs || event.startMs >= rowEndMs) null else index to event
       }
     }
+  val visiblePitchContour =
+    remember(state.pitchContour, rowStartMs, rowEndMs) {
+      state.pitchContour.filter { point ->
+        point.timeMs >= rowStartMs.toDouble() - 25.0 && point.timeMs <= rowEndMs.toDouble() + 25.0
+      }
+    }
   val drawComparisonSpectrogram: DrawScope.() -> Unit =
     remember(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) {
       { drawComparisonSpectrogramRows(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) }
     }
+  val pitchContourColor = MaterialTheme.colors.secondary
+
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
       Text("Audio", style = MaterialTheme.typography.caption, color = Color(0xFFFF2020))
@@ -424,10 +434,22 @@ private fun AnnotationTimelineRow(
       Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF0080FF))
       Text("· overlap is green", style = MaterialTheme.typography.caption)
     }
+    Text(
+      "F0 contour · opacity reflects pYIN periodicity support, not accuracy",
+      style = MaterialTheme.typography.caption,
+      color = pitchContourColor,
+    )
     Box(modifier = Modifier.fillMaxWidth().height(80.dp).background(Color.Black)) {
       Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
         drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
+        drawPitchContour(
+          points = visiblePitchContour,
+          sampleRate = spectrogram.sampleRate,
+          rowStartMs = rowStartMs,
+          rowEndMs = rowEndMs,
+          color = pitchContourColor,
+        )
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
       }
       if (soundModelSpectrogram == null && state.soundModelError == null) {
@@ -668,6 +690,57 @@ private fun annotationNoteColor(event: AnnotationNoteEvent): Color {
   val pitchKey = note.note.intervalFromRo + note.register.registerShift
   val colorIndex = (pitchKey % noteColors.size).let { index -> if (index < 0) index + noteColors.size else index }
   return noteColors[colorIndex]
+}
+
+internal fun pitchContourYFraction(
+  frequencyHz: Float,
+  sampleRate: Int,
+): Float? {
+  val minimumFrequencyHz = 80.0
+  val maximumFrequencyHz = min(8_000.0, sampleRate / 2.0)
+  if (!frequencyHz.isFinite() || frequencyHz < minimumFrequencyHz || frequencyHz > maximumFrequencyHz) return null
+  val logarithmicRange = ln(maximumFrequencyHz / minimumFrequencyHz)
+  if (logarithmicRange <= 0.0) return null
+  return (1.0 - ln(frequencyHz / minimumFrequencyHz) / logarithmicRange).toFloat()
+}
+
+private fun DrawScope.drawPitchContour(
+  points: List<PitchContourPoint>,
+  sampleRate: Int,
+  rowStartMs: Long,
+  rowEndMs: Long,
+  color: Color,
+) {
+  if (rowEndMs <= rowStartMs) return
+  val rowDurationMs = (rowEndMs - rowStartMs).toDouble()
+  var previousPoint: PitchContourPoint? = null
+  var previousPosition: Offset? = null
+  points.forEach { point ->
+    val yFraction = point.frequencyHz?.let { frequency -> pitchContourYFraction(frequency, sampleRate) }
+    if (yFraction == null) {
+      previousPoint = null
+      previousPosition = null
+      return@forEach
+    }
+    val position =
+      Offset(
+        ((point.timeMs - rowStartMs) / rowDurationMs).toFloat() * size.width,
+        yFraction * size.height,
+      )
+    val previous = previousPoint
+    val previousOffset = previousPosition
+    if (previous != null && previousOffset != null && point.timeMs - previous.timeMs <= 25.0) {
+      val support = ((previous.periodicityEvidence + point.periodicityEvidence) * 0.5f).coerceIn(0f, 1f)
+      drawLine(
+        color = color.copy(alpha = 0.2f + support * 0.8f),
+        start = previousOffset,
+        end = position,
+        strokeWidth = 2f,
+      )
+    }
+    previousPoint = point
+    previousPosition = position
+  }
 }
 
 private fun DrawScope.drawComparisonSpectrogramRows(

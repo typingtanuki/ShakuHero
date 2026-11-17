@@ -24,6 +24,16 @@ data class AudioTranscription(
   val leadingSilenceMs: Long = 0L,
   val lengthCandidates: List<TranscriptionLengthCandidate> = emptyList(),
   val lengthIsAmbiguous: Boolean = false,
+  val pitchContour: List<PitchContourPoint> = emptyList(),
+)
+
+data class PitchContourPoint(
+  /** pYIN frame-center time relative to the beginning of the audio. */
+  val timeMs: Double,
+  /** Selected acoustic F0 before supported-note promotion and vibrato smoothing; null is unvoiced. */
+  val frequencyHz: Float?,
+  /** Fraction of pYIN's weighted thresholds accepting this period; this is support evidence, not accuracy. */
+  val periodicityEvidence: Float,
 )
 
 data class TranscriptionLengthCandidate(
@@ -212,7 +222,18 @@ class AudioFileTranscriber(
     var candidateScoreTotal = 0.0
     var aboveThresholdFrameCount = 0
     var supportedPitchFrameCount = 0
+    val pitchContour = ArrayList<PitchContourPoint>(candidateFrames.size)
     candidateFrames.forEach { frame ->
+      val frameSize = minOf(analysisFrameSize, audioSamples.size - frame.startSample)
+      val frameCenterSample = frame.startSample + frameSize / 2
+      val selectedCandidate = frame.selected
+      pitchContour.add(
+        PitchContourPoint(
+          timeMs = frameCenterSample * 1000.0 / sampleRate,
+          frequencyHz = selectedCandidate.pitchHz,
+          periodicityEvidence = selectedCandidate.periodicityEvidence,
+        ),
+      )
       if (frame.signalRms >= minimumRecoveryRms) {
         aboveThresholdFrameCount++
         val observedCandidate = bestSupportedCandidate(frame.candidates, supportedPitches)
@@ -259,6 +280,7 @@ class AudioFileTranscriber(
       leadingSilenceMs = session.leadingSilenceMs,
       lengthCandidates = lengthSelection.candidates,
       lengthIsAmbiguous = lengthSelection.isAmbiguous,
+      pitchContour = pitchContour,
     )
   }
 

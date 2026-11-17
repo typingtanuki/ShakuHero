@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioFileTranscriber
+import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.audio.TonePlayer
@@ -51,6 +52,7 @@ data class AnnotationUiState(
   val isGeneratedAudioEnabled: Boolean = false,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
+  val pitchContour: List<PitchContourPoint> = emptyList(),
   val spectrogram: SpectrogramData? = null,
   val spectrogramGenerationProgress: Float = 0f,
   val soundModelSpectrograms: List<SpectrogramData>? = null,
@@ -178,6 +180,7 @@ class AnnotationViewModel(
           val updatedState =
             _uiState.value.copy(
               notes = noteEvents,
+              pitchContour = transcription.pitchContour,
               shakuhachiLength = transcription.length,
               isTranscriptionPreparing = false,
               pendingShakuhachiLength = null,
@@ -475,6 +478,7 @@ class AnnotationViewModel(
             _uiState.value.copy(
               durationMs = durationMs,
               notes = noteEvents,
+              pitchContour = transcription.pitchContour,
               spectrogram = result.second,
               isSpectrogramPreparing = false,
               spectrogramGenerationProgress = 1f,

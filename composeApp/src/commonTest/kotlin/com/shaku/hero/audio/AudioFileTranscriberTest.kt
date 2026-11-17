@@ -224,6 +224,22 @@ class AudioFileTranscriberTest {
       kotlin.math.abs((pitchedNotes.single().measuredDurationMs ?: 0L) - 3_000L) <= 150L,
       "Sustained note duration drifted: ${pitchedNotes.single()}",
     )
+
+    val rawPitchContour =
+      transcription.pitchContour.mapNotNull { point ->
+        point.frequencyHz.takeIf { point.timeMs in 500.0..<2_500.0 }
+      }
+    assertTrue(rawPitchContour.size > 100, "Expected pYIN frame-center F0 samples across the sustained note.")
+    assertTrue(
+      rawPitchContour.maxOf { frequency -> frequency } > rawPitchContour.minOf { frequency -> frequency } * 1.01f,
+      "The stored F0 contour lost the generated vibrato variation.",
+    )
+    for (index in 1 until transcription.pitchContour.size) {
+      assertTrue(
+        transcription.pitchContour[index].timeMs > transcription.pitchContour[index - 1].timeMs,
+        "Pitch-contour timestamps must follow source-frame order.",
+      )
+    }
   }
 
   @Test
