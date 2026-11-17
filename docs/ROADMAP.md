@@ -5,3 +5,5 @@ This page indexes documented work areas; it is not a delivery schedule or priori
 - [Audio transcription pitch detection](tasks/audio-transcription-pitch-detection.md) — improve offline WAV/MP3 note and timing accuracy.
 - [Microphone pitch detection](tasks/tone-detection-roadmap.md) — track real-time tuner constraints and validation criteria.
 - [Playback synchronization](tasks/playback-synchronization.md) — align visual progress, generated tones, and rhythm.
+- [Solo-audio classifier training](tasks/solo-audio-classifier.md) — acquire screening-specific labeled data for future shakuhachi-specific model training.
+- [Solo-audio screening CLI](tasks/solo-audio-screening.md) — build a review-oriented prototype for local solo-shakuhachi candidate screening.

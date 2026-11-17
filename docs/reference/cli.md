@@ -2,9 +2,9 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 20
+revision: 21
 trailingNewlines: 0
-description: "Documents desktop audio/MIDI transcription and notation playback commands, flags, and defaults."
+description: "Documents desktop audio/MIDI transcription, notation playback, catalog generation, and the prototype local-audio screening CLI."
 quadrant: reference
 ---
 

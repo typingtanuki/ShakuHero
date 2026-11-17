@@ -9,6 +9,7 @@ The project uses Kotlin Multiplatform with Android and JVM desktop targets. Vers
 | Compose Multiplatform | Shared UI, layout, and resources. |
 | Kotlin Coroutines and Flow | Asynchronous work and observable screen state. |
 | kotlinx.serialization | Structured song and preference data. |
+| ONNX Runtime | CPU inference for the desktop YAMNet audio-screening CLI. |
 | Koin | Dependency injection across shared and platform code. |
 | AndroidX DataStore | Android preference persistence. |
 | FileKit | Platform file selection. |

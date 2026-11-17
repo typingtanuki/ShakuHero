@@ -15,6 +15,15 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
+val screeningCliRuntime by configurations.creating {
+  isCanBeConsumed = false
+  isCanBeResolved = true
+}
+
+dependencies {
+  add(screeningCliRuntime.name, libs.onnxruntime)
+}
+
 tasks.withType<Test> {
   testLogging {
     showStandardStreams = true
@@ -96,6 +105,7 @@ kotlin {
       dependencies {
         implementation(compose.desktop.currentOs)
         implementation(libs.kotlinx.coroutines.swing)
+        compileOnly(libs.onnxruntime)
       }
     }
   }
@@ -275,6 +285,43 @@ tasks.register<JavaExec>("transcribe") {
   args = argsList
 }
 
+tasks.register<JavaExec>("screenAudio") {
+  group = "application"
+  description = "Screen local audio files for solo-shakuhachi candidates"
+  dependsOn("compileKotlinDesktop")
+
+  classpath =
+    files(
+      kotlin.targets["desktop"].compilations["main"].runtimeDependencyFiles,
+      kotlin.targets["desktop"]
+        .compilations["main"]
+        .output.allOutputs,
+      screeningCliRuntime,
+    )
+  mainClass.set("com.shaku.hero.cli.ScreenAudioCli")
+
+  val argsList = mutableListOf<String>()
+  val screeningInput = project.findProperty("screeningInput")?.toString()
+  if (!screeningInput.isNullOrBlank()) argsList.add(screeningInput)
+  project.findProperty("screeningReport")?.toString()?.takeIf(String::isNotBlank)?.let {
+    argsList.add("--output")
+    argsList.add(it)
+  }
+  project.findProperty("screeningModel")?.toString()?.takeIf(String::isNotBlank)?.let {
+    argsList.add("--model")
+    argsList.add(it)
+  }
+  project.findProperty("candidateThreshold")?.toString()?.takeIf(String::isNotBlank)?.let {
+    argsList.add("--candidate-threshold")
+    argsList.add(it)
+  }
+  project.findProperty("screeningFilter")?.toString()?.takeIf(String::isNotBlank)?.let {
+    argsList.add("--filter")
+    argsList.add(it)
+  }
+  args = argsList
+}
+
 tasks.register<JavaExec>("playNotation") {
   group = "application"
   description = "Replay a shakuhachi notation file through the desktop tone generator"
@@ -364,7 +411,12 @@ val standaloneCliJarTasks =
     registerStandaloneCliJar("transcribeCliJar", "transcribe", "com.shaku.hero.cli.TranscribeCli"),
     registerStandaloneCliJar("playNotationCliJar", "play-notation", "com.shaku.hero.cli.PlayNotationCli"),
     registerStandaloneCliJar("renderNotationPngCliJar", "render-notation-png", "com.shaku.hero.cli.RenderNotationPngCli"),
+    registerStandaloneCliJar("screenAudioCliJar", "screen-audio", "com.shaku.hero.cli.ScreenAudioCli"),
   )
+
+tasks.named<Jar>("screenAudioCliJar") {
+  from(providers.provider { screeningCliRuntime.map { dependency -> zipTree(dependency) } })
+}
 
 tasks.register("cliJars") {
   group = "build"

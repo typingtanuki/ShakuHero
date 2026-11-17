@@ -2,7 +2,7 @@
 
 id: "build-and-test"
 title: "How to build and test ShakuHero"
-revision: 1
+revision: 2
 trailingNewlines: 0
 quadrant: how_to
 ---

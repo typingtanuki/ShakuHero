@@ -16,6 +16,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Adjust a practice session](how-tos/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
 - [Record and replay a performance](how-tos/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
 - [Build and test ShakuHero](how-tos/build-and-test.md) — build Android and desktop targets, run tests, check style, and install a debug build.
+- [Run the audio screening CLI in a test environment](how-tos/build-and-test/screen-audio-test-environment.md) — build the standalone JAR, process a local corpus, and review possible misses.
 - [Play a notation file on desktop](how-tos/play-notation-file.md) — replay notation and choose the flute length.
 
 ## Reference
@@ -34,7 +35,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
-- [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, and the build-time catalog generator.
+- [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and prototype audio screening.
+- [Audio screening CLI](reference/cli/standalone-audio-screening.md) — batch screening options, JSONL results, local model behavior, and prototype limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
 - [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
@@ -84,6 +86,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Playback synchronization task](tasks/playback-synchronization.md) — high-priority work to align visual progress, tones, and rhythm.
 - [Audio transcription pitch-detection task](tasks/audio-transcription-pitch-detection.md) — current behavior and planned accuracy work.
 - [Record/replay implementation scope](tasks/player-recording-replay.md) — completed scope and its timing/retention boundary.
+- [Solo-audio screening CLI scope](tasks/solo-audio-screening.md) — prototype labels, evidence, thresholds, and review limits.
+- [Solo-audio classifier training](tasks/solo-audio-classifier.md) — future shakuhachi-specific model and rights-cleared data scope.
 
 ## For contributors
 
