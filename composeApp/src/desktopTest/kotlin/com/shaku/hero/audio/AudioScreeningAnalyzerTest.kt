@@ -4,6 +4,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AudioScreeningAnalyzerTest {
@@ -59,6 +60,90 @@ class AudioScreeningAnalyzerTest {
     assertEquals(listOf("no_active_audio"), report.reasonCodes)
     assertEquals(0, classifier.calls)
   }
+
+  @Test
+  fun trainedClassifierUsesRecordingFeaturesAndEmitsThresholdedDecision() {
+    val report = reportWithWindows(listOf(activeWindow(0.2f, 0.4f)))
+    val model =
+      SoloMixedScreeningModel(
+        version = "test-recording-model",
+        featureNames = ScreeningClassifierFeatures.names,
+        means = List(ScreeningClassifierFeatures.names.size) { 0.0 },
+        scales = List(ScreeningClassifierFeatures.names.size) { 1.0 },
+        weights = List(ScreeningClassifierFeatures.names.size) { 0.0 },
+        bias = 2.0,
+        soloThreshold = 0.8,
+        mixedThreshold = 0.3,
+      )
+
+    val features = ScreeningClassifierFeatures.from(report)
+    val classified = model.applyTo(report)
+
+    assertEquals(28, features.size)
+    assertEquals(0.2, features[0], 0.0001)
+    assertEquals(0.2, features[1], 0.0001)
+    assertEquals(1.0, features[2], 0.0001)
+    assertEquals(0.2, features[3], 0.0001)
+    assertEquals(0.4, features[24], 0.0001)
+    assertEquals(0.4, features[25], 0.0001)
+    assertEquals(1.0, features[26], 0.0001)
+    assertEquals(0.4, features[27], 0.0001)
+    assertTrue(classified.classifierScore!! in 0.88f..0.89f)
+    assertEquals("test-recording-model", classified.classifierModelVersion)
+    assertEquals(ScreeningOutcome.SOLO_LIKELY, classified.outcome)
+    assertTrue("assumes_shakuhachi_present" in classified.reasonCodes)
+    assertEquals(ScreeningOutcome.MIXED, model.copy(bias = -2.0).applyTo(report).outcome)
+    assertEquals(ScreeningOutcome.UNCERTAIN, model.copy(bias = 0.0).applyTo(report).outcome)
+  }
+
+  @Test
+  fun trainedClassifierAbstainsForSilence() {
+    val report = reportWithWindows(emptyList())
+    val model =
+      SoloMixedScreeningModel(
+        version = "test-recording-model",
+        featureNames = ScreeningClassifierFeatures.names,
+        means = List(ScreeningClassifierFeatures.names.size) { 0.0 },
+        scales = List(ScreeningClassifierFeatures.names.size) { 1.0 },
+        weights = List(ScreeningClassifierFeatures.names.size) { 0.0 },
+        bias = 2.0,
+        soloThreshold = 0.8,
+        mixedThreshold = 0.3,
+      )
+
+    val classified = model.applyTo(report)
+
+    assertEquals(ScreeningOutcome.UNCERTAIN, classified.outcome)
+    assertNull(classified.classifierScore)
+    assertEquals(listOf("no_active_audio"), classified.reasonCodes)
+  }
+
+  private fun reportWithWindows(windows: List<ScreeningWindow>): AudioScreeningReport =
+    AudioScreeningReport(
+      path = "sample.wav",
+      durationMs = 5_000,
+      contentSha256 = "test-hash",
+      modelVersion = "test-model",
+      policyVersion = "test-policy",
+      outcome = ScreeningOutcome.UNCERTAIN,
+      reasonCodes = emptyList(),
+      aggregateScores = emptyMap(),
+      activeWindowCount = windows.size,
+      windows = windows,
+    )
+
+  private fun activeWindow(
+    wind: Float,
+    multiplePitchRatio: Float,
+  ): ScreeningWindow =
+    ScreeningWindow(
+      startMs = 0,
+      durationMs = 5_000,
+      active = true,
+      eventScores = mapOf("wind" to wind),
+      multiplePitchRatio = multiplePitchRatio,
+      topEvents = emptyList(),
+    )
 
   private fun analyze(
     samples: FloatArray,

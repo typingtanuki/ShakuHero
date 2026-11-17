@@ -2,40 +2,62 @@
 
 id: "solo-audio-screening"
 title: "Solo-audio screening"
-revision: 6
+revision: 10
 trailingNewlines: 0
-description: "Explains screening evidence, privacy, and limits of available local evaluation data."
+description: "Explains generic and trained screening modes, local data flow, privacy, and the narrow held-out evaluation limits."
 quadrant: explanation
 ---
 
 # Solo-audio screening
 
-This is an experimental offline screening aid, not an instrument-identification or performance-evaluation system. It combines generic AudioSet event scores with local pitch evidence and returns `solo-likely`, `mixed`, or `uncertain`; the thresholds and outcomes have not been validated on a held-out shakuhachi corpus.
+The desktop screening tool has two modes. The generic prototype ranks local recordings from broad AudioSet event scores and acoustic pitch evidence; it remains unvalidated. An optional trained model separates recordings labeled solo shakuhachi from other shakuhachi-containing recordings in the owner's local corpus. It does not identify shakuhachi in arbitrary audio: the CLI requires an explicit `--assume-shakuhachi-present` flag when a trained model is used.
 
-## Model limits and privacy
+## Data flow
 
-The YAMNet model recognizes 521 generic AudioSet classes, including `Flute`, `Wind instrument, woodwind instrument`, `Plucked string instrument`, `Singing`, and `Percussion`. AudioSet has no Shakuhachi or Koto labels, so these class scores cannot establish the instrument identity, number of performers, unison, or solo status. Model scores are uncalibrated scores, not probabilities. See the [YAMNet model documentation](https://www.tensorflow.org/hub/tutorials/yamnet) and [model card](https://github.com/tensorflow/tfhub.dev/blob/master/assets/docs/google/models/yamnet/1.md).
+```mermaid
+flowchart LR
+    Operator["Local operator<br/>Person"]
+    subgraph ShakuHero["ShakuHero desktop tools"]
+        direction LR
+        Trainer["Training script<br/>Python and Gradle"]
+        CLI["screen-audio<br/>JVM CLI"]
+    end
+    Corpus["Private labeled recordings<br/>Local corpus"]
+    Inputs["Local input recordings<br/>Private files"]
+    Artifact["Classifier JSON artifact<br/>Kept outside Git"]
+    ModelHost["Pinned YAMNet ONNX host<br/>External model host"]
+    Operator -->|Runs local training| Trainer
+    Trainer -->|Reads locally; no upload| Corpus
+    Trainer -->|Creates temporary WAVs and invokes| CLI
+    Trainer -->|Writes locally| Artifact
+    Operator -->|Uses explicit shakuhachi-presence assumption| CLI
+    CLI -->|Reads locally| Inputs
+    CLI -->|Loads when selected| Artifact
+    CLI -->|Downloads pinned model on first use| ModelHost
+```
 
-The desktop screening module downloads a pinned ONNX conversion of YAMNet on first use, verifies its SHA-256, and caches it under the user's home cache directory. The model is not bundled in the app. Audio samples are analyzed locally and are not sent to the model host. The ONNX conversion is [pinned to repository revision `f25b741c`](https://huggingface.co/audiomagic/yamnet-onnx/tree/f25b741c2f0bdc6d7e6db24b5fddda23347dbafd); this is a third-party export, not an official TensorFlow distribution. Check that model card's license and source before redistribution.
+YAMNet is a pinned third-party ONNX export with 521 generic AudioSet classes. It has no Shakuhachi or Koto class, so its wind, flute, voice, plucked-string, percussion, and ensemble scores cannot establish instrument identity or performer count. Audio is processed locally and is not sent to the model host. The model and class map are cached under `~/.cache/shaku-hero/yamnet-f25b741c`; first use needs network access. See the [YAMNet tutorial](https://www.tensorflow.org/hub/tutorials/yamnet), [model card](https://github.com/tensorflow/tfhub.dev/blob/master/assets/docs/google/models/yamnet/1.md), and [pinned ONNX export](https://huggingface.co/audiomagic/yamnet-onnx/tree/f25b741c2f0bdc6d7e6db24b5fddda23347dbafd). The conversion is third-party, not an official TensorFlow distribution; check source and license before redistribution.
 
-## Evidence and outcomes
+## Screening modes
 
-The analyzer accepts mono audio normalized and resampled to 16 kHz, then uses overlapping 0.96-second windows at 0.48-second hops. It records the selected event-class scores for every window, active windows and spans, pYIN periodic-pitch support, repeated independent spectral-peak evidence, mean active-window scores, reason codes, and the input SHA-256. Each result records the model and screening-policy versions.
+The generic prototype returns `solo_likely`, `mixed`, or `uncertain` using generic wind/flute event evidence, competing event scores, and an independent spectral multiple-pitch heuristic. Its `--candidate-threshold` applies only to this prototype; its scores and thresholds are not calibrated.
 
-`solo-likely` requires strong generic wind/flute evidence, stable periodic pitch, low multi-pitch evidence, and no strong accompaniment-class score. `mixed` requires multi-pitch evidence corroborated by a wind/music event score, or wind evidence accompanied by a strong voice, plucked-string, or percussion score. Other and conflicting cases remain `uncertain`. These are conservative, provisional rules; a `solo-likely` result is not proof of one performer or an unaccompanied shakuhachi recording.
+The optional `shakuhachi-solo-mixed-logistic-v1` model consumes 28 recording-level features: active-window mean, 90th percentile, fraction above a fixed cutoff, and maximum for each of wind, flute, voice, plucked strings, percussion, ensemble, and multiple-pitch ratio. Event-score cutoffs are 0.05; the multiple-pitch cutoff is 0.25. Training-only standardization is stored in the external JSON artifact. The logistic sigmoid score is a ranking score, not a calibrated probability. Development data selects separate mixed and solo thresholds; values between them produce `uncertain`. The model assumes every input already contains shakuhachi.
 
-The screening module does not consume pYIN note sequences, inferred shakuhachi notation, or transcription decisions. Its pitch analysis is independent acoustic evidence only. It does not modify its input audio.
+Reports retain generic per-window evidence and add `classifierModelVersion` and `classifierScore` when the artifact is used. `policyVersion` identifies the decision policy. Silence and unreadable inputs remain uncertain. See the [screening CLI reference](../reference/cli/standalone-audio-screening.md) for training and invocation commands.
 
-## Validation boundary
+## Local evaluation and limits
 
-Window size, active-audio RMS, event-score cutoffs, pitch thresholds, and harmonic filtering are engineering defaults, not calibrated operating points. Validate on labeled solo, ensemble, non-shakuhachi, speech, silence, and noisy recordings before using the outcome for automated acceptance or user-facing claims.
+The authorized local snapshot contained 203 distinct recording files: 101 solo labels and 102 mixed shakuhachi-containing labels. A fixed-seed file-hash split used 141 training, 30 development, and 32 held-out recordings. Only training data fit the logistic model; development data selected thresholds (mixed `<= 0.258549`, solo `>= 0.663895`); held-out data was evaluated once.
 
-## Current validation status
+| Held-out metric | Mixed | Solo | Overall |
+|---|---:|---:|---:|
+| Precision | 92.3% | 88.2% | — |
+| Recall | 75.0% | 93.8% | — |
+| Predicted / actual | 13 / 16 | 17 / 16 | 30 / 32 covered |
+| Selective accuracy | — | — | 90.0% |
+| ROC AUC | — | — | 0.949 |
 
-No screening-specific, held-out evaluation set with human-reviewed labels and documented reuse rights is present in the repository. `media/test_data/` contains WAV/Opus fixtures without an in-repository per-recording provenance, rights, and screening-label manifest; existing transcription labels do not establish screening labels. The seven clips under `media/shakuhachi-riley-lee/` are traced to UNSW and performer Riley Lee in [their README](../../media/shakuhachi-riley-lee/README.md), but that record does not document a reuse license or permission. These collections therefore do not qualify as rights-cleared evaluation data based on the evidence currently recorded in the repository.
+This is a small file-hash split, not a performer-, instrument-, or original-source-separated test. The owner-provided labels are recording-level; independent double-review is not documented. The corpus has no non-shakuhachi, other-wind-only, or poor/noisy class. These metrics do not establish instrument detection, source-independent performance, or generalization beyond these labeled shakuhachi-containing recordings. The current generic prototype separately classified all 203 recordings as mixed and missed all 101 solo-labeled recordings.
 
-The screening tests use generated signals and a fixed event classifier; they verify implementation behavior, not detection accuracy. With no eligible held-out recordings and screening labels, precision, recall, and uncertainty coverage are not reported. Keep the current thresholds provisional and `solo-screening-v1-unvalidated`; ambiguous or conflicting evidence must continue to produce `uncertain` rather than being treated as accepted solo shakuhachi.
-
-A valid evaluation set needs documented rights and source provenance plus human review for solo shakuhachi, shakuhachi with koto/other accompaniment, singing, percussion, multiple shakuhachi, poor/noisy audio, and non-shakuhachi. Split by performer, recording, and source before calibration; report held-out precision, recall, and uncertainty coverage without reusing transcription-evaluation labels.
-
-See [Local corpus limits](solo-audio-screening/local-corpus-validation.md) for the user-provided local evaluation corpus and its constraints.
+See [Local corpus limits](solo-audio-screening/local-corpus-validation.md) for authorization and provenance details. The corpus and learned weights remain outside Git; local training/evaluation is authorized, redistribution is not.

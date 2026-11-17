@@ -2,8 +2,9 @@
 
 id: "repository-map"
 title: "Repository map"
-revision: 3
+revision: 5
 trailingNewlines: 0
+description: "Maps repository roots, source sets, and specialized desktop tools to their current responsibilities."
 quadrant: reference
 ---
 

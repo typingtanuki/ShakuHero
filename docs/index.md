@@ -47,7 +47,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and prototype audio screening.
 - [Audio screening CLI](reference/cli/standalone-audio-screening.md) — batch screening options, JSONL results, local model behavior, and prototype limits.
-- [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — build a local distribution, screen WAV/MP3 files, and inspect the versioned manifest and filtering behavior.
+- [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — use the desktop screening task for local WAV/WAVE/MP3 files; see the reference for model training and limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
 - [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
 - [Data models](reference/data-models.md) — song, recording, and preference data.

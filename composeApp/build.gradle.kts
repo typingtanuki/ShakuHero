@@ -294,7 +294,7 @@ tasks.register<JavaExec>("transcribe") {
 
 tasks.register<JavaExec>("screenAudio") {
   group = "application"
-  description = "Screen local audio files for solo-shakuhachi candidates"
+  description = "Screen local WAV/MP3 files with the generic prototype or an optional recording classifier"
   dependsOn("compileKotlinDesktop")
 
   classpath =
@@ -317,6 +317,13 @@ tasks.register<JavaExec>("screenAudio") {
   project.findProperty("screeningModel")?.toString()?.takeIf(String::isNotBlank)?.let {
     argsList.add("--model")
     argsList.add(it)
+  }
+  project.findProperty("screeningClassifierModel")?.toString()?.takeIf(String::isNotBlank)?.let {
+    argsList.add("--classifier-model")
+    argsList.add(it)
+  }
+  if (project.findProperty("screeningAssumeShakuhachiPresent")?.toString()?.toBoolean() == true) {
+    argsList.add("--assume-shakuhachi-present")
   }
   project.findProperty("candidateThreshold")?.toString()?.takeIf(String::isNotBlank)?.let {
     argsList.add("--candidate-threshold")

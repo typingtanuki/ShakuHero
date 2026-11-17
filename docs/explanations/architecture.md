@@ -2,7 +2,7 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 11
+revision: 12
 trailingNewlines: 0
 description: "System boundaries, verified components, and audio, file-import, and playback data flows for ShakuHero."
 quadrant: explanation

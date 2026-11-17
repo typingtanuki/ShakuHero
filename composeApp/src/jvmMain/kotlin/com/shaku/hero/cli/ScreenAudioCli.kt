@@ -3,6 +3,7 @@ package com.shaku.hero.cli
 import com.shaku.hero.audio.AudioScreeningAnalyzer
 import com.shaku.hero.audio.AudioScreeningReport
 import com.shaku.hero.audio.ScreeningOutcome
+import com.shaku.hero.audio.SoloMixedScreeningModel
 import com.shaku.hero.audio.YamnetAudioEventClassifier
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
@@ -17,8 +18,8 @@ import java.security.MessageDigest
 object ScreenAudioCli {
   private const val USAGE =
     "Usage: screen-audio [--output <report.jsonl>] [--model <yamnet.onnx>] " +
-      "[--candidate-threshold <0..1>] [--filter <outcome>] " +
-      "<audio-file-or-directory>..."
+      "[--classifier-model <solo-mixed-model.json> --assume-shakuhachi-present] " +
+      "[--candidate-threshold <0..1>] [--filter <outcome>] <audio-file-or-directory>..."
   private val json = Json { explicitNulls = false }
 
   @JvmStatic
@@ -47,6 +48,14 @@ object ScreenAudioCli {
         System.err.println("Unable to load YAMNet: ${exception.message}")
         return 2
       }
+    val trainedModel =
+      try {
+        parsed.classifierModelPath?.let(SoloMixedScreeningModel::load)
+      } catch (exception: Exception) {
+        classifier.close()
+        System.err.println("Unable to load screening classifier: ${exception.message}")
+        return 2
+      }
 
     var candidateCount = 0
     var mixedCount = 0
@@ -72,7 +81,7 @@ object ScreenAudioCli {
       classifier.use { model ->
         temporaryFile.bufferedWriter(Charsets.UTF_8).use { writer ->
           for (inputFile in inputFiles) {
-            val report = screenFile(inputFile, model, parsed.candidateThreshold)
+            val report = screenFile(inputFile, model, parsed.candidateThreshold, trainedModel)
             writer.appendLine(json.encodeToString(report))
             when (report.outcome) {
               ScreeningOutcome.SOLO_LIKELY -> candidateCount++
@@ -81,9 +90,10 @@ object ScreenAudioCli {
             }
             if (report.error != null) failedCount++
             if (parsed.filter == null || parsed.filter == report.outcome) {
-              val windScore = report.aggregateScores["wind"] ?: 0f
-              val fluteScore = report.aggregateScores["flute"] ?: 0f
-              println("${report.path}\t${report.outcome.serializedName()}\twind=${maxOf(windScore, fluteScore)}")
+              val scoreText =
+                report.classifierScore?.let { "solo_score=$it" }
+                  ?: "wind=${maxOf(report.aggregateScores["wind"] ?: 0f, report.aggregateScores["flute"] ?: 0f)}"
+              println("${report.path}\t${report.outcome.serializedName()}\t$scoreText")
             }
           }
         }
@@ -108,35 +118,38 @@ object ScreenAudioCli {
     file: File,
     classifier: YamnetAudioEventClassifier,
     candidateThreshold: Float,
+    trainedModel: SoloMixedScreeningModel?,
   ): AudioScreeningReport {
     val normalizedPath = file.canonicalPath
     var contentSha256 = ""
-    return try {
-      contentSha256 = sha256(file)
-      val decodedAudio = decode(file.path)
-      AudioScreeningAnalyzer.analyze(
-        path = normalizedPath,
-        samples = decodedAudio.samples,
-        sampleRate = decodedAudio.info.sampleRate,
-        contentSha256 = contentSha256,
-        classifier = classifier,
-        candidateThreshold = candidateThreshold,
-      )
-    } catch (exception: Exception) {
-      AudioScreeningReport(
-        path = normalizedPath,
-        durationMs = 0,
-        contentSha256 = contentSha256,
-        modelVersion = classifier.modelVersion,
-        policyVersion = "yamnet-solo-candidate-prototype-1",
-        outcome = ScreeningOutcome.UNCERTAIN,
-        reasonCodes = listOf("audio_read_failed"),
-        aggregateScores = emptyMap(),
-        activeWindowCount = 0,
-        windows = emptyList(),
-        error = exception.message ?: exception::class.simpleName,
-      )
-    }
+    val report =
+      try {
+        contentSha256 = sha256(file)
+        val decodedAudio = decode(file.path)
+        AudioScreeningAnalyzer.analyze(
+          path = normalizedPath,
+          samples = decodedAudio.samples,
+          sampleRate = decodedAudio.info.sampleRate,
+          contentSha256 = contentSha256,
+          classifier = classifier,
+          candidateThreshold = candidateThreshold,
+        )
+      } catch (exception: Exception) {
+        AudioScreeningReport(
+          path = normalizedPath,
+          durationMs = 0,
+          contentSha256 = contentSha256,
+          modelVersion = classifier.modelVersion,
+          policyVersion = "yamnet-solo-candidate-prototype-1",
+          outcome = ScreeningOutcome.UNCERTAIN,
+          reasonCodes = listOf("audio_read_failed"),
+          aggregateScores = emptyMap(),
+          activeWindowCount = 0,
+          windows = emptyList(),
+          error = exception.message ?: exception::class.simpleName,
+        )
+      }
+    return trainedModel?.applyTo(report) ?: report
   }
 
   private fun decode(path: String): DecodedAudio {
@@ -190,14 +203,17 @@ object ScreenAudioCli {
   private fun parseArgs(args: Array<String>): ParsedArgs? {
     if (args.any { it == "--help" || it == "-h" }) {
       println(
-        "$USAGE\nYAMNet model assets download on first run; audio files remain local. " +
-          "Output is a prototype candidate list; review the JSONL evidence for missed shakuhachi recordings.",
+        "outcomes use the generic-event prototype and are unvalidated. A classifier artifact assumes " +
+          "known shakuhachi-containing input; it does not detect shakuhachi. Its recording-level " +
+          "solo-vs-mixed results are experimental and still require review.",
       )
       return null
     }
 
     var outputPath = "screening-report.jsonl"
     var modelPath: String? = null
+    var classifierModelPath: String? = null
+    var assumeShakuhachiPresent = false
     var candidateThreshold = 0.05f
     var filter: ScreeningOutcome? = null
     val inputPaths = ArrayList<String>()
@@ -206,6 +222,9 @@ object ScreenAudioCli {
       when (val argument = args[index]) {
         "--output" -> outputPath = args.getOrNull(++index) ?: return printUsage("Missing value for --output.")
         "--model" -> modelPath = args.getOrNull(++index) ?: return printUsage("Missing value for --model.")
+        "--classifier-model" ->
+          classifierModelPath = args.getOrNull(++index) ?: return printUsage("Missing value for --classifier-model.")
+        "--assume-shakuhachi-present" -> assumeShakuhachiPresent = true
         "--candidate-threshold" -> {
           candidateThreshold = args.getOrNull(++index)?.toFloatOrNull() ?: return printUsage("Invalid --candidate-threshold.")
           if (candidateThreshold !in 0f..1f) return printUsage("--candidate-threshold must be between 0 and 1.")
@@ -224,7 +243,13 @@ object ScreenAudioCli {
       index++
     }
     if (inputPaths.isEmpty()) return printUsage("Provide at least one audio file or directory.")
-    return ParsedArgs(outputPath, modelPath, candidateThreshold, filter, inputPaths)
+    if (classifierModelPath != null && !assumeShakuhachiPresent) {
+      return printUsage("--classifier-model requires --assume-shakuhachi-present; the model cannot detect shakuhachi.")
+    }
+    if (assumeShakuhachiPresent && classifierModelPath == null) {
+      return printUsage("--assume-shakuhachi-present requires --classifier-model.")
+    }
+    return ParsedArgs(outputPath, modelPath, classifierModelPath, candidateThreshold, filter, inputPaths)
   }
 
   private fun parseOutcome(value: String): ScreeningOutcome? =
@@ -251,6 +276,7 @@ object ScreenAudioCli {
   private data class ParsedArgs(
     val outputPath: String,
     val modelPath: String?,
+    val classifierModelPath: String?,
     val candidateThreshold: Float,
     val filter: ScreeningOutcome?,
     val inputPaths: List<String>,

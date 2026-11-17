@@ -2,9 +2,9 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 22
+revision: 27
 trailingNewlines: 0
-description: "Documents desktop audio/MIDI transcription, notation playback, build-time catalog generation, and batch solo-audio screening commands."
+description: "Documents desktop audio/MIDI transcription, notation playback, build-time catalog generation, and batch screening with an optional local recording classifier."
 quadrant: reference
 ---
 

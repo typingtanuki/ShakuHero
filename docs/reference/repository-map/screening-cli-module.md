@@ -1,11 +1,13 @@
 ---
 
 id: "screening-cli-module"
-title: "Screening CLI module"
-revision: 1
+title: "Desktop screening CLI"
+revision: 2
 trailingNewlines: 0
 ---
 
-# Screening CLI module
+# Desktop screening CLI
 
-`screeningCli/` is a standalone JVM module for experimental solo-audio evidence analysis. It contains the windowed decision policy, repeated spectral-peak evidence, and an ONNX Runtime adapter for a pinned YAMNet model. It reuses the `PyinPitchDetector` API from `composeApp`; it does not invoke the app's transcription pipeline. The model is downloaded on first use, verified by checksum, and cached locally. No audio is sent to the model host. It is not included in Android app packaging.
+The screening CLI is part of `composeApp`, not a separate `screeningCli/` module. Its entry point is `composeApp/src/jvmMain/kotlin/com/shaku/hero/cli/ScreenAudioCli.kt`; analysis and optional classifier code are under `composeApp/src/jvmMain/kotlin/com/shaku/hero/audio/`. Gradle exposes `:composeApp:screenAudio` and `:composeApp:screenAudioCliJar`; `screeningCliRuntime` supplies ONNX Runtime to those desktop CLI tasks. The `jvmMain` source set is used by desktop, not Android.
+
+`scripts/train_solo_screening.py` is a local-only Python workflow that uses ffmpeg and the Gradle screening task to train an optional recording-level solo-versus-mixed shakuhachi model. It reads private labels/audio, removes temporary conversions and reports, and requires learned weights to be written outside the repository. The model assumes shakuhachi is already present; it is not an instrument detector.

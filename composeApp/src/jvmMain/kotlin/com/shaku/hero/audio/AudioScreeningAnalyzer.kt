@@ -68,6 +68,8 @@ data class AudioScreeningReport(
   val activeWindowCount: Int,
   val windows: List<ScreeningWindow>,
   val error: String? = null,
+  val classifierScore: Float? = null,
+  val classifierModelVersion: String? = null,
 )
 
 internal object AudioScreeningAnalyzer {
