@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 17
+revision: 20
 trailingNewlines: 0
 description: "Documents desktop audio/MIDI transcription and notation playback commands, flags, and defaults."
 quadrant: reference
@@ -56,17 +56,17 @@ Example metadata properties:
 
 The direct `TranscribeCli` entry point takes `<input-file> <notation-output-file>` and accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, and `--help`/`-h`. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell. The `TranscribeCli` usage text currently omits some accepted metadata options.
 
-### Audio detector confidence
+### Audio pitch metrics
 
-For WAV/MP3, the reported confidence is the mean pitch-detector confidence across frames classified as notes. It is not a measured percentage of transcription accuracy against a score or reference recording. The CLI writes the notation file, prints this confidence, and returns a nonzero exit status if it is below 80%; confidence at or above 80% returns success. Audio decode failures, missing arguments, invalid option values, or output-write failures also return nonzero.
+For WAV/MP3, the CLI reports mean supported-candidate pYIN emission score per above-threshold frame and supported-pitch frame coverage. Above-threshold frames without a supported pitch contribute zero to the mean and reduce coverage. These metrics describe detector support; they are not calibrated percentages or probabilities of transcription correctness. The CLI also reports whether length inference is ambiguous and lists plausible lengths. Audio with detected notes exits successfully regardless of these metrics; no detected notes, decode failures, missing arguments, invalid option values, or output-write failures return nonzero.
 
-### MIDI track selection and confidence
+### MIDI track selection and pitch-metric applicability
 
-For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and prefers instrument groups in this order: Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then any remaining valid track. The CLI exports only the first converted song from the highest-priority nonempty group, preserving MIDI track order within that group. No convertible track returns nonzero. Valid MIDI conversion prints confidence as not applicable because it does not use pitch detection, and is not subject to the audio 80% gate. `--bpm` and `--length` do not change MIDI timing or selected length; the MIDI tempo and best-fitting supported length are used. `--multi-pass` is audio-only and returns nonzero if used with MIDI.
+For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and prefers instrument groups in this order: Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then any remaining valid track. The CLI exports only the first converted song from the highest-priority nonempty group, preserving MIDI track order within that group. No convertible track returns nonzero. Valid MIDI conversion prints pYIN pitch metrics as not applicable because it does not use pitch detection; no audio metric-based exit gate applies. `--bpm` and `--length` do not change MIDI timing or selected length; the MIDI tempo and best-fitting supported length are used. `--multi-pass` is audio-only and returns nonzero if used with MIDI.
 
 For MIDI input, explicitly supplied metadata overrides matching converted-song fields; fields omitted from the command retain MIDI metadata. Audio has no source-song metadata, so only supplied values are written. Metadata values containing newlines, carriage returns, or leading/trailing whitespace are JSON-quoted in the notation header. See [notation metadata front matter](shakuhachi-notation.md#metadata-front-matter) for the format, supported keys, and export behavior.
 
-Both successful input paths produce Kinko-style notation text at the requested output path. An audio confidence below the threshold leaves the notation file in place even though the command exits nonzero.
+Both successful input paths produce Kinko-style notation text at the requested output path. An audio transcription with no detected notes leaves the notation file in place and exits nonzero; candidate score and coverage do not affect the exit code.
 
 ## Desktop notation playback
 

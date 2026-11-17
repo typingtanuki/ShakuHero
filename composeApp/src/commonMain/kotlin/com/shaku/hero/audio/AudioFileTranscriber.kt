@@ -16,7 +16,10 @@ data class AudioTranscription(
   val notes: List<ShakuhachiNoteWithRegister>,
   val bpm: Int,
   val length: ShakuhachiLength,
-  val meanPitchConfidence: Float,
+  /** Mean pYIN emission score per above-threshold frame; frames without supported pitches contribute zero. */
+  val meanSupportedCandidateScore: Float,
+  /** Fraction of above-threshold frames with a supported pitch candidate, from zero to one. */
+  val supportedPitchFrameCoverage: Float,
   val recordingTuning: RecordingTuningEstimate? = null,
   val leadingSilenceMs: Long = 0L,
   val lengthCandidates: List<TranscriptionLengthCandidate> = emptyList(),
@@ -206,18 +209,17 @@ class AudioFileTranscriber(
       }
     val selectedLength = lengthSelection.length
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(selectedLength)
-    var confidenceTotal = 0.0
-    var confidentFrameCount = 0
+    var candidateScoreTotal = 0.0
+    var aboveThresholdFrameCount = 0
+    var supportedPitchFrameCount = 0
     candidateFrames.forEach { frame ->
-      val observedCandidate =
-        if (frame.signalRms >= minimumRecoveryRms) {
-          bestSupportedCandidate(frame.candidates, supportedPitches)
-        } else {
-          null
+      if (frame.signalRms >= minimumRecoveryRms) {
+        aboveThresholdFrameCount++
+        val observedCandidate = bestSupportedCandidate(frame.candidates, supportedPitches)
+        if (observedCandidate != null) {
+          candidateScoreTotal += observedCandidate.probability
+          supportedPitchFrameCount++
         }
-      if (observedCandidate != null) {
-        confidenceTotal += observedCandidate.probability
-        confidentFrameCount++
       }
     }
     restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
@@ -249,8 +251,10 @@ class AudioFileTranscriber(
       notes = notes,
       bpm = bpm,
       length = selectedLength,
-      meanPitchConfidence =
-        if (confidentFrameCount == 0) 0f else (confidenceTotal / confidentFrameCount).toFloat(),
+      meanSupportedCandidateScore =
+        if (aboveThresholdFrameCount == 0) 0f else (candidateScoreTotal / aboveThresholdFrameCount).toFloat(),
+      supportedPitchFrameCoverage =
+        if (aboveThresholdFrameCount == 0) 0f else supportedPitchFrameCount.toFloat() / aboveThresholdFrameCount,
       recordingTuning = lengthSelection.recordingTuning,
       leadingSilenceMs = session.leadingSilenceMs,
       lengthCandidates = lengthSelection.candidates,

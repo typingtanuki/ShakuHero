@@ -9,6 +9,7 @@
 - Merge short meri-only pitch shifts into the following longer tone and filter short register excursions bracketed by notes in the same register.
 - Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
 - Scale transcription windows and hops with source sample rate, honor pYIN analysis timestamps, and consume final partial grouping frames.
+- Report pYIN candidate score and supported-pitch coverage separately, surface ambiguous length inference, and remove the uncalibrated 80% transcription-score exit gate.
 - Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
 - Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
 - Preserve detected rests and short pitch events by default, expose aggressive cleanup explicitly, and flag low-support pitch events for review in the notation editor.
@@ -17,14 +18,14 @@
 - Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
 - Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.
 - Add test-only local pYIN transition-likelihood boundary estimates for GOT score events; event matches remain sparse and no production timing correction was supported.
-- Regenerate the three imported GOT audio-transcription notations with the current pYIN pipeline and short meri/register-artifact filtering at 80 BPM; human-validated score targets remain unchanged. Lament's transcription confidence (76.55%) remains below the CLI's 80% gate.
+- Regenerate the three imported GOT audio-transcription notations with the current pYIN pipeline and short meri/register-artifact filtering at 80 BPM; human-validated score targets remain unchanged.
 
 - Export the play-along notation as a PNG using its selected notation layout and settings.
 
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
 - Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.
-- Document desktop WAV/MP3 and MIDI CLI output, detector-confidence semantics and exit gate, and deterministic MIDI track selection.
+- Document desktop WAV/MP3 and MIDI CLI output, descriptive pYIN metric semantics and exit behavior, and deterministic MIDI track selection.
 - Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes, per-note fade/crescendo parsing and export, conversion behavior, and linear playback ramps.
 - Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
@@ -124,7 +125,7 @@
 - Correct strong-accent tempo aliases: the 180 BPM regression fixture had been estimated at 45 BPM; faster subdivision selection now estimates 182 BPM and separates it from the transcription's 120 BPM limit.
 
 - Establish a deterministic held-out transcription baseline across ten bundled MIDI tracks; report and independently gate event F1/count, relative cents, duration, and onset error, with explicit fixture-skip behavior documented for the broader test matrix.
-- Regenerate the three imported GOT audio-transcription notations with bounded stable low-RMS pYIN gap recovery at the player's 80 BPM default; keep human-validated bundled score targets unchanged. Lament remains below the 80% CLI confidence gate and excluded from score gating due to rain/thunder.
+- Regenerate the three imported GOT audio-transcription notations with bounded stable low-RMS pYIN gap recovery at the player's 80 BPM default; keep human-validated bundled score targets unchanged. Lament remains excluded from score gating due to rain and thunder.
 - Add distinct Kinko, Tozan, and KSK notation identities: Tozan maps RI to HA and supports U with Tozan register marks and vertical duration ticks; KSK defaults to Kinko dots and can use Tozan ticks.
 - Preserve score-length sixteenth notes during atari-like pitch-excursion filtering by limiting the duration gate to the smaller of 80 ms or half a sixteenth; validate event counts for atari, short notes, rearticulation, vibrato, meri, register excursions, and transition ornaments.
 - Report recording-tuning estimates from stable non-meri pYIN candidates; keep them diagnostic because applying calibration regressed GOT note-count quality.

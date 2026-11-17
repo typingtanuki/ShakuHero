@@ -2,7 +2,7 @@
 
 id: "offline-pyin-transcription"
 title: "Offline audio transcription"
-revision: 7
+revision: 8
 trailingNewlines: 0
 ---
 
@@ -13,3 +13,5 @@ WAV/MP3 transcription scans the complete decoded recording with offline pYIN can
 Recording-tuning estimates are computed only when at least three distinct non-meri pitches have stable candidates within ±40 cents and their per-pitch offsets agree within 15 cents. A per-length estimate contributes to length scoring but is not applied to note classification. Known-length mode evaluates only the requested flute; automatic mode defaults to the best score and retains plausible alternatives. Identical or insufficient pitch evidence cannot establish flute length.
 
 Brief pitch excursions between repetitions are treated as atari only up to the smaller of 80 ms and half a sixteenth-note duration. Different-pitch transition ornaments are removed only up to 80 ms; longer short notes are retained. The file-transcription path does not remove notes solely for being shorter than a sixteenth-note unit. Measured audio timing remains separate from approximate sixteenth-note notation.
+
+Audio CLI metrics: mean supported-candidate pYIN emission score is averaged over all frames above the recovery RMS threshold; frames without a supported pitch contribute zero. Supported-pitch frame coverage is the fraction of those frames with a supported candidate. The score is not calibrated transcription accuracy, and neither metric gates process exit. The CLI reports ambiguous length inference and plausible alternatives separately.

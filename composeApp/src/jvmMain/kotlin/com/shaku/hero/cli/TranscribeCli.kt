@@ -3,6 +3,7 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioFileTranscriber
+import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.JvmAudioFileReader
@@ -73,7 +74,7 @@ object TranscribeCli {
       )
     if (!writeNotation(target, notation)) return 1
 
-    println(String.format(java.util.Locale.ROOT, "Transcription confidence: %.2f%%", transcription.meanPitchConfidence * 100f))
+    println(formatAudioMetrics(transcription))
     println("Selected shakuhachi length: ${transcription.length.value}")
     transcription.recordingTuning?.let { estimate ->
       println(
@@ -89,7 +90,7 @@ object TranscribeCli {
     if (notes.isEmpty()) {
       System.err.println("No notes detected in the recording.")
     }
-    return if (transcription.meanPitchConfidence < MINIMUM_TRANSCRIPTION_CONFIDENCE) 1 else 0
+    return audioTranscriptionExitCode(transcription)
   }
 
   private fun transcribeMidi(
@@ -109,7 +110,7 @@ object TranscribeCli {
     val notation = notationForOutput(song.notes, song.title, metadata, disableVolume)
     if (!writeNotation(outputPath, notation)) return 1
 
-    println("Transcription confidence: N/A (MIDI conversion does not use pitch detection).")
+    println("Audio pitch metrics: N/A (MIDI conversion does not use pitch detection).")
     return 0
   }
 
@@ -148,7 +149,31 @@ object TranscribeCli {
       false
     }
 
-  private const val MINIMUM_TRANSCRIPTION_CONFIDENCE = 0.8f
+  internal fun formatAudioMetrics(transcription: AudioTranscription): String =
+    buildString {
+      append(
+        String.format(
+          java.util.Locale.ROOT,
+          "Mean supported-candidate score per above-threshold frame: %.3f",
+          transcription.meanSupportedCandidateScore,
+        ),
+      )
+      append('\n')
+      append(
+        String.format(
+          java.util.Locale.ROOT,
+          "Supported-pitch frame coverage: %.2f%% of above-threshold frames",
+          transcription.supportedPitchFrameCoverage * 100f,
+        ),
+      )
+      append("\nLength inference ambiguous: ${transcription.lengthIsAmbiguous}")
+      if (transcription.lengthIsAmbiguous) {
+        val plausibleLengths = transcription.lengthCandidates.joinToString { candidate -> "${candidate.length.value} shaku" }
+        append("\nPlausible lengths: $plausibleLengths")
+      }
+    }
+
+  internal fun audioTranscriptionExitCode(transcription: AudioTranscription): Int = if (transcription.notes.isEmpty()) 1 else 0
 
   internal fun parseArgs(args: Array<String>): ParsedArgs {
     var bpm: Int? = null
@@ -318,8 +343,8 @@ object TranscribeCli {
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
         - Audio transcription selects flute length automatically unless --length specifies a known length; --auto-length overrides it
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
-        - WAV/MP3 use audio pitch detection. MIDI uses MIDI note conversion and reports detector confidence as not applicable.
-        - The 80% confidence gate applies only to audio.
+        - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
+        - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
         - Metadata flags populate the notation header; explicit values override MIDI metadata
         - Multiline metadata values are JSON-quoted in the notation header
         - Supported formats on JVM: WAV, MP3, MIDI

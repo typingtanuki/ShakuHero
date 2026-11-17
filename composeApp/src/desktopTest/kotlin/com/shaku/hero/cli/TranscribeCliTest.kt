@@ -1,5 +1,7 @@
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.AudioTranscription
+import com.shaku.hero.audio.TranscriptionLengthCandidate
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -51,6 +53,46 @@ class TranscribeCliTest {
     assertEquals(ShakuhachiLength.L_2_4, explicit.length)
     assertEquals(TranscriptionLengthMode.KNOWN_LENGTH, explicit.lengthSelectionMode)
     assertEquals(TranscriptionLengthMode.AUTOMATIC, overridden.lengthSelectionMode)
+  }
+
+  @Test
+  fun reportsCandidateMetricsSeparatelyAndDoesNotGateOnAnUncalibratedScore() {
+    val candidates =
+      listOf(ShakuhachiLength.L_1_8, ShakuhachiLength.L_2_4).map { length ->
+        TranscriptionLengthCandidate(
+          length = length,
+          matchedFrameCount = 1,
+          totalVoicedFrameCount = 2,
+          meanAbsolutePitchErrorCents = null,
+          recordingTuning = null,
+        )
+      }
+    val transcription =
+      AudioTranscription(
+        notes =
+          listOf(
+            ShakuhachiNoteWithRegister(
+              note = ShakuhachiNote.RO,
+              register = ShakuhachiRegister.OTSU,
+              noteDuration = 1,
+            ),
+          ),
+        bpm = 80,
+        length = ShakuhachiLength.L_1_8,
+        meanSupportedCandidateScore = 0.1f,
+        supportedPitchFrameCoverage = 0.2f,
+        lengthCandidates = candidates,
+        lengthIsAmbiguous = true,
+      )
+
+    val summary = TranscribeCli.formatAudioMetrics(transcription)
+
+    assertTrue(summary.contains("Mean supported-candidate score per above-threshold frame: 0.100"))
+    assertTrue(summary.contains("Supported-pitch frame coverage: 20.00% of above-threshold frames"))
+    assertTrue(summary.contains("Length inference ambiguous: true"))
+    assertTrue(summary.contains("Plausible lengths: 1.8 shaku, 2.4 shaku"))
+    assertEquals(0, TranscribeCli.audioTranscriptionExitCode(transcription))
+    assertEquals(1, TranscribeCli.audioTranscriptionExitCode(transcription.copy(notes = emptyList())))
   }
 
   @Test

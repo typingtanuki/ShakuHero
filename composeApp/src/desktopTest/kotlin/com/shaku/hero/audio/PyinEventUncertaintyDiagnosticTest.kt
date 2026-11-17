@@ -130,7 +130,15 @@ class PyinEventUncertaintyDiagnosticTest {
         val evidence = summarize(eventFrames, targetPitch)
         DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, targetPitch, evidence)
       }
-    return DiagnosticResult(transcription.length, transcription.bpm, transcription.meanPitchConfidence, output, aligned)
+    return DiagnosticResult(
+      length = transcription.length,
+      bpm = transcription.bpm,
+      meanSupportedCandidateScore = transcription.meanSupportedCandidateScore,
+      supportedPitchFrameCoverage = transcription.supportedPitchFrameCoverage,
+      lengthIsAmbiguous = transcription.lengthIsAmbiguous,
+      events = output,
+      alignment = aligned,
+    )
   }
 
   private fun scoreEvents(
@@ -300,10 +308,11 @@ class PyinEventUncertaintyDiagnosticTest {
         .plus(harmonicEvents)
         .distinctBy { event -> event.eventIndex }
     println(
-      "$label length=${result.length} BPM=${result.bpm} meanFrameConfidence=${"%.3f".format(result.meanPitchConfidence)} " +
-        "events=${result.events.size} targetEvents=$targetEvents targetWeak=$lowTargetEvents lowMargin=$lowMarginEvents " +
-        "overtoneLike=$overtoneCount subharmonicLike=$subharmonicCount targetSupportedHarmonic=$targetSupportedHarmonics " +
-        "passage=$passageRange",
+      "$label length=${result.length} BPM=${result.bpm} meanSupportedCandidateScore=${"%.3f".format(result.meanSupportedCandidateScore)} " +
+        "supportedPitchFrameCoverage=${"%.2f".format(result.supportedPitchFrameCoverage * 100f)}% " +
+        "lengthIsAmbiguous=${result.lengthIsAmbiguous} events=${result.events.size} targetEvents=$targetEvents " +
+        "targetWeak=$lowTargetEvents lowMargin=$lowMarginEvents overtoneLike=$overtoneCount " +
+        "subharmonicLike=$subharmonicCount targetSupportedHarmonic=$targetSupportedHarmonics passage=$passageRange",
     )
     sampleEvents.forEach { event ->
       val evidence = event.evidence
@@ -377,7 +386,9 @@ class PyinEventUncertaintyDiagnosticTest {
   private data class DiagnosticResult(
     val length: ShakuhachiLength,
     val bpm: Int,
-    val meanPitchConfidence: Float,
+    val meanSupportedCandidateScore: Float,
+    val supportedPitchFrameCoverage: Float,
+    val lengthIsAmbiguous: Boolean,
     val events: List<DiagnosticEvent>,
     val alignment: TranscriptionEventMetrics?,
   )

@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 7
+revision: 9
 trailingNewlines: 0
 description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
 quadrant: reference
@@ -75,7 +75,7 @@ These filters reduce common Atari, transition, meri-mouth-position, register-har
 
 Relative volume dynamics are not a pitch-match gate. The detector still uses absolute and file-relative RMS thresholds to distinguish likely silence; low-RMS frames can be classified as unvoiced or enter limited gap recovery. Separately, a default RMS analysis estimates starting volume relative to the loudest note and emits a fade/crescendo only for sufficiently linear trends on notes at least four units long. `--disable-volume` omits those starting-volume and fade/crescendo markers. It does not alter the pYIN pitch path.
 
-The result contains note events, selected length, initial BPM, mean detector confidence, and an optional recording-tuning diagnostic. The desktop CLI writes Kinko-style notation text. A confidence below the CLI's 80% command gate still leaves the output file in place; this gate is not a score-match measurement. For text syntax and what the generated string can preserve, see [Shakuhachi notation](shakuhachi-notation.md).
+The result contains note events, selected length, initial BPM, mean supported-candidate score per above-threshold frame, supported-pitch frame coverage, length ambiguity, and an optional recording-tuning diagnostic. Above-threshold frames without a supported pitch contribute zero to the mean score. These metrics describe pYIN detector support; neither is a calibrated probability of transcription correctness. The desktop CLI writes Kinko-style notation text. Audio transcriptions with notes exit successfully regardless of these metrics; no detected notes or operational failures return nonzero. For text syntax and what the generated string can preserve, see [Shakuhachi notation](shakuhachi-notation.md).
 
 ## Known limits for external review
 

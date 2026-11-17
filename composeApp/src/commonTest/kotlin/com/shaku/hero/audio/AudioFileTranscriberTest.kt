@@ -161,6 +161,38 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun reportsSupportedPitchScoreAndCoverageAcrossAllActiveFrames() {
+    val sampleRate = 8_000
+    val length = ShakuhachiLength.L_1_8
+    val target =
+      ShakuhachiPitchDatabase.getPitchesWithRegister(length).first { pitch ->
+        pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU
+      }
+    val noiseRandom = Random(41)
+    val activeNoise = FloatArray(sampleRate * 700 / 1_000) { (noiseRandom.nextFloat() * 2f - 1f) * 0.1f }
+    val samples = vibratoSignal(target.frequency, sampleRate, 300, 0.0, 5.0, 0, 0) + activeNoise
+
+    val transcription =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        length,
+        durationMs = 1_000L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+
+    assertTrue(transcription.notes.any { note -> note.note == target.note })
+    assertTrue(
+      transcription.meanSupportedCandidateScore < 0.8f,
+      "Unmatched active frames did not reduce the mean supported-candidate score: ${transcription.meanSupportedCandidateScore}",
+    )
+    assertTrue(
+      transcription.supportedPitchFrameCoverage in 0f..<0.8f,
+      "Expected coverage below one because the recording includes active unsupported frames: ${transcription.supportedPitchFrameCoverage}",
+    )
+  }
+
+  @Test
   fun keepsSustainedVibratoOnOnePitchWithStrongHarmonics() {
     val sampleRate = 44_100
     val length = ShakuhachiLength.L_1_8
