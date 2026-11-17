@@ -1,0 +1,87 @@
+package com.shaku.hero.ui
+
+import androidx.compose.runtime.saveable.listSaver
+import com.shaku.hero.data.ShakuhachiSong
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+/** Shared route history and payload state for common and platform navigation hosts. */
+data class AppNavigationState(
+  val currentRoute: AppRoute = AppRoute.MAIN_MENU,
+  val selectedPlayMode: PlayMode = PlayMode.PLAY_ALONG,
+  val initialSong: ShakuhachiSong? = null,
+  val backStack: List<AppRoute> = emptyList(),
+) {
+  fun navigateTo(
+    route: AppRoute,
+    selectedPlayMode: PlayMode = this.selectedPlayMode,
+    initialSong: ShakuhachiSong? = this.initialSong,
+  ): AppNavigationState =
+    copy(
+      currentRoute = route,
+      selectedPlayMode = selectedPlayMode,
+      initialSong = initialSong,
+      backStack = backStack + currentRoute,
+    )
+
+  fun back(): AppNavigationState {
+    val previousRoute = backStack.lastOrNull() ?: currentRoute.defaultBackRoute()
+    val nextSong =
+      if (previousRoute in SONG_FLOW_ROUTES) {
+        initialSong
+      } else {
+        null
+      }
+    return copy(
+      currentRoute = previousRoute,
+      initialSong = nextSong,
+      backStack = if (backStack.isEmpty()) backStack else backStack.dropLast(1),
+    )
+  }
+
+  private fun AppRoute.defaultBackRoute(): AppRoute =
+    when (this) {
+      AppRoute.MAIN_MENU -> AppRoute.MAIN_MENU
+      AppRoute.PLAY_MODE_SELECTION, AppRoute.TOOLS, AppRoute.SETTINGS -> AppRoute.MAIN_MENU
+      AppRoute.TUNER, AppRoute.IMPORT, AppRoute.ANNOTATION -> AppRoute.TOOLS
+      AppRoute.HERO, AppRoute.CHALLENGE, AppRoute.BEGINNER_COURSE -> AppRoute.PLAY_MODE_SELECTION
+    }
+
+  companion object {
+    private val SONG_FLOW_ROUTES =
+      setOf(
+        AppRoute.PLAY_MODE_SELECTION,
+        AppRoute.IMPORT,
+        AppRoute.HERO,
+        AppRoute.CHALLENGE,
+        AppRoute.BEGINNER_COURSE,
+      )
+  }
+}
+
+internal fun AppNavigationState.toSaveableState(): List<String> =
+  listOf(
+    currentRoute.name,
+    selectedPlayMode.name,
+    backStack.joinToString(",") { route -> route.name },
+    initialSong?.let { song -> Json.encodeToString(song) }.orEmpty(),
+  )
+
+internal fun restoreAppNavigationState(saved: List<String>): AppNavigationState =
+  AppNavigationState(
+    currentRoute = AppRoute.valueOf(saved[0]),
+    selectedPlayMode = PlayMode.valueOf(saved[1]),
+    backStack =
+      saved[2]
+        .takeIf { it.isNotEmpty() }
+        ?.split(",")
+        ?.map(AppRoute::valueOf)
+        .orEmpty(),
+    initialSong = saved[3].takeIf { it.isNotEmpty() }?.let { payload -> Json.decodeFromString<ShakuhachiSong>(payload) },
+  )
+
+val appNavigationStateSaver =
+  listSaver<AppNavigationState, String>(
+    save = { state -> state.toSaveableState() },
+    restore = ::restoreAppNavigationState,
+  )

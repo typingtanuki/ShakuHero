@@ -6,11 +6,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
@@ -43,105 +41,120 @@ enum class AppRoute {
  */
 @Composable
 fun commonNavigation() {
-  // Use rememberSaveable to preserve state across configuration changes
-  var currentRoute by rememberSaveable { mutableStateOf(AppRoute.MAIN_MENU) }
-  var initialSong by remember { mutableStateOf<ShakuhachiSong?>(null) }
-  var selectedPlayMode by rememberSaveable { mutableStateOf(PlayMode.PLAY_ALONG) }
+  var navigationState by rememberSaveable(stateSaver = appNavigationStateSaver) {
+    mutableStateOf(AppNavigationState())
+  }
 
   Box(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-    when (currentRoute) {
+    when (navigationState.currentRoute) {
       AppRoute.MAIN_MENU ->
         mainMenuScreen(
           onNavigateToPlay = {
-            initialSong = null
-            currentRoute = AppRoute.PLAY_MODE_SELECTION
+            navigationState =
+              navigationState.navigateTo(
+                AppRoute.PLAY_MODE_SELECTION,
+                initialSong = null,
+              )
           },
-          onNavigateToTools = { currentRoute = AppRoute.TOOLS },
-          onNavigateToSettings = { currentRoute = AppRoute.SETTINGS },
+          onNavigateToTools = {
+            navigationState = navigationState.navigateTo(AppRoute.TOOLS, initialSong = null)
+          },
+          onNavigateToSettings = {
+            navigationState = navigationState.navigateTo(AppRoute.SETTINGS, initialSong = null)
+          },
         )
 
       AppRoute.PLAY_MODE_SELECTION ->
         PlayModeSelectionScreen(
-          onBack = { currentRoute = AppRoute.MAIN_MENU },
+          onBack = { navigationState = navigationState.back() },
           onSelectMode = { mode ->
-            when (mode) {
-              PlayMode.LISTEN, PlayMode.TRAINING, PlayMode.PLAY_ALONG -> {
-                selectedPlayMode = mode
-                currentRoute = AppRoute.HERO
+            val route =
+              when (mode) {
+                PlayMode.LISTEN, PlayMode.TRAINING, PlayMode.PLAY_ALONG -> AppRoute.HERO
+                PlayMode.CHALLENGE -> AppRoute.CHALLENGE
+                PlayMode.LEARN -> AppRoute.BEGINNER_COURSE
               }
-              PlayMode.CHALLENGE -> currentRoute = AppRoute.CHALLENGE
-              PlayMode.LEARN -> currentRoute = AppRoute.BEGINNER_COURSE
-            }
+            navigationState =
+              navigationState.navigateTo(
+                route = route,
+                selectedPlayMode = mode,
+              )
           },
         )
 
       AppRoute.TOOLS ->
         ToolsScreen(
-          onBack = { currentRoute = AppRoute.MAIN_MENU },
-          onOpenTuner = { currentRoute = AppRoute.TUNER },
-          onOpenAnnotation = { currentRoute = AppRoute.ANNOTATION },
-          onOpenImport = { currentRoute = AppRoute.IMPORT },
+          onBack = { navigationState = navigationState.back() },
+          onOpenTuner = {
+            navigationState = navigationState.navigateTo(AppRoute.TUNER, initialSong = null)
+          },
+          onOpenAnnotation = {
+            navigationState = navigationState.navigateTo(AppRoute.ANNOTATION, initialSong = null)
+          },
+          onOpenImport = {
+            navigationState = navigationState.navigateTo(AppRoute.IMPORT, initialSong = null)
+          },
         )
 
       AppRoute.TUNER ->
         tunerScreen(
-          onBack = {
-            currentRoute = AppRoute.TOOLS
-          },
+          onBack = { navigationState = navigationState.back() },
         )
 
       AppRoute.HERO ->
         HeroScreen(
-          onBack = {
-            initialSong = null
-            currentRoute = AppRoute.PLAY_MODE_SELECTION
-          },
-          initialSong = initialSong,
-          mode = selectedPlayMode,
+          onBack = { navigationState = navigationState.back() },
+          initialSong = navigationState.initialSong,
+          mode = navigationState.selectedPlayMode,
         )
 
       AppRoute.CHALLENGE ->
         ChallengeScreen(
-          onBack = {
-            currentRoute = AppRoute.PLAY_MODE_SELECTION
-          },
-          initialSong = initialSong,
+          onBack = { navigationState = navigationState.back() },
+          initialSong = navigationState.initialSong,
         )
 
       AppRoute.SETTINGS ->
         SettingsScreen(
-          onBack = {
-            currentRoute = AppRoute.MAIN_MENU
-          },
+          onBack = { navigationState = navigationState.back() },
         )
 
       AppRoute.BEGINNER_COURSE ->
         BeginnerCourseScreen(
-          onBack = { currentRoute = AppRoute.PLAY_MODE_SELECTION },
+          onBack = { navigationState = navigationState.back() },
           onPracticeLesson = { lesson ->
-            selectedPlayMode = PlayMode.PLAY_ALONG
-            initialSong = lesson.song
-            currentRoute = AppRoute.HERO
+            navigationState =
+              navigationState.navigateTo(
+                route = AppRoute.HERO,
+                selectedPlayMode = PlayMode.PLAY_ALONG,
+                initialSong = lesson.song,
+              )
           },
         )
 
       AppRoute.IMPORT ->
         ImportScreen(
-          onBack = { currentRoute = AppRoute.TOOLS },
+          onBack = { navigationState = navigationState.back() },
           onSongReady = { song ->
-            initialSong = song
-            currentRoute = AppRoute.PLAY_MODE_SELECTION
+            navigationState =
+              navigationState.navigateTo(
+                route = AppRoute.PLAY_MODE_SELECTION,
+                initialSong = song,
+              )
           },
           onReviewTranscription = {
-            initialSong = null
-            selectedPlayMode = PlayMode.PLAY_ALONG
-            currentRoute = AppRoute.HERO
+            navigationState =
+              navigationState.navigateTo(
+                route = AppRoute.HERO,
+                selectedPlayMode = PlayMode.PLAY_ALONG,
+                initialSong = null,
+              )
           },
         )
 
       AppRoute.ANNOTATION ->
         AnnotationScreen(
-          onBack = { currentRoute = AppRoute.TOOLS },
+          onBack = { navigationState = navigationState.back() },
         )
     }
   }

@@ -188,3 +188,4 @@
 - Add a standalone desktop CLI prototype for screening local WAV, WAVE, and MP3 corpora and reviewing possible solo-shakuhachi candidates.
 - Export selected songs and audio-derived transcriptions as MIDI, preserving measured or score-grid timing and supported MIDI expression.
 - Show a Pause icon, tooltip, and accessibility label during playback countdown so the pending start can be canceled.
+- Preserve import and beginner-course navigation origins and restore song payloads after activity recreation.
