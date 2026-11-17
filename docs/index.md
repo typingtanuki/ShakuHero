@@ -77,6 +77,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [GOT pYIN relative-pitch probe](explanations/audio-transcription-diagnostics/got-pyin-relative-pitch-probe.md) — exploratory pitch-candidate evidence and its limits.
 - [GOT sixteenth-grid feature diagnostic](explanations/audio-transcription-diagnostics/got-sixteenth-grid-feature-diagnostic.md) — note-event feature comparisons against human-validated passages.
 - [Short-event filter validation](explanations/audio-transcription-diagnostics/short-event-filter-validation.md) — controlled regression examples for transient filtering.
+- [Accompanied-recording assessment](explanations/audio-transcription-diagnostics/accompanied-recording-assessment.md) — monophonic transcription scope and evidence required before considering source separation.
 - [Offline transcription architecture](explanations/architecture/offline-audio-transcription.md) — pYIN candidate extraction and note grouping.
 - [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
 - [Playback logic](explanations/playback-logic.md) — how timed playback and pitch-following practice differ.

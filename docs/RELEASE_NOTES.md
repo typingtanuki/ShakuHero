@@ -199,3 +199,4 @@
 - Add an experimental desktop solo-audio screening core with pinned YAMNet event scores, acoustic pitch evidence, and conservative uncertain outcomes.
 - Add a batch screening CLI for local WAV/MP3 files with outcome filtering and a hash/path-keyed JSON manifest.
 - Document that no rights-cleared, human-reviewed held-out screening corpus is established in-repo; thresholds and performance metrics remain unvalidated.
+- Assess accompanied-recording transcription separately; current annotations do not justify source separation or polyphonic-support claims.
