@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "GOT audio annotation editor"
-revision: 12
+revision: 13
 trailingNewlines: 0
 description: "Controls, note editing, report sharing, and session limits for the bundled GOT spectrogram annotation editor."
 quadrant: reference

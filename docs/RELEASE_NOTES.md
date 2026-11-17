@@ -200,3 +200,4 @@
 - Add a batch screening CLI for local WAV/MP3 files with outcome filtering and a hash/path-keyed JSON manifest.
 - Document that no rights-cleared, human-reviewed held-out screening corpus is established in-repo; thresholds and performance metrics remain unvalidated.
 - Assess accompanied-recording transcription separately; current annotations do not justify source separation or polyphonic-support claims.
+- Verify annotation timeline labels and edit/split/merge state transitions on Android 16 with TalkBack enabled.
