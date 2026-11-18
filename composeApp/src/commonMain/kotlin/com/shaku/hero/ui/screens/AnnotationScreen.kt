@@ -44,12 +44,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import com.shaku.hero.audio.AcousticPitchEstimate
@@ -122,7 +125,7 @@ fun AnnotationScreen(
   }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(
-      title = "GOT audio annotation",
+      title = "Audio annotation",
       onBack = onBack,
       backDescription = "Back to Tools",
       actions = {
@@ -279,7 +282,7 @@ fun AnnotationScreen(
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a note to edit its register and pitch. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
+              "Tap a note in the upper half to edit its register and pitch; the lower half is the human-validated reference and is read-only. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -407,8 +410,6 @@ private fun AnnotationTimelineRow(
   val spectrogram = state.spectrogram ?: return
   val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
   val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
-  val rowDurationMs = rowEndMs - rowStartMs
-  val gridColor = MaterialTheme.colors.onSurface
   val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(rowIndex)
   val visibleEvents =
     remember(state.notes, rowStartMs, rowEndMs) {
@@ -446,37 +447,19 @@ private fun AnnotationTimelineRow(
       style = MaterialTheme.typography.caption,
       color = pitchContourColor,
     )
-    Box(modifier = Modifier.fillMaxWidth().height(80.dp).background(Color.Black)) {
-      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
-      Canvas(modifier = Modifier.fillMaxSize()) {
-        drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
-        drawPitchContour(
-          points = visiblePitchContour,
-          sampleRate = spectrogram.sampleRate,
-          rowStartMs = rowStartMs,
-          rowEndMs = rowEndMs,
-          color = pitchContourColor,
-        )
-        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
-      }
-      if (soundModelSpectrogram == null && state.soundModelError == null) {
-        Text(
-          text = if (state.isSoundModelPreparing) "Generating…" else "Waiting for transcription…",
-          modifier = Modifier.padding(4.dp),
-          style = MaterialTheme.typography.caption,
-          color = Color.White,
-        )
-      }
-    }
-    Text("Automatic audio transcription", style = MaterialTheme.typography.caption)
+    Text(
+      "Automatic transcription · top half    Human-validated notation · bottom half",
+      style = MaterialTheme.typography.caption,
+    )
     BoxWithConstraints(
       modifier =
         Modifier
           .fillMaxWidth()
-          .height(64.dp)
-          .background(MaterialTheme.colors.surface, RoundedCornerShape(4.dp))
+          .height(160.dp)
+          .background(Color.Black, RoundedCornerShape(4.dp))
           .pointerInput(state.notes, state.isAddingBoundary, rowStartMs, rowEndMs) {
             detectTapGestures { tap ->
+              if (!annotationTapTargetsGeneratedLane(tap.y, size.height.toFloat())) return@detectTapGestures
               val positionMs = (rowStartMs + tap.x / size.width * (rowEndMs - rowStartMs)).toLong()
               if (state.isAddingBoundary) {
                 onAddBoundary(positionMs)
@@ -499,93 +482,53 @@ private fun AnnotationTimelineRow(
           },
     ) {
       val rowWidth = maxWidth
+      val laneHeight = maxHeight / 2f
+      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
       Canvas(modifier = Modifier.fillMaxSize()) {
-        visibleEvents.forEach { indexedEvent ->
-          val eventIndex = indexedEvent.first
-          val event = indexedEvent.second
-          val visibleStart = max(event.startMs, rowStartMs)
-          val visibleEnd = min(event.endMs, rowEndMs)
-          val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
-          val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
-          drawRect(
-            color = annotationNoteColor(event).copy(alpha = 0.72f),
-            topLeft = Offset(startX, 0f),
-            size = Size((endX - startX).coerceAtLeast(1f), size.height),
-          )
-          if (eventIndex > 0 && event.startMs >= rowStartMs) {
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(startX, 0f), Offset(startX, size.height), strokeWidth = 2f)
-          }
-        }
-        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
+        drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
+        drawPitchContour(
+          points = visiblePitchContour,
+          sampleRate = spectrogram.sampleRate,
+          rowStartMs = rowStartMs,
+          rowEndMs = rowEndMs,
+          color = pitchContourColor,
+        )
+        drawAnnotationEvents(visibleEvents, rowStartMs, rowEndMs, 0f, size.height / 2f)
+        drawAnnotationEvents(visibleHumanEvents, rowStartMs, rowEndMs, size.height / 2f, size.height / 2f)
+        drawLine(
+          color = Color.White.copy(alpha = 0.6f),
+          start = Offset(0f, size.height / 2f),
+          end = Offset(size.width, size.height / 2f),
+          strokeWidth = 1f,
+        )
         drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
       }
-      visibleEvents.forEach { indexedEvent ->
-        val event = indexedEvent.second
-        val visibleStart = max(event.startMs, rowStartMs)
-        val visibleEnd = min(event.endMs, rowEndMs)
-        val x = rowWidth * ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
-        val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
-        if (width >= 28.dp) {
-          Text(
-            text =
-              event.note?.let { "${it.note.name} ${it.register.name}" }?.let { noteLabel ->
-                if ((event.acousticPitchEstimate?.pitchTableAlternatives?.size ?: 0) > 1) "? $noteLabel" else noteLabel
-              } ?: "REST",
-            modifier = Modifier.offset(x = x, y = 6.dp).width(width).padding(horizontal = 2.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            style = MaterialTheme.typography.caption,
-            color = Color.White,
-          )
-        }
+      if (soundModelSpectrogram == null && state.soundModelError == null) {
+        Text(
+          text = if (state.isSoundModelPreparing) "Generating…" else "Waiting for transcription…",
+          modifier = Modifier.padding(4.dp),
+          style = MaterialTheme.typography.caption,
+          color = Color.White,
+        )
       }
-    }
-    Text("Human-validated notation", style = MaterialTheme.typography.caption)
-    BoxWithConstraints(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .height(24.dp)
-          .background(MaterialTheme.colors.surface, RoundedCornerShape(4.dp)),
-    ) {
-      val rowWidth = maxWidth
-      Canvas(modifier = Modifier.fillMaxSize()) {
-        visibleHumanEvents.forEach { indexedEvent ->
-          val eventIndex = indexedEvent.first
-          val event = indexedEvent.second
-          val visibleStart = max(event.startMs, rowStartMs)
-          val visibleEnd = min(event.endMs, rowEndMs)
-          val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
-          val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
-          drawRect(
-            color = annotationNoteColor(event).copy(alpha = 0.72f),
-            topLeft = Offset(startX, 0f),
-            size = Size((endX - startX).coerceAtLeast(1f), size.height),
-          )
-          if (eventIndex > 0 && event.startMs >= rowStartMs) {
-            drawLine(Color.White.copy(alpha = 0.85f), Offset(startX, 0f), Offset(startX, size.height), strokeWidth = 2f)
-          }
-        }
-        drawSixteenthGrid(rowStartMs, rowEndMs, gridColor)
-        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
-      }
-      visibleHumanEvents.forEach { indexedEvent ->
-        val event = indexedEvent.second
-        val visibleStart = max(event.startMs, rowStartMs)
-        val visibleEnd = min(event.endMs, rowEndMs)
-        val x = rowWidth * ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
-        val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
-        if (width >= 28.dp) {
-          Text(
-            text = event.note?.let { "${it.note.name} ${it.register.name}" } ?: "REST",
-            modifier = Modifier.offset(x = x, y = 2.dp).width(width).padding(horizontal = 2.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Clip,
-            style = MaterialTheme.typography.caption,
-            color = Color.White,
-          )
-        }
-      }
+      AnnotationNoteLabels(
+        indexedEvents = visibleEvents,
+        rowStartMs = rowStartMs,
+        rowEndMs = rowEndMs,
+        rowWidth = rowWidth,
+        laneTop = 0.dp,
+        laneHeight = laneHeight,
+        showAmbiguity = true,
+      )
+      AnnotationNoteLabels(
+        indexedEvents = visibleHumanEvents,
+        rowStartMs = rowStartMs,
+        rowEndMs = rowEndMs,
+        rowWidth = rowWidth,
+        laneTop = laneHeight,
+        laneHeight = laneHeight,
+        showAmbiguity = false,
+      )
     }
     Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
       drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
@@ -593,6 +536,91 @@ private fun AnnotationTimelineRow(
     Spacer(Modifier.height(2.dp))
   }
 }
+
+private fun DrawScope.drawAnnotationEvents(
+  indexedEvents: List<Pair<Int, AnnotationNoteEvent>>,
+  rowStartMs: Long,
+  rowEndMs: Long,
+  laneTop: Float,
+  laneHeight: Float,
+) {
+  if (rowEndMs <= rowStartMs) return
+  indexedEvents.forEach { indexedEvent ->
+    val eventIndex = indexedEvent.first
+    val event = indexedEvent.second
+    val visibleStart = max(event.startMs, rowStartMs)
+    val visibleEnd = min(event.endMs, rowEndMs)
+    val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+    val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
+    val noteColor = if (event.note == null) Color.White else annotationNoteColor(event)
+    drawRect(
+      color = noteColor.copy(alpha = 0.18f),
+      topLeft = Offset(startX, laneTop + 2f),
+      size = Size((endX - startX).coerceAtLeast(1f), (laneHeight - 4f).coerceAtLeast(1f)),
+    )
+    if (eventIndex > 0 && event.startMs >= rowStartMs) {
+      drawLine(
+        color = Color.White.copy(alpha = 0.75f),
+        start = Offset(startX, laneTop),
+        end = Offset(startX, laneTop + laneHeight),
+        strokeWidth = 1.5f,
+      )
+    }
+  }
+}
+
+@Composable
+private fun AnnotationNoteLabels(
+  indexedEvents: List<Pair<Int, AnnotationNoteEvent>>,
+  rowStartMs: Long,
+  rowEndMs: Long,
+  rowWidth: Dp,
+  laneTop: Dp,
+  laneHeight: Dp,
+  showAmbiguity: Boolean,
+) {
+  if (rowEndMs <= rowStartMs) return
+  indexedEvents.forEach { indexedEvent ->
+    val event = indexedEvent.second
+    val visibleStart = max(event.startMs, rowStartMs)
+    val visibleEnd = min(event.endMs, rowEndMs)
+    val x = rowWidth * ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
+    val width = rowWidth * ((visibleEnd - visibleStart).toFloat() / (rowEndMs - rowStartMs))
+    if (width >= 28.dp) {
+      Box(
+        modifier = Modifier.offset(x = x, y = laneTop).width(width).height(laneHeight),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text =
+            event.note?.let { note ->
+              val noteLabel = "${note.note.name} ${note.register.name}"
+              val isAmbiguous = (event.acousticPitchEstimate?.pitchTableAlternatives?.size ?: 0) > 1
+              if (showAmbiguity && isAmbiguous) {
+                "? $noteLabel"
+              } else {
+                noteLabel
+              }
+            } ?: "REST",
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+          maxLines = 1,
+          overflow = TextOverflow.Clip,
+          style =
+            MaterialTheme.typography.caption.copy(
+              shadow = Shadow(color = Color.Black, offset = Offset(1f, 1f), blurRadius = 3f),
+            ),
+          color = Color.White,
+          textAlign = TextAlign.Center,
+        )
+      }
+    }
+  }
+}
+
+internal fun annotationTapTargetsGeneratedLane(
+  y: Float,
+  chartHeight: Float,
+): Boolean = chartHeight > 0f && y >= 0f && y < chartHeight / 2f
 
 @Composable
 private fun AnnotationReportDialog(

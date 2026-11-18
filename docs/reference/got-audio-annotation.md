@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 15
+revision: 16
 trailingNewlines: 0
 description: "Controls, note editing, report sharing, and session limits for bundled GOT and Taizan-ha solo shakuhachi recordings."
 quadrant: reference
@@ -14,11 +14,11 @@ The main menu opens an annotation editor for the three GOT songs Lament of the S
 
 ## Analysis view
 
-The editor analyzes each bundled recording with the offline pYIN transcription pipeline and displays a spectrogram above the corresponding detected-note timeline. The chart is divided into 12-second rows so long recordings fit the screen. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
+The editor analyzes each bundled recording with the offline pYIN transcription pipeline and shows a 160 dp spectrogram chart for each 12-second row. Automatic transcription events are drawn over the upper half; human-validated score notation appears in the lower half when available. Note fills are lightly translucent, and note labels are white with a black shadow. The lower reference lane is read-only; note edits and boundary taps apply only to the upper lane. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
 
 The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
-Each 12-second recording row is followed by a sound-model spectrogram synthesized from the current note timeline at 22,050 Hz. It uses the same row time range and playback head for visual comparison, and regenerates after note, length, or boundary edits. It is a sound-model output, not a validated physical shakuhachi simulation.
+The sound-model spectrogram is synthesized from the current note timeline at 22,050 Hz and compared with source-audio energy in the same chart. It shares the 12-second row time range and playback head, and regenerates after note, length, or boundary edits. It is a sound-model output, not a validated physical shakuhachi simulation.
 
 ## Playback
 
