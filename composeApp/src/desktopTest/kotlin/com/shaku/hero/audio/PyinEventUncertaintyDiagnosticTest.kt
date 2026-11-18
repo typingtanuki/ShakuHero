@@ -23,6 +23,39 @@ import kotlin.test.assertEquals
 
 class PyinEventUncertaintyDiagnosticTest {
   @Test
+  fun associatesDelayedEventsWithSourceFramesAtSupportedSampleRates() {
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1, measuredDurationMs = 500L)
+    listOf(44_100, 48_000).forEach { sampleRate ->
+      val frameSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.FRAME_SIZE_SAMPLES, sampleRate)
+      val hopSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES, sampleRate)
+      val leadingSilenceMs = 750L
+      val event = timedEvents(listOf(note), ShakuhachiLength.L_1_8, 80, leadingSilenceMs).single()
+      val frames =
+        List(120) { index ->
+          val startSample = index * hopSize
+          val frameCenterSample = startSample + minOf(frameSize, sampleRate * 2 - startSample) / 2
+          PyinPitchDetector.FrameResult(
+            startSample = startSample,
+            candidates = emptyList(),
+            selected = PyinPitchDetector.Candidate(440f, 1f),
+            signalRms = if (frameCenterSample >= leadingSilenceMs * sampleRate / 1000L) 0.1f else 0f,
+          )
+        }
+      val eventFrames = framesForEvent(frames, event, sampleRate, frameSize, 2 * sampleRate)
+      assertEquals(750.0, event.startMs)
+      assertEquals(
+        750.0,
+        eventFrames.first().let { frame ->
+          (frame.startSample + minOf(frameSize, sampleRate * 2 - frame.startSample) / 2) * 1000.0 / sampleRate
+        },
+        absoluteTolerance = 12.0,
+      )
+      assertEquals(0.1f, eventFrames.first().signalRms)
+      assertEquals(0.1f, eventFrames.last().signalRms)
+    }
+  }
+
+  @Test
   fun reportsPerEventCandidateEvidenceForTheLabeledScale() {
     val path = "../media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav"
     assumeTrue("Missing ignored REIROH scale fixture: $path", File(path).isFile)
@@ -91,8 +124,10 @@ class PyinEventUncertaintyDiagnosticTest {
     )
     val audio = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
     val transcription = AudioFileTranscriber(reader).transcribe(path, preferredLength)
-    val frames = PyinPitchDetector(frameSizeSamples = FRAME_SIZE).analyze(audio, sampleRate, HOP_SIZE)
-    val events = timedEvents(transcription.notes, transcription.length, transcription.bpm)
+    val frameSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.FRAME_SIZE_SAMPLES, sampleRate)
+    val hopSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES, sampleRate)
+    val frames = PyinPitchDetector(frameSizeSamples = frameSize).analyze(audio, sampleRate, hopSize)
+    val events = timedEvents(transcription.notes, transcription.length, transcription.bpm, transcription.leadingSilenceMs)
     val scoreEvents = score?.let { scoreEvents(it, ShakuhachiLength.L_1_8) }
     val aligned =
       scoreEvents?.takeIf { expected -> expected.isNotEmpty() }?.let { expected ->
@@ -119,14 +154,8 @@ class PyinEventUncertaintyDiagnosticTest {
           } else {
             null
           }
-        val startSample = (event.startMs * sampleRate / 1000.0).toInt()
-        val endSample = ((event.startMs + event.durationMs) * sampleRate / 1000.0).toInt()
-        val eventFrames =
-          frames.filter { frame ->
-            val centerSample = frame.startSample + minOf(FRAME_SIZE, audio.size - frame.startSample) / 2
-            centerSample >= startSample && centerSample < endSample
-          }
-        require(eventFrames.isNotEmpty()) { "No pYIN frames overlap emitted event $eventIndex in $path" }
+        val eventFrames = framesForEvent(frames, event, sampleRate, frameSize, audio.size)
+        require(eventFrames.isNotEmpty()) { "No raw pYIN frames overlap emitted event $eventIndex in $path" }
         val evidence = summarize(eventFrames, targetPitch)
         DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, targetPitch, evidence)
       }
@@ -140,6 +169,26 @@ class PyinEventUncertaintyDiagnosticTest {
       alignment = aligned,
     )
   }
+
+  private fun framesForEvent(
+    frames: List<PyinPitchDetector.FrameResult>,
+    event: TimedEvent,
+    sampleRate: Int,
+    frameSize: Int,
+    sampleCount: Int,
+  ): List<PyinPitchDetector.FrameResult> {
+    val startSample = event.startMs * sampleRate / 1000.0
+    val endSample = (event.startMs + event.durationMs) * sampleRate / 1000.0
+    return frames.filter { frame ->
+      val frameCenterSample = frame.startSample + minOf(frameSize, sampleCount - frame.startSample) / 2
+      frameCenterSample >= startSample && frameCenterSample < endSample
+    }
+  }
+
+  private fun scaleAnalysisSamples(
+    samples: Int,
+    sampleRate: Int,
+  ): Int = (samples * sampleRate.toDouble() / AudioTranscriptionAnalysisGeometry.REFERENCE_SAMPLE_RATE).roundToInt()
 
   private fun scoreEvents(
     score: ShakuhachiSong,
@@ -169,9 +218,10 @@ class PyinEventUncertaintyDiagnosticTest {
     notes: List<ShakuhachiNoteWithRegister>,
     length: ShakuhachiLength,
     bpm: Int,
+    leadingSilenceMs: Long,
   ): List<TimedEvent> {
     val events = ArrayList<TimedEvent>(notes.size)
-    var startMs = 0.0
+    var startMs = leadingSilenceMs.toDouble()
     notes.forEach { note ->
       val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
       if (note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0) {
@@ -308,7 +358,8 @@ class PyinEventUncertaintyDiagnosticTest {
         .plus(harmonicEvents)
         .distinctBy { event -> event.eventIndex }
     println(
-      "$label length=${result.length} BPM=${result.bpm} meanSupportedCandidateScore=${"%.3f".format(result.meanSupportedCandidateScore)} " +
+      "$label evidence=raw-pYIN-before-restoration scoreAlignment=provisional " +
+        "length=${result.length} BPM=${result.bpm} meanSupportedCandidateScore=${"%.3f".format(result.meanSupportedCandidateScore)} " +
         "supportedPitchFrameCoverage=${"%.2f".format(result.supportedPitchFrameCoverage * 100f)}% " +
         "lengthIsAmbiguous=${result.lengthIsAmbiguous} events=${result.events.size} targetEvents=$targetEvents " +
         "targetWeak=$lowTargetEvents lowMargin=$lowMarginEvents overtoneLike=$overtoneCount " +
@@ -318,7 +369,8 @@ class PyinEventUncertaintyDiagnosticTest {
       val evidence = event.evidence
       println(
         "$label event=${event.eventIndex} ${event.note.note}/${event.note.register} " +
-          "duration=${"%.0f".format(event.durationMs)}ms scoreIndex=${event.scoreIndex} frames=${evidence.frameCount} " +
+          "sourceStart=${"%.0f".format(event.startMs)}ms duration=${"%.0f".format(event.durationMs)}ms " +
+          "provisionalScoreIndex=${event.scoreIndex} frames=${evidence.frameCount} " +
           "selected=${evidence.decodedPitchHz?.let { pitch -> "%.1f".format(pitch) } ?: "unvoiced"}Hz " +
           "relation=${harmonicRelation(evidence.decodedPitchHz, event.targetPitchCents)} " +
           "selectedP=${"%.3f".format(evidence.decodedProbability)} " +
@@ -392,9 +444,4 @@ class PyinEventUncertaintyDiagnosticTest {
     val events: List<DiagnosticEvent>,
     val alignment: TranscriptionEventMetrics?,
   )
-
-  private companion object {
-    const val FRAME_SIZE = 4_096
-    const val HOP_SIZE = 512
-  }
 }

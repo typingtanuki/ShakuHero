@@ -15,6 +15,12 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
+internal object AudioTranscriptionAnalysisGeometry {
+  const val REFERENCE_SAMPLE_RATE = 48_000
+  const val FRAME_SIZE_SAMPLES = 4_096
+  const val HOP_SIZE_SAMPLES = 512
+}
+
 data class AudioTranscription(
   val notes: List<ShakuhachiNoteWithRegister>,
   val bpm: Int,
@@ -977,9 +983,9 @@ class AudioFileTranscriber(
   }
 
   private companion object {
-    const val ANALYSIS_REFERENCE_SAMPLE_RATE = 48_000
-    const val ANALYSIS_FRAME_SIZE = 4_096
-    const val ANALYSIS_HOP_SIZE = 512
+    const val ANALYSIS_REFERENCE_SAMPLE_RATE = AudioTranscriptionAnalysisGeometry.REFERENCE_SAMPLE_RATE
+    const val ANALYSIS_FRAME_SIZE = AudioTranscriptionAnalysisGeometry.FRAME_SIZE_SAMPLES
+    const val ANALYSIS_HOP_SIZE = AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES
     const val MIN_ANALYSIS_FRAME_SIZE = 128
     const val MAX_CENTS_DEVIATION = 80.0
     const val MAX_RECORDING_TUNING_CENTS = 40.0
