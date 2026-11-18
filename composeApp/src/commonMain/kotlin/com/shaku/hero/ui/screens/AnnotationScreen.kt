@@ -25,8 +25,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
+import androidx.compose.material.DropdownMenu
+import androidx.compose.material.DropdownMenuItem
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -46,6 +49,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
@@ -64,19 +68,19 @@ import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
-import com.shaku.hero.ui.components.LabeledCheckboxRow
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
 import com.shaku.hero.viewmodel.AnnotationNoteEvent
+import com.shaku.hero.viewmodel.AnnotationPlaybackMode
 import com.shaku.hero.viewmodel.AnnotationReportFormatter
+import com.shaku.hero.viewmodel.AnnotationTextCodec
 import com.shaku.hero.viewmodel.AnnotationTimelineEditor
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
-import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.ln
 import kotlin.math.max
@@ -114,7 +118,11 @@ fun AnnotationScreen(
     }
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var selectedTimelineEventIndex by remember { mutableStateOf(0) }
+  var popupEventIndex by remember { mutableStateOf<Int?>(null) }
+  var popupRowIndex by remember { mutableStateOf<Int?>(null) }
+  var popupPage by remember { mutableStateOf(AnnotationNotePopupPage.ACTIONS) }
   var showReport by remember { mutableStateOf(false) }
+  var showAnnotationTransfer by remember { mutableStateOf(false) }
   val selectedEventIndex = selectedTimelineEventIndex.coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
   val clipboard = LocalClipboard.current
@@ -129,6 +137,10 @@ fun AnnotationScreen(
       onBack = onBack,
       backDescription = "Back to Tools",
       actions = {
+        TextButton(
+          onClick = { showAnnotationTransfer = true },
+          enabled = state.durationMs > 0L && !state.isTranscriptionPreparing,
+        ) { Text("Save / Load") }
         TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
       },
     )
@@ -171,17 +183,26 @@ fun AnnotationScreen(
           ) {
             Button(
               onClick = viewModel::togglePlayback,
-              enabled = state.isAudioAvailable && !state.isPreparing,
+              enabled = state.isPlaying || annotationPlaybackEnabled(state),
             ) {
               Text(if (state.isPlaying) "Pause" else "Play")
             }
             Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
               Text("Stop")
             }
-            LabeledCheckboxRow(
-              label = "Play generated notes in sync",
-              checked = state.isGeneratedAudioEnabled,
-              onCheckedChange = viewModel::setGeneratedAudioEnabled,
+            HeroDropdown(
+              label = "Playback tracks",
+              options = AnnotationPlaybackMode.entries,
+              selected = state.playbackMode,
+              onSelected = viewModel::setPlaybackMode,
+              modifier = Modifier.width(220.dp),
+              optionToText = { mode ->
+                when (mode) {
+                  AnnotationPlaybackMode.AUDIO -> "Audio"
+                  AnnotationPlaybackMode.GENERATED -> "Generated"
+                  AnnotationPlaybackMode.BOTH -> "Both"
+                }
+              },
             )
             Button(
               onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
@@ -282,7 +303,7 @@ fun AnnotationScreen(
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a note in the upper half to edit its register and pitch; the lower half is the human-validated reference and is read-only. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge. Delete a note to extend the previous event; Add boundary allows a precise touch split. Grid lines mark 16th notes at 80 BPM; brighter lines mark beats.",
+              "Tap a generated note to select it, then edit its pitch or shift its start/end by 1/64 note at 80 BPM. The lower half is the read-only human-validated reference. Use Save / Load to copy or paste annotations; exact event times are kept in milliseconds. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge.",
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -349,14 +370,31 @@ fun AnnotationScreen(
             state = state,
             humanReferenceEvents = humanReferenceEvents,
             rowIndex = rowIndex,
+            popupEventIndex = popupEventIndex,
+            popupRowIndex = popupRowIndex,
+            popupPage = popupPage,
+            onPopupPageChange = { page -> popupPage = page },
+            onDismissNotePopup = {
+              popupEventIndex = null
+              popupRowIndex = null
+            },
+            onSelectNote = { index ->
+              selectedTimelineEventIndex = index
+              popupEventIndex = index
+              popupRowIndex = rowIndex
+              popupPage = AnnotationNotePopupPage.ACTIONS
+            },
             onAddBoundary = { positionMs ->
               if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
             },
-            onRemoveBoundary = { boundaryIndex ->
-              if (!state.isTranscriptionPreparing) viewModel.removeBoundary(boundaryIndex)
-            },
             onEditNote = { index ->
               if (!state.isTranscriptionPreparing) editingNoteIndex = index
+            },
+            onShiftStart = { index, direction ->
+              if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
+            },
+            onShiftEnd = { index, direction ->
+              if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
             },
           )
         }
@@ -396,6 +434,95 @@ fun AnnotationScreen(
       onCopy = { coroutineScope.launch { clipboard.setClipEntry(report.toClipEntry()) } },
     )
   }
+  if (showAnnotationTransfer) {
+    val song = state.selectedSong
+    val exportText =
+      remember(song?.id, state.shakuhachiLength, state.durationMs, state.notes) {
+        song?.let { selectedSong ->
+          AnnotationTextCodec.format(selectedSong.id, state.shakuhachiLength, state.durationMs, state.notes)
+        } ?: ""
+      }
+    AnnotationTransferDialog(
+      initialText = exportText,
+      onDismiss = { showAnnotationTransfer = false },
+      onCopy = { text -> coroutineScope.launch { clipboard.setClipEntry(text.toClipEntry()) } },
+      onLoad = { text ->
+        val error = viewModel.loadAnnotations(text)
+        if (error == null) showAnnotationTransfer = false
+        error
+      },
+    )
+  }
+}
+
+internal fun annotationPlaybackEnabled(state: AnnotationUiState): Boolean {
+  if (state.durationMs <= 0L || state.selectedSong == null || state.isTranscriptionPreparing) return false
+  return when (state.playbackMode) {
+    AnnotationPlaybackMode.AUDIO -> state.isAudioAvailable && !state.isPreparing
+    AnnotationPlaybackMode.GENERATED -> state.notes.isNotEmpty()
+    AnnotationPlaybackMode.BOTH -> state.isAudioAvailable && !state.isPreparing && state.notes.isNotEmpty()
+  }
+}
+
+private enum class AnnotationNotePopupPage {
+  ACTIONS,
+  SHIFT_START,
+  SHIFT_END,
+}
+
+@Composable
+private fun AnnotationTransferDialog(
+  initialText: String,
+  onDismiss: () -> Unit,
+  onCopy: (String) -> Unit,
+  onLoad: (String) -> String?,
+) {
+  var text by remember(initialText) { mutableStateOf(initialText) }
+  var copied by remember(initialText) { mutableStateOf(false) }
+  var errorMessage by remember(initialText) { mutableStateOf<String?>(null) }
+
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text("Save / Load annotations", style = MaterialTheme.typography.h6)
+        Text(
+          "Copy this text somewhere safe to save your work. Paste saved text here to restore it. Event start and end times are stored in milliseconds.",
+          style = MaterialTheme.typography.body2,
+        )
+        OutlinedTextField(
+          value = text,
+          onValueChange = {
+            text = it
+            copied = false
+            errorMessage = null
+          },
+          label = { Text("Annotation text") },
+          modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 360.dp),
+          minLines = 8,
+        )
+        errorMessage?.let { message -> Text(message, color = MaterialTheme.colors.error) }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.End,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          TextButton(onClick = onDismiss) { Text("Cancel") }
+          TextButton(
+            onClick = {
+              onCopy(text)
+              copied = true
+            },
+          ) { Text(if (copied) "Copied" else "Copy text") }
+          Button(onClick = { errorMessage = onLoad(text) }, enabled = text.isNotBlank()) {
+            Text("Load pasted text")
+          }
+        }
+      }
+    }
+  }
 }
 
 @Composable
@@ -403,9 +530,16 @@ private fun AnnotationTimelineRow(
   state: AnnotationUiState,
   rowIndex: Int,
   humanReferenceEvents: List<AnnotationNoteEvent>,
+  popupEventIndex: Int?,
+  popupRowIndex: Int?,
+  popupPage: AnnotationNotePopupPage,
+  onPopupPageChange: (AnnotationNotePopupPage) -> Unit,
+  onDismissNotePopup: () -> Unit,
+  onSelectNote: (Int) -> Unit,
   onAddBoundary: (Long) -> Unit,
-  onRemoveBoundary: (Int) -> Unit,
   onEditNote: (Int) -> Unit,
+  onShiftStart: (Int, Int) -> Unit,
+  onShiftEnd: (Int, Int) -> Unit,
 ) {
   val spectrogram = state.spectrogram ?: return
   val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
@@ -464,19 +598,11 @@ private fun AnnotationTimelineRow(
               if (state.isAddingBoundary) {
                 onAddBoundary(positionMs)
               } else {
-                val boundaryIndex =
-                  state.notes.indices.firstOrNull { index ->
-                    index > 0 && abs(state.notes[index].startMs - positionMs) <= 140L
+                val noteIndex =
+                  state.notes.indexOfFirst { event ->
+                    positionMs >= event.startMs && positionMs < event.endMs
                   }
-                if (boundaryIndex != null) {
-                  onRemoveBoundary(boundaryIndex)
-                } else {
-                  val noteIndex =
-                    state.notes.indexOfFirst { event ->
-                      positionMs >= event.startMs && positionMs < event.endMs
-                    }
-                  if (noteIndex >= 0) onEditNote(noteIndex)
-                }
+                if (noteIndex >= 0) onSelectNote(noteIndex)
               }
             }
           },
@@ -493,7 +619,14 @@ private fun AnnotationTimelineRow(
           rowEndMs = rowEndMs,
           color = pitchContourColor,
         )
-        drawAnnotationEvents(visibleEvents, rowStartMs, rowEndMs, 0f, size.height / 2f)
+        drawAnnotationEvents(
+          visibleEvents,
+          rowStartMs,
+          rowEndMs,
+          0f,
+          size.height / 2f,
+          selectedEventIndex = popupEventIndex.takeIf { popupRowIndex == rowIndex },
+        )
         drawAnnotationEvents(visibleHumanEvents, rowStartMs, rowEndMs, size.height / 2f, size.height / 2f)
         drawLine(
           color = Color.White.copy(alpha = 0.6f),
@@ -529,6 +662,61 @@ private fun AnnotationTimelineRow(
         laneHeight = laneHeight,
         showAmbiguity = false,
       )
+      DropdownMenu(
+        expanded = popupRowIndex == rowIndex && popupEventIndex != null,
+        onDismissRequest = onDismissNotePopup,
+      ) {
+        val eventIndex = popupEventIndex
+        if (eventIndex != null) {
+          when (popupPage) {
+            AnnotationNotePopupPage.ACTIONS -> {
+              DropdownMenuItem(
+                onClick = {
+                  onEditNote(eventIndex)
+                  onDismissNotePopup()
+                },
+              ) { Text("Edit") }
+              DropdownMenuItem(onClick = { onPopupPageChange(AnnotationNotePopupPage.SHIFT_START) }) {
+                Text("Shift start")
+              }
+              DropdownMenuItem(onClick = { onPopupPageChange(AnnotationNotePopupPage.SHIFT_END) }) {
+                Text("Shift end")
+              }
+            }
+            AnnotationNotePopupPage.SHIFT_START,
+            AnnotationNotePopupPage.SHIFT_END,
+            -> {
+              val shiftingStart = popupPage == AnnotationNotePopupPage.SHIFT_START
+              Text(
+                if (shiftingStart) "Shift start · 1/64 note at 80 BPM" else "Shift end · 1/64 note at 80 BPM",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.caption,
+              )
+              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                  onClick = {
+                    if (shiftingStart) onShiftStart(eventIndex, -1) else onShiftEnd(eventIndex, -1)
+                  },
+                  modifier =
+                    Modifier.semantics(mergeDescendants = true) {
+                      contentDescription = "Shift note ${if (shiftingStart) "start" else "end"} earlier by 1/64 note"
+                    },
+                ) { Text("<") }
+                TextButton(
+                  onClick = {
+                    if (shiftingStart) onShiftStart(eventIndex, 1) else onShiftEnd(eventIndex, 1)
+                  },
+                  modifier =
+                    Modifier.semantics(mergeDescendants = true) {
+                      contentDescription = "Shift note ${if (shiftingStart) "start" else "end"} later by 1/64 note"
+                    },
+                ) { Text(">") }
+                TextButton(onClick = { onPopupPageChange(AnnotationNotePopupPage.ACTIONS) }) { Text("Back") }
+              }
+            }
+          }
+        }
+      }
     }
     Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
       drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
@@ -543,6 +731,7 @@ private fun DrawScope.drawAnnotationEvents(
   rowEndMs: Long,
   laneTop: Float,
   laneHeight: Float,
+  selectedEventIndex: Int? = null,
 ) {
   if (rowEndMs <= rowStartMs) return
   indexedEvents.forEach { indexedEvent ->
@@ -553,11 +742,21 @@ private fun DrawScope.drawAnnotationEvents(
     val startX = ((visibleStart - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
     val endX = ((visibleEnd - rowStartMs).toFloat() / (rowEndMs - rowStartMs)) * size.width
     val noteColor = if (event.note == null) Color.White else annotationNoteColor(event)
+    val noteTopLeft = Offset(startX, laneTop + 2f)
+    val noteSize = Size((endX - startX).coerceAtLeast(1f), (laneHeight - 4f).coerceAtLeast(1f))
     drawRect(
-      color = noteColor.copy(alpha = 0.18f),
-      topLeft = Offset(startX, laneTop + 2f),
-      size = Size((endX - startX).coerceAtLeast(1f), (laneHeight - 4f).coerceAtLeast(1f)),
+      color = noteColor.copy(alpha = if (eventIndex == selectedEventIndex) 0.32f else 0.18f),
+      topLeft = noteTopLeft,
+      size = noteSize,
     )
+    if (eventIndex == selectedEventIndex) {
+      drawRect(
+        color = Color.White.copy(alpha = 0.95f),
+        topLeft = noteTopLeft,
+        size = noteSize,
+        style = Stroke(width = 2f),
+      )
+    }
     if (eventIndex > 0 && event.startMs >= rowStartMs) {
       drawLine(
         color = Color.White.copy(alpha = 0.75f),

@@ -158,6 +158,60 @@ internal object AnnotationTimelineEditor {
     }
   }
 
+  fun shiftStart(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    direction: Int,
+  ): List<AnnotationNoteEvent> = shiftBoundary(events, eventIndex, direction, isStart = true)
+
+  fun shiftEnd(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    direction: Int,
+    durationMs: Long,
+  ): List<AnnotationNoteEvent> = shiftBoundary(events, eventIndex, direction, isStart = false, durationMs = durationMs)
+
+  private fun shiftBoundary(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    direction: Int,
+    isStart: Boolean,
+    durationMs: Long = Long.MAX_VALUE,
+  ): List<AnnotationNoteEvent> {
+    if (eventIndex !in events.indices || direction !in -1..1 || direction == 0) return events
+    val event = events[eventIndex]
+    val boundaryMs = (if (isStart) event.startMs else event.endMs) + direction * BOUNDARY_SHIFT_MS
+    if (isStart) {
+      if (boundaryMs < 0L || boundaryMs > event.endMs - MIN_SEGMENT_MS) return events
+      if (eventIndex > 0) {
+        val previous = events[eventIndex - 1]
+        if (boundaryMs < previous.startMs + MIN_SEGMENT_MS) return events
+        return events.toMutableList().apply {
+          this[eventIndex - 1] = eventWithDuration(previous, previous.startMs, boundaryMs)
+          this[eventIndex] = eventWithDuration(event, boundaryMs, event.endMs)
+        }
+      }
+      return events.toMutableList().apply {
+        this[eventIndex] = eventWithDuration(event, boundaryMs, event.endMs)
+      }
+    }
+
+    if (boundaryMs < event.startMs + MIN_SEGMENT_MS || boundaryMs > durationMs) return events
+    if (eventIndex < events.lastIndex) {
+      val next = events[eventIndex + 1]
+      if (boundaryMs > next.endMs - MIN_SEGMENT_MS) return events
+      return events.toMutableList().apply {
+        this[eventIndex] = eventWithDuration(event, event.startMs, boundaryMs)
+        this[eventIndex + 1] = eventWithDuration(next, boundaryMs, next.endMs)
+      }
+    }
+    return events.toMutableList().apply {
+      this[eventIndex] = eventWithDuration(event, event.startMs, boundaryMs)
+    }
+  }
+
+  private val BOUNDARY_SHIFT_MS = (60_000.0 / (ANNOTATION_BPM * 16.0)).roundToInt().toLong()
+
   private fun eventWithDuration(
     event: AnnotationNoteEvent,
     startMs: Long,

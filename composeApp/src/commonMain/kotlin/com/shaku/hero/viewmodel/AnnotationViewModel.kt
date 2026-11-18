@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioFileTranscriber
+import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
@@ -40,6 +41,15 @@ data class AnnotationNoteEvent(
   val acousticPitchEstimate: AcousticPitchEstimate? = null,
 )
 
+enum class AnnotationPlaybackMode(
+  val includesAudio: Boolean,
+  val includesGenerated: Boolean,
+) {
+  AUDIO(true, false),
+  GENERATED(false, true),
+  BOTH(true, true),
+}
+
 data class AnnotationUiState(
   val songs: List<ShakuhachiSong>,
   val selectedSong: ShakuhachiSong?,
@@ -51,7 +61,7 @@ data class AnnotationUiState(
   val isPreparing: Boolean = false,
   val isSpectrogramPreparing: Boolean = false,
   val isAudioAvailable: Boolean = false,
-  val isGeneratedAudioEnabled: Boolean = false,
+  val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
   val pitchContour: List<PitchContourPoint> = emptyList(),
@@ -128,6 +138,8 @@ class AnnotationViewModel(
   private var playerFailureMessage: String? = null
   private var currentToneEvent = -1
   private var playerRequestGeneration = 0L
+  private var playbackStartPositionMs = 0L
+  private var playbackStartTimeMs = 0L
   private var selectedPitchTable: List<ShakuhachiPitchWithRegister> = emptyList()
   private var lengthTranscriptionJob: Job? = null
   private var lengthTranscriptionGeneration = 0L
@@ -164,7 +176,7 @@ class AnnotationViewModel(
           pendingShakuhachiLength = null,
           status = readyStatus(length),
         )
-      if (state.isPlaying && state.isGeneratedAudioEnabled) playGeneratedNoteAt(state.playbackPositionMs)
+      if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
       return
     }
 
@@ -219,7 +231,7 @@ class AnnotationViewModel(
             )
           _uiState.value = updatedState
           regenerateSoundModelSpectrogram()
-          if (updatedState.isPlaying && updatedState.isGeneratedAudioEnabled) {
+          if (updatedState.isPlaying && updatedState.playbackMode.includesGenerated) {
             playGeneratedNoteAt(updatedState.playbackPositionMs)
           }
         } catch (exception: CancellationException) {
@@ -233,7 +245,7 @@ class AnnotationViewModel(
                 status = "Could not transcribe at ${length.value} shaku: ${exception.message ?: "Unknown error"}",
               )
             _uiState.value = currentState
-            if (currentState.isPlaying && currentState.isGeneratedAudioEnabled) {
+            if (currentState.isPlaying && currentState.playbackMode.includesGenerated) {
               playGeneratedNoteAt(currentState.playbackPositionMs)
             }
           }
@@ -275,11 +287,15 @@ class AnnotationViewModel(
 
   fun startPlayback() {
     val state = _uiState.value
-    if (state.isPreparing || !state.isAudioAvailable || !playerReady || state.selectedSong == null) return
-    audioPlayer.play()
+    if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
+    if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
+    if (state.playbackMode.includesGenerated && state.notes.isEmpty()) return
+    playbackStartPositionMs = state.playbackPositionMs
+    playbackStartTimeMs = MonotonicTime.nowMs()
+    if (state.playbackMode.includesAudio) audioPlayer.play()
     _uiState.value = state.copy(isPlaying = true, status = "Playing ${state.selectedSong.title}.")
     startPositionUpdates()
-    if (state.isGeneratedAudioEnabled) playGeneratedNoteAt(state.playbackPositionMs)
+    if (state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
   }
 
   fun pausePlayback() {
@@ -301,17 +317,66 @@ class AnnotationViewModel(
     val state = _uiState.value
     val position = positionMs.coerceIn(0L, state.durationMs)
     audioPlayer.seekTo(position)
+    playbackStartPositionMs = position
+    playbackStartTimeMs = MonotonicTime.nowMs()
     currentToneEvent = -1
     tonePlayer.stopTone()
     _uiState.value = state.copy(playbackPositionMs = position)
-    if (state.isPlaying && state.isGeneratedAudioEnabled) playGeneratedNoteAt(position)
+    if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
   }
 
-  fun setGeneratedAudioEnabled(enabled: Boolean) {
-    _uiState.value = _uiState.value.copy(isGeneratedAudioEnabled = enabled)
+  fun setPlaybackMode(mode: AnnotationPlaybackMode) {
+    val state = _uiState.value
+    if (state.playbackMode == mode) return
+    if (state.isPlaying) {
+      if (mode.includesAudio) {
+        if (!state.isAudioAvailable || !playerReady) {
+          pausePlayback()
+        } else {
+          audioPlayer.seekTo(state.playbackPositionMs)
+          audioPlayer.play()
+        }
+      } else {
+        audioPlayer.pause()
+      }
+      playbackStartPositionMs = state.playbackPositionMs
+      playbackStartTimeMs = MonotonicTime.nowMs()
+      currentToneEvent = -1
+      tonePlayer.stopTone()
+    }
+    _uiState.value = _uiState.value.copy(playbackMode = mode)
+    val updatedState = _uiState.value
+    if (updatedState.isPlaying && mode.includesGenerated) playGeneratedNoteAt(updatedState.playbackPositionMs)
+  }
+
+  fun loadAnnotations(text: String): String? {
+    val document =
+      try {
+        AnnotationTextCodec.parse(text)
+      } catch (exception: IllegalArgumentException) {
+        return exception.message ?: "Annotation text is invalid."
+      } catch (exception: IllegalStateException) {
+        return exception.message ?: "Annotation text is invalid."
+      }
+    val state = _uiState.value
+    val song = state.selectedSong ?: return "Select a recording before loading annotations."
+    if (document.songId != song.id) return "These annotations are for a different recording."
+    if (document.durationMs != state.durationMs) return "The annotation duration does not match this recording."
+    if (state.isTranscriptionPreparing) return "Wait for transcription to finish before loading annotations."
+    if (state.isPlaying) pausePlayback()
+    manuallySelectedLength = document.shakuhachiLength
+    selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(document.shakuhachiLength)
+    _uiState.value =
+      _uiState.value.copy(
+        notes = document.events,
+        shakuhachiLength = document.shakuhachiLength,
+        pendingShakuhachiLength = null,
+        isAddingBoundary = false,
+        status = "Annotations loaded.",
+      )
     currentToneEvent = -1
-    tonePlayer.stopTone()
-    if (enabled && _uiState.value.isPlaying) playGeneratedNoteAt(_uiState.value.playbackPositionMs)
+    regenerateSoundModelSpectrogram()
+    return null
   }
 
   fun setAddingBoundary(enabled: Boolean) {
@@ -358,6 +423,32 @@ class AnnotationViewModel(
     _uiState.value = state.copy(notes = edited)
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
+  }
+
+  fun shiftNoteStart(
+    eventIndex: Int,
+    direction: Int,
+  ): Boolean {
+    val state = _uiState.value
+    val edited = AnnotationTimelineEditor.shiftStart(state.notes, eventIndex, direction)
+    if (edited === state.notes) return false
+    _uiState.value = state.copy(notes = edited)
+    currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
+    return true
+  }
+
+  fun shiftNoteEnd(
+    eventIndex: Int,
+    direction: Int,
+  ): Boolean {
+    val state = _uiState.value
+    val edited = AnnotationTimelineEditor.shiftEnd(state.notes, eventIndex, direction, state.durationMs)
+    if (edited === state.notes) return false
+    _uiState.value = state.copy(notes = edited)
+    currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
+    return true
   }
 
   override fun onCleared() {
@@ -573,11 +664,19 @@ class AnnotationViewModel(
         updateReadyState(durationMs)
       },
       onCompleted = {
-        if (generation == loadGeneration && requestGeneration == playerRequestGeneration) finishPlayback()
+        val state = _uiState.value
+        if (
+          generation == loadGeneration &&
+          requestGeneration == playerRequestGeneration &&
+          state.isPlaying &&
+          state.playbackMode.includesAudio
+        ) {
+          finishPlayback()
+        }
       },
       onFailure = { message ->
         if (generation == loadGeneration && requestGeneration == playerRequestGeneration) {
-          pausePlayback()
+          if (_uiState.value.playbackMode.includesAudio) pausePlayback() else audioPlayer.pause()
           playerRequestActive = false
           playerReady = false
           playerFailed = true
@@ -623,9 +722,20 @@ class AnnotationViewModel(
     positionJob =
       viewModelScope.launch {
         while (_uiState.value.isPlaying) {
-          val position = audioPlayer.currentPositionMs().coerceIn(0L, _uiState.value.durationMs)
-          _uiState.value = _uiState.value.copy(playbackPositionMs = position)
-          if (_uiState.value.isGeneratedAudioEnabled) playGeneratedNoteAt(position)
+          val state = _uiState.value
+          val rawPosition =
+            if (state.playbackMode.includesAudio) {
+              audioPlayer.currentPositionMs()
+            } else {
+              playbackStartPositionMs + (MonotonicTime.nowMs() - playbackStartTimeMs)
+            }
+          val position = rawPosition.coerceIn(0L, state.durationMs)
+          _uiState.value = state.copy(playbackPositionMs = position)
+          if (state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
+          if (position >= state.durationMs) {
+            finishPlayback()
+            break
+          }
           delay(30L)
         }
       }
@@ -655,6 +765,7 @@ class AnnotationViewModel(
     positionJob?.cancel()
     positionJob = null
     currentToneEvent = -1
+    audioPlayer.pause()
     tonePlayer.stopTone()
     _uiState.value =
       _uiState.value.copy(

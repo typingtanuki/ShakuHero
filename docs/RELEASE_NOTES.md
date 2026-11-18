@@ -206,3 +206,4 @@
 - Add an optional local solo-versus-mixed shakuhachi recording classifier, explicit shakuhachi-presence guard, and limited held-out evaluation.
 - Add San-ya, Asuka Reibo, and Taki Ochi as Taizan-ha solo recordings in the annotation tool.
 - Expand the annotation spectrogram and overlay automatic and human notation in separate lanes.
+- Add versioned annotation copy/paste with exact millisecond timing, selectable audio/generated playback, and 1/64-note boundary shifts.

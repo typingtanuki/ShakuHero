@@ -2,9 +2,9 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 16
+revision: 17
 trailingNewlines: 0
-description: "Controls, note editing, report sharing, and session limits for bundled GOT and Taizan-ha solo shakuhachi recordings."
+description: "Documents annotation editor controls, copy/paste persistence, playback modes, and precise timeline editing."
 quadrant: reference
 ---
 
@@ -22,21 +22,25 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 ## Playback
 
-- **Play** and **Pause** control the source recording; **Stop** returns to its start.
-- The time slider seeks through the source recording.
-- **Play generated notes in sync** overlays the detected notes using the source playback position as the shared clock.
+- **Play** and **Pause** control playback; **Stop** returns to the start.
+- **Playback tracks** selects **Audio**, **Generated**, or **Both**. Generated-only playback advances from a monotonic timeline clock and does not require the audio player; Audio and Both require the source player to be available.
+- The time slider seeks through the selected playback mode. In Both mode, the source recording and generated notes share the source-audio position as their clock.
 
 ## Editing
 
-- Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.
+- Tap a generated note to select and highlight it; a popup menu offers **Edit**, **Shift start**, and **Shift end**. Tapping outside the popup closes it. The shift popup stays anchored to the chart row while the note shape changes.
 - **Edit** opens separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
+- The shift controls use **<** to move earlier and **>** to move later by one 1/64 note at 80 BPM. This is 46.875 ms, rounded to 47 ms because annotation event times are stored as integer milliseconds. Shifts adjust the neighboring event boundary to keep events aligned and preserve a minimum 50 ms segment.
+- Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.
 - **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. After a successful split, selection moves to the right-hand segment. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.
 - **Merge** joins the selected event with its preceding event. The merged region keeps the left-hand pitch, and selection stays on the surviving left-hand event. This also provides a keyboard and screen-reader action for merging a boundary.
 - **Delete note** removes a pitched event and extends the immediately preceding event through its end time. The preceding event keeps its pitch, or remains REST. The first event cannot be deleted because there is no preceding event to extend; REST events cannot be deleted with this control.
 
 ## Sharing timing and note data
 
-Tap **Text report** to open a selectable, scrollable text report for the currently selected recording and edited timeline. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app. The report reflects current in-memory edits and is not saved with the song.
+The **Save / Load** dialog copies or restores a versioned tab-separated text representation of the current timeline. Each event stores its exact integer-millisecond start and end, pitch/register or REST, and written sixteenth-note duration. The text also identifies the recording, shakuhachi length, and recording duration. Copy the text to a safe location to save work; paste it back into the dialog to restore it. Loading rejects unsupported versions, malformed or overlapping events, out-of-range timing, a different recording, or a different recording duration. Loaded edits remain in memory and are not written to bundled data or user songs.
+
+Tap **Text report** to open a selectable, scrollable human-readable report. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app.
 
 Edits are held in memory only. They are not saved to user songs or written to bundled recording or notation assets.
 

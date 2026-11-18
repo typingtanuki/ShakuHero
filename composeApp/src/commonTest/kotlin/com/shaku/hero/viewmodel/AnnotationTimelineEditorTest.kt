@@ -160,6 +160,30 @@ class AnnotationTimelineEditorTest {
     assertSame(restEvents, AnnotationTimelineEditor.deleteNote(restEvents, 1, bpm = 80))
   }
 
+  @Test
+  fun boundaryShiftsMoveAdjacentEventsByOneSixtyFourthNote() {
+    val rest = AnnotationNoteEvent(0L, 500L, null)
+    val note = event(500L, 1_000L, ShakuhachiNote.RO)
+
+    val shiftedStart = AnnotationTimelineEditor.shiftStart(listOf(rest, note), 1, direction = -1)
+    val shiftedEnd = AnnotationTimelineEditor.shiftEnd(listOf(rest, note), 0, direction = 1, durationMs = 1_000L)
+
+    assertEquals(453L, shiftedStart[0].endMs)
+    assertEquals(453L, shiftedStart[1].startMs)
+    assertEquals(547L, shiftedEnd[0].endMs)
+    assertEquals(547L, shiftedEnd[1].startMs)
+  }
+
+  @Test
+  fun boundaryShiftsRespectMinimumDurationAndRecordingBounds() {
+    val shortRest = AnnotationNoteEvent(0L, 80L, null)
+    val note = event(80L, 150L, ShakuhachiNote.RO)
+    val events = listOf(shortRest, note)
+
+    assertSame(events, AnnotationTimelineEditor.shiftStart(events, 1, direction = -1))
+    assertSame(events, AnnotationTimelineEditor.shiftEnd(events, 1, direction = 1, durationMs = 150L))
+  }
+
   private fun event(
     startMs: Long,
     endMs: Long,

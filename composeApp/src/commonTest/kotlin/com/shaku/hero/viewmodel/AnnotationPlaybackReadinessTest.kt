@@ -7,13 +7,17 @@ import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class AnnotationPlaybackReadinessTest {
@@ -53,6 +57,45 @@ class AnnotationPlaybackReadinessTest {
         assertFalse(viewModel.uiState.value.isPreparing)
         viewModel.startPlayback()
         assertEquals(1, player.playCount)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun generatedOnlyPlaybackUsesTheTimelineClockAndLoadsPreciseAnnotations() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val viewModel = createViewModel(player)
+
+      try {
+        awaitAnalysis(viewModel)
+        val state = viewModel.uiState.value
+        val song = checkNotNull(state.selectedSong)
+        val events =
+          listOf(
+            AnnotationNoteEvent(
+              123L,
+              state.durationMs,
+              ShakuhachiNoteWithRegister(
+                note = ShakuhachiNote.RO,
+                register = ShakuhachiRegister.OTSU,
+                noteDuration = 2,
+                measuredDurationMs = state.durationMs - 123L,
+              ),
+            ),
+          )
+        val text = AnnotationTextCodec.format(song.id, state.shakuhachiLength, state.durationMs, events)
+
+        assertNull(viewModel.loadAnnotations(text))
+        assertEquals(events, viewModel.uiState.value.notes)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+        delay(80L)
+
+        assertTrue(viewModel.uiState.value.isPlaying)
+        assertTrue(viewModel.uiState.value.playbackPositionMs > 0L)
+        assertEquals(0, player.playCount)
       } finally {
         viewModel.onScreenExited()
       }
