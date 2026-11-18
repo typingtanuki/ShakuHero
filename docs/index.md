@@ -89,6 +89,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Investigations
 
+- [Audio transcription accuracy and human validation](investigations/audio-transcription-review.md) — diagnostic defects, independent evaluation, and a faster review workflow.
 - [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — provisional score-grid offsets and their validation limits.
 
 ## Work trackers
