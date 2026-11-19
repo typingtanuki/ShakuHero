@@ -66,6 +66,37 @@ internal object AnnotationTimelineEditor {
     return events
   }
 
+  const val GOT_ANNOTATION_REST_MS = 5_000L
+
+  private val gotRepeatedScoreSongIds = setOf("lament-of-the-storm", "shadows-in-the-fog", "sun-warm-embrace")
+
+  fun usesHumanScorePlayback(songId: String): Boolean = songId in gotRepeatedScoreSongIds
+
+  fun fromHumanReference(
+    song: ShakuhachiSong,
+    bpm: Int,
+    startOffsetMs: Long,
+  ): List<AnnotationNoteEvent> {
+    val scoreEvents = fromScore(song, bpm, startOffsetMs)
+    return if (usesHumanScorePlayback(song.id)) repeatWithGap(scoreEvents, GOT_ANNOTATION_REST_MS) else scoreEvents
+  }
+
+  private fun repeatWithGap(
+    events: List<AnnotationNoteEvent>,
+    gapMs: Long,
+  ): List<AnnotationNoteEvent> {
+    if (events.isEmpty()) return events
+    val passStartMs = events.minOf { event -> event.startMs }
+    val passEndMs = events.maxOf { event -> event.endMs }
+    val shiftMs = passEndMs - passStartMs + gapMs
+    return buildList(events.size * 2) {
+      addAll(events)
+      events.forEach { event ->
+        add(event.copy(startMs = event.startMs + shiftMs, endMs = event.endMs + shiftMs))
+      }
+    }
+  }
+
   fun split(
     events: List<AnnotationNoteEvent>,
     positionMs: Long,

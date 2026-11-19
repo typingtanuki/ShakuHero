@@ -85,6 +85,49 @@ class AnnotationTimelineEditorTest {
   }
 
   @Test
+  fun gotHumanReferenceRepeatsTheScoreAfterAFiveSecondRest() {
+    val notes =
+      listOf(
+        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 2),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.REST, ShakuhachiRegister.OTSU, noteDuration = 1),
+        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 3),
+      )
+    val song = ShakuhachiSong(id = "sun-warm-embrace", title = "Sun", notes = notes)
+    val firstPass = AnnotationTimelineEditor.fromScore(song, bpm = 80, startOffsetMs = 400L)
+
+    val repeated = AnnotationTimelineEditor.fromHumanReference(song, bpm = 80, startOffsetMs = 400L)
+
+    val passShiftMs =
+      firstPass.maxOf { event -> event.endMs } - firstPass.minOf { event -> event.startMs } +
+        AnnotationTimelineEditor.GOT_ANNOTATION_REST_MS
+    val secondPass =
+      firstPass.map { event ->
+        event.copy(
+          startMs = event.startMs + passShiftMs,
+          endMs = event.endMs + passShiftMs,
+        )
+      }
+    val expected = firstPass + secondPass
+
+    assertEquals(expected, repeated)
+    assertEquals(
+      AnnotationTimelineEditor.GOT_ANNOTATION_REST_MS,
+      repeated[firstPass.size].startMs - firstPass.maxOf { event -> event.endMs },
+    )
+  }
+
+  @Test
+  fun nonGotHumanReferenceKeepsOneScorePass() {
+    val note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 2)
+    val song = ShakuhachiSong(id = "local-recording", title = "Local recording", notes = listOf(note))
+
+    assertEquals(
+      AnnotationTimelineEditor.fromScore(song, bpm = 80, startOffsetMs = 0L),
+      AnnotationTimelineEditor.fromHumanReference(song, bpm = 80, startOffsetMs = 0L),
+    )
+  }
+
+  @Test
   fun splittingAndMergingBoundaryPreservesPitchAndMeasuredDuration() {
     val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4)
 

@@ -107,6 +107,55 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun gotAnnotationPlaybackUsesHumanScoreAlongsideSourceAudio() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      var tonePlayCount = 0
+      val viewModel =
+        createViewModel(
+          player,
+          audioFileReader = SilentAudioFileReader(120_000L),
+          onTonePlayed = { tonePlayCount++ },
+        )
+
+      try {
+        awaitAnalysis(viewModel)
+        val initialState = viewModel.uiState.value
+        val song = initialState.songs.first { candidate -> candidate.id == "sun-warm-embrace" }
+        if (initialState.selectedSong?.id != song.id) {
+          viewModel.selectSong(song)
+          awaitAnalysis(viewModel)
+        }
+        player.completePreparation()
+        val state = viewModel.uiState.value
+        val firstAudioNoteMs = state.notes.firstOrNull { event -> event.note != null }?.startMs ?: 0L
+        val firstPass = AnnotationTimelineEditor.fromScore(song, ANNOTATION_BPM, firstAudioNoteMs)
+        val humanEvents = AnnotationTimelineEditor.fromHumanReference(song, ANNOTATION_BPM, firstAudioNoteMs)
+        val firstHumanNoteMs = humanEvents.first { event -> event.note != null }.startMs
+        val secondHumanNoteMs =
+          humanEvents
+            .drop(firstPass.size)
+            .first { event -> event.note != null }
+            .startMs
+
+        assertEquals(AnnotationPlaybackMode.BOTH, state.playbackMode)
+        viewModel.seekTo(firstHumanNoteMs)
+        viewModel.startPlayback()
+        assertEquals(1, player.playCount)
+        assertEquals(1, tonePlayCount)
+
+        viewModel.pausePlayback()
+        viewModel.seekTo(secondHumanNoteMs)
+        viewModel.startPlayback()
+
+        assertEquals(2, player.playCount)
+        assertTrue(tonePlayCount >= 2)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun resumesImportedDraftAndPersistsEditsWithoutReplacingGeneratedEvents() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()
@@ -336,6 +385,8 @@ class AnnotationPlaybackReadinessTest {
   private fun createViewModel(
     audioPlayer: FakeAnnotationAudioPlayer,
     draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),
+    audioFileReader: AudioFileReader = SilentAudioFileReader(),
+    onTonePlayed: () -> Unit = {},
   ): AnnotationViewModel {
     val resourceReader =
       object : MidiResourceReader {
@@ -345,7 +396,7 @@ class AnnotationPlaybackReadinessTest {
           if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
       }
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(resourceReader)))
-    return AnnotationViewModel(songDatabase, audioPlayer, SilentAudioFileReader(), NoOpTonePlayer(), draftStorage)
+    return AnnotationViewModel(songDatabase, audioPlayer, audioFileReader, NoOpTonePlayer(onTonePlayed), draftStorage)
   }
 
   private fun draftEvent() =
@@ -421,7 +472,7 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
     seekPositionMs = positionMs
   }
 
-  override fun currentPositionMs(): Long = 0L
+  override fun currentPositionMs(): Long = seekPositionMs
 
   override fun stop() = Unit
 }
@@ -449,18 +500,22 @@ private class InMemoryAnnotationDraftStorage(
   }
 }
 
-private class SilentAudioFileReader : AudioFileReader {
+private class SilentAudioFileReader(
+  private val durationMs: Long = 1_000L,
+) : AudioFileReader {
   override fun streamAudioFile(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
   ) {
-    onInfo(AudioStreamInfo(sampleRate = 16_000, channels = 1, durationMs = 1_000L))
+    onInfo(AudioStreamInfo(sampleRate = 16_000, channels = 1, durationMs = durationMs))
     onSamples(FloatArray(16_000))
   }
 }
 
-private class NoOpTonePlayer : TonePlayer {
+private class NoOpTonePlayer(
+  private val onTonePlayed: () -> Unit = {},
+) : TonePlayer {
   override fun playTone(
     frequency: Float,
     durationMs: Long,
@@ -477,7 +532,7 @@ private class NoOpTonePlayer : TonePlayer {
     portamento: Boolean,
     repeatArticulation: Boolean,
     endVolume: Float,
-  ) = Unit
+  ) = onTonePlayed()
 
   override fun stopTone() = Unit
 }

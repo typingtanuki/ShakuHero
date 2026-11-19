@@ -171,6 +171,7 @@ class AnnotationViewModel(
   private val undoHistory = mutableListOf<TimelineSnapshot>()
   private val redoHistory = mutableListOf<TimelineSnapshot>()
   private var playbackRangeEndMs: Long? = null
+  private var gotHumanPlaybackEvents: List<AnnotationNoteEvent> = emptyList()
 
   init {
     val latestDraft = draftStorage.loadLatest()
@@ -398,7 +399,7 @@ class AnnotationViewModel(
     val event = state.notes.getOrNull(eventIndex) ?: return false
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
     if (state.playbackMode.includesAudio && (!state.isAudioAvailable || !playerReady)) return false
-    if (state.playbackMode.includesGenerated && state.notes.isEmpty()) return false
+    if (state.playbackMode.includesGenerated && generatedPlaybackEvents(state).isEmpty()) return false
     if (state.isPlaying) pausePlayback()
     val contextBeforeMs = contextMs.coerceAtLeast(0L).coerceAtMost(event.startMs)
     val contextAfterMs =
@@ -414,7 +415,7 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
-    if (state.playbackMode.includesGenerated && state.notes.isEmpty()) return
+    if (state.playbackMode.includesGenerated && generatedPlaybackEvents(state).isEmpty()) return
     playbackStartPositionMs = state.playbackPositionMs
     playbackStartTimeMs = MonotonicTime.nowMs()
     if (state.playbackMode.includesAudio) audioPlayer.play()
@@ -842,6 +843,7 @@ class AnnotationViewModel(
     undoHistory.clear()
     redoHistory.clear()
     playbackRangeEndMs = null
+    gotHumanPlaybackEvents = emptyList()
     val availableSongs =
       if (importedDraft != null) {
         listOf(song) + annotationSongs.filter { candidate -> candidate.id != song.id }
@@ -852,6 +854,12 @@ class AnnotationViewModel(
       AnnotationUiState(
         songs = availableSongs,
         selectedSong = song,
+        playbackMode =
+          if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
+            AnnotationPlaybackMode.BOTH
+          } else {
+            AnnotationPlaybackMode.AUDIO
+          },
         isPreparing = true,
         isSpectrogramPreparing = true,
         shakuhachiLength = importedDraft?.length ?: manuallySelectedLength ?: ShakuhachiLength.L_1_8,
@@ -926,6 +934,16 @@ class AnnotationViewModel(
               AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
             }
           val noteEvents = savedReview ?: generatedEvents
+          gotHumanPlaybackEvents =
+            if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
+              AnnotationTimelineEditor.fromHumanReference(
+                song,
+                ANNOTATION_BPM,
+                noteEvents.firstOrNull { event -> event.note != null }?.startMs ?: 0L,
+              )
+            } else {
+              emptyList()
+            }
           val effectiveLength = reusableDraft?.length ?: transcription.length
           val evidenceDraft = if (durationChanged) importedDraft else reusableDraft
           val evidenceContour =
@@ -1113,15 +1131,29 @@ class AnnotationViewModel(
       }
   }
 
+  private fun generatedPlaybackEvents(state: AnnotationUiState): List<AnnotationNoteEvent> {
+    val song = state.selectedSong
+    return if (
+      !state.isLocalAudioDraft &&
+      song != null &&
+      AnnotationTimelineEditor.usesHumanScorePlayback(song.id)
+    ) {
+      gotHumanPlaybackEvents
+    } else {
+      state.notes
+    }
+  }
+
   private fun playGeneratedNoteAt(positionMs: Long) {
     val state = _uiState.value
     if (state.isTranscriptionPreparing) return
-    val index = state.notes.indexOfFirst { event -> positionMs >= event.startMs && positionMs < event.endMs }
+    val events = generatedPlaybackEvents(state)
+    val index = events.indexOfFirst { event -> positionMs >= event.startMs && positionMs < event.endMs }
     if (index == currentToneEvent) return
     currentToneEvent = index
     tonePlayer.stopTone()
     if (index < 0) return
-    val event = state.notes[index]
+    val event = events[index]
     val note = event.note ?: return
     val pitch =
       selectedPitchTable.firstOrNull { candidate -> candidate.note == note.note && candidate.register == note.register }
