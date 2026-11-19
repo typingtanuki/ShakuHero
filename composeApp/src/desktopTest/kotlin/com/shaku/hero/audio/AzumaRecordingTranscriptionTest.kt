@@ -25,7 +25,6 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
-import kotlin.test.Ignore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -46,6 +45,10 @@ class AzumaRecordingTranscriptionTest {
     const val MAX_GOT_PITCH_GAP_MS = 1_000
     const val MAX_VOLUME_ERROR_DB = 6f
     const val MIN_POWER_THRESHOLD = 0.005f
+
+    // YIN's direct periodicity threshold is CMNDF 0.15; weaker fallback minima are not reference pitches.
+    const val MIN_REFERENCE_PITCH_CONFIDENCE = 0.85f
+
     private val bundledSongs by lazy {
       ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(JvmMidiResourceReader()))).getAllSongs()
     }
@@ -90,7 +93,6 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
-  @Ignore
   fun uedaOchibaTranscriptionToneRenderingMatchesPitchAndVolume() =
     runRecordingDiagnostic(
       "Ueda-ryū-Ochiba-Ueda_Ryu.wav",
@@ -98,7 +100,6 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
-  @Ignore
   fun lamentOfTheStormRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-Lament-of-the-Storm.wav",
@@ -107,7 +108,6 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
-  @Ignore
   fun shadowsInTheFogRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-Shadows-In-The-Fog.wav",
@@ -116,7 +116,6 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
-  @Ignore
   fun theSunsWarmEmbraceRepeatedScoreTranscribesPassage() =
     runRecordingDiagnostic(
       "GOT-The-Suns-Warm-Embrace.wav",
@@ -344,10 +343,6 @@ class AzumaRecordingTranscriptionTest {
     assertTrue(recordingFile.isFile, "Missing test recording: ${recordingFile.path}")
     val recording = readMonoPcm16(recordingFile)
     val preferredLength = ShakuhachiLength.L_1_8
-    val sourceStart =
-      firstVoicedSample(recording.samples, recording.sampleRate)
-        ?: error("No voiced start was detected in $trackName.")
-    val source = recording.samples.copyOfRange(sourceStart, recording.samples.size)
     val tempoEstimate = TempoDetector.detect(recording.samples, recording.sampleRate)
     val detectedBpm = TempoDetector.bpmOrDefault(tempoEstimate)
     val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, preferredLength)
@@ -356,7 +351,15 @@ class AzumaRecordingTranscriptionTest {
     val referenceSong =
       bundledSongs.singleOrNull { song -> song.id == bundledSongId } ?: error("Missing bundled reference song $bundledSongId")
     val expectedPassage = pitchSequence(referenceSong.notes)
-    val sourceWindow = selectSourceWindow(source, recording.sampleRate)
+    val sourceWindow = selectSourceWindow(recording.samples, recording.sampleRate)
+    val sourceWindows =
+      pitchWindows(
+        recording.samples,
+        recording.sampleRate,
+        sourceWindow.first,
+        sourceWindow.second,
+        minimumConfidence = MIN_REFERENCE_PITCH_CONFIDENCE,
+      )
     val candidates =
       listOf(40, 50, 60, 70, 80, FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
         .map { maxBpm -> maxBpm to detectedBpm.coerceIn(FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM, maxBpm) }
@@ -370,33 +373,35 @@ class AzumaRecordingTranscriptionTest {
     var multiPassPassageDurationMs = 0.0
     var multiPassVolumeNoteCount = 0
 
+    fun transcribeWithYin(
+      bpm: Int,
+      multiPass: Boolean,
+    ): Pair<List<ShakuhachiNoteWithRegister>, Long> {
+      val session =
+        FluteTranscriptionEngine().createSession(
+          FluteTranscriptionEngine.TranscriptionConfig(length, bpm, multiPass),
+          recording.sampleRate,
+        )
+      session.addSamples(recording.samples)
+      return session.finish() to session.leadingSilenceMs
+    }
+
     candidates.forEach { candidate ->
       val maxBpm = candidate.first
       val bpm = candidate.second
       val transcriptions =
         if (bpm == production.bpm) {
           listOf(
-            false to production.notes,
-            true to
-              FluteTranscriptionEngine().transcribe(
-                recording.samples,
-                recording.sampleRate,
-                FluteTranscriptionEngine.TranscriptionConfig(length, bpm, multiPass = true),
-              ),
+            false to (production.notes to production.leadingSilenceMs),
+            true to transcribeWithYin(bpm, multiPass = true),
           )
         } else {
-          listOf(
-            false to
-              FluteTranscriptionEngine().transcribe(
-                recording.samples,
-                recording.sampleRate,
-                FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
-              ),
-          )
+          listOf(false to transcribeWithYin(bpm, multiPass = false))
         }
       transcriptions.forEach { mode ->
         val multiPass = mode.first
-        val transcription = mode.second
+        val transcription = mode.second.first
+        val leadingSilenceMs = mode.second.second
         val notationText = SongNotationParser.toNotationString(transcription, null)
         val notationNotes = SongNotationParser.parseNotation(notationText).second
         assertEquals(
@@ -426,12 +431,8 @@ class AzumaRecordingTranscriptionTest {
         }
         val scoreMatchPercent = alignment.scoreMatchPercent
         val rendered = ToneGeneratorTestRenderer.renderNotes(notationNotes, length, bpm, recording.sampleRate)
-        val renderedStart =
-          firstVoicedSample(rendered, recording.sampleRate)
-            ?: error("No voiced start was detected in the rendered transcription.")
-        val renderedFromOnset = rendered.copyOfRange(renderedStart, rendered.size)
-        val sourceWindows = pitchWindows(source, recording.sampleRate, sourceWindow.first, sourceWindow.second)
-        val renderedWindows = pitchWindows(renderedFromOnset, recording.sampleRate, sourceWindow.first, sourceWindow.second)
+        val renderedWindows =
+          pitchWindows(rendered, recording.sampleRate, sourceWindow.first, sourceWindow.second, measureQuietTones = true)
         val alignedWindows =
           passageAlignedWindows(
             sourceWindows,
@@ -439,6 +440,7 @@ class AzumaRecordingTranscriptionTest {
             transcription,
             notationNotes,
             passageRange,
+            leadingSilenceMs,
             bpm,
             recording.sampleRate,
             sourceWindow.first,
@@ -467,7 +469,8 @@ class AzumaRecordingTranscriptionTest {
             "passageDuration=${"%.1f".format(sourcePassageDurationMs / 1000.0)}s/" +
             "${"%.1f".format(renderedPassageDurationMs / 1000.0)}s, " +
             "window=${sourceWindow.first} samples (${sourceWindow.first * 1000 / recording.sampleRate}ms), " +
-            "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}%, " +
+            "pitchCoverage=${"%.1f".format(comparison.pitchCoveragePercent)}% " +
+            "(${comparison.pairedPitchWindows}/${comparison.sourcePitchWindows}), " +
             "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
             "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
             "longestPitchGap=${comparison.longestPitchGapMs}ms, volumeNotes=$volumeNoteCount",
@@ -616,12 +619,13 @@ class AzumaRecordingTranscriptionTest {
     source: FloatArray,
     sampleRate: Int,
   ): Pair<Int, Int> {
-    val baseline = pitchWindows(source, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
+    val baseline =
+      pitchWindows(source, sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE, minimumConfidence = MIN_REFERENCE_PITCH_CONFIDENCE)
     val candidates = listOf(128, 192, 256, 320, 384, 512, 768, 1024, 1536, BASELINE_FRAME_SIZE)
     val diagnostics = mutableListOf<String>()
     candidates.forEach { windowSize ->
       val hopSize = minOf(windowSize / 2, BASELINE_HOP_SIZE)
-      val windows = pitchWindows(source, sampleRate, windowSize, hopSize)
+      val windows = pitchWindows(source, sampleRate, windowSize, hopSize, minimumConfidence = MIN_REFERENCE_PITCH_CONFIDENCE)
       val reliability = pitchReliability(baseline, windows, windowSize, hopSize)
       diagnostics.add("$windowSize samples: ${"%.1f".format(reliability)}%")
       if (reliability >= MINIMUM_WINDOW_RELIABILITY_PERCENT) return windowSize to hopSize
@@ -635,6 +639,7 @@ class AzumaRecordingTranscriptionTest {
     sourceNotes: List<ShakuhachiNoteWithRegister>,
     renderedNotes: List<ShakuhachiNoteWithRegister>,
     passageRange: IntRange,
+    leadingSilenceMs: Long,
     bpm: Int,
     sampleRate: Int,
     frameSize: Int,
@@ -642,27 +647,27 @@ class AzumaRecordingTranscriptionTest {
   ): Pair<List<PitchWindow>, List<PitchWindow>> {
     val alignedSource = mutableListOf<PitchWindow>()
     val alignedRendered = mutableListOf<PitchWindow>()
-    var sourceStartMs = 0.0
-    var renderedStartMs = 0.0
+    var sourceStartMs = leadingSilenceMs.toDouble()
+    var renderedStartSample = 0
     var renderedWindowIndex = 0
     sourceNotes.indices.forEach { noteIndex ->
       val sourceNote = sourceNotes[noteIndex]
       val renderedNote = renderedNotes[noteIndex]
       val sourceDurationMs = sourceNote.measuredDurationMs?.toDouble() ?: sourceNote.noteDuration * 15_000.0 / bpm
-      val renderedDurationMs = renderedNote.noteDuration * 15_000.0 / bpm
-      val renderedEndMs = renderedStartMs + renderedDurationMs
-      if (noteIndex in passageRange && sourceDurationMs > 0.0 && renderedDurationMs > 0.0) {
+      val renderedSampleCount = ((renderedNote.noteDuration * 15_000.0 / bpm).toLong() * sampleRate / 1000.0).roundToInt()
+      val renderedEndSample = renderedStartSample + renderedSampleCount
+      if (noteIndex in passageRange && sourceDurationMs > 0.0 && renderedSampleCount > 0) {
         while (
           renderedWindowIndex < renderedWindows.size &&
-          (renderedWindows[renderedWindowIndex].startSample + frameSize / 2) * 1000.0 / sampleRate < renderedStartMs
+          renderedWindows[renderedWindowIndex].startSample + frameSize / 2 < renderedStartSample
         ) {
           renderedWindowIndex++
         }
         while (renderedWindowIndex < renderedWindows.size) {
           val renderedWindow = renderedWindows[renderedWindowIndex]
-          val renderedCenterMs = (renderedWindow.startSample + frameSize / 2) * 1000.0 / sampleRate
-          if (renderedCenterMs >= renderedEndMs) break
-          val progress = ((renderedCenterMs - renderedStartMs) / renderedDurationMs).coerceIn(0.0, 1.0)
+          val renderedCenterSample = renderedWindow.startSample + frameSize / 2
+          if (renderedCenterSample >= renderedEndSample) break
+          val progress = (renderedCenterSample - renderedStartSample).toDouble() / renderedSampleCount
           val sourceCenterSample = (sourceStartMs + sourceDurationMs * progress) * sampleRate / 1000.0
           val sourceIndex =
             ((sourceCenterSample - frameSize / 2.0) / hopSize)
@@ -674,7 +679,7 @@ class AzumaRecordingTranscriptionTest {
         }
       }
       sourceStartMs += sourceDurationMs
-      renderedStartMs = renderedEndMs
+      renderedStartSample = renderedEndSample
     }
     return alignedSource to alignedRendered
   }
@@ -2051,16 +2056,25 @@ class AzumaRecordingTranscriptionTest {
     sampleRate: Int,
     frameSize: Int,
     hopSize: Int,
+    measureQuietTones: Boolean = false,
+    minimumConfidence: Float = 0.35f,
   ): List<PitchWindow> {
     if (samples.size < frameSize) return emptyList()
     val detector = YinPitchDetector()
     val windows = mutableListOf<PitchWindow>()
+    val frame = FloatArray(frameSize)
     val lastStart = samples.size - frameSize
     for (startSample in 0..lastStart step hopSize) {
-      val frame = samples.copyOfRange(startSample, startSample + frameSize)
+      samples.copyInto(frame, startIndex = startSample, endIndex = startSample + frameSize)
+      val rms = rootMeanSquare(frame)
+      // A quiet synthesized tone can still have a pitch; keep its actual RMS for the volume metrics.
+      if (measureQuietTones && rms in (1f / 32_768f)..<MIN_POWER_THRESHOLD) {
+        val gain = 2f * MIN_POWER_THRESHOLD / rms
+        for (index in frame.indices) frame[index] *= gain
+      }
       val result = detector.detectPitch(frame, sampleRate)
-      val pitch = if (result.confidence >= 0.35f) result.pitch else null
-      windows.add(PitchWindow(startSample, pitch, rootMeanSquare(frame)))
+      val pitch = if (result.confidence >= minimumConfidence) result.pitch else null
+      windows.add(PitchWindow(startSample, pitch, rms))
     }
     return windows
   }
