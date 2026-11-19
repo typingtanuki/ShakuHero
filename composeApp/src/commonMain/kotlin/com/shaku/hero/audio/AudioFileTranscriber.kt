@@ -16,10 +16,11 @@ import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
+// Preserve the original offline 4096/512 window and hop durations at 44.1 kHz while scaling to other rates.
 internal object AudioTranscriptionAnalysisGeometry {
   const val REFERENCE_SAMPLE_RATE = 48_000
-  const val FRAME_SIZE_SAMPLES = 4_096
-  const val HOP_SIZE_SAMPLES = 512
+  const val FRAME_SIZE_SAMPLES = 4_458
+  const val HOP_SIZE_SAMPLES = 557
 }
 
 data class AudioTranscription(
@@ -288,6 +289,7 @@ class AudioFileTranscriber(
             analysisFrameSize,
             audioSamples.size,
           ),
+        hopSize = ANALYSIS_HOP_SIZE,
         minConfidence = 0f,
         preserveBriefPitchExcursions = !aggressiveCleanup,
         filterPlayerArticulations = aggressiveCleanup,

@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Restore the original pYIN analysis timing across sample rates to fix the Azuma Sun note-count and Shadows rest-count regressions.
 - Route WAV/MP3 imports into the annotation workspace with private resumable drafts, source/generated/review separation, provenance-aware text export, and measured-timing preservation when using reviewed results.
 - Add focused annotation-event playback, zoom, exact-millisecond boundary editing, explicit rests, and bounded undo/redo; keep the prior generated spectrogram visible during recomputation.
 - Verify the REIROH scale fixture by hash and separate ambiguous automatic length selection from the known-1.8 labeled-note regression.
