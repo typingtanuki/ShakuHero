@@ -45,12 +45,14 @@ class JvmAnnotationDraftStorageTest {
           sourceFingerprint = copiedSource.sourceFingerprint,
           durationMs = 1_000L,
           leadingSilenceMs = 120L,
-          bpm = 80,
+          generatedSongBpm = 100,
           length = ShakuhachiLength.L_1_8,
           generatedEvents = listOf(event),
           reviewedEvents = listOf(event.copy(startMs = 125L)),
           pitchContour = listOf(PitchContourPoint(130.0, 440f, 0.8f)),
           updatedAtEpochMs = 0L,
+          sourceAudioBpm = 180,
+          sourceTempoConfidence = 0.21f,
         )
 
       storage.save(draft)

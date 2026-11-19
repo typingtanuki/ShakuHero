@@ -37,6 +37,8 @@ data class AudioTranscription(
   val pitchContour: List<PitchContourPoint> = emptyList(),
   /** Per-event acoustic F0 medians and equally close pitch-table identities; no fingering is inferred. */
   val notePitchEstimates: List<AcousticPitchEstimate?> = emptyList(),
+  /** Raw detector output from source audio, independent of a transcription BPM override. */
+  val sourceTempoEstimate: TempoEstimate? = null,
 )
 
 @Serializable
@@ -165,11 +167,12 @@ class AudioFileTranscriber(
       },
     )
     require(sampleRate > 0) { "Failed to initialize audio decoder." }
+    val sourceTempoEstimate = tempoSession?.finish()
     val bpm =
       bpmOverride?.also {
         require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
       } ?: TempoDetector
-        .bpmOrDefault(tempoSession?.finish())
+        .bpmOrDefault(sourceTempoEstimate)
         .coerceIn(
           FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
           FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
@@ -184,6 +187,7 @@ class AudioFileTranscriber(
       disableVolumeDynamics = disableVolumeDynamics,
       cleanupMode = cleanupMode,
       lengthSelectionMode = lengthSelectionMode,
+      sourceTempoEstimate = sourceTempoEstimate,
     )
   }
 
@@ -196,21 +200,20 @@ class AudioFileTranscriber(
     disableVolumeDynamics: Boolean = false,
     lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
+    includeSourceTempoEstimate: Boolean = false,
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    val sourceTempoEstimate =
+      if (includeSourceTempoEstimate || bpmOverride == null) TempoDetector.detect(audioSamples, sampleRate) else null
     val bpm =
       bpmOverride?.also {
         require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
-      } ?: run {
-        val tempoSession = TempoDetector.newSession(sampleRate)
-        tempoSession.addSamples(audioSamples)
-        TempoDetector
-          .bpmOrDefault(tempoSession.finish())
-          .coerceIn(
-            FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
-            FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
-          )
-      }
+      } ?: TempoDetector
+        .bpmOrDefault(sourceTempoEstimate)
+        .coerceIn(
+          FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
+          FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
+        )
     return transcribeSamplesAtBpm(
       audioSamples = audioSamples,
       sampleRate = sampleRate,
@@ -220,6 +223,7 @@ class AudioFileTranscriber(
       disableVolumeDynamics = disableVolumeDynamics,
       lengthSelectionMode = lengthSelectionMode,
       cleanupMode = cleanupMode,
+      sourceTempoEstimate = sourceTempoEstimate,
     )
   }
 
@@ -228,6 +232,7 @@ class AudioFileTranscriber(
     sampleRate: Int,
     preferredLength: ShakuhachiLength,
     bpm: Int,
+    sourceTempoEstimate: TempoEstimate?,
     multiPass: Boolean,
     disableVolumeDynamics: Boolean,
     lengthSelectionMode: TranscriptionLengthMode,
@@ -318,6 +323,7 @@ class AudioFileTranscriber(
       lengthIsAmbiguous = lengthSelection.isAmbiguous,
       pitchContour = pitchContour,
       notePitchEstimates = notePitchEstimates,
+      sourceTempoEstimate = sourceTempoEstimate,
     )
   }
 

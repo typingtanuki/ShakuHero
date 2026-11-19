@@ -2,9 +2,9 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 22
+revision: 25
 trailingNewlines: 0
-description: "Documents annotation editor controls, copy/paste persistence, playback modes, and precise timeline editing."
+description: "Documents annotation controls, timing, playback, and the distinction between source and generated BPM."
 quadrant: reference
 ---
 
@@ -45,3 +45,5 @@ Tap **Text report** to open a selectable, scrollable human-readable report. It i
 Edits are held in memory only. They are not saved to user songs or written to bundled recording or notation assets.
 
 For pitch identity ambiguity and manual review, see [Reviewing acoustic pitch identity](got-audio-annotation/pitch-identity-review.md).
+
+For source-versus-generated tempo semantics, see [Source and generated BPM](got-audio-annotation/bpm-fields.md).

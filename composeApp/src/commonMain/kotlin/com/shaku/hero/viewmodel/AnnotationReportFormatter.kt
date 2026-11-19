@@ -1,18 +1,27 @@
 package com.shaku.hero.viewmodel
 
 import com.shaku.hero.data.ShakuhachiLength
+import kotlin.math.roundToInt
 
 internal object AnnotationReportFormatter {
   fun format(
     songTitle: String,
     length: ShakuhachiLength,
-    bpm: Int,
+    sourceAudioBpm: Int?,
+    sourceTempoConfidence: Float?,
+    generatedSongBpm: Int,
     events: List<AnnotationNoteEvent>,
   ): String =
     buildString {
       appendLine("Song: $songTitle")
       appendLine("Shakuhachi length: ${length.value} shaku")
-      appendLine("Tempo: $bpm BPM")
+      appendLine("Source audio BPM: ${sourceAudioBpm?.let { bpm -> "$bpm BPM" } ?: "not estimated"}")
+      val sourceTempoConfidenceLabel =
+        sourceTempoConfidence?.let { confidence ->
+          "${(confidence * 100f).roundToInt()}%"
+        } ?: "not available"
+      appendLine("Source tempo confidence: $sourceTempoConfidenceLabel")
+      appendLine("Generated song BPM: $generatedSongBpm BPM")
       appendLine("Events: ${events.size}")
       appendLine()
       appendLine("Index | Start | End | Duration | Note | Written sixteenths")

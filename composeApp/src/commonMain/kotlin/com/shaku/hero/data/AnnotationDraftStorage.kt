@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -21,13 +22,16 @@ data class AudioAnnotationDraft(
   val sourceFingerprint: String,
   val durationMs: Long,
   val leadingSilenceMs: Long,
-  val bpm: Int,
+  @SerialName("bpm")
+  val generatedSongBpm: Int,
   val length: ShakuhachiLength,
   val generatedEvents: List<AnnotationDraftEvent>,
   val reviewedEvents: List<AnnotationDraftEvent>,
   val pitchContour: List<PitchContourPoint>,
   val updatedAtEpochMs: Long,
   val sourceAudioPath: String = audioPath,
+  val sourceAudioBpm: Int? = null,
+  val sourceTempoConfidence: Float? = null,
 )
 
 data class AnnotationDraftSource(

@@ -1773,7 +1773,7 @@ class HeroViewModel(
                       sourceAudioPath = copiedSource.sourceAudioPath,
                       durationMs = 0L,
                       leadingSilenceMs = 0L,
-                      bpm = 80,
+                      generatedSongBpm = 80,
                       length = state.selectedLength,
                       generatedEvents = emptyList(),
                       reviewedEvents = emptyList(),

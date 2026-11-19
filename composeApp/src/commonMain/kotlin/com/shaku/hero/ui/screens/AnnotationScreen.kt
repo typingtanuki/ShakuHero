@@ -76,6 +76,8 @@ import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
+import com.shaku.hero.viewmodel.ANNOTATION_MAX_BPM
+import com.shaku.hero.viewmodel.ANNOTATION_MIN_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
 import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationPlaybackMode
@@ -113,6 +115,10 @@ fun AnnotationScreen(
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
+  var generatedSongBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
+  val generatedSongBpmInput = generatedSongBpmText.toIntOrNull()
+  val generatedSongBpmInputIsValid =
+    generatedSongBpmInput != null && generatedSongBpmInput in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM
   val humanReferenceEvents =
     remember(state.selectedSong, state.notes) {
       val song = state.selectedSong
@@ -239,6 +245,55 @@ fun AnnotationScreen(
               onSelected = viewModel::setShakuhachiLength,
               optionToText = { length -> "${length.value} shaku" },
             )
+          }
+          if (state.spectrogram != null) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              OutlinedTextField(
+                value = state.sourceAudioBpm?.toString() ?: "—",
+                onValueChange = {},
+                readOnly = true,
+                label = { Text("Source audio BPM") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+              )
+              OutlinedTextField(
+                value = generatedSongBpmText,
+                onValueChange = { value ->
+                  val numericValue = value.filter(Char::isDigit)
+                  generatedSongBpmText = numericValue
+                  numericValue.toIntOrNull()?.let(viewModel::setGeneratedSongBpm)
+                },
+                label = { Text("Generated song BPM") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                enabled = !state.hasDraftDurationMismatch,
+                singleLine = true,
+                isError = !generatedSongBpmInputIsValid,
+                modifier = Modifier.weight(1f),
+              )
+            }
+            val sourceTempoConfidence = state.sourceTempoConfidence
+            Text(
+              text =
+                when {
+                  state.sourceAudioBpm == null -> "No source tempo estimate. Generated tempo does not change reviewed event times."
+                  sourceTempoConfidence == null -> "Source estimate · generated tempo does not change reviewed event times."
+                  else ->
+                    "Source estimate confidence ${(sourceTempoConfidence * 100f).roundToInt()}% · " +
+                      "generated tempo does not change reviewed event times."
+                },
+              style = MaterialTheme.typography.caption,
+            )
+            if (!generatedSongBpmInputIsValid) {
+              Text(
+                "Generated song BPM must be from $ANNOTATION_MIN_BPM to $ANNOTATION_MAX_BPM.",
+                style = MaterialTheme.typography.caption,
+                color = MaterialTheme.colors.error,
+              )
+            }
           }
           FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -578,8 +633,22 @@ fun AnnotationScreen(
   if (showReport) {
     val songTitle = state.selectedSong?.title ?: "Unknown recording"
     val report =
-      remember(songTitle, state.shakuhachiLength, state.notes) {
-        AnnotationReportFormatter.format(songTitle, state.shakuhachiLength, ANNOTATION_BPM, state.notes)
+      remember(
+        songTitle,
+        state.shakuhachiLength,
+        state.sourceAudioBpm,
+        state.sourceTempoConfidence,
+        state.generatedSongBpm,
+        state.notes,
+      ) {
+        AnnotationReportFormatter.format(
+          songTitle,
+          state.shakuhachiLength,
+          state.sourceAudioBpm,
+          state.sourceTempoConfidence,
+          state.generatedSongBpm,
+          state.notes,
+        )
       }
     AnnotationReportDialog(
       report = report,

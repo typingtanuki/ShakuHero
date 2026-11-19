@@ -26,12 +26,14 @@ class AnnotationReportFormatterTest {
         AnnotationNoteEvent(startMs = 500L, endMs = 1_000L, note = null),
       )
 
-    val report = AnnotationReportFormatter.format("Test song", ShakuhachiLength.L_1_8, 80, events)
+    val report = AnnotationReportFormatter.format("Test song", ShakuhachiLength.L_1_8, 180, 0.21f, 100, events)
 
     assertEquals(
       """Song: Test song
 Shakuhachi length: 1.8 shaku
-Tempo: 80 BPM
+Source audio BPM: 180 BPM
+Source tempo confidence: 21%
+Generated song BPM: 100 BPM
 Events: 2
 
 Index | Start | End | Duration | Note | Written sixteenths

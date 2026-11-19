@@ -269,6 +269,38 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun generatedSongBpmChangesSongGridWithoutRetimingReviewedEvents() =
+    runBlocking {
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(draftEvent()), listOf(draftEvent()))))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        val originalEvents = viewModel.uiState.value.notes
+        assertEquals(180, viewModel.uiState.value.sourceAudioBpm)
+        assertEquals(0.21f, viewModel.uiState.value.sourceTempoConfidence)
+
+        assertTrue(viewModel.setGeneratedSongBpm(100))
+        assertEquals(originalEvents, viewModel.uiState.value.notes)
+        val reviewedSong = checkNotNull(viewModel.useReviewedResult())
+        assertEquals(100f, reviewedSong.initialTempoBpm)
+        val reviewedNote = reviewedSong.notes.first { note -> note.note == ShakuhachiNote.RO }
+        assertEquals(2, reviewedNote.noteDuration)
+        assertEquals(280L, reviewedNote.measuredDurationMs)
+        assertFalse(viewModel.setGeneratedSongBpm(121))
+        assertEquals(100, viewModel.uiState.value.generatedSongBpm)
+
+        withTimeout(1_000) {
+          while (storage.load("draft_resume")?.generatedSongBpm != 100) {
+            delay(5)
+          }
+        }
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun sourceDurationMismatchProtectsExistingReviewFromEdits() =
     runBlocking {
       val event = draftEvent()
@@ -334,12 +366,14 @@ class AnnotationPlaybackReadinessTest {
     sourceFingerprint = "a".repeat(64),
     durationMs = durationMs,
     leadingSilenceMs = 120L,
-    bpm = 80,
+    generatedSongBpm = 80,
     length = ShakuhachiLength.L_1_8,
     generatedEvents = generated,
     reviewedEvents = reviewed,
     pitchContour = emptyList(),
     updatedAtEpochMs = 1L,
+    sourceAudioBpm = 180,
+    sourceTempoConfidence = 0.21f,
   )
 
   private fun noteEvent(event: AnnotationDraftEvent) =

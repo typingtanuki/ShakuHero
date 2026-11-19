@@ -24,7 +24,7 @@ import kotlin.test.assertTrue
 
 class AudioFileTranscriberTest {
   @Test
-  fun keepsRaw180BpmEstimateSeparateFromTranscriptionRangeClamp() {
+  fun keepsRawSourceTempoEstimateSeparateFromAnnotationBpmOverride() {
     val sampleRate = 8000
     val expectedBpm = 180
     val beatSamples = sampleRate * 60 / expectedBpm
@@ -53,20 +53,28 @@ class AudioFileTranscriberTest {
           }
         },
       )
-    val transcription = transcriber.transcribe("beat-annotated-180-bpm.wav", ShakuhachiLength.L_1_8)
+    val transcription =
+      transcriber.transcribeSamples(
+        audioSamples = samples,
+        sampleRate = sampleRate,
+        preferredLength = ShakuhachiLength.L_1_8,
+        bpmOverride = 80,
+        includeSourceTempoEstimate = true,
+      )
     val rawTempoError = abs(tempoEstimate.bpm - expectedBpm)
-    val usedTempoError = abs(transcription.bpm - expectedBpm)
+    val usedTempoError = abs(transcription.bpm - 80)
     val halfOrDoubleTime =
       abs(tempoEstimate.bpm - expectedBpm / 2) <= 3 || abs(tempoEstimate.bpm - expectedBpm * 2) <= 3
 
     println(
       "Beat-annotated transcription tempo: expected=$expectedBpm BPM, raw=${tempoEstimate.bpm} BPM " +
         "(error=$rawTempoError BPM, confidence=${"%.3f".format(tempoEstimate.confidence)}), " +
-        "used=${transcription.bpm} BPM (error=$usedTempoError BPM), halfOrDouble=$halfOrDoubleTime",
+        "used=${transcription.bpm} BPM (override=80, error=$usedTempoError BPM), halfOrDouble=$halfOrDoubleTime",
     )
     assertTrue(rawTempoError <= 3, "Raw tempo error was $rawTempoError BPM.")
     assertTrue(tempoEstimate.confidence >= 0.2f)
-    assertEquals(120, transcription.bpm)
+    assertEquals(80, transcription.bpm)
+    assertEquals(tempoEstimate, transcription.sourceTempoEstimate)
     assertTrue(!halfOrDoubleTime, "Raw tempo should not be classified at half or double the annotated beat.")
   }
 
