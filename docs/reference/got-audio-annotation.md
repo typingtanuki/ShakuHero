@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 27
+revision: 28
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference

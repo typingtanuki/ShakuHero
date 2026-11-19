@@ -256,6 +256,74 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun sourceSpanLoopsWithContextUntilTheUserSeeks() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val event = draftEvent()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = listOf(event), reviewed = listOf(event))),
+        )
+      val viewModel = createViewModel(player, storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        player.completePreparation()
+        assertTrue(viewModel.playSelectedEventWithContext(0, contextMs = 50L, loop = true))
+        assertEquals(70L, player.seekPositionMs)
+
+        repeat(2) {
+          player.seekTo(450L)
+          withTimeout(1_500L) {
+            while (viewModel.uiState.value.playbackPositionMs != 70L || player.seekPositionMs != 70L) delay(10L)
+          }
+          assertTrue(viewModel.uiState.value.isPlaying)
+        }
+
+        viewModel.seekTo(700L)
+        assertFalse(viewModel.uiState.value.isLoopingSpan)
+        player.seekTo(1_000L)
+        withTimeout(1_500L) {
+          while (viewModel.uiState.value.isPlaying) delay(10L)
+        }
+        assertEquals(1_000L, viewModel.uiState.value.playbackPositionMs)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun playheadSplitAndUndoPreserveExactBoundsAndSelection() =
+    runBlocking {
+      val event = draftEvent()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = listOf(event), reviewed = listOf(event))),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.selectEvent(0)
+        viewModel.seekTo(140L)
+        assertFalse(viewModel.splitSelectedEventAtPlayhead(0))
+        assertFalse(viewModel.uiState.value.canUndo)
+
+        viewModel.seekTo(281L)
+        assertTrue(viewModel.splitSelectedEventAtPlayhead(0))
+        val split = viewModel.uiState.value
+        assertEquals(listOf(120L to 281L, 281L to 400L), split.notes.map { it.startMs to it.endMs })
+        assertEquals(listOf(event.note?.note, event.note?.note), split.notes.map { it.note?.note })
+        assertEquals(1, split.selectedEventIndex)
+        assertTrue(viewModel.undo())
+        assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+        assertEquals(0, viewModel.uiState.value.selectedEventIndex)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun reviewedResultPreservesMeasuredNoteAndRestIntervals() =
     runBlocking {
       val first = draftEvent()

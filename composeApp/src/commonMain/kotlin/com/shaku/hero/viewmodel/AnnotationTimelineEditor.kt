@@ -129,7 +129,7 @@ internal object AnnotationTimelineEditor {
     return canSplitAt(events, eventIndex, midpointMs)
   }
 
-  private fun canSplitAt(
+  fun canSplitAt(
     events: List<AnnotationNoteEvent>,
     eventIndex: Int,
     positionMs: Long,

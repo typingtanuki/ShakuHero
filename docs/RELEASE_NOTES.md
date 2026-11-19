@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Loop the selected annotation span with context and split an event at the playhead, with exact undo.
 - Align the two human-score passes in GOT annotation to each recording’s approximate opening and ending landmarks without changing the audio.
 - Re-enable the three GOT passage checks and the Ueda-ryū Ochiba recording check; distinguish quiet rendered tones from silence and qualify source pitch references.
 - Restore the original pYIN analysis timing across sample rates to fix the Azuma Sun note-count and Shadows rest-count regressions.

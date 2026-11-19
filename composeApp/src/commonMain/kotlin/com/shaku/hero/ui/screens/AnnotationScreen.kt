@@ -385,6 +385,18 @@ fun AnnotationScreen(
               }
               TextButton(
                 onClick = {
+                  if (state.isLoopingSpan) {
+                    viewModel.pausePlayback()
+                  } else {
+                    viewModel.playSelectedEventWithContext(selectedEventIndex, loop = true)
+                  }
+                },
+                enabled = state.isLoopingSpan || (annotationPlaybackEnabled(state) && !state.hasDraftDurationMismatch),
+              ) {
+                Text(if (state.isLoopingSpan) "Stop span loop" else "Loop span")
+              }
+              TextButton(
+                onClick = {
                   focusedEventIndex = if (focusedEventIndex == selectedEventIndex) null else selectedEventIndex
                 },
                 enabled = state.spectrogram != null,
@@ -431,6 +443,17 @@ fun AnnotationScreen(
                   },
               ) {
                 Text("Split")
+              }
+              TextButton(
+                onClick = {
+                  if (viewModel.splitSelectedEventAtPlayhead(selectedEventIndex)) selectTimelineEvent(selectedEventIndex + 1)
+                },
+                enabled =
+                  !state.isTranscriptionPreparing &&
+                    !state.hasDraftDurationMismatch &&
+                    AnnotationTimelineEditor.canSplitAt(state.notes, selectedEventIndex, state.playbackPositionMs),
+              ) {
+                Text("Split at playhead")
               }
               TextButton(
                 onClick = {

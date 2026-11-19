@@ -54,9 +54,11 @@ Restoring the historical offline pYIN timing while retaining sample-rate scaling
 
 Use one source-timed editor for imports and the bundled catalog. WAV/MP3 imports now preserve the source, generated baseline, acoustic evidence, and reviewed edits in a local resumable draft; a source fingerprint is exported, while local results remain explicitly unverified. **Use reviewed result** creates an imported song with measured note/rest intervals retained. Text editing remains available for MIDI and notation. Persistent event/span identity and review decision history remain future needs; do not silently apply decisions to changed spans.
 
-The editor now supports this correction loop: **Play span** auditions the selected event with up to 750 ms of context on either side; **Focus** zooms within its 12-second row; **Add boundary** splits at a tapped position; **Time (ms)** edits exact boundaries; **Rest** marks a pause; and **Undo/Redo** restores edits and selection. The prior generated-tone spectrogram remains visible during recomputation, although it may temporarily reflect the previous timeline. Touch and keyboard controls are implemented; TalkBack behavior still needs device verification. Event-range looping and reason-based triage remain open.
+**Play span** auditions the selected event with up to 750 ms of context on each side; **Loop span** repeats that range without another play action for every listen. **Focus** zooms within the event’s 12-second row. **Split at playhead** uses the selected millisecond on the playback slider, while **Add boundary** splits at a tapped position. **Time (ms)** edits exact boundaries, **Rest** marks a pause, and **Undo/Redo** restores edits and selection. The previous generated-tone spectrogram remains visible while its replacement renders. TalkBack behavior for the new controls is unverified.
 
 Compare the revised workflow against current review on the same set of labeled clips. Record active review minutes per audio minute, corrections/actions, reviewer agreement, and errors left after review; for triage, compare errors found at the same listening budget, including an audit of unflagged spans. Faster review is not a win if it leaves more missed notes or short rests.
+
+For a paired review trial, use separate copies of the same clips and the same starting drafts in the baseline and revised builds. Include a short note, a repeated note and a false rest. Count user actions from the first selection until the correction and undo verification are finished; record elapsed active review time including audition but excluding app preparation and interruptions. Compare the resulting millisecond boundaries and note identities against the same reference so a faster but incorrect edit does not count as an improvement.
 
 ## Beads
 
@@ -68,7 +70,7 @@ Beads is the source of truth for status and dependencies; the existing accuracy 
 | `shaku-hero-0yj.16` | Independently label a permission-cleared pilot; can start with existing tools when audio and reviewers are available. Contributes to the existing corpus issue `shaku-hero-0yj.6`, but does not replace it. |
 | `shaku-hero-0yj.17` | Build the fixed-span benchmark after `.15` and `.16`. Use it to inform the existing timing issue `shaku-hero-bfp.2` and gap/short-note issue `shaku-hero-g67`. |
 | `shaku-hero-0yj.18` | Completed: route WAV/MP3 import to the existing annotation workspace with persistent, source-bound drafts. |
-| `shaku-hero-0yj.19` | Implemented focused local audition and reversible exact-timing/rest edits; the active-time/action comparison against the existing workflow is still pending. |
+| `shaku-hero-0yj.19` | Implemented focused audition, looping, playhead splits, and reversible exact-time edits. Device accessibility and paired human review measurements are unverified. |
 | `shaku-hero-0yj.20` | Add reason-based triage after `.17`, `.18`, and `.19`. Measure its value instead of assuming low detector support captures the mistakes. |
 | `shaku-hero-0yj.21` | Completed investigation: hash-verified the REIROH fixture and isolated the bad automatic-length result from the correct forced-1.8 note sequence; no unvalidated production tuning change. |
 | `shaku-hero-sl0` | Repeat the human annotation for the first two recording-specific GOT passes without altering the source audio. |

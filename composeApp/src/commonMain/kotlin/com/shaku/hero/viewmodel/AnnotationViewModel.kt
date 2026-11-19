@@ -64,6 +64,7 @@ data class AnnotationUiState(
   val durationMs: Long = 0L,
   val playbackPositionMs: Long = 0L,
   val isPlaying: Boolean = false,
+  val isLoopingSpan: Boolean = false,
   val isTranscriptionPreparing: Boolean = false,
   val pendingShakuhachiLength: ShakuhachiLength? = null,
   val isPreparing: Boolean = false,
@@ -171,7 +172,7 @@ class AnnotationViewModel(
   private val draftSaveMutex = Mutex()
   private val undoHistory = mutableListOf<TimelineSnapshot>()
   private val redoHistory = mutableListOf<TimelineSnapshot>()
-  private var playbackRangeEndMs: Long? = null
+  private var playbackSpan: PlaybackSpan? = null
 
   init {
     val latestDraft = draftStorage.loadLatest()
@@ -386,7 +387,6 @@ class AnnotationViewModel(
     if (_uiState.value.isPlaying) {
       pausePlayback()
     } else {
-      playbackRangeEndMs = null
       startPlayback()
     }
   }
@@ -394,19 +394,21 @@ class AnnotationViewModel(
   fun playSelectedEventWithContext(
     eventIndex: Int,
     contextMs: Long = DEFAULT_REVIEW_CONTEXT_MS,
+    loop: Boolean = false,
   ): Boolean {
     val state = _uiState.value
     val event = state.notes.getOrNull(eventIndex) ?: return false
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
-    if (state.playbackMode.includesAudio && (!state.isAudioAvailable || !playerReady)) return false
+    if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return false
     if (state.playbackMode.includesGenerated && generatedPlaybackEvents(state).isEmpty()) return false
     if (state.isPlaying) pausePlayback()
     val contextBeforeMs = contextMs.coerceAtLeast(0L).coerceAtMost(event.startMs)
     val contextAfterMs =
       contextMs.coerceAtLeast(0L).coerceAtMost((state.durationMs - event.endMs).coerceAtLeast(0L))
-    playbackRangeEndMs = null
-    seekTo(event.startMs - contextBeforeMs)
-    playbackRangeEndMs = event.endMs + contextAfterMs
+    val span = PlaybackSpan(event.startMs - contextBeforeMs, event.endMs + contextAfterMs)
+    movePlayhead(span.startMs)
+    playbackSpan = span
+    _uiState.value = _uiState.value.copy(isLoopingSpan = loop)
     startPlayback()
     return _uiState.value.isPlaying
   }
@@ -425,23 +427,28 @@ class AnnotationViewModel(
   }
 
   fun pausePlayback() {
+    playbackSpan = null
     audioPlayer.pause()
     positionJob?.cancel()
     positionJob = null
     currentToneEvent = -1
     tonePlayer.stopTone()
-    _uiState.value = _uiState.value.copy(isPlaying = false, status = "Playback paused.")
+    _uiState.value = _uiState.value.copy(isPlaying = false, isLoopingSpan = false, status = "Playback paused.")
   }
 
   fun stopPlayback() {
-    playbackRangeEndMs = null
     pausePlayback()
     audioPlayer.seekTo(0L)
     _uiState.value = _uiState.value.copy(playbackPositionMs = 0L, status = "Playback stopped.")
   }
 
   fun seekTo(positionMs: Long) {
-    playbackRangeEndMs = null
+    playbackSpan = null
+    if (_uiState.value.isLoopingSpan) _uiState.value = _uiState.value.copy(isLoopingSpan = false)
+    movePlayhead(positionMs)
+  }
+
+  private fun movePlayhead(positionMs: Long) {
     val state = _uiState.value
     val position = positionMs.coerceIn(0L, state.durationMs)
     audioPlayer.seekTo(position)
@@ -593,6 +600,14 @@ class AnnotationViewModel(
     if (state.hasDraftDurationMismatch) return false
     val edited = AnnotationTimelineEditor.split(state.notes, positionMs)
     return applyTimelineEdit(edited, isAddingBoundary = false)
+  }
+
+  fun splitSelectedEventAtPlayhead(eventIndex: Int): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
+    if (!AnnotationTimelineEditor.canSplitAt(state.notes, eventIndex, state.playbackPositionMs)) return false
+    val edited = AnnotationTimelineEditor.split(state.notes, state.playbackPositionMs)
+    return applyTimelineEdit(edited, selectedEventIndex = eventIndex + 1, isAddingBoundary = false)
   }
 
   fun removeBoundary(boundaryIndex: Int): Boolean {
@@ -842,7 +857,7 @@ class AnnotationViewModel(
     activeDraft = importedDraft
     undoHistory.clear()
     redoHistory.clear()
-    playbackRangeEndMs = null
+    playbackSpan = null
     val availableSongs =
       if (importedDraft != null) {
         listOf(song) + annotationSongs.filter { candidate -> candidate.id != song.id }
@@ -1060,7 +1075,13 @@ class AnnotationViewModel(
           state.isPlaying &&
           state.playbackMode.includesAudio
         ) {
-          finishPlayback()
+          val span = playbackSpan
+          if (state.isLoopingSpan && span != null) {
+            movePlayhead(span.startMs)
+            audioPlayer.play()
+          } else {
+            finishPlayback()
+          }
         }
       },
       onFailure = { message ->
@@ -1119,12 +1140,18 @@ class AnnotationViewModel(
               playbackStartPositionMs + (MonotonicTime.nowMs() - playbackStartTimeMs)
             }
           val position = rawPosition.coerceIn(0L, state.durationMs)
-          _uiState.value = state.copy(playbackPositionMs = position)
-          if (state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
-          val playbackEndMs = playbackRangeEndMs ?: state.durationMs
+          val span = playbackSpan
+          val playbackEndMs = span?.endMs ?: state.durationMs
           if (position >= playbackEndMs) {
-            finishPlayback(playbackEndMs)
-            break
+            if (state.isLoopingSpan && span != null) {
+              movePlayhead(span.startMs)
+            } else {
+              finishPlayback(playbackEndMs)
+              break
+            }
+          } else {
+            _uiState.value = state.copy(playbackPositionMs = position)
+            if (state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
           }
           delay(30L)
         }
@@ -1168,17 +1195,23 @@ class AnnotationViewModel(
   private fun finishPlayback(positionMs: Long = _uiState.value.durationMs) {
     positionJob?.cancel()
     positionJob = null
-    playbackRangeEndMs = null
+    playbackSpan = null
     currentToneEvent = -1
     audioPlayer.pause()
     tonePlayer.stopTone()
     _uiState.value =
       _uiState.value.copy(
         isPlaying = false,
+        isLoopingSpan = false,
         playbackPositionMs = positionMs,
         status = "Playback finished.",
       )
   }
+
+  private data class PlaybackSpan(
+    val startMs: Long,
+    val endMs: Long,
+  )
 
   private data class TimelineSnapshot(
     val notes: List<AnnotationNoteEvent>,
