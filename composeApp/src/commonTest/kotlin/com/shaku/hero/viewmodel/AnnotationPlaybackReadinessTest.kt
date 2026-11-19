@@ -146,6 +146,74 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun undoAndRedoRestoreReviewedTimelineAndSelectionExactly() =
+    runBlocking {
+      val first = draftEvent()
+      val second =
+        AnnotationDraftEvent(
+          startMs = 600L,
+          endMs = 750L,
+          note = ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2),
+        )
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = listOf(first, second), reviewed = listOf(first, second))),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      fun eventAt(index: Int) = viewModel.uiState.value.notes[index]
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.selectEvent(1)
+        assertTrue(viewModel.setEventBounds(1, 610L, 740L))
+        assertTrue(viewModel.markEventAsRest(1))
+        assertNull(eventAt(1).note)
+
+        assertTrue(viewModel.undo())
+        assertEquals(610L, eventAt(1).startMs)
+        assertEquals(ShakuhachiNote.CHI, eventAt(1).note?.note)
+        assertTrue(viewModel.undo())
+        assertEquals(second.startMs, eventAt(1).startMs)
+        assertEquals(second.endMs, eventAt(1).endMs)
+        assertEquals(1, viewModel.uiState.value.selectedEventIndex)
+        assertTrue(viewModel.redo())
+        assertEquals(610L, eventAt(1).startMs)
+        assertTrue(viewModel.redo())
+        assertNull(eventAt(1).note)
+        assertTrue(viewModel.flushDraft())
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun focusedPlaybackIncludesContextAndStopsAtSelectedRangeEnd() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val event = draftEvent()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = listOf(event), reviewed = listOf(event))),
+        )
+      val viewModel = createViewModel(player, storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+
+        assertTrue(viewModel.playSelectedEventWithContext(0, contextMs = 50L))
+        assertEquals(70L, player.seekPositionMs)
+        withTimeout(1_500) {
+          while (viewModel.uiState.value.isPlaying) delay(10L)
+        }
+        assertEquals(450L, viewModel.uiState.value.playbackPositionMs)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun reviewedResultPreservesMeasuredNoteAndRestIntervals() =
     runBlocking {
       val first = draftEvent()
@@ -292,6 +360,8 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
     private set
   var preparedAudioPath: String? = null
     private set
+  var seekPositionMs = 0L
+    private set
 
   override fun prepare(
     audioPath: String,
@@ -313,7 +383,9 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
 
   override fun pause() = Unit
 
-  override fun seekTo(positionMs: Long) = Unit
+  override fun seekTo(positionMs: Long) {
+    seekPositionMs = positionMs
+  }
 
   override fun currentPositionMs(): Long = 0L
 

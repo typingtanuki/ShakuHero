@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
@@ -55,6 +57,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -121,14 +124,26 @@ fun AnnotationScreen(
       }
     }
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
-  var selectedTimelineEventIndex by remember { mutableStateOf(0) }
+  var editingTimingIndex by remember { mutableStateOf<Int?>(null) }
+  var focusedEventIndex by remember(state.selectedSong?.id) { mutableStateOf<Int?>(null) }
   var popupEventIndex by remember { mutableStateOf<Int?>(null) }
   var popupRowIndex by remember { mutableStateOf<Int?>(null) }
   var popupPage by remember { mutableStateOf(AnnotationNotePopupPage.ACTIONS) }
   var showReport by remember { mutableStateOf(false) }
   var showAnnotationTransfer by remember { mutableStateOf(false) }
-  val selectedEventIndex = selectedTimelineEventIndex.coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
+  val timelineListState = rememberLazyListState()
+  val selectedEventIndex = (state.selectedEventIndex ?: 0).coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
+  val selectTimelineEvent: (Int) -> Unit = { index ->
+    viewModel.selectEvent(index)
+    if (focusedEventIndex != null) focusedEventIndex = index
+  }
+  val showNoteActions: (Int, Int) -> Unit = { index, rowIndex ->
+    selectTimelineEvent(index)
+    popupEventIndex = index
+    popupRowIndex = rowIndex
+    popupPage = AnnotationNotePopupPage.ACTIONS
+  }
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
   DisposableEffect(viewModel) {
@@ -137,6 +152,15 @@ fun AnnotationScreen(
   }
   LaunchedEffect(initialDraftId) {
     initialDraftId?.let(viewModel::openImportedDraft)
+  }
+  LaunchedEffect(state.selectedEventIndex) {
+    if (focusedEventIndex != null) focusedEventIndex = state.selectedEventIndex
+  }
+  LaunchedEffect(focusedEventIndex, selectedEventIndex, state.notes, state.durationMs, state.spectrogram) {
+    if (state.spectrogram == null || state.notes.isEmpty()) return@LaunchedEffect
+    val selected = state.notes.getOrNull(focusedEventIndex ?: selectedEventIndex) ?: return@LaunchedEffect
+    val rowIndex = (selected.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+    timelineListState.animateScrollToItem(if (focusedEventIndex != null) 1 else rowIndex + 1)
   }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(
@@ -186,7 +210,11 @@ fun AnnotationScreen(
       } else {
         0
       }
-    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(
+      state = timelineListState,
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
       item {
         Column(
           modifier = Modifier.fillMaxWidth(),
@@ -255,7 +283,7 @@ fun AnnotationScreen(
               horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Button(
-                onClick = { selectedTimelineEventIndex = selectedEventIndex - 1 },
+                onClick = { selectTimelineEvent(selectedEventIndex - 1) },
                 enabled = selectedEventIndex > 0,
                 modifier =
                   Modifier.semantics(mergeDescendants = true) {
@@ -276,7 +304,7 @@ fun AnnotationScreen(
                 overflow = TextOverflow.Ellipsis,
               )
               Button(
-                onClick = { selectedTimelineEventIndex = selectedEventIndex + 1 },
+                onClick = { selectTimelineEvent(selectedEventIndex + 1) },
                 enabled = selectedEventIndex < state.notes.lastIndex,
                 modifier =
                   Modifier.semantics(mergeDescendants = true) {
@@ -286,52 +314,85 @@ fun AnnotationScreen(
                 Text("Next")
               }
             }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              TextButton(onClick = viewModel::undo, enabled = state.canUndo && !state.hasDraftDurationMismatch) {
+                Text("Undo")
+              }
+              TextButton(onClick = viewModel::redo, enabled = state.canRedo && !state.hasDraftDurationMismatch) {
+                Text("Redo")
+              }
+              TextButton(
+                onClick = { viewModel.playSelectedEventWithContext(selectedEventIndex) },
+                enabled = annotationPlaybackEnabled(state),
+                modifier =
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Play selected event with context"
+                  },
+              ) {
+                Text("Play span")
+              }
+              TextButton(
+                onClick = {
+                  focusedEventIndex = if (focusedEventIndex == selectedEventIndex) null else selectedEventIndex
+                },
+                enabled = state.spectrogram != null,
+              ) {
+                Text(if (focusedEventIndex == selectedEventIndex) "Full timeline" else "Focus")
+              }
               TextButton(
                 onClick = { editingNoteIndex = selectedEventIndex },
                 enabled = !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
                 modifier =
-                  Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {
-                      contentDescription = "Edit $selectedEventDescription"
-                    },
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Edit $selectedEventDescription"
+                  },
               ) {
-                Text("Edit")
+                Text("Edit pitch")
+              }
+              TextButton(
+                onClick = { editingTimingIndex = selectedEventIndex },
+                enabled = !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
+              ) {
+                Text("Time (ms)")
+              }
+              TextButton(
+                onClick = { viewModel.markEventAsRest(selectedEventIndex) },
+                enabled =
+                  selectedEvent.note != null &&
+                    !state.isTranscriptionPreparing &&
+                    !state.hasDraftDurationMismatch,
+              ) {
+                Text("Rest")
               }
               TextButton(
                 onClick = {
                   val midpointMs = selectedEvent.startMs + (selectedEvent.endMs - selectedEvent.startMs) / 2L
-                  if (viewModel.addBoundary(midpointMs)) {
-                    selectedTimelineEventIndex = selectedEventIndex + 1
-                  }
+                  if (viewModel.addBoundary(midpointMs)) selectTimelineEvent(selectedEventIndex + 1)
                 },
                 enabled =
                   !state.isTranscriptionPreparing &&
                     !state.hasDraftDurationMismatch &&
                     AnnotationTimelineEditor.canSplitAtMidpoint(state.notes, selectedEventIndex),
                 modifier =
-                  Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {
-                      contentDescription = "Split $selectedEventDescription at midpoint"
-                    },
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Split $selectedEventDescription at midpoint"
+                  },
               ) {
                 Text("Split")
               }
               TextButton(
                 onClick = {
-                  if (viewModel.removeBoundary(selectedEventIndex)) {
-                    selectedTimelineEventIndex = (selectedEventIndex - 1).coerceAtLeast(0)
-                  }
+                  if (viewModel.removeBoundary(selectedEventIndex)) selectTimelineEvent((selectedEventIndex - 1).coerceAtLeast(0))
                 },
                 enabled = !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch && selectedEventIndex > 0,
                 modifier =
-                  Modifier
-                    .weight(1f)
-                    .semantics(mergeDescendants = true) {
-                      contentDescription = "Merge $selectedEventDescription with the previous event"
-                    },
+                  Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = "Merge $selectedEventDescription with the previous event"
+                  },
               ) {
                 Text("Merge")
               }
@@ -341,9 +402,9 @@ fun AnnotationScreen(
           if (state.durationMs > 0L) {
             Text(
               if (state.isLocalAudioDraft) {
-                "Tap a generated note to select it, then edit its pitch or timing. This local recording has no independent notation reference; its generated notes and pitch contour are review evidence, not ground truth. Use Previous and Next, then Edit, Split, or Merge for keyboard and screen-reader access."
+                "Tap a generated event to select it; use Play span to audition it with context, Focus to zoom, Time (ms) for exact boundaries, Rest to mark a pause, and Undo/Redo to reverse edits. Local audio has no independent notation reference; generated notes and pitch contour are evidence, not ground truth. Previous and Next keep these controls keyboard- and screen-reader-accessible."
               } else {
-                "Tap a generated note to select it, then edit its pitch or shift its start/end by 1/64 note at 80 BPM. The lower half is the read-only score reference. Use Save / Load to copy or paste annotations; exact event times are kept in milliseconds. Keyboard and screen-reader users can select events with Previous and Next, then choose Edit, Split, or Merge."
+                "Tap a generated event to select it; use Play span to audition it with context, Focus to zoom, Time (ms) for exact boundaries, Rest, and Undo/Redo. The lower half is the read-only score reference. Save / Load keeps exact event times in milliseconds; Previous and Next make event controls accessible to keyboard and screen-reader users."
               },
               style = MaterialTheme.typography.caption,
             )
@@ -406,38 +467,79 @@ fun AnnotationScreen(
       }
       if (state.durationMs > 0L && state.spectrogram != null) {
         val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-        items(rowCount) { rowIndex ->
-          AnnotationTimelineRow(
-            state = state,
-            humanReferenceEvents = humanReferenceEvents,
-            rowIndex = rowIndex,
-            popupEventIndex = popupEventIndex,
-            popupRowIndex = popupRowIndex,
-            popupPage = popupPage,
-            onPopupPageChange = { page -> popupPage = page },
-            onDismissNotePopup = {
-              popupEventIndex = null
-              popupRowIndex = null
-            },
-            onSelectNote = { index ->
-              selectedTimelineEventIndex = index
-              popupEventIndex = index
-              popupRowIndex = rowIndex
-              popupPage = AnnotationNotePopupPage.ACTIONS
-            },
-            onAddBoundary = { positionMs ->
-              if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
-            },
-            onEditNote = { index ->
-              if (!state.isTranscriptionPreparing) editingNoteIndex = index
-            },
-            onShiftStart = { index, direction ->
-              if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
-            },
-            onShiftEnd = { index, direction ->
-              if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
-            },
-          )
+        val focusedNote = focusedEventIndex?.let { index -> state.notes.getOrNull(index) }
+        if (focusedNote != null) {
+          val rowIndex = (focusedNote.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+          val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
+          val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
+          val windowStartMs = max(rowStartMs, focusedNote.startMs - 1_500L)
+          val windowEndMs = min(rowEndMs, focusedNote.endMs + 1_500L)
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              Text(
+                "Focused ${annotationTimelineEventDescription(focusedEventIndex ?: selectedEventIndex, focusedNote)} · " +
+                  "${formatTime(windowStartMs)}–${formatTime(windowEndMs)}",
+                style = MaterialTheme.typography.caption,
+              )
+              AnnotationTimelineRow(
+                state = state,
+                humanReferenceEvents = humanReferenceEvents,
+                rowIndex = rowIndex,
+                popupEventIndex = popupEventIndex,
+                popupRowIndex = popupRowIndex,
+                popupPage = popupPage,
+                onPopupPageChange = { page -> popupPage = page },
+                onDismissNotePopup = {
+                  popupEventIndex = null
+                  popupRowIndex = null
+                },
+                onSelectNote = { index -> showNoteActions(index, rowIndex) },
+                onAddBoundary = { positionMs ->
+                  if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
+                },
+                onEditNote = { index ->
+                  if (!state.isTranscriptionPreparing) editingNoteIndex = index
+                },
+                onShiftStart = { index, direction ->
+                  if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
+                },
+                onShiftEnd = { index, direction ->
+                  if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
+                },
+                windowStartMs = windowStartMs,
+                windowEndMs = windowEndMs,
+              )
+            }
+          }
+        } else {
+          items(rowCount) { rowIndex ->
+            AnnotationTimelineRow(
+              state = state,
+              humanReferenceEvents = humanReferenceEvents,
+              rowIndex = rowIndex,
+              popupEventIndex = popupEventIndex,
+              popupRowIndex = popupRowIndex,
+              popupPage = popupPage,
+              onPopupPageChange = { page -> popupPage = page },
+              onDismissNotePopup = {
+                popupEventIndex = null
+                popupRowIndex = null
+              },
+              onSelectNote = { index -> showNoteActions(index, rowIndex) },
+              onAddBoundary = { positionMs ->
+                if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
+              },
+              onEditNote = { index ->
+                if (!state.isTranscriptionPreparing) editingNoteIndex = index
+              },
+              onShiftStart = { index, direction ->
+                if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
+              },
+              onShiftEnd = { index, direction ->
+                if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
+              },
+            )
+          }
         }
       }
     }
@@ -460,6 +562,16 @@ fun AnnotationScreen(
           viewModel.deleteNote(index)
           editingNoteIndex = null
         },
+      )
+    }
+  }
+  editingTimingIndex?.let { index ->
+    state.notes.getOrNull(index)?.let { event ->
+      AnnotationTimingDialog(
+        event = event,
+        durationMs = state.durationMs,
+        onDismiss = { editingTimingIndex = null },
+        onApply = { startMs, endMs -> viewModel.setEventBounds(index, startMs, endMs) },
       )
     }
   }
@@ -503,6 +615,69 @@ fun AnnotationScreen(
         error
       },
     )
+  }
+}
+
+@Composable
+private fun AnnotationTimingDialog(
+  event: AnnotationNoteEvent,
+  durationMs: Long,
+  onDismiss: () -> Unit,
+  onApply: (Long, Long) -> Boolean,
+) {
+  var startText by remember(event.startMs) { mutableStateOf(event.startMs.toString()) }
+  var endText by remember(event.endMs) { mutableStateOf(event.endMs.toString()) }
+  var errorMessage by remember(event.startMs, event.endMs) { mutableStateOf<String?>(null) }
+
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text("Set event boundaries · 0–$durationMs ms", style = MaterialTheme.typography.h6)
+        OutlinedTextField(
+          value = startText,
+          onValueChange = { startText = it },
+          label = { Text("Start (ms)") },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+          value = endText,
+          onValueChange = { endText = it },
+          label = { Text("End (ms)") },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        errorMessage?.let { error -> Text(error, color = MaterialTheme.colors.error) }
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.End,
+        ) {
+          TextButton(onClick = onDismiss) { Text("Cancel") }
+          Button(
+            onClick = {
+              val startMs = startText.toLongOrNull()
+              val endMs = endText.toLongOrNull()
+              errorMessage =
+                when {
+                  startMs == null || endMs == null -> "Enter whole milliseconds for both boundaries."
+                  !onApply(startMs, endMs) -> "The range overlaps another event or is outside the recording."
+                  else -> {
+                    onDismiss()
+                    null
+                  }
+                }
+            },
+          ) {
+            Text("Apply")
+          }
+        }
+      }
+    }
   }
 }
 
@@ -591,11 +766,17 @@ private fun AnnotationTimelineRow(
   onEditNote: (Int) -> Unit,
   onShiftStart: (Int, Int) -> Unit,
   onShiftEnd: (Int, Int) -> Unit,
+  windowStartMs: Long? = null,
+  windowEndMs: Long? = null,
 ) {
   val spectrogram = state.spectrogram ?: return
-  val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
-  val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
-  val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(rowIndex)
+  val defaultRowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
+  val rowStartMs = windowStartMs ?: defaultRowStartMs
+  val rowEndMs =
+    windowEndMs ?: min(defaultRowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
+  val soundModelRowIndex = (rowStartMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+  val soundModelStartMs = soundModelRowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
+  val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(soundModelRowIndex)
   val visibleEvents =
     remember(state.notes, rowStartMs, rowEndMs) {
       state.notes.mapIndexedNotNull { index, event ->
@@ -616,7 +797,7 @@ private fun AnnotationTimelineRow(
     }
   val drawComparisonSpectrogram: DrawScope.() -> Unit =
     remember(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) {
-      { drawComparisonSpectrogramRows(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) }
+      { drawComparisonSpectrogramRows(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs, soundModelStartMs) }
     }
   val pitchContourColor = MaterialTheme.colors.secondary
 
@@ -1056,6 +1237,7 @@ private fun DrawScope.drawComparisonSpectrogramRows(
   generated: SpectrogramData?,
   rowStartMs: Long,
   rowEndMs: Long,
+  generatedStartMs: Long,
 ) {
   if (rowEndMs <= rowStartMs || audio.frameCount == 0 || audio.frequencyBandCount == 0) return
   val audioHopMs = audio.hopSizeSamples * 1000.0 / audio.sampleRate
@@ -1071,7 +1253,7 @@ private fun DrawScope.drawComparisonSpectrogramRows(
       ?.let { spectrogram -> spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate }
   for (frame in startFrame until endFrame) {
     val x = (frame - startFrame) * cellWidth
-    val relativeTimeMs = (frame * audioHopMs - rowStartMs).coerceAtLeast(0.0)
+    val relativeTimeMs = (frame * audioHopMs - generatedStartMs).coerceAtLeast(0.0)
     val generatedFrame =
       if (generated != null && generatedHopMs != null) {
         (relativeTimeMs / generatedHopMs).toInt().coerceIn(0, generated.frameCount - 1)

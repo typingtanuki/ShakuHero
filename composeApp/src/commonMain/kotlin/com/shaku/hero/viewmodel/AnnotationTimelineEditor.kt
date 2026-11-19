@@ -136,6 +136,32 @@ internal object AnnotationTimelineEditor {
     return events.toMutableList().apply { this[eventIndex] = event.copy(note = replacement) }
   }
 
+  fun setRest(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+  ): List<AnnotationNoteEvent> {
+    val event = events.getOrNull(eventIndex) ?: return events
+    if (event.note == null) return events
+    return events.toMutableList().apply { this[eventIndex] = event.copy(note = null) }
+  }
+
+  fun setBounds(
+    events: List<AnnotationNoteEvent>,
+    eventIndex: Int,
+    startMs: Long,
+    endMs: Long,
+    durationMs: Long,
+  ): List<AnnotationNoteEvent> {
+    val event = events.getOrNull(eventIndex) ?: return events
+    if (startMs < 0L || endMs <= startMs || endMs - startMs < MIN_SEGMENT_MS || endMs > durationMs) return events
+    if (eventIndex > 0 && startMs < events[eventIndex - 1].endMs) return events
+    if (eventIndex < events.lastIndex && endMs > events[eventIndex + 1].startMs) return events
+    if (startMs == event.startMs && endMs == event.endMs) return events
+    return events.toMutableList().apply {
+      this[eventIndex] = eventWithDuration(event, startMs, endMs)
+    }
+  }
+
   fun deleteNote(
     events: List<AnnotationNoteEvent>,
     eventIndex: Int,

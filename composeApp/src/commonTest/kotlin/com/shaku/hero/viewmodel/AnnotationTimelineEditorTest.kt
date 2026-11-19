@@ -184,6 +184,34 @@ class AnnotationTimelineEditorTest {
     assertSame(events, AnnotationTimelineEditor.shiftEnd(events, 1, direction = 1, durationMs = 150L))
   }
 
+  @Test
+  fun exactBoundsPreserveMillisecondsAndRejectOverlaps() {
+    val previous = event(0L, 250L, ShakuhachiNote.RO)
+    val selected = event(250L, 600L, ShakuhachiNote.TSU)
+    val next = event(600L, 900L, ShakuhachiNote.CHI)
+    val events = listOf(previous, selected, next)
+
+    val edited = AnnotationTimelineEditor.setBounds(events, 1, 275L, 575L, durationMs = 1_000L)
+
+    assertEquals(275L, edited[1].startMs)
+    assertEquals(575L, edited[1].endMs)
+    assertEquals(300L, edited[1].note?.measuredDurationMs)
+    assertSame(events, AnnotationTimelineEditor.setBounds(events, 1, 225L, 575L, durationMs = 1_000L))
+    assertSame(events, AnnotationTimelineEditor.setBounds(events, 1, 275L, 625L, durationMs = 1_000L))
+    assertSame(events, AnnotationTimelineEditor.setBounds(events, 1, 275L, 1_025L, durationMs = 1_000L))
+  }
+
+  @Test
+  fun markingEventAsRestPreservesExactBounds() {
+    val selected = event(125L, 375L, ShakuhachiNote.RO)
+    val events = listOf(selected)
+
+    val edited = AnnotationTimelineEditor.setRest(events, 0)
+
+    assertEquals(selected.copy(note = null), edited.single())
+    assertSame(edited, AnnotationTimelineEditor.setRest(edited, 0))
+  }
+
   private fun event(
     startMs: Long,
     endMs: Long,

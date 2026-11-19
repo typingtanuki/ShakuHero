@@ -71,6 +71,9 @@ data class AnnotationUiState(
   val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
+  val selectedEventIndex: Int? = null,
+  val canUndo: Boolean = false,
+  val canRedo: Boolean = false,
   val pitchContour: List<PitchContourPoint> = emptyList(),
   val spectrogram: SpectrogramData? = null,
   val spectrogramGenerationProgress: Float = 0f,
@@ -159,6 +162,9 @@ class AnnotationViewModel(
   private var activeDraft: AudioAnnotationDraft? = null
   private var draftSaveJob: Job? = null
   private val draftSaveMutex = Mutex()
+  private val undoHistory = mutableListOf<TimelineSnapshot>()
+  private val redoHistory = mutableListOf<TimelineSnapshot>()
+  private var playbackRangeEndMs: Long? = null
 
   init {
     val latestDraft = draftStorage.loadLatest()
@@ -266,9 +272,14 @@ class AnnotationViewModel(
             )
           selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
           manuallySelectedLength = transcription.length
+          undoHistory.clear()
+          redoHistory.clear()
           val updatedState =
             _uiState.value.copy(
               notes = noteEvents,
+              selectedEventIndex = null,
+              canUndo = false,
+              canRedo = false,
               pitchContour = transcription.pitchContour,
               shakuhachiLength = transcription.length,
               isTranscriptionPreparing = false,
@@ -344,7 +355,32 @@ class AnnotationViewModel(
   }
 
   fun togglePlayback() {
-    if (_uiState.value.isPlaying) pausePlayback() else startPlayback()
+    if (_uiState.value.isPlaying) {
+      pausePlayback()
+    } else {
+      playbackRangeEndMs = null
+      startPlayback()
+    }
+  }
+
+  fun playSelectedEventWithContext(
+    eventIndex: Int,
+    contextMs: Long = DEFAULT_REVIEW_CONTEXT_MS,
+  ): Boolean {
+    val state = _uiState.value
+    val event = state.notes.getOrNull(eventIndex) ?: return false
+    if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
+    if (state.playbackMode.includesAudio && (!state.isAudioAvailable || !playerReady)) return false
+    if (state.playbackMode.includesGenerated && state.notes.isEmpty()) return false
+    if (state.isPlaying) pausePlayback()
+    val contextBeforeMs = contextMs.coerceAtLeast(0L).coerceAtMost(event.startMs)
+    val contextAfterMs =
+      contextMs.coerceAtLeast(0L).coerceAtMost((state.durationMs - event.endMs).coerceAtLeast(0L))
+    playbackRangeEndMs = null
+    seekTo(event.startMs - contextBeforeMs)
+    playbackRangeEndMs = event.endMs + contextAfterMs
+    startPlayback()
+    return _uiState.value.isPlaying
   }
 
   fun startPlayback() {
@@ -370,12 +406,14 @@ class AnnotationViewModel(
   }
 
   fun stopPlayback() {
+    playbackRangeEndMs = null
     pausePlayback()
     audioPlayer.seekTo(0L)
     _uiState.value = _uiState.value.copy(playbackPositionMs = 0L, status = "Playback stopped.")
   }
 
   fun seekTo(positionMs: Long) {
+    playbackRangeEndMs = null
     val state = _uiState.value
     val position = positionMs.coerceIn(0L, state.durationMs)
     audioPlayer.seekTo(position)
@@ -429,9 +467,14 @@ class AnnotationViewModel(
     if (state.isPlaying) pausePlayback()
     manuallySelectedLength = document.shakuhachiLength
     selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(document.shakuhachiLength)
+    val currentState = _uiState.value
+    rememberUndo(currentState)
     _uiState.value =
-      _uiState.value.copy(
+      currentState.copy(
         notes = document.events,
+        selectedEventIndex = document.events.indices.firstOrNull(),
+        canUndo = undoHistory.isNotEmpty(),
+        canRedo = false,
         shakuhachiLength = document.shakuhachiLength,
         pendingShakuhachiLength = null,
         isAddingBoundary = false,
@@ -487,6 +530,28 @@ class AnnotationViewModel(
     )
   }
 
+  fun selectEvent(eventIndex: Int) {
+    val state = _uiState.value
+    if (eventIndex !in state.notes.indices || state.selectedEventIndex == eventIndex) return
+    _uiState.value = state.copy(selectedEventIndex = eventIndex)
+  }
+
+  fun undo(): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch || undoHistory.isEmpty()) return false
+    redoHistory.add(TimelineSnapshot(state.notes, state.selectedEventIndex))
+    restoreTimeline(undoHistory.removeAt(undoHistory.lastIndex), "Undo complete.")
+    return true
+  }
+
+  fun redo(): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch || redoHistory.isEmpty()) return false
+    undoHistory.add(TimelineSnapshot(state.notes, state.selectedEventIndex))
+    restoreTimeline(redoHistory.removeAt(redoHistory.lastIndex), "Redo complete.")
+    return true
+  }
+
   fun setAddingBoundary(enabled: Boolean) {
     if (_uiState.value.hasDraftDurationMismatch) return
     _uiState.value = _uiState.value.copy(isAddingBoundary = enabled)
@@ -496,35 +561,46 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.hasDraftDurationMismatch) return false
     val edited = AnnotationTimelineEditor.split(state.notes, positionMs)
-    if (edited === state.notes) return false
-    _uiState.value = state.copy(notes = edited, isAddingBoundary = false)
-    persistActiveDraft()
-    currentToneEvent = -1
-    regenerateSoundModelSpectrogram()
-    return true
+    return applyTimelineEdit(edited, isAddingBoundary = false)
   }
 
   fun removeBoundary(boundaryIndex: Int): Boolean {
     val state = _uiState.value
-    val edited = AnnotationTimelineEditor.mergeAtBoundary(state.notes, boundaryIndex)
     if (state.hasDraftDurationMismatch) return false
-    if (edited === state.notes) return false
-    _uiState.value = state.copy(notes = edited)
-    persistActiveDraft()
-    currentToneEvent = -1
-    regenerateSoundModelSpectrogram()
-    return true
+    val edited = AnnotationTimelineEditor.mergeAtBoundary(state.notes, boundaryIndex)
+    return applyTimelineEdit(edited)
+  }
+
+  fun setEventBounds(
+    eventIndex: Int,
+    startMs: Long,
+    endMs: Long,
+  ): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return false
+    val current = state.notes.getOrNull(eventIndex) ?: return false
+    if (current.startMs == startMs && current.endMs == endMs) return true
+    val edited = AnnotationTimelineEditor.setBounds(state.notes, eventIndex, startMs, endMs, state.durationMs)
+    return applyTimelineEdit(edited)
+  }
+
+  fun markEventAsRest(eventIndex: Int): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return false
+    return applyTimelineEdit(AnnotationTimelineEditor.setRest(state.notes, eventIndex))
   }
 
   fun deleteNote(eventIndex: Int) {
     val state = _uiState.value
-    val edited = AnnotationTimelineEditor.deleteNote(state.notes, eventIndex, ANNOTATION_BPM)
     if (state.hasDraftDurationMismatch) return
-    if (edited === state.notes) return
-    _uiState.value = state.copy(notes = edited)
-    persistActiveDraft()
-    currentToneEvent = -1
-    regenerateSoundModelSpectrogram()
+    val edited = AnnotationTimelineEditor.deleteNote(state.notes, eventIndex, ANNOTATION_BPM)
+    val selectedIndex =
+      if (state.selectedEventIndex == eventIndex && edited !== state.notes) {
+        (eventIndex - 1).coerceAtLeast(0).coerceAtMost(edited.lastIndex)
+      } else {
+        state.selectedEventIndex
+      }
+    applyTimelineEdit(edited, selectedEventIndex = selectedIndex)
   }
 
   fun changeNote(
@@ -534,12 +610,7 @@ class AnnotationViewModel(
   ) {
     val state = _uiState.value
     if (state.hasDraftDurationMismatch) return
-    val edited = AnnotationTimelineEditor.changeNote(state.notes, eventIndex, note, register)
-    if (edited === state.notes) return
-    _uiState.value = state.copy(notes = edited)
-    persistActiveDraft()
-    currentToneEvent = -1
-    regenerateSoundModelSpectrogram()
+    applyTimelineEdit(AnnotationTimelineEditor.changeNote(state.notes, eventIndex, note, register))
   }
 
   fun shiftNoteStart(
@@ -548,13 +619,7 @@ class AnnotationViewModel(
   ): Boolean {
     val state = _uiState.value
     if (state.hasDraftDurationMismatch) return false
-    val edited = AnnotationTimelineEditor.shiftStart(state.notes, eventIndex, direction)
-    if (edited === state.notes) return false
-    _uiState.value = state.copy(notes = edited)
-    persistActiveDraft()
-    currentToneEvent = -1
-    regenerateSoundModelSpectrogram()
-    return true
+    return applyTimelineEdit(AnnotationTimelineEditor.shiftStart(state.notes, eventIndex, direction))
   }
 
   fun shiftNoteEnd(
@@ -562,14 +627,55 @@ class AnnotationViewModel(
     direction: Int,
   ): Boolean {
     val state = _uiState.value
-    val edited = AnnotationTimelineEditor.shiftEnd(state.notes, eventIndex, direction, state.durationMs)
     if (state.hasDraftDurationMismatch) return false
+    return applyTimelineEdit(AnnotationTimelineEditor.shiftEnd(state.notes, eventIndex, direction, state.durationMs))
+  }
+
+  private fun applyTimelineEdit(
+    edited: List<AnnotationNoteEvent>,
+    selectedEventIndex: Int? = _uiState.value.selectedEventIndex,
+    isAddingBoundary: Boolean = _uiState.value.isAddingBoundary,
+  ): Boolean {
+    val state = _uiState.value
     if (edited === state.notes) return false
-    _uiState.value = state.copy(notes = edited)
+    rememberUndo(state)
+    _uiState.value =
+      state.copy(
+        notes = edited,
+        selectedEventIndex = selectedEventIndex,
+        canUndo = undoHistory.isNotEmpty(),
+        canRedo = false,
+        isAddingBoundary = isAddingBoundary,
+      )
     persistActiveDraft()
     currentToneEvent = -1
+    tonePlayer.stopTone()
     regenerateSoundModelSpectrogram()
     return true
+  }
+
+  private fun rememberUndo(state: AnnotationUiState) {
+    if (undoHistory.size == MAX_UNDO_HISTORY) undoHistory.removeAt(0)
+    undoHistory.add(TimelineSnapshot(state.notes, state.selectedEventIndex))
+    redoHistory.clear()
+  }
+
+  private fun restoreTimeline(
+    snapshot: TimelineSnapshot,
+    status: String,
+  ) {
+    _uiState.value =
+      _uiState.value.copy(
+        notes = snapshot.notes,
+        selectedEventIndex = snapshot.selectedEventIndex,
+        canUndo = undoHistory.isNotEmpty(),
+        canRedo = redoHistory.isNotEmpty(),
+        status = status,
+      )
+    persistActiveDraft()
+    currentToneEvent = -1
+    tonePlayer.stopTone()
+    regenerateSoundModelSpectrogram()
   }
 
   suspend fun flushDraft(): Boolean {
@@ -633,7 +739,6 @@ class AnnotationViewModel(
     val durationMs = state.durationMs
     _uiState.value =
       state.copy(
-        soundModelSpectrograms = null,
         isSoundModelPreparing = true,
         soundModelGenerationProgress = 0f,
         soundModelError = null,
@@ -701,6 +806,9 @@ class AnnotationViewModel(
     playerFailureMessage = null
     selectedPitchTable = emptyList()
     activeDraft = importedDraft
+    undoHistory.clear()
+    redoHistory.clear()
+    playbackRangeEndMs = null
     val availableSongs =
       if (importedDraft != null) {
         listOf(song) + annotationSongs.filter { candidate -> candidate.id != song.id }
@@ -948,8 +1056,9 @@ class AnnotationViewModel(
           val position = rawPosition.coerceIn(0L, state.durationMs)
           _uiState.value = state.copy(playbackPositionMs = position)
           if (state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
-          if (position >= state.durationMs) {
-            finishPlayback()
+          val playbackEndMs = playbackRangeEndMs ?: state.durationMs
+          if (position >= playbackEndMs) {
+            finishPlayback(playbackEndMs)
             break
           }
           delay(30L)
@@ -977,23 +1086,34 @@ class AnnotationViewModel(
     )
   }
 
-  private fun finishPlayback() {
+  private fun finishPlayback(positionMs: Long = _uiState.value.durationMs) {
     positionJob?.cancel()
     positionJob = null
+    playbackRangeEndMs = null
     currentToneEvent = -1
     audioPlayer.pause()
     tonePlayer.stopTone()
     _uiState.value =
       _uiState.value.copy(
         isPlaying = false,
-        playbackPositionMs = _uiState.value.durationMs,
+        playbackPositionMs = positionMs,
         status = "Playback finished.",
       )
   }
+
+  private data class TimelineSnapshot(
+    val notes: List<AnnotationNoteEvent>,
+    val selectedEventIndex: Int?,
+  )
 
   private data class LoadedAnnotationAudio(
     val samples: FloatArray,
     val sampleRate: Int,
     val durationMs: Long,
   )
+
+  private companion object {
+    const val DEFAULT_REVIEW_CONTEXT_MS = 750L
+    const val MAX_UNDO_HISTORY = 50
+  }
 }

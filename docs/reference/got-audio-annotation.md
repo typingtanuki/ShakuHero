@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 20
+revision: 22
 trailingNewlines: 0
 description: "Documents annotation editor controls, copy/paste persistence, playback modes, and precise timeline editing."
 quadrant: reference
