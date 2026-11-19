@@ -40,7 +40,6 @@ class HeroViewModelSavedSongTest {
           expectedNoteDetector = GoertzelNoteDetector(),
           preferences = InMemoryAppPreferences(),
           songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
-          audioFileReader = FakeAudioFileReader(),
           savedSongStorage = storage,
           songShareService = shareService,
         )

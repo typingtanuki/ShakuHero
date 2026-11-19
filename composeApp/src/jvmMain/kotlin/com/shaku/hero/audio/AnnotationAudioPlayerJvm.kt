@@ -14,19 +14,24 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
 
   @Synchronized
   override fun prepare(
-    recordingName: String,
+    audioPath: String,
     onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
   ) {
     stop()
     try {
-      val resource =
-        javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
-          ?: error("Annotation recording $recordingName is not packaged")
+      val input =
+        if (audioPath.startsWith("annotation-audio://")) {
+          val recordingName = audioPath.removePrefix("annotation-audio://")
+          javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
+            ?: error("Annotation recording $recordingName is not packaged")
+        } else {
+          java.io.File(audioPath).inputStream()
+        }
       val clip =
-        BufferedInputStream(resource).use { input ->
-          AudioSystem.getAudioInputStream(input).use { stream ->
+        BufferedInputStream(input).use { source ->
+          AudioSystem.getAudioInputStream(source).use { stream ->
             val openedClip = AudioSystem.getClip()
             openedClip.open(stream)
             openedClip
@@ -42,7 +47,7 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
       onPrepared(clip.microsecondLength / 1000L)
     } catch (exception: Exception) {
       stop()
-      onFailure(exception.message ?: "Could not open annotation recording $recordingName")
+      onFailure(exception.message ?: "Could not open annotation recording $audioPath")
     }
   }
 

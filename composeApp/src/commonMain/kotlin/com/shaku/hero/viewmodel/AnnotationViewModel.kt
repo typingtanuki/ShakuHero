@@ -11,6 +11,9 @@ import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.AnnotationDraftEvent
+import com.shaku.hero.data.AnnotationDraftStorage
+import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -19,11 +22,13 @@ import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -32,6 +37,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class AnnotationNoteEvent(
@@ -72,6 +79,9 @@ data class AnnotationUiState(
   val soundModelGenerationProgress: Float = 0f,
   val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  val isLocalAudioDraft: Boolean = false,
+  val draftSourceFingerprint: String? = null,
+  val hasDraftDurationMismatch: Boolean = false,
   val status: String = "Loading annotation recordings…",
 )
 
@@ -121,6 +131,7 @@ class AnnotationViewModel(
   private val audioPlayer: AnnotationAudioPlayer,
   private val audioFileReader: AudioFileReader,
   private val tonePlayer: TonePlayer,
+  private val draftStorage: AnnotationDraftStorage,
 ) : ViewModel() {
   private val annotationSongs = annotationSongsFor(songDatabase.getAllSongs())
   private val _uiState = MutableStateFlow(AnnotationUiState(annotationSongs, annotationSongs.firstOrNull()))
@@ -145,9 +156,32 @@ class AnnotationViewModel(
   private var lengthTranscriptionGeneration = 0L
   private var manuallySelectedLength: ShakuhachiLength? = null
   private var loadedAudio: LoadedAnnotationAudio? = null
+  private var activeDraft: AudioAnnotationDraft? = null
+  private var draftSaveJob: Job? = null
+  private val draftSaveMutex = Mutex()
 
   init {
-    annotationSongs.firstOrNull()?.let(::loadSong)
+    val latestDraft = draftStorage.loadLatest()
+    if (latestDraft != null) {
+      openImportedDraft(latestDraft.id)
+    } else {
+      annotationSongs.firstOrNull()?.let(::loadSong)
+    }
+  }
+
+  fun openImportedDraft(draftId: String) {
+    if (activeDraft?.id == draftId && _uiState.value.selectedSong?.id == draftId) return
+    val draft = draftStorage.load(draftId)
+    if (draft == null) {
+      _uiState.value = _uiState.value.copy(status = "Could not find this local audio draft.")
+      return
+    }
+    activeDraft = draft
+    manuallySelectedLength = null
+    val song = ShakuhachiSong(id = draft.id, title = draft.title, notes = emptyList())
+    stopPlayback()
+    audioPlayer.stop()
+    loadSong(song, draft)
   }
 
   fun selectSong(song: ShakuhachiSong) {
@@ -159,6 +193,7 @@ class AnnotationViewModel(
 
   fun setShakuhachiLength(length: ShakuhachiLength) {
     val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return
     if (state.pendingShakuhachiLength == null && state.shakuhachiLength == length) {
       manuallySelectedLength = length
       return
@@ -174,9 +209,20 @@ class AnnotationViewModel(
         state.copy(
           isTranscriptionPreparing = false,
           pendingShakuhachiLength = null,
-          status = readyStatus(length),
+          status =
+            if (state.isLocalAudioDraft) {
+              "Local draft · not independently reviewed ground truth."
+            } else {
+              readyStatus(length)
+            },
         )
       if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
+      return
+    }
+    val draft = activeDraft
+    if (draft != null && draft.generatedEvents != draft.reviewedEvents) {
+      _uiState.value =
+        state.copy(status = "Reimport the source to change flute length without replacing reviewed edits.")
       return
     }
 
@@ -227,9 +273,25 @@ class AnnotationViewModel(
               shakuhachiLength = transcription.length,
               isTranscriptionPreparing = false,
               pendingShakuhachiLength = null,
-              status = readyStatus(transcription.length),
+              status =
+                if (activeDraft != null) {
+                  "Local draft · not independently reviewed ground truth."
+                } else {
+                  readyStatus(transcription.length)
+                },
             )
           _uiState.value = updatedState
+          activeDraft?.let { draft ->
+            val events = noteEvents.map { event -> event.toDraftEvent() }
+            activeDraft =
+              draft.copy(
+                length = transcription.length,
+                generatedEvents = events,
+                reviewedEvents = events,
+                pitchContour = transcription.pitchContour,
+              )
+            persistActiveDraft()
+          }
           regenerateSoundModelSpectrogram()
           if (updatedState.isPlaying && updatedState.playbackMode.includesGenerated) {
             playGeneratedNoteAt(updatedState.playbackPositionMs)
@@ -256,8 +318,8 @@ class AnnotationViewModel(
   fun onScreenEntered() {
     val song = _uiState.value.selectedSong ?: return
     if (!playerReady && !playerRequestActive && !playerFailed) {
-      val recordingName = annotationRecordingNamesBySongId[song.id] ?: return
-      preparePlayer(loadGeneration, recordingName)
+      val recordingName = activeDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
+      preparePlayer(loadGeneration, if (activeDraft == null) "annotation-audio://$recordingName" else recordingName)
     }
   }
 
@@ -359,6 +421,7 @@ class AnnotationViewModel(
         return exception.message ?: "Annotation text is invalid."
       }
     val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return "Source duration changed; this draft is protected from replacement."
     val song = state.selectedSong ?: return "Select a recording before loading annotations."
     if (document.songId != song.id) return "These annotations are for a different recording."
     if (document.durationMs != state.durationMs) return "The annotation duration does not match this recording."
@@ -374,20 +437,68 @@ class AnnotationViewModel(
         isAddingBoundary = false,
         status = "Annotations loaded.",
       )
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
     return null
   }
 
+  fun useReviewedResult(): ShakuhachiSong? {
+    val state = _uiState.value
+    val draft = activeDraft ?: return null
+    val sourceSong = state.selectedSong ?: return null
+    if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing || state.durationMs <= 0L) return null
+
+    val songNotes = ArrayList<ShakuhachiNoteWithRegister>(state.notes.size + 1)
+    var cursorMs = 0L
+    state.notes.forEach { event ->
+      if (event.startMs > cursorMs) {
+        songNotes.add(reviewedRest(event.startMs - cursorMs))
+      }
+      val eventDurationMs = event.endMs - event.startMs
+      val durationUnits = (eventDurationMs * ANNOTATION_BPM + 7_500L) / 15_000L
+      songNotes.add(
+        event.note?.copy(
+          noteDuration = durationUnits.coerceAtLeast(1L).toInt(),
+          measuredDurationMs = eventDurationMs,
+        ) ?: reviewedRest(eventDurationMs),
+      )
+      cursorMs = event.endMs
+    }
+    if (cursorMs < state.durationMs) songNotes.add(reviewedRest(state.durationMs - cursorMs))
+    if (songNotes.isEmpty()) return null
+    return ShakuhachiSong(
+      id = draft.id,
+      title = sourceSong.title,
+      notes = songNotes,
+      recommendedLength = state.shakuhachiLength,
+      initialTempoBpm = ANNOTATION_BPM.toFloat(),
+      source = SongSource.IMPORTED,
+    )
+  }
+
+  private fun reviewedRest(durationMs: Long): ShakuhachiNoteWithRegister {
+    val durationUnits = (durationMs * ANNOTATION_BPM + 7_500L) / 15_000L
+    return ShakuhachiNoteWithRegister(
+      note = ShakuhachiNote.REST,
+      register = ShakuhachiRegister.OTSU,
+      noteDuration = durationUnits.coerceAtLeast(1L).toInt(),
+      measuredDurationMs = durationMs,
+    )
+  }
+
   fun setAddingBoundary(enabled: Boolean) {
+    if (_uiState.value.hasDraftDurationMismatch) return
     _uiState.value = _uiState.value.copy(isAddingBoundary = enabled)
   }
 
   fun addBoundary(positionMs: Long): Boolean {
     val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return false
     val edited = AnnotationTimelineEditor.split(state.notes, positionMs)
     if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited, isAddingBoundary = false)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
     return true
@@ -396,8 +507,10 @@ class AnnotationViewModel(
   fun removeBoundary(boundaryIndex: Int): Boolean {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.mergeAtBoundary(state.notes, boundaryIndex)
+    if (state.hasDraftDurationMismatch) return false
     if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
     return true
@@ -406,8 +519,10 @@ class AnnotationViewModel(
   fun deleteNote(eventIndex: Int) {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.deleteNote(state.notes, eventIndex, ANNOTATION_BPM)
+    if (state.hasDraftDurationMismatch) return
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
   }
@@ -418,9 +533,11 @@ class AnnotationViewModel(
     register: ShakuhachiRegister,
   ) {
     val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return
     val edited = AnnotationTimelineEditor.changeNote(state.notes, eventIndex, note, register)
     if (edited === state.notes) return
     _uiState.value = state.copy(notes = edited)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
   }
@@ -430,9 +547,11 @@ class AnnotationViewModel(
     direction: Int,
   ): Boolean {
     val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return false
     val edited = AnnotationTimelineEditor.shiftStart(state.notes, eventIndex, direction)
     if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
     return true
@@ -444,11 +563,30 @@ class AnnotationViewModel(
   ): Boolean {
     val state = _uiState.value
     val edited = AnnotationTimelineEditor.shiftEnd(state.notes, eventIndex, direction, state.durationMs)
+    if (state.hasDraftDurationMismatch) return false
     if (edited === state.notes) return false
     _uiState.value = state.copy(notes = edited)
+    persistActiveDraft()
     currentToneEvent = -1
     regenerateSoundModelSpectrogram()
     return true
+  }
+
+  suspend fun flushDraft(): Boolean {
+    val draft = activeDraft ?: return true
+    draftSaveJob?.cancelAndJoin()
+    draftSaveJob = null
+    return try {
+      withContext(Dispatchers.IO) {
+        draftSaveMutex.withLock { draftStorage.save(activeDraft ?: draft) }
+      }
+      true
+    } catch (exception: CancellationException) {
+      throw exception
+    } catch (exception: Exception) {
+      _uiState.value = _uiState.value.copy(status = "Local draft was not saved: ${exception.message ?: "storage error"}")
+      false
+    }
   }
 
   override fun onCleared() {
@@ -460,6 +598,30 @@ class AnnotationViewModel(
     audioPlayer.stop()
     super.onCleared()
   }
+
+  private fun persistActiveDraft() {
+    val draft = activeDraft ?: return
+    val state = _uiState.value
+    val updated =
+      draft.copy(
+        length = state.shakuhachiLength,
+        reviewedEvents = state.notes.map { event -> event.toDraftEvent() },
+      )
+    activeDraft = updated
+    draftSaveJob?.cancel()
+    draftSaveJob =
+      viewModelScope.launch(Dispatchers.IO) {
+        try {
+          draftSaveMutex.withLock { draftStorage.save(updated) }
+        } catch (exception: CancellationException) {
+          throw exception
+        } catch (exception: Exception) {
+          _uiState.value = _uiState.value.copy(status = "Local draft was not saved: ${exception.message ?: "storage error"}")
+        }
+      }
+  }
+
+  private fun AnnotationNoteEvent.toDraftEvent(): AnnotationDraftEvent = AnnotationDraftEvent(startMs, endMs, note, acousticPitchEstimate)
 
   private fun regenerateSoundModelSpectrogram() {
     val state = _uiState.value
@@ -522,7 +684,10 @@ class AnnotationViewModel(
       }
   }
 
-  private fun loadSong(song: ShakuhachiSong) {
+  private fun loadSong(
+    song: ShakuhachiSong,
+    importedDraft: AudioAnnotationDraft? = null,
+  ) {
     lengthTranscriptionGeneration++
     lengthTranscriptionJob?.cancel()
     lengthTranscriptionJob = null
@@ -535,23 +700,34 @@ class AnnotationViewModel(
     playerFailed = false
     playerFailureMessage = null
     selectedPitchTable = emptyList()
+    activeDraft = importedDraft
+    val availableSongs =
+      if (importedDraft != null) {
+        listOf(song) + annotationSongs.filter { candidate -> candidate.id != song.id }
+      } else {
+        annotationSongs
+      }
     _uiState.value =
       AnnotationUiState(
-        songs = annotationSongs,
+        songs = availableSongs,
         selectedSong = song,
         isPreparing = true,
         isSpectrogramPreparing = true,
-        shakuhachiLength = manuallySelectedLength ?: ShakuhachiLength.L_1_8,
+        shakuhachiLength = importedDraft?.length ?: manuallySelectedLength ?: ShakuhachiLength.L_1_8,
+        isLocalAudioDraft = importedDraft != null,
+        draftSourceFingerprint = importedDraft?.sourceFingerprint,
         status = "Analyzing ${song.title}…",
       )
-    val forcedLength = manuallySelectedLength
-    val recordingName = annotationRecordingNamesBySongId[song.id] ?: return
-    preparePlayer(generation, recordingName)
+    val forcedLength = importedDraft?.length ?: manuallySelectedLength
+    val recordingName = importedDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
+    val playerPath = if (importedDraft == null) "annotation-audio://$recordingName" else recordingName
+    preparePlayer(generation, playerPath)
     analysisJob?.cancel()
     analysisJob =
       viewModelScope.launch {
         try {
-          val audio = withContext(Dispatchers.IO) { loadAudio("annotation-audio://$recordingName.wav") }
+          val audioPath = if (importedDraft == null) "$playerPath.wav" else playerPath
+          val audio = withContext(Dispatchers.IO) { loadAudio(audioPath) }
           val result =
             coroutineScope {
               val transcription =
@@ -587,34 +763,68 @@ class AnnotationViewModel(
           loadedAudio = audio
           val transcription = result.first
           val durationMs = audio.durationMs
-          selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
-          val noteEvents =
-            AnnotationTimelineEditor.fromTranscription(
+          val reusableDraft = importedDraft?.takeIf { draft -> draft.durationMs > 0L && draft.durationMs == durationMs }
+          val durationChanged = importedDraft != null && importedDraft.durationMs > 0L && importedDraft.durationMs != durationMs
+          val generatedEvents =
+            reusableDraft?.generatedEvents?.map { event ->
+              AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
+            } ?: AnnotationTimelineEditor.fromTranscription(
               notes = transcription.notes,
               bpm = transcription.bpm,
               durationMs = durationMs,
               leadingSilenceMs = transcription.leadingSilenceMs,
               notePitchEstimates = transcription.notePitchEstimates,
             )
+          val reviewDraft = if (durationChanged) importedDraft else reusableDraft
+          val savedReview =
+            reviewDraft?.reviewedEvents?.map { event ->
+              AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
+            }
+          val noteEvents = savedReview ?: generatedEvents
+          val effectiveLength = reusableDraft?.length ?: transcription.length
+          val evidenceDraft = if (durationChanged) importedDraft else reusableDraft
+          val evidenceContour =
+            evidenceDraft?.pitchContour?.takeIf { contour -> contour.isNotEmpty() } ?: transcription.pitchContour
+          selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(effectiveLength)
           analysisReady = true
           _uiState.value =
             _uiState.value.copy(
               durationMs = durationMs,
               notes = noteEvents,
-              pitchContour = transcription.pitchContour,
+              pitchContour = evidenceContour,
               spectrogram = result.second,
               isSpectrogramPreparing = false,
               spectrogramGenerationProgress = 1f,
-              shakuhachiLength = transcription.length,
+              shakuhachiLength = effectiveLength,
+              isLocalAudioDraft = importedDraft != null,
+              draftSourceFingerprint = importedDraft?.sourceFingerprint,
+              hasDraftDurationMismatch = durationChanged,
               isPreparing = !playerReady && !playerFailed,
               status =
                 when {
-                  playerReady -> "Ready · ${transcription.length.value} shaku · $ANNOTATION_BPM BPM."
+                  durationChanged -> "Source duration changed. Existing draft is protected; edits are not saved."
+                  importedDraft != null -> "Local draft · not independently reviewed ground truth."
+                  playerReady -> "Ready · ${effectiveLength.value} shaku · $ANNOTATION_BPM BPM."
                   playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
                   else -> "Preparing audio player…"
                 },
             )
           updateReadyState(durationMs)
+          if (importedDraft != null && !durationChanged) {
+            val generated = reusableDraft?.generatedEvents ?: generatedEvents.map { event -> event.toDraftEvent() }
+            val reviewed = reusableDraft?.reviewedEvents ?: noteEvents.map { event -> event.toDraftEvent() }
+            activeDraft =
+              importedDraft.copy(
+                durationMs = durationMs,
+                leadingSilenceMs = reusableDraft?.leadingSilenceMs ?: transcription.leadingSilenceMs,
+                bpm = reusableDraft?.bpm ?: transcription.bpm,
+                length = effectiveLength,
+                generatedEvents = generated,
+                reviewedEvents = reviewed,
+                pitchContour = reusableDraft?.pitchContour ?: transcription.pitchContour,
+              )
+            persistActiveDraft()
+          }
           regenerateSoundModelSpectrogram()
         } catch (exception: Exception) {
           if (generation == loadGeneration) {
@@ -636,7 +846,13 @@ class AnnotationViewModel(
       state.copy(
         isPreparing = false,
         isAudioAvailable = true,
-        status = if (state.isTranscriptionPreparing) state.status else readyStatus(state.shakuhachiLength),
+        status =
+          when {
+            state.hasDraftDurationMismatch -> state.status
+            state.isLocalAudioDraft -> "Local draft · not independently reviewed ground truth."
+            state.isTranscriptionPreparing -> state.status
+            else -> readyStatus(state.shakuhachiLength)
+          },
       )
   }
 
@@ -649,13 +865,13 @@ class AnnotationViewModel(
 
   private fun preparePlayer(
     generation: Long,
-    recordingName: String,
+    audioPath: String,
   ) {
     val requestGeneration = ++playerRequestGeneration
     playerRequestActive = true
     _uiState.value = _uiState.value.copy(isPreparing = true, isAudioAvailable = false, status = "Preparing audio player…")
     audioPlayer.prepare(
-      recordingName = recordingName,
+      audioPath = audioPath,
       onPrepared = { durationMs ->
         if (generation != loadGeneration || requestGeneration != playerRequestGeneration) return@prepare
         playerRequestActive = false

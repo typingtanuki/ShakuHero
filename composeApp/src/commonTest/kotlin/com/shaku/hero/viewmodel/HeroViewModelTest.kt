@@ -5,6 +5,9 @@ import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.data.AnnotationDraftSource
+import com.shaku.hero.data.AnnotationDraftStorage
+import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
@@ -223,7 +226,7 @@ class HeroViewModelTest {
     expectedNoteDetector: ExpectedNoteDetector = GoertzelNoteDetector(),
     recoveryWaitScale: Float = 1f,
     performanceTakeStorage: PerformanceTakeStorage? = null,
-    audioFileReader: AudioFileReader = FakeAudioFileReader(),
+    annotationDraftStorage: AnnotationDraftStorage? = null,
   ): HeroViewModel {
     val reader =
       object : MidiResourceReader {
@@ -238,7 +241,6 @@ class HeroViewModelTest {
       expectedNoteDetector,
       InMemoryAppPreferences(),
       songDatabase,
-      audioFileReader = audioFileReader,
       savedSongStorage = InMemorySavedSongStorage(),
       songShareService = InMemorySongShareService(),
       tonePlayer = tonePlayer,
@@ -246,6 +248,7 @@ class HeroViewModelTest {
       recoveryWaitScale = recoveryWaitScale,
       expectedNoteDetectorFactory = { expectedNoteDetector },
       performanceTakeStorage = performanceTakeStorage,
+      annotationDraftStorage = annotationDraftStorage,
     )
   }
 
@@ -1014,38 +1017,32 @@ class HeroViewModelTest {
     }
 
   @Test
-  fun leavingImportCancelsPendingAudioTranscription() =
+  fun wavImportCreatesSourceBoundLocalDraftForAnnotationReview() =
     runBlocking {
-      val streamEntered = CompletableDeferred<Unit>()
-      val streamReleased = CompletableDeferred<Unit>()
-      val streamReturned = CompletableDeferred<Unit>()
-      val reader =
-        object : AudioFileReader {
-          override fun streamAudioFile(
-            path: String,
-            onInfo: (AudioStreamInfo) -> Unit,
-            onSamples: (FloatArray) -> Unit,
-          ) {
-            onInfo(AudioStreamInfo(sampleRate = 22050, channels = 1, durationMs = 46L))
-            streamEntered.complete(Unit)
-            runBlocking { streamReleased.await() }
-            onSamples(FloatArray(1024))
-            streamReturned.complete(Unit)
-          }
-        }
-      val importViewModel = createViewModel(FakeAudioCapture(), FakeTonePlayer(), 1f, audioFileReader = reader)
+      val storage = FakeAnnotationDraftStorage()
+      val importViewModel =
+        createViewModel(
+          FakeAudioCapture(),
+          FakeTonePlayer(),
+          1f,
+          annotationDraftStorage = storage,
+        )
 
       try {
-        importViewModel.importFile("recording.wav")
-        withTimeout(1000) { streamEntered.await() }
-        importViewModel.cancelFileImport()
-        streamReleased.complete(Unit)
-        withTimeout(1000) { streamReturned.await() }
-        delay(100)
+        importViewModel.importFile("recording.wav", "practice.wav")
+        withTimeout(1000) {
+          while (!importViewModel.uiState.value.showAnnotationWorkspace) delay(5)
+        }
 
-        assertFalse(importViewModel.uiState.value.showNotationEditor)
+        val state = importViewModel.uiState.value
+        val draftId = checkNotNull(state.annotationDraftId)
+        val draft = checkNotNull(storage.load(draftId))
+        assertFalse(state.showNotationEditor)
+        assertEquals("practice.wav", draft.title)
+        assertEquals("0123456789abcdef", draft.sourceFingerprint)
+        assertEquals(emptyList(), draft.generatedEvents)
+        assertEquals(emptyList(), draft.reviewedEvents)
       } finally {
-        streamReleased.complete(Unit)
         importViewModel.cleanup()
       }
     }
@@ -1232,5 +1229,28 @@ class HeroViewModelTest {
     assertEquals(NoteGlyphSet.KINKO_KANA, viewModel.uiState.value.notation.noteGlyphSet)
     assertEquals(RegisterGlyphSet.KANJI, viewModel.uiState.value.notation.registerGlyphSet)
     assertEquals(CardSize.SEMI_PROPORTIONAL, viewModel.uiState.value.notation.cardSize)
+  }
+}
+
+private class FakeAnnotationDraftStorage : AnnotationDraftStorage {
+  private val drafts = mutableMapOf<String, AudioAnnotationDraft>()
+
+  override fun copyRecording(
+    sourcePath: String,
+    displayName: String,
+  ): AnnotationDraftSource =
+    AnnotationDraftSource(
+      id = "draft_test",
+      title = displayName,
+      audioPath = "/private/draft_test.wav",
+      sourceFingerprint = "0123456789abcdef",
+    )
+
+  override fun load(id: String): AudioAnnotationDraft? = drafts[id]
+
+  override fun loadLatest(): AudioAnnotationDraft? = drafts.values.maxByOrNull { draft -> draft.updatedAtEpochMs }
+
+  override fun save(draft: AudioAnnotationDraft) {
+    drafts[draft.id] = draft
   }
 }

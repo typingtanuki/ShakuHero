@@ -36,6 +36,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +67,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.PageHeader
@@ -103,6 +105,8 @@ private val noteColors =
 @Composable
 fun AnnotationScreen(
   onBack: () -> Unit,
+  initialDraftId: String? = null,
+  onUseReviewedResult: (ShakuhachiSong) -> Unit = {},
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
@@ -131,19 +135,51 @@ fun AnnotationScreen(
     viewModel.onScreenEntered()
     onDispose { viewModel.onScreenExited() }
   }
+  LaunchedEffect(initialDraftId) {
+    initialDraftId?.let(viewModel::openImportedDraft)
+  }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(
       title = "Audio annotation",
-      onBack = onBack,
+      onBack = {
+        coroutineScope.launch {
+          if (viewModel.flushDraft()) onBack()
+        }
+      },
       backDescription = "Back to Tools",
       actions = {
         TextButton(
           onClick = { showAnnotationTransfer = true },
-          enabled = state.durationMs > 0L && !state.isTranscriptionPreparing,
+          enabled = state.durationMs > 0L && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
         ) { Text("Save / Load") }
-        TextButton(onClick = { showReport = true }, enabled = state.notes.isNotEmpty()) { Text("Text report") }
+        TextButton(
+          onClick = { showReport = true },
+          enabled = state.notes.isNotEmpty() && !state.hasDraftDurationMismatch,
+        ) { Text("Text report") }
+        TextButton(
+          onClick = {
+            coroutineScope.launch {
+              val song = viewModel.useReviewedResult() ?: return@launch
+              if (!viewModel.flushDraft()) return@launch
+              onUseReviewedResult(song)
+            }
+          },
+          enabled =
+            state.isLocalAudioDraft &&
+              !state.hasDraftDurationMismatch &&
+              !state.isTranscriptionPreparing &&
+              state.durationMs > 0L &&
+              state.notes.isNotEmpty(),
+        ) { Text("Use reviewed result") }
       },
     )
+    if (state.isLocalAudioDraft) {
+      Text(
+        text = "Local audio draft · not independently verified ground truth",
+        style = MaterialTheme.typography.caption,
+        color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
+      )
+    }
     val rowCount =
       if (state.spectrogram != null) {
         ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
@@ -206,7 +242,7 @@ fun AnnotationScreen(
             )
             Button(
               onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
-              enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing,
+              enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
             ) {
               Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
             }
@@ -253,7 +289,7 @@ fun AnnotationScreen(
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               TextButton(
                 onClick = { editingNoteIndex = selectedEventIndex },
-                enabled = !state.isTranscriptionPreparing,
+                enabled = !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
                 modifier =
                   Modifier
                     .weight(1f)
@@ -272,6 +308,7 @@ fun AnnotationScreen(
                 },
                 enabled =
                   !state.isTranscriptionPreparing &&
+                    !state.hasDraftDurationMismatch &&
                     AnnotationTimelineEditor.canSplitAtMidpoint(state.notes, selectedEventIndex),
                 modifier =
                   Modifier
@@ -288,7 +325,7 @@ fun AnnotationScreen(
                     selectedTimelineEventIndex = (selectedEventIndex - 1).coerceAtLeast(0)
                   }
                 },
-                enabled = !state.isTranscriptionPreparing && selectedEventIndex > 0,
+                enabled = !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch && selectedEventIndex > 0,
                 modifier =
                   Modifier
                     .weight(1f)
@@ -303,7 +340,11 @@ fun AnnotationScreen(
           Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
-              "Tap a generated note to select it, then edit its pitch or shift its start/end by 1/64 note at 80 BPM. The lower half is the read-only human-validated reference. Use Save / Load to copy or paste annotations; exact event times are kept in milliseconds. Keyboard and screen reader users can select events with Previous and Next, then choose Edit, Split, or Merge.",
+              if (state.isLocalAudioDraft) {
+                "Tap a generated note to select it, then edit its pitch or timing. This local recording has no independent notation reference; its generated notes and pitch contour are review evidence, not ground truth. Use Previous and Next, then Edit, Split, or Merge for keyboard and screen-reader access."
+              } else {
+                "Tap a generated note to select it, then edit its pitch or shift its start/end by 1/64 note at 80 BPM. The lower half is the read-only score reference. Use Save / Load to copy or paste annotations; exact event times are kept in milliseconds. Keyboard and screen-reader users can select events with Previous and Next, then choose Edit, Split, or Merge."
+              },
               style = MaterialTheme.typography.caption,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -437,9 +478,19 @@ fun AnnotationScreen(
   if (showAnnotationTransfer) {
     val song = state.selectedSong
     val exportText =
-      remember(song?.id, state.shakuhachiLength, state.durationMs, state.notes) {
+      remember(song?.id, state.shakuhachiLength, state.durationMs, state.notes, state.draftSourceFingerprint) {
         song?.let { selectedSong ->
-          AnnotationTextCodec.format(selectedSong.id, state.shakuhachiLength, state.durationMs, state.notes)
+          val provenance =
+            state.draftSourceFingerprint?.let { fingerprint ->
+              "local-audio;sha256=$fingerprint;review=unverified"
+            }
+          AnnotationTextCodec.format(
+            selectedSong.id,
+            state.shakuhachiLength,
+            state.durationMs,
+            state.notes,
+            provenance,
+          )
         } ?: ""
       }
     AnnotationTransferDialog(

@@ -2,7 +2,7 @@ package com.shaku.hero.audio
 
 interface AnnotationAudioPlayer {
   fun prepare(
-    recordingName: String,
+    audioPath: String,
     onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,

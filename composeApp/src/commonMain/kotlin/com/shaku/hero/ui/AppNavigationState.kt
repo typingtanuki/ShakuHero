@@ -10,17 +10,20 @@ data class AppNavigationState(
   val currentRoute: AppRoute = AppRoute.MAIN_MENU,
   val selectedPlayMode: PlayMode = PlayMode.PLAY_ALONG,
   val initialSong: ShakuhachiSong? = null,
+  val initialAudioDraftId: String? = null,
   val backStack: List<AppRoute> = emptyList(),
 ) {
   fun navigateTo(
     route: AppRoute,
     selectedPlayMode: PlayMode = this.selectedPlayMode,
     initialSong: ShakuhachiSong? = this.initialSong,
+    initialAudioDraftId: String? = this.initialAudioDraftId,
   ): AppNavigationState =
     copy(
       currentRoute = route,
       selectedPlayMode = selectedPlayMode,
       initialSong = initialSong,
+      initialAudioDraftId = initialAudioDraftId,
       backStack = backStack + currentRoute,
     )
 
@@ -35,6 +38,7 @@ data class AppNavigationState(
     return copy(
       currentRoute = previousRoute,
       initialSong = nextSong,
+      initialAudioDraftId = if (previousRoute == AppRoute.ANNOTATION) initialAudioDraftId else null,
       backStack = if (backStack.isEmpty()) backStack else backStack.dropLast(1),
     )
   }
@@ -65,6 +69,7 @@ internal fun AppNavigationState.toSaveableState(): List<String> =
     selectedPlayMode.name,
     backStack.joinToString(",") { route -> route.name },
     initialSong?.let { song -> Json.encodeToString(song) }.orEmpty(),
+    initialAudioDraftId.orEmpty(),
   )
 
 internal fun restoreAppNavigationState(saved: List<String>): AppNavigationState =
@@ -78,6 +83,7 @@ internal fun restoreAppNavigationState(saved: List<String>): AppNavigationState 
         ?.map(AppRoute::valueOf)
         .orEmpty(),
     initialSong = saved[3].takeIf { it.isNotEmpty() }?.let { payload -> Json.decodeFromString<ShakuhachiSong>(payload) },
+    initialAudioDraftId = saved.getOrNull(4)?.takeIf { it.isNotEmpty() },
   )
 
 val appNavigationStateSaver =

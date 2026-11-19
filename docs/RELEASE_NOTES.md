@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Route WAV/MP3 imports into the annotation workspace with private resumable drafts, source/generated/review separation, provenance-aware text export, and measured-timing preservation when using reviewed results.
 
 - Document the private local evaluation corpus's reuse limits and coverage gaps.
 - Correct source-time mapping and sample-rate-scaled frame geometry in pYIN event diagnostics; label raw detector evidence and provisional score alignment explicitly.

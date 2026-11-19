@@ -2,6 +2,7 @@ package com.shaku.hero.audio
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.net.Uri
 
 class AndroidAnnotationAudioPlayer(
   private val context: Context,
@@ -9,7 +10,7 @@ class AndroidAnnotationAudioPlayer(
   private var activePlayer: MediaPlayer? = null
 
   override fun prepare(
-    recordingName: String,
+    audioPath: String,
     onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
@@ -32,17 +33,24 @@ class AndroidAnnotationAudioPlayer(
         if (activePlayer === failed) {
           activePlayer = null
           failed.release()
-          onFailure("Could not play annotation recording $recordingName")
+          onFailure("Could not play annotation recording $audioPath")
         }
         true
       }
-      context.assets.openFd("annotation-audio/$recordingName.wav").use { descriptor ->
-        player.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+      if (audioPath.startsWith("annotation-audio://")) {
+        val recordingName = audioPath.removePrefix("annotation-audio://")
+        context.assets.openFd("annotation-audio/$recordingName.wav").use { descriptor ->
+          player.setDataSource(descriptor.fileDescriptor, descriptor.startOffset, descriptor.length)
+        }
+      } else if (audioPath.startsWith("content://")) {
+        player.setDataSource(context, Uri.parse(audioPath))
+      } else {
+        player.setDataSource(audioPath)
       }
       player.prepareAsync()
     } catch (exception: Exception) {
       stop()
-      onFailure(exception.message ?: "Could not open annotation recording $recordingName")
+      onFailure(exception.message ?: "Could not open annotation recording $audioPath")
     }
   }
 

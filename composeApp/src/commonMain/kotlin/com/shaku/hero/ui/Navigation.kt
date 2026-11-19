@@ -142,19 +142,37 @@ fun commonNavigation() {
                 initialSong = song,
               )
           },
-          onReviewTranscription = {
+          onReviewTranscription = { draftId ->
             navigationState =
-              navigationState.navigateTo(
-                route = AppRoute.HERO,
-                selectedPlayMode = PlayMode.PLAY_ALONG,
-                initialSong = null,
-              )
+              if (draftId == null) {
+                navigationState.navigateTo(
+                  route = AppRoute.HERO,
+                  selectedPlayMode = PlayMode.PLAY_ALONG,
+                  initialSong = null,
+                )
+              } else {
+                navigationState.navigateTo(
+                  route = AppRoute.ANNOTATION,
+                  initialSong = null,
+                  initialAudioDraftId = draftId,
+                )
+              }
           },
         )
 
       AppRoute.ANNOTATION ->
         AnnotationScreen(
+          initialDraftId = navigationState.initialAudioDraftId,
           onBack = { navigationState = navigationState.back() },
+          onUseReviewedResult = { song ->
+            navigationState =
+              navigationState.navigateTo(
+                route = AppRoute.PLAY_MODE_SELECTION,
+                selectedPlayMode = PlayMode.PLAY_ALONG,
+                initialSong = song,
+                initialAudioDraftId = null,
+              )
+          },
         )
     }
   }

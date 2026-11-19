@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
@@ -22,6 +23,9 @@ import com.shaku.hero.ui.screens.SettingsScreen
 import com.shaku.hero.ui.screens.ToolsScreen
 import com.shaku.hero.ui.screens.mainMenuScreen
 import com.shaku.hero.ui.screens.tunerScreen
+import com.shaku.hero.viewmodel.AnnotationViewModel
+import kotlinx.coroutines.launch
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Android-specific navigation component that handles the system back button
@@ -43,12 +47,11 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
     }
   }
 
-  if (navigationState.currentRoute != AppRoute.MAIN_MENU) {
-    BackHandler(
-      onBack = {
-        navigationState = navigationState.back()
-      },
-    )
+  if (
+    navigationState.currentRoute != AppRoute.MAIN_MENU &&
+    navigationState.currentRoute != AppRoute.ANNOTATION
+  ) {
+    BackHandler(onBack = { navigationState = navigationState.back() })
   }
 
   when (navigationState.currentRoute) {
@@ -150,20 +153,49 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
               initialSong = song,
             )
         },
-        onReviewTranscription = {
+        onReviewTranscription = { draftId ->
           navigationState =
-            navigationState.navigateTo(
-              route = AppRoute.HERO,
-              selectedPlayMode = PlayMode.PLAY_ALONG,
-              initialSong = null,
-            )
+            if (draftId == null) {
+              navigationState.navigateTo(
+                route = AppRoute.HERO,
+                selectedPlayMode = PlayMode.PLAY_ALONG,
+                initialSong = null,
+              )
+            } else {
+              navigationState.navigateTo(
+                route = AppRoute.ANNOTATION,
+                initialSong = null,
+                initialAudioDraftId = draftId,
+              )
+            }
         },
       )
 
-    AppRoute.ANNOTATION ->
-      AnnotationScreen(
-        onBack = { navigationState = navigationState.back() },
+    AppRoute.ANNOTATION -> {
+      val annotationViewModel: AnnotationViewModel = koinViewModel()
+      val coroutineScope = rememberCoroutineScope()
+      BackHandler(
+        onBack = {
+          coroutineScope.launch {
+            if (annotationViewModel.flushDraft()) navigationState = navigationState.back()
+          }
+        },
       )
+      AnnotationScreen(
+        initialDraftId = navigationState.initialAudioDraftId,
+        onBack = { navigationState = navigationState.back() },
+        onUseReviewedResult = { song ->
+          navigationState =
+            navigationState.navigateTo(
+              route = AppRoute.PLAY_MODE_SELECTION,
+              selectedPlayMode = PlayMode.PLAY_ALONG,
+              initialSong = song,
+              initialAudioDraftId = null,
+            )
+        },
+        viewModel = annotationViewModel,
+      )
+    }
   }
 }
 

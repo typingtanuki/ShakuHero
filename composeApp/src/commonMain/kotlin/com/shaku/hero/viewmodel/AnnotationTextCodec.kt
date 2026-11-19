@@ -20,12 +20,14 @@ internal object AnnotationTextCodec {
     shakuhachiLength: ShakuhachiLength,
     durationMs: Long,
     events: List<AnnotationNoteEvent>,
+    provenance: String? = null,
   ): String =
     buildString {
       appendLine(HEADER)
       appendLine("song\t$songId")
       appendLine("length\t${shakuhachiLength.name}")
       appendLine("duration_ms\t$durationMs")
+      provenance?.let { value -> appendLine("# provenance\t$value") }
       appendLine("# event\tstart_ms\tend_ms\tnote\tregister\tduration_sixteenths")
       events.forEach { event ->
         val note = event.note

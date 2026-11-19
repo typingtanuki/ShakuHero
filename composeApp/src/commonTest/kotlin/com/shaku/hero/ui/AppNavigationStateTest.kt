@@ -40,6 +40,25 @@ class AppNavigationStateTest {
   }
 
   @Test
+  fun importedAudioDraftPayloadSurvivesStateRestoreAndClearsOnBack() {
+    val state =
+      AppNavigationState()
+        .navigateTo(AppRoute.TOOLS, initialSong = null)
+        .navigateTo(AppRoute.IMPORT, initialSong = null)
+        .navigateTo(
+          route = AppRoute.ANNOTATION,
+          initialSong = null,
+          initialAudioDraftId = "draft_local",
+        )
+
+    val restored = restoreAppNavigationState(state.toSaveableState())
+
+    assertEquals("draft_local", restored.initialAudioDraftId)
+    assertEquals(AppRoute.IMPORT, restored.back().currentRoute)
+    assertNull(restored.back().initialAudioDraftId)
+  }
+
+  @Test
   fun courseLessonReturnsToCourseAndNavigationPayloadSurvivesSaveRestore() {
     val song =
       ShakuhachiSong(

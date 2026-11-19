@@ -2,11 +2,16 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.data.AnnotationDraftEvent
+import com.shaku.hero.data.AnnotationDraftSource
+import com.shaku.hero.data.AnnotationDraftStorage
+import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSongDatabase
@@ -101,7 +106,137 @@ class AnnotationPlaybackReadinessTest {
       }
     }
 
-  private fun createViewModel(audioPlayer: FakeAnnotationAudioPlayer): AnnotationViewModel {
+  @Test
+  fun resumesImportedDraftAndPersistsEditsWithoutReplacingGeneratedEvents() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val event = draftEvent()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = emptyList(), reviewed = listOf(event))),
+        )
+      val viewModel = createViewModel(player, storage)
+
+      try {
+        awaitAnalysis(viewModel)
+
+        assertTrue(viewModel.uiState.value.isLocalAudioDraft)
+        assertFalse(viewModel.uiState.value.hasDraftDurationMismatch)
+        assertEquals("/private/audio.wav", player.preparedAudioPath)
+        assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+
+        viewModel.changeNote(0, ShakuhachiNote.CHI, ShakuhachiRegister.OTSU)
+        withTimeout(1_000) {
+          while (
+            storage
+              .load("draft_resume")
+              ?.reviewedEvents
+              ?.single()
+              ?.note
+              ?.note != ShakuhachiNote.CHI
+          ) {
+            delay(5)
+          }
+        }
+
+        assertEquals(emptyList(), storage.load("draft_resume")?.generatedEvents)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun reviewedResultPreservesMeasuredNoteAndRestIntervals() =
+    runBlocking {
+      val first = draftEvent()
+      val second =
+        AnnotationDraftEvent(
+          startMs = 600L,
+          endMs = 750L,
+          note = ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2),
+        )
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = listOf(first, second), reviewed = listOf(first, second))),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.changeNote(0, ShakuhachiNote.CHI, ShakuhachiRegister.OTSU)
+        assertTrue(viewModel.flushDraft())
+        assertEquals(
+          ShakuhachiNote.CHI,
+          storage
+            .load("draft_resume")
+            ?.reviewedEvents
+            ?.first()
+            ?.note
+            ?.note,
+        )
+        val song = checkNotNull(viewModel.useReviewedResult())
+
+        assertEquals("draft_resume", song.id)
+        assertEquals(listOf(120L, 280L, 200L, 150L, 250L), song.notes.map { note -> note.measuredDurationMs })
+        val expectedStartMs = listOf(0L, 120L, 400L, 600L, 750L)
+        var playbackPositionMs = 0L
+        var startInSixteenths = 0.0
+        song.notes.forEachIndexed { index, note ->
+          assertEquals(expectedStartMs[index], playbackPositionMs)
+          val durationMs =
+            song.durationMsAt(
+              startInSixteenths,
+              song.noteDurationInSixteenths(index),
+              80f,
+              note.measuredDurationMs,
+            )
+          assertEquals(note.measuredDurationMs, durationMs)
+          playbackPositionMs += durationMs
+          startInSixteenths += song.noteDurationInSixteenths(index)
+        }
+        assertEquals(1_000L, playbackPositionMs)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun sourceDurationMismatchProtectsExistingReviewFromEdits() =
+    runBlocking {
+      val event = draftEvent()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 900L, generated = listOf(event), reviewed = listOf(event))),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      try {
+        awaitAnalysis(viewModel)
+
+        assertTrue(viewModel.uiState.value.hasDraftDurationMismatch)
+        assertTrue(
+          viewModel
+            .uiState
+            .value
+            .status
+            .contains("Existing draft is protected"),
+        )
+        assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+        assertNull(viewModel.useReviewedResult())
+        viewModel.changeNote(0, ShakuhachiNote.CHI, ShakuhachiRegister.OTSU)
+        viewModel.setShakuhachiLength(ShakuhachiLength.L_1_6)
+
+        assertEquals(listOf(event), storage.load("draft_resume")?.reviewedEvents)
+        assertEquals(900L, storage.load("draft_resume")?.durationMs)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  private fun createViewModel(
+    audioPlayer: FakeAnnotationAudioPlayer,
+    draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),
+  ): AnnotationViewModel {
     val resourceReader =
       object : MidiResourceReader {
         override fun getMidiFilesFromResources(): List<String> = emptyList()
@@ -110,8 +245,37 @@ class AnnotationPlaybackReadinessTest {
           if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
       }
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(resourceReader)))
-    return AnnotationViewModel(songDatabase, audioPlayer, SilentAudioFileReader(), NoOpTonePlayer())
+    return AnnotationViewModel(songDatabase, audioPlayer, SilentAudioFileReader(), NoOpTonePlayer(), draftStorage)
   }
+
+  private fun draftEvent() =
+    AnnotationDraftEvent(
+      startMs = 120L,
+      endMs = 400L,
+      note = ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 4, measuredDurationMs = 280L),
+    )
+
+  private fun importedDraft(
+    durationMs: Long,
+    generated: List<AnnotationDraftEvent>,
+    reviewed: List<AnnotationDraftEvent>,
+  ) = AudioAnnotationDraft(
+    id = "draft_resume",
+    title = "Local recording.wav",
+    audioPath = "/private/audio.wav",
+    sourceFingerprint = "a".repeat(64),
+    durationMs = durationMs,
+    leadingSilenceMs = 120L,
+    bpm = 80,
+    length = ShakuhachiLength.L_1_8,
+    generatedEvents = generated,
+    reviewedEvents = reviewed,
+    pitchContour = emptyList(),
+    updatedAtEpochMs = 1L,
+  )
+
+  private fun noteEvent(event: AnnotationDraftEvent) =
+    AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
 
   private suspend fun awaitAnalysis(viewModel: AnnotationViewModel) {
     withTimeout(15_000) {
@@ -126,13 +290,16 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
   private var onPrepared: ((Long) -> Unit)? = null
   var playCount = 0
     private set
+  var preparedAudioPath: String? = null
+    private set
 
   override fun prepare(
-    recordingName: String,
+    audioPath: String,
     onPrepared: (durationMs: Long) -> Unit,
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
   ) {
+    this.preparedAudioPath = audioPath
     this.onPrepared = onPrepared
   }
 
@@ -151,6 +318,29 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
   override fun currentPositionMs(): Long = 0L
 
   override fun stop() = Unit
+}
+
+private class InMemoryAnnotationDraftStorage(
+  initialDrafts: List<AudioAnnotationDraft> = emptyList(),
+) : AnnotationDraftStorage {
+  private val drafts = mutableMapOf<String, AudioAnnotationDraft>()
+
+  init {
+    initialDrafts.forEach(::save)
+  }
+
+  override fun copyRecording(
+    sourcePath: String,
+    displayName: String,
+  ): AnnotationDraftSource = error("No source copying needed in this test.")
+
+  override fun load(id: String): AudioAnnotationDraft? = drafts[id]
+
+  override fun loadLatest(): AudioAnnotationDraft? = drafts.values.maxByOrNull { draft -> draft.updatedAtEpochMs }
+
+  override fun save(draft: AudioAnnotationDraft) {
+    drafts[draft.id] = draft
+  }
 }
 
 private class SilentAudioFileReader : AudioFileReader {

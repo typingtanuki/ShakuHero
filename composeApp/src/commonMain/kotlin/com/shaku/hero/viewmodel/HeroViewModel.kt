@@ -2,7 +2,6 @@ package com.shaku.hero.viewmodel
 
 import androidx.lifecycle.ViewModel
 import com.shaku.hero.audio.AudioCapture
-import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
@@ -14,8 +13,9 @@ import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.uncertainTranscriptionNoteNumbers
 import com.shaku.hero.audio.withPhraseBreathPauses
+import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
-import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
@@ -138,11 +138,13 @@ private fun centsDifference(
 data class HeroUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
+  val showAnnotationWorkspace: Boolean = false,
   val showNotationEditor: Boolean = false,
   val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   val transcriptionReviewNoteNumbers: List<Int> = emptyList(),
   val notationEditorError: String? = null,
   val transcriptionLengthWarning: String? = null,
+  val annotationDraftId: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongLoadIssues: List<SavedSongLoadIssue> = emptyList(),
@@ -221,7 +223,6 @@ class HeroViewModel(
   private val expectedNoteDetector: ExpectedNoteDetector,
   private val preferences: AppPreferences,
   private val songDatabase: ShakuhachiSongDatabase,
-  private val audioFileReader: AudioFileReader,
   private val savedSongStorage: SavedSongStorage,
   private val songShareService: SongShareService,
   private val tonePlayer: TonePlayer? = null,
@@ -231,6 +232,7 @@ class HeroViewModel(
   },
   private val recoveryWaitScale: Float = 1f,
   private val performanceTakeStorage: PerformanceTakeStorage? = null,
+  private val annotationDraftStorage: AnnotationDraftStorage? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -1696,6 +1698,10 @@ class HeroViewModel(
       )
   }
 
+  fun closeAnnotationWorkspace() {
+    _uiState.value = _uiState.value.copy(showAnnotationWorkspace = false, annotationDraftId = null)
+  }
+
   fun useNotationEditorSong() {
     val state = _uiState.value
     val parsed = runCatching { SongNotationParser.parseSongText(state.songStringInput, state.notation.noteGlyphSet) }
@@ -1754,31 +1760,31 @@ class HeroViewModel(
             }
           } else if (extension == "wav" || extension == "mp3") {
             val state = _uiState.value
-            val transcription =
-              AudioFileTranscriber(audioFileReader).transcribe(
-                filePath,
-                state.selectedLength,
-                lengthSelectionMode = state.lengthSelectionMode,
-              )
-            currentCoroutineContext().ensureActive()
-            val lengthWarning =
-              if (transcription.lengthIsAmbiguous) {
-                val alternatives = transcription.lengthCandidates.joinToString { candidate -> "${candidate.length.value} shaku" }
-                "Flute length is ambiguous among $alternatives; preview uses ${transcription.length.value} shaku."
-              } else {
-                null
+            val storage = annotationDraftStorage ?: error("Audio review is unavailable on this platform.")
+            val source =
+              withContext(Dispatchers.IO) {
+                storage.copyRecording(filePath, displayName).also { copiedSource ->
+                  storage.save(
+                    AudioAnnotationDraft(
+                      id = copiedSource.id,
+                      title = copiedSource.title,
+                      audioPath = copiedSource.audioPath,
+                      sourceFingerprint = copiedSource.sourceFingerprint,
+                      sourceAudioPath = copiedSource.sourceAudioPath,
+                      durationMs = 0L,
+                      leadingSilenceMs = 0L,
+                      bpm = 80,
+                      length = state.selectedLength,
+                      generatedEvents = emptyList(),
+                      reviewedEvents = emptyList(),
+                      pitchContour = emptyList(),
+                      updatedAtEpochMs = 0L,
+                    ),
+                  )
+                }
               }
-            _uiState.update {
-              it.copy(selectedLength = transcription.length, transcriptionLengthWarning = lengthWarning)
-            }
-            val song =
-              ShakuhachiSong(
-                id = "transcribed_${System.currentTimeMillis()}",
-                title = "Transcribed Audio",
-                notes = transcription.notes,
-                initialTempoBpm = transcription.bpm.toFloat(),
-              )
-            openNotationEditor(song)
+            currentCoroutineContext().ensureActive()
+            _uiState.update { it.copy(showAnnotationWorkspace = true, annotationDraftId = source.id) }
           } else {
             showError("Import Error", "Unsupported file format.")
           }

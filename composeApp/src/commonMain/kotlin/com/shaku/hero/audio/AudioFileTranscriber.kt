@@ -10,6 +10,7 @@ import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSequencePitchMapper
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.serialization.Serializable
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -38,11 +39,13 @@ data class AudioTranscription(
   val notePitchEstimates: List<AcousticPitchEstimate?> = emptyList(),
 )
 
+@Serializable
 data class AcousticPitchEstimate(
   val medianFrequencyHz: Float,
   val pitchTableAlternatives: List<PitchIdentityAlternative>,
 )
 
+@Serializable
 data class PitchIdentityAlternative(
   val note: ShakuhachiNote,
   val register: ShakuhachiRegister,
@@ -50,6 +53,7 @@ data class PitchIdentityAlternative(
   val centsFromMedian: Float,
 )
 
+@Serializable
 data class PitchContourPoint(
   /** pYIN frame-center time relative to the beginning of the audio. */
   val timeMs: Double,

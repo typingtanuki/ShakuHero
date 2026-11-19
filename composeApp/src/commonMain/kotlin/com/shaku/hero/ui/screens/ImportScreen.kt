@@ -26,7 +26,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ImportScreen(
   onBack: () -> Unit,
   onSongReady: (ShakuhachiSong) -> Unit,
-  onReviewTranscription: () -> Unit,
+  onReviewTranscription: (String?) -> Unit,
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -34,15 +34,24 @@ fun ImportScreen(
 
   LaunchedEffect(Unit) {
     when {
+      uiState.showAnnotationWorkspace -> viewModel.closeAnnotationWorkspace()
       uiState.showNotationEditor -> viewModel.closeNotationEditor()
       uiState.showSongPlayback -> viewModel.backToSelection()
     }
     prepared = true
   }
-  LaunchedEffect(prepared, uiState.showNotationEditor, uiState.showSongPlayback, uiState.selectedSong?.id) {
+  LaunchedEffect(
+    prepared,
+    uiState.showAnnotationWorkspace,
+    uiState.annotationDraftId,
+    uiState.showNotationEditor,
+    uiState.showSongPlayback,
+    uiState.selectedSong?.id,
+  ) {
     if (!prepared) return@LaunchedEffect
     when {
-      uiState.showNotationEditor -> onReviewTranscription()
+      uiState.showAnnotationWorkspace -> uiState.annotationDraftId?.let(onReviewTranscription)
+      uiState.showNotationEditor -> onReviewTranscription(null)
       uiState.showSongPlayback -> uiState.selectedSong?.let(onSongReady)
     }
   }
