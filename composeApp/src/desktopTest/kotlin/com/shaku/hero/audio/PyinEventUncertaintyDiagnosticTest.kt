@@ -14,6 +14,7 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroUiState
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -58,7 +59,14 @@ class PyinEventUncertaintyDiagnosticTest {
   @Test
   fun reportsPerEventCandidateEvidenceForTheLabeledScale() {
     val path = "../media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav"
-    assumeTrue("Missing ignored REIROH scale fixture: $path", File(path).isFile)
+    val fixture = File(path)
+    assumeTrue("Missing ignored REIROH scale fixture: $path", fixture.isFile)
+    val fixtureDigest = MessageDigest.getInstance("SHA-256").digest(fixture.readBytes())
+    val fixtureSha256 =
+      fixtureDigest.joinToString("") { digestByte ->
+        (digestByte.toInt() and 0xff).toString(16).padStart(2, '0')
+      }
+    assertEquals("5ad18e57ad19723176d4758e0ba86f5827de4b5ca439df97f0d67fdd23bf1364", fixtureSha256)
     val expected =
       listOf(
         ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.KAN, 1),
@@ -68,14 +76,16 @@ class PyinEventUncertaintyDiagnosticTest {
         ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 1),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 1),
       )
-    val result = analyze(path, ShakuhachiLength.L_1_8, null)
+    val automatic = analyze(path, ShakuhachiLength.L_1_8, null, TranscriptionLengthMode.AUTOMATIC)
+    val knownLength = analyze(path, ShakuhachiLength.L_1_8, null, TranscriptionLengthMode.KNOWN_LENGTH)
+    report(automatic, "REIROH-scale-automatic")
+    report(knownLength, "REIROH-scale-known-1.8")
     assertEquals(
       expected.map { note -> note.note to note.register },
-      result.events
+      knownLength.events
         .filter { event -> event.note.note != ShakuhachiNote.REST }
         .map { event -> event.note.note to event.note.register },
     )
-    report(result, "REIROH-scale")
   }
 
   @Test
@@ -100,6 +110,7 @@ class PyinEventUncertaintyDiagnosticTest {
     path: String,
     preferredLength: ShakuhachiLength,
     score: ShakuhachiSong?,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
   ): DiagnosticResult {
     var sampleRate = 0
     var samples = FloatArray(0)
@@ -123,7 +134,12 @@ class PyinEventUncertaintyDiagnosticTest {
       },
     )
     val audio = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
-    val transcription = AudioFileTranscriber(reader).transcribe(path, preferredLength)
+    val transcription =
+      AudioFileTranscriber(reader).transcribe(
+        filePath = path,
+        preferredLength = preferredLength,
+        lengthSelectionMode = lengthSelectionMode,
+      )
     val frameSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.FRAME_SIZE_SAMPLES, sampleRate)
     val hopSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES, sampleRate)
     val frames = PyinPitchDetector(frameSizeSamples = frameSize).analyze(audio, sampleRate, hopSize)

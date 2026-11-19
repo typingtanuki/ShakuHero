@@ -3,6 +3,7 @@
 ## Unreleased
 - Route WAV/MP3 imports into the annotation workspace with private resumable drafts, source/generated/review separation, provenance-aware text export, and measured-timing preservation when using reviewed results.
 - Add focused annotation-event playback, zoom, exact-millisecond boundary editing, explicit rests, and bounded undo/redo; keep the prior generated spectrogram visible during recomputation.
+- Verify the REIROH scale fixture by hash and separate ambiguous automatic length selection from the known-1.8 labeled-note regression.
 
 - Document the private local evaluation corpus's reuse limits and coverage gaps.
 - Correct source-time mapping and sample-rate-scaled frame geometry in pYIN event diagnostics; label raw detector evidence and provisional score alignment explicitly.

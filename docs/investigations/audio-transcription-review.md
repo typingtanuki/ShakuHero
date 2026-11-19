@@ -39,7 +39,7 @@ The recording-level mean candidate score, per-note detector support, and `?` for
 
 ### Focused desktop check
 
-The initial focused `PyinEventUncertaintyDiagnosticTest` plus `TranscriptionEventEvaluatorTest` run executed six tests: four evaluator tests and the GOT reporting test passed, but the REIROH scale sequence assertion failed. Expected `RE_M/KAN` then `RO`, `TSU`, `RE`, `CHI`, `RI` in OTSU; observed `RE/DAI_KAN`, `TSU_DM/OTSU`, `RI_DM/OTSU`, `HI_M/OTSU`, `TSU_DM/KAN`, `TSU/KAN`, `CHI_M/KAN`. The ignored fixture is 6.4 s at 44.1 kHz. That label assertion is independent of the diagnostic frame overlap and remains a separate open investigation (`shaku-hero-0yj.21`). After correcting the diagnostic clock, the delayed-event test, GOT reporting test, and four evaluator tests all passed in the targeted run. This does not resolve the REIROH sequence failure or validate GOT score alignment as ground truth.
+The ignored 6.4-second mono 44.1 kHz WAV is an exact PCM-byte subsequence of `continuous-ro-tsu-re-chi-ha.wav`, beginning at 17,800 ms, and its SHA-256 matches the recorded crop (`5ad18e57ad19723176d4758e0ba86f5827de4b5ca439df97f0d67fdd23bf1364`). On that same crop, automatic selection reports ambiguous `L_2_8` and seven incorrectly labeled events, while forced known `L_1_8` emits the six expected pitches (`RE_M/KAN`, `RO`, `TSU`, `RE`, `CHI`, `RI`). The labeled regression now tests known-length pitch/grouping and timing; the automatic-mode result remains diagnostic. No global length-selection setting changed without broader held-out evidence. The fixture stays locally ignored and is not committed.
 
 ## Improve accuracy without overfitting
 
@@ -68,8 +68,7 @@ Beads is the source of truth for status and dependencies; the existing accuracy 
 | `shaku-hero-0yj.18` | Completed: route WAV/MP3 import to the existing annotation workspace with persistent, source-bound drafts. |
 | `shaku-hero-0yj.19` | Implemented focused local audition and reversible exact-timing/rest edits; the active-time/action comparison against the existing workflow is still pending. |
 | `shaku-hero-0yj.20` | Add reason-based triage after `.17`, `.18`, and `.19`. Measure its value instead of assuming low detector support captures the mistakes. |
-| `shaku-hero-0yj.21` | Investigate the observed REIROH scale failure; verify the local fixture and isolate length inference from pitch and grouping. |
-| `shaku-hero-s5n` | After `.18`, show source-audio BPM separately from generated-song BPM without silently changing measured event timing. |
+| `shaku-hero-0yj.21` | Completed investigation: hash-verified the REIROH fixture and isolated the bad automatic-length result from the correct forced-1.8 note sequence; no unvalidated production tuning change. |
 | `shaku-hero-sl0` | After `shaku-hero-s5n`, play the human annotation twice for applicable GOT recordings with the recorded five-second rest. |
 
 Tuning and octave resolution are already tracked in `shaku-hero-0yj.8` and `shaku-hero-0yj.9`; both depend on the broader corpus in `.6`. No new detector setting, score correction, or permission assumption follows from this review.

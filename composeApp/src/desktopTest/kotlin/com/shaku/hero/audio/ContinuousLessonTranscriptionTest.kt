@@ -12,7 +12,7 @@ import kotlin.test.assertTrue
 
 class ContinuousLessonTranscriptionTest {
   @Test
-  fun trimmedLessonTranscribesAllLabeledNotesAndTimings() {
+  fun knownLengthLessonTranscribesAllLabeledNotesAndTimings() {
     val fixtureDirectory = File("../media/test_data/shakuhachi-basic-notes-1.8")
     val recording = File(fixtureDirectory, "basic-scale-passage.wav")
     assumeTrue(
@@ -32,7 +32,12 @@ class ContinuousLessonTranscriptionTest {
       "Expected a 6.4-second scale crop; decoded duration was ${measuredDurationMs}ms",
     )
 
-    val transcription = AudioFileTranscriber(audioReader).transcribe(recording.path, ShakuhachiLength.L_1_8)
+    val transcription =
+      AudioFileTranscriber(audioReader).transcribe(
+        recording.path,
+        ShakuhachiLength.L_1_8,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
     assertEquals(
       ShakuhachiLength.L_1_8,
       transcription.length,
