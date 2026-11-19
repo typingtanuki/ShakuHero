@@ -71,6 +71,6 @@ Beads is the source of truth for status and dependencies; the existing accuracy 
 | `shaku-hero-0yj.19` | Implemented focused local audition and reversible exact-timing/rest edits; the active-time/action comparison against the existing workflow is still pending. |
 | `shaku-hero-0yj.20` | Add reason-based triage after `.17`, `.18`, and `.19`. Measure its value instead of assuming low detector support captures the mistakes. |
 | `shaku-hero-0yj.21` | Completed investigation: hash-verified the REIROH fixture and isolated the bad automatic-length result from the correct forced-1.8 note sequence; no unvalidated production tuning change. |
-| `shaku-hero-sl0` | After `shaku-hero-s5n`, play the human annotation twice for applicable GOT recordings with the recorded five-second rest. |
+| `shaku-hero-sl0` | Repeat the human annotation for the first two recording-specific GOT passes without altering the source audio. |
 
 Tuning and octave resolution are already tracked in `shaku-hero-0yj.8` and `shaku-hero-0yj.9`; both depend on the broader corpus in `.6`. No new detector setting, score correction, or permission assumption follows from this review.

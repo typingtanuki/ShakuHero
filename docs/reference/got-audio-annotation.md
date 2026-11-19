@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 26
+revision: 27
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference
@@ -24,7 +24,7 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 - **Play** and **Pause** control playback; **Stop** returns to the start.
 - **Playback tracks** selects **Audio**, **Generated**, or **Both**. Generated-only playback advances from a monotonic timeline clock and does not require the audio player; Audio and Both require the source player to be available.
-- For the three built-in GOT songs, playback defaults to **Both**. The Generated option is labeled **Human score**, and Both is labeled **Audio + human score**. Their human score plays twice, with exactly five seconds between passes; the first pass begins at the first transcribed pitched-event start (or 0 ms when there is none), and the second begins five seconds after the first score pass ends at 80 BPM. The score is a deterministic playback convention, not verified source-pass timing: per-recording pass offsets are unavailable, so exact synchronization beyond the initial offset is unverified. Ordinary imported recordings continue to use their reviewed timeline and keep the existing Audio default.
+- For the three built-in GOT songs, playback defaults to **Both**. The Generated option is labeled **Human score**, and Both is labeled **Audio + human score**. The source audio plays unchanged. The reference lane and audible human score use the same two recording-specific time spans. The written score is stretched uniformly within each pass; the second pass starts at the next recorded opening rather than after a fixed rest. Approximate spans in seconds: Lament 2.7–51.8 and 55.3–95.0; Shadows 2.4–63.2 and 66.4–124.9; Sun 1.5–58.7 and 61.1–115.0. These spans come from pitch landmarks, not independently verified note boundaries; individual notes may drift, and later recorded material is not scored. Ordinary imported recordings continue to use their reviewed timeline and keep the Audio default.
 - The time slider seeks through the selected playback mode. In Both mode, source audio position is the clock for audio and human-score notes; Generated-only playback uses a monotonic timeline clock.
 
 ## Editing

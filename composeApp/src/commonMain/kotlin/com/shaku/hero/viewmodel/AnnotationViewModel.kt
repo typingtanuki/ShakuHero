@@ -72,6 +72,7 @@ data class AnnotationUiState(
   val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
+  val humanReferenceEvents: List<AnnotationNoteEvent> = emptyList(),
   val selectedEventIndex: Int? = null,
   val canUndo: Boolean = false,
   val canRedo: Boolean = false,
@@ -171,7 +172,6 @@ class AnnotationViewModel(
   private val undoHistory = mutableListOf<TimelineSnapshot>()
   private val redoHistory = mutableListOf<TimelineSnapshot>()
   private var playbackRangeEndMs: Long? = null
-  private var gotHumanPlaybackEvents: List<AnnotationNoteEvent> = emptyList()
 
   init {
     val latestDraft = draftStorage.loadLatest()
@@ -843,7 +843,6 @@ class AnnotationViewModel(
     undoHistory.clear()
     redoHistory.clear()
     playbackRangeEndMs = null
-    gotHumanPlaybackEvents = emptyList()
     val availableSongs =
       if (importedDraft != null) {
         listOf(song) + annotationSongs.filter { candidate -> candidate.id != song.id }
@@ -934,12 +933,12 @@ class AnnotationViewModel(
               AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
             }
           val noteEvents = savedReview ?: generatedEvents
-          gotHumanPlaybackEvents =
-            if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
+          val humanReferenceEvents =
+            if (importedDraft == null) {
               AnnotationTimelineEditor.fromHumanReference(
                 song,
                 ANNOTATION_BPM,
-                noteEvents.firstOrNull { event -> event.note != null }?.startMs ?: 0L,
+                generatedEvents.firstOrNull { event -> event.note != null }?.startMs ?: 0L,
               )
             } else {
               emptyList()
@@ -954,6 +953,7 @@ class AnnotationViewModel(
             _uiState.value.copy(
               durationMs = durationMs,
               notes = noteEvents,
+              humanReferenceEvents = humanReferenceEvents,
               pitchContour = evidenceContour,
               spectrogram = result.second,
               isSpectrogramPreparing = false,
@@ -1138,7 +1138,7 @@ class AnnotationViewModel(
       song != null &&
       AnnotationTimelineEditor.usesHumanScorePlayback(song.id)
     ) {
-      gotHumanPlaybackEvents
+      state.humanReferenceEvents
     } else {
       state.notes
     }

@@ -6,6 +6,7 @@ import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 internal object AnnotationTimelineEditor {
   fun fromTranscription(
@@ -66,33 +67,42 @@ internal object AnnotationTimelineEditor {
     return events
   }
 
-  const val GOT_ANNOTATION_REST_MS = 5_000L
+  private data class ScorePass(
+    val startMs: Long,
+    val endMs: Long,
+  )
 
-  private val gotRepeatedScoreSongIds = setOf("lament-of-the-storm", "shadows-in-the-fog", "sun-warm-embrace")
+  // Approximate opening and ending landmarks measured on the first two passes of the bundled WAVs.
+  private val gotScorePasses =
+    mapOf(
+      "lament-of-the-storm" to listOf(ScorePass(2_700L, 51_800L), ScorePass(55_300L, 95_000L)),
+      "shadows-in-the-fog" to listOf(ScorePass(2_400L, 63_200L), ScorePass(66_400L, 124_900L)),
+      "sun-warm-embrace" to listOf(ScorePass(1_500L, 58_700L), ScorePass(61_100L, 115_000L)),
+    )
 
-  fun usesHumanScorePlayback(songId: String): Boolean = songId in gotRepeatedScoreSongIds
+  fun usesHumanScorePlayback(songId: String): Boolean = songId in gotScorePasses
 
   fun fromHumanReference(
     song: ShakuhachiSong,
     bpm: Int,
     startOffsetMs: Long,
   ): List<AnnotationNoteEvent> {
-    val scoreEvents = fromScore(song, bpm, startOffsetMs)
-    return if (usesHumanScorePlayback(song.id)) repeatWithGap(scoreEvents, GOT_ANNOTATION_REST_MS) else scoreEvents
-  }
-
-  private fun repeatWithGap(
-    events: List<AnnotationNoteEvent>,
-    gapMs: Long,
-  ): List<AnnotationNoteEvent> {
-    if (events.isEmpty()) return events
-    val passStartMs = events.minOf { event -> event.startMs }
-    val passEndMs = events.maxOf { event -> event.endMs }
-    val shiftMs = passEndMs - passStartMs + gapMs
-    return buildList(events.size * 2) {
-      addAll(events)
-      events.forEach { event ->
-        add(event.copy(startMs = event.startMs + shiftMs, endMs = event.endMs + shiftMs))
+    val passes = gotScorePasses[song.id] ?: return fromScore(song, bpm, startOffsetMs)
+    val score = fromScore(song, bpm, 0L)
+    if (score.isEmpty()) return score
+    val start = score.minOf { it.startMs }
+    val duration = score.maxOf { it.endMs } - start
+    return buildList(score.size * passes.size) {
+      for (pass in passes) {
+        val scale = (pass.endMs - pass.startMs).toDouble() / duration
+        for (event in score) {
+          add(
+            event.copy(
+              startMs = pass.startMs + ((event.startMs - start) * scale).roundToLong(),
+              endMs = pass.startMs + ((event.endMs - start) * scale).roundToLong(),
+            ),
+          )
+        }
       }
     }
   }

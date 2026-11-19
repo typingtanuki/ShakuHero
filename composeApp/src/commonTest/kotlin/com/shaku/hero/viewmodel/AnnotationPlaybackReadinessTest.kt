@@ -128,24 +128,17 @@ class AnnotationPlaybackReadinessTest {
         }
         player.completePreparation()
         val state = viewModel.uiState.value
-        val firstAudioNoteMs = state.notes.firstOrNull { event -> event.note != null }?.startMs ?: 0L
-        val firstPass = AnnotationTimelineEditor.fromScore(song, ANNOTATION_BPM, firstAudioNoteMs)
-        val humanEvents = AnnotationTimelineEditor.fromHumanReference(song, ANNOTATION_BPM, firstAudioNoteMs)
-        val firstHumanNoteMs = humanEvents.first { event -> event.note != null }.startMs
-        val secondHumanNoteMs =
-          humanEvents
-            .drop(firstPass.size)
-            .first { event -> event.note != null }
-            .startMs
+        assertEquals(1_500L, state.humanReferenceEvents.first().startMs)
+        assertTrue(state.humanReferenceEvents.any { event -> event.startMs == 61_100L && event.note != null })
 
         assertEquals(AnnotationPlaybackMode.BOTH, state.playbackMode)
-        viewModel.seekTo(firstHumanNoteMs)
+        viewModel.seekTo(1_500L)
         viewModel.startPlayback()
         assertEquals(1, player.playCount)
         assertEquals(1, tonePlayCount)
 
         viewModel.pausePlayback()
-        viewModel.seekTo(secondHumanNoteMs)
+        viewModel.seekTo(61_100L)
         viewModel.startPlayback()
 
         assertEquals(2, player.playCount)

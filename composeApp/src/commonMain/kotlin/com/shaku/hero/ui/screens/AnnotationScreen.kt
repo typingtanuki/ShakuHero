@@ -119,16 +119,7 @@ fun AnnotationScreen(
   val generatedSongBpmInput = generatedSongBpmText.toIntOrNull()
   val generatedSongBpmInputIsValid =
     generatedSongBpmInput != null && generatedSongBpmInput in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM
-  val humanReferenceEvents =
-    remember(state.selectedSong, state.spectrogram, state.isLocalAudioDraft) {
-      val song = state.selectedSong
-      if (song == null || state.isLocalAudioDraft) {
-        emptyList()
-      } else {
-        val firstAudioNoteMs = state.notes.firstOrNull { event -> event.note != null }?.startMs ?: 0L
-        AnnotationTimelineEditor.fromHumanReference(song, ANNOTATION_BPM, firstAudioNoteMs)
-      }
-    }
+  val humanReferenceEvents = state.humanReferenceEvents
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var editingTimingIndex by remember { mutableStateOf<Int?>(null) }
   var focusedEventIndex by remember(state.selectedSong?.id) { mutableStateOf<Int?>(null) }
@@ -755,12 +746,7 @@ private fun AnnotationTimingDialog(
 internal fun annotationPlaybackEnabled(state: AnnotationUiState): Boolean {
   if (state.durationMs <= 0L || state.selectedSong == null || state.isTranscriptionPreparing) return false
   val hasGeneratedPlaybackEvents =
-    state.notes.isNotEmpty() ||
-      (
-        !state.isLocalAudioDraft &&
-          usesHumanScorePlayback(state) &&
-          state.selectedSong.notes.isNotEmpty()
-      )
+    if (usesHumanScorePlayback(state)) state.humanReferenceEvents.isNotEmpty() else state.notes.isNotEmpty()
   return when (state.playbackMode) {
     AnnotationPlaybackMode.AUDIO -> state.isAudioAvailable && !state.isPreparing
     AnnotationPlaybackMode.GENERATED -> hasGeneratedPlaybackEvents

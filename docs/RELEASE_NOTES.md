@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Align the two human-score passes in GOT annotation to each recording’s approximate opening and ending landmarks without changing the audio.
 - Re-enable the three GOT passage checks and the Ueda-ryū Ochiba recording check; distinguish quiet rendered tones from silence and qualify source pitch references.
 - Restore the original pYIN analysis timing across sample rates to fix the Azuma Sun note-count and Shadows rest-count regressions.
 - Route WAV/MP3 imports into the annotation workspace with private resumable drafts, source/generated/review separation, provenance-aware text export, and measured-timing preservation when using reviewed results.

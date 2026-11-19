@@ -85,7 +85,7 @@ class AnnotationTimelineEditorTest {
   }
 
   @Test
-  fun gotHumanReferenceRepeatsTheScoreAfterAFiveSecondRest() {
+  fun gotHumanReferenceFitsBothRecordingSpansAndPreservesScoreOrder() {
     val notes =
       listOf(
         ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 2),
@@ -93,27 +93,17 @@ class AnnotationTimelineEditorTest {
         ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 3),
       )
     val song = ShakuhachiSong(id = "sun-warm-embrace", title = "Sun", notes = notes)
-    val firstPass = AnnotationTimelineEditor.fromScore(song, bpm = 80, startOffsetMs = 400L)
 
     val repeated = AnnotationTimelineEditor.fromHumanReference(song, bpm = 80, startOffsetMs = 400L)
 
-    val passShiftMs =
-      firstPass.maxOf { event -> event.endMs } - firstPass.minOf { event -> event.startMs } +
-        AnnotationTimelineEditor.GOT_ANNOTATION_REST_MS
-    val secondPass =
-      firstPass.map { event ->
-        event.copy(
-          startMs = event.startMs + passShiftMs,
-          endMs = event.endMs + passShiftMs,
-        )
-      }
-    val expected = firstPass + secondPass
-
-    assertEquals(expected, repeated)
     assertEquals(
-      AnnotationTimelineEditor.GOT_ANNOTATION_REST_MS,
-      repeated[firstPass.size].startMs - firstPass.maxOf { event -> event.endMs },
+      listOf(1_500L, 20_567L, 30_075L, 61_100L, 79_067L, 88_026L),
+      repeated.map { event -> event.startMs },
     )
+    assertEquals(listOf(58_700L, 115_000L), listOf(repeated[2].endMs, repeated[5].endMs))
+    assertEquals(2_400L, repeated[3].startMs - repeated[2].endMs)
+    val expectedNotes = listOf(notes[0], null, notes[2])
+    assertEquals(expectedNotes + expectedNotes, repeated.map { event -> event.note })
   }
 
   @Test
