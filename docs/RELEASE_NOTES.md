@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Add seeded private transcription fixtures using actual app tone models and licensed flute samples, with separate score/performance events, dry-reference uncertainty, effects clocks, and leakage-checked splits.
 - Add private weak-score alignment with multiscale DTW, bounded repeat/edit search, explicit unknown spans, and full-reference timing/coverage trials.
 - Add score-free PESTO/CREPE and fixed-F0 boundary experiments with grouped comparisons, explicit abstentions, and current-exec memory measurements; retain the production transcriber.
 - Add private public-dataset adapters, a raw-acoustic pYIN exporter, and source-time pitch/note evaluation independent of shakuhachi notation.

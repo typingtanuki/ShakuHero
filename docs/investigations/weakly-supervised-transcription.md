@@ -175,7 +175,7 @@ The first real baseline uses GuitarSet 1.1.0, CC BY 4.0: `05_Funk1-114-Ab_solo`,
 
 No warp or transposition search was used during grading. Note tolerances are 50 ms onset, 50 cents pitch and max(50 ms, 20% duration) offset, with one-to-one matching. Pitch contours cover only supplied timestamps: 2,087 reference frames, including just 13 explicitly unvoiced frames. Voicing metrics therefore do not describe silence throughout the recording. This result motivates boundary/fragmentation comparisons, not a claimed shakuhachi gain. The note decoder is deliberately generic, not the production shakuhachi grouper.
 
-Only the GuitarSet subset was acquired successfully. NSynth acquisition failed on TLS/remote-transfer errors without disabling certificate validation; its adapter and nominal-label semantics were tested with isolated fixtures. URMP/Bach10 acquisition remains permission-gated. These limits do not prevent the permissively licensed acoustic baseline.
+At the public-baseline stage, only the GuitarSet subset was acquired successfully; the initial NSynth transfer failed without disabling certificate validation. NSynth was subsequently acquired and verified for the synthetic experiment below, not added retrospectively to the frozen acoustic benchmark. URMP/Bach10 acquisition remains permission-gated.
 
 ## Executed fixed-pitch boundary comparison
 
@@ -268,6 +268,24 @@ A regression caught cheap, brief unsupported graph visits masquerading as missin
 
 **Decision:** keep the graph as an offline weak-label research tool, not a source of automatic gold notation. It recovers structural repeats in controlled cases and some public timing, while conservatively refusing the current local Hon Shirabe alignment. No new human-synchronized labels were needed to obtain these findings.
 
+## Executed paired-synthesis experiment
+
+The [paired-corpus tool](../reference/cli/synthetic-paired-corpus.md) now renders actual app guide and harmonic generators plus licensed NSynth sample playback. Intended score, deliberately altered performance commands, dry oscillator references and transformed audio remain separate. Tempo curves, gaps, reattacks, ornaments, bends, tuning, gain, room, noise and actual Opus encode/decode are seeded.
+
+The official NSynth 2017 test archive passed its published MD5 and a recorded SHA-256 check. Two flute donors were acquired with their CC BY 4.0 provenance: synthetic instrument metadata ID 82 and acoustic ID 86. Only acoustic ID 86 was used by this seed. Upstream test material is synthesis material here, not an unseen benchmark; it can overlap CREPE pretraining.
+
+| Controlled corpus | Clips | Score families | Renderer | Effected duration |
+|---|---:|---:|---|---:|
+| Train | 4 | 2 | Genuine guide generator | 88.37 s |
+| Validation | 4 | 2 | Acoustic flute sample | 72.95 s |
+| Test | 4 | 2 | Genuine harmonic shakuhachi model | 63.18 s |
+
+Full melodic content and the actually rendered prefix are both grouped before splitting; a different unused score suffix cannot create an independent excerpt. Source hashes, frozen inventory groups, computed score families, renderer families and sample identities cannot cross splits. Instrument shift is confounded with renderer shift. Undocumented near-duplicate arrangements and true physical-instrument identity remain unverified.
+
+The two oscillator splits contain 12,030 known dry-model centers and 1,338 omitted unequal-F0 overlap centers. These references come from oscillator state, not independent acoustic/perceptual measurements. Sample commands assert neither measured F0 nor acoustic onset/offset. Unknown centers are not silence, repeated attacks remain distinct, and command note-off, dry release and room-tail end are different times. Wet labels retain an explicit, codec-calibrated source clock; no synthetic-only real-world accuracy claim is made.
+
+The private seed is `shaku-synthetic-v1`; plan SHA-256 is `89cf3efc46014367bdbffb5beadd7531acd7ef7448c438c4f640c482b8426a1d` and completed manifest SHA-256 is `97a8551196ff4c611c05c0992f82bcc3a047d9a4de6ab966afd91c5cddbd4d0f`. Audio, donor samples and manifests stay outside Git. This corpus enables the next ablation; it is not a trained or adopted transcriber.
+
 ## Ordered experiments in Beads
 
 Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
@@ -278,7 +296,7 @@ Beads is authoritative for status and dependencies. These are experiments with a
 | 2 | `shaku-hero-0yj.34` | Implemented [public acoustic evaluation](../reference/cli/public-acoustic-evaluation.md), with an exploratory real GuitarSet baseline and permission-gated wind adapters. |
 | 3 | `shaku-hero-0yj.35` | Implemented [teacher/boundary ablations](../reference/cli/acoustic-transcription-ablations.md); real and procedural results separate pitch, abstention, segmentation, runtime and memory. Production baseline retained. |
 | 4 | `shaku-hero-0yj.36` | Implemented [repeat/edit-aware weak alignment](../reference/cli/weak-score-alignment.md), complete alternatives/abstentions, controlled/public timing trials and a provenance-qualified local pilot. |
-| 5 | `shaku-hero-0yj.37` | Diverse renderer/sample-based synthetic phrases with exact performed-event targets and held-out melody/renderer families. Depends on `.33`. |
+| 5 | `shaku-hero-0yj.37` | Implemented [paired synthesis](../reference/cli/synthetic-paired-corpus.md) with actual app generators, licensed acoustic-flute samples, seeded performance/effect edits, dry-model uncertainty and disjoint computed score/renderer families. |
 | 6 | `shaku-hero-0yj.38` | Confidence-masked weak-label adaptation versus no-adaptation and synthetic-only baselines. Depends on `.35`, `.36`, `.37`; reject unsupported changes rather than forcing a model deployment. |
 
 The investigation itself is `shaku-hero-0yj.32`. Existing `.6`, `.16`, `.17` retain their stronger independent-shakuhachi-label scope; their blockers were not bypassed or relabeled as solved.
@@ -294,3 +312,5 @@ Public-evaluation verification: 52 Python tests passed; focused exporter/transcr
 Acoustic-ablation verification: 82 Python tests passed; real pYIN, PESTO, CREPE and both boundary modes ran on frozen public/procedural inputs. `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Reviews covered teacher clocks/checkpoint loading and boundary/comparison semantics. Current-exec memory collection has separate regression coverage; no models or private data were committed.
 
 Weak-alignment verification: 120 Python tests passed; `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Controlled and six-string public trials ran, plus original-source Hon Shirabe decode/alignment; Echigo voice/polyphony was inspected without reduction. Reviews covered dynamic-programming clocks/search and weak-target/provenance safety. Inference artifacts, decoded private audio and the refreshed label inventory remain outside Git.
+
+Paired-synthesis verification: 136 Python suite tests passed, followed by 12 focused corpus tests after adding rendered-prefix leakage protection. Eighteen desktop renderer/generator cases, the standalone renderer JAR, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. The actual 12-clip corpus rendered with room/noise and both Opus/uncompressed paths. Reviews covered oscillator labels, source clocks, sample loops and split safety.

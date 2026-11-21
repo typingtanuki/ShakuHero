@@ -93,6 +93,12 @@ class ToneGenerator(
   private var sustainDecayFactor: Float = 1f
   private var currentFreq: Float = 440f
 
+  internal val renderedFrequencyHz: Float
+    get() = currentFreq
+
+  internal val renderedEnvelope: Float
+    get() = envelopeValue
+
   // Filter state (4-pole LPF)
   private var f1: Double = 0.0
   private var f2: Double = 0.0

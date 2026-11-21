@@ -13,6 +13,12 @@ class ShakuhachiSoundModel(
   private var currentFrequency = 440f
   private var envelope = 0f
 
+  internal val renderedFrequencyHz: Float
+    get() = currentFrequency
+
+  internal val renderedEnvelope: Float
+    get() = envelope
+
   internal data class State(
     val phase: Double,
     val currentFrequency: Float,
