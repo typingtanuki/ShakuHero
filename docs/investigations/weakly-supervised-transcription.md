@@ -11,7 +11,7 @@ There are two different products:
 
 Both can be investigated without anyone manually synchronizing notation. Neither makes an automatically warped score independent ground truth. Exact real-shakuhachi onset accuracy remains unmeasured unless a suitable existing reference becomes available; this limits claims, not the ability to experiment.
 
-This is a repository and literature investigation, not a new accuracy measurement. No detector, training job, dataset download, or app behavior was changed for this report.
+The initial repository/literature investigation is followed below by executed experiments. Those experiments are offline developer tools; app transcription remains unchanged.
 
 ## What the project already provides
 
@@ -72,7 +72,7 @@ Group duplicates before choosing train/test examples. Across the audio directory
 
 The correlations give candidate song correspondences, **not** time synchronization, acoustic validation, performer identity or a rights grant. Preserve the existing local-only/non-redistribution constraints; keep audio, label CSVs and generated private manifests outside Git. The download manifest's URL fields do not override the previously documented owner clarification that YouTube references may be upload destinations rather than original sources.
 
-This addition is tracked by `shaku-hero-0yj.39`; `.33` must ingest the correlation and label CSVs, and `.36` should use the solo-labeled candidates as its first local alignment pilot. Neither inventory/split construction nor alignment is marked complete by these metadata checks.
+This addition is tracked by `shaku-hero-0yj.39`; `.33` ingests the correlation and label CSVs, and `.36` should use the solo-labeled candidates as its first local alignment pilot. Metadata checks alone do not validate an alignment.
 
 ## Approach 1: flexible score-guided alignment
 
@@ -148,6 +148,27 @@ For score-free tests, the matching score is unavailable at inference; compute we
 
 A gain on public wind data supports cross-domain acoustic performance; a gain on synthetic data supports controlled behavior. Neither alone proves exact shakuhachi event accuracy. The original [independent corpus work](audio-transcription-review.md#beads) remains valuable for stronger claims but is **not a prerequisite for the new research path**.
 
+## Executed public-label baseline
+
+The [public acoustic evaluation CLI](../reference/cli/public-acoustic-evaluation.md) now separates raw pYIN, generic event segmentation and public references from shakuhachi identities. Dataset adapters cover NSynth, GuitarSet, and permission-gated URMP/Bach10. Hashes, pinned versions/licenses, frozen groups and known label defects travel with each reference. Omitted F0 timestamps remain unknown; nominal NSynth MIDI commands are not acoustic labels.
+
+The first real baseline uses GuitarSet 1.1.0, CC BY 4.0: `05_Funk1-114-Ab_solo`, six isolated string channels from **one** approximately 25.26-second performance. Performer 05 and Funk belong to the frozen test partition, but a single available performance is exploratory, not a representative held-out study. The selected WAV/JAMS ZIP members passed CRC checks; extracted SHA-256 values are pinned in a private acquisition record. Full archive checksums were not verified. WAV SHA-256: `15497c9635592658f31f73d3db0701a976e5bba3bf1836fa59bfc3f9ba472aac`; JAMS: `96dfafa94b6e96aecd6fcbd880d4d6b136f58ba7a76f6e903dbc2497b3c91f5b`.
+
+| Measurement | Raw pYIN + six-frame run decoder |
+|---|---:|
+| Correct pitch within 50 cents / voiced reference frames | 1,919 / 2,074 (92.53%) |
+| Conditional absolute pitch error | 17.56 cents |
+| Octave-error frames | 1 |
+| Onset-and-pitch matches / reference / predicted notes | 45 / 60 / 105 |
+| Onset-and-pitch F1 | 54.55% |
+| Onset/offset-and-pitch F1 | 37.58% |
+| Per-record runtime, summed across six channels | 7.74 seconds |
+| Audio duration, summed across six channels | 151.55 seconds |
+
+No warp or transposition search was used during grading. Note tolerances are 50 ms onset, 50 cents pitch and max(50 ms, 20% duration) offset, with one-to-one matching. Pitch contours cover only supplied timestamps: 2,087 reference frames, including just 13 explicitly unvoiced frames. Voicing metrics therefore do not describe silence throughout the recording. This result motivates boundary/fragmentation comparisons, not a claimed shakuhachi gain. The note decoder is deliberately generic, not the production shakuhachi grouper.
+
+Only the GuitarSet subset was acquired successfully. NSynth acquisition failed on TLS/remote-transfer errors without disabling certificate validation; its adapter and nominal-label semantics were tested with isolated fixtures. URMP/Bach10 acquisition remains permission-gated. These limits do not prevent the permissively licensed acoustic baseline.
+
 ## Ordered experiments in Beads
 
 Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
@@ -155,7 +176,7 @@ Beads is authoritative for status and dependencies. These are experiments with a
 | Order | Bead | Deliverable |
 |---|---|---|
 | 1 | `shaku-hero-0yj.33` | Implemented [private inventory CLI](../reference/cli/transcription-inventory.md): hashes, canonical score paths, qualified candidate pairs and frozen connected groups. Current local provenance only supports train-only membership, not independent local holdouts. |
-| 2 | `shaku-hero-0yj.34` | Public-label/raw-acoustic evaluation harness; start with accessible CC BY data, add wind adapters without blocking on a newly curated corpus. Depends on `.33`. |
+| 2 | `shaku-hero-0yj.34` | Implemented [public acoustic evaluation](../reference/cli/public-acoustic-evaluation.md), with an exploratory real GuitarSet baseline and permission-gated wind adapters. |
 | 3 | `shaku-hero-0yj.35` | Teacher and boundary-decoder ablations with score-free inference, runtime and per-failure-class comparisons. Depends on `.34`. |
 | 4 | `shaku-hero-0yj.36` | Flexible-tempo, repeat/edit-aware weak alignment with alternatives, abstentions and controlled/public-reference validation. Depends on `.33`; can run alongside the acoustic comparisons. |
 | 5 | `shaku-hero-0yj.37` | Diverse renderer/sample-based synthetic phrases with exact performed-event targets and held-out melody/renderer families. Depends on `.33`. |
@@ -165,6 +186,8 @@ The investigation itself is `shaku-hero-0yj.32`. Existing `.6`, `.16`, `.17` ret
 
 ## Verification and remaining uncertainty
 
-Inspected the transcriber, catalog generator, MIDI roundtrip test, existing GOT investigations, local metadata inventory and permission record. Checked primary papers, official repositories, dataset descriptions and Zenodo license/access metadata. No new aligner/model was executed, no public dataset was downloaded, and no accuracy improvement is claimed.
+Inspected the transcriber, catalog generator, MIDI roundtrip test, existing GOT investigations, local metadata inventory and permission record. Checked primary papers, official repositories, dataset descriptions and Zenodo license/access metadata. Executed results and their limits are recorded above; no production accuracy improvement is claimed.
 
 The inventory CLI was exercised on the actual app and sibling corpus: 6,078 assets, 46 candidate correlations, no missing correlated paths, two solo-labeled pairs and 501 connected groups. Every asset remains train-only because original source/performer or score-origin provenance is incomplete; qualified audio holdouts are zero. The frozen manifest stays outside Git. Twelve Python regression tests passed, along with `assemble`, `:androidApp:assembleDebug`, and `ktlintCheck`. Read-only reviews covered grouping and private-data safety; an origin-validation issue was corrected and regression-tested.
+
+Public-evaluation verification: 52 Python tests passed; focused exporter/transcriber desktop tests, standalone JAR, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. The real GuitarSet export/evaluation completed outside Git. Reviews covered dataset time conventions, reference licensing/grouping and metric semantics; out-of-duration predictions and sparse-voicing reporting were corrected and regression-tested.

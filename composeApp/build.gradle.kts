@@ -429,6 +429,7 @@ val standaloneCliJarTasks =
     registerStandaloneCliJar("playNotationCliJar", "play-notation", "com.shaku.hero.cli.PlayNotationCli"),
     registerStandaloneCliJar("renderNotationPngCliJar", "render-notation-png", "com.shaku.hero.cli.RenderNotationPngCli"),
     registerStandaloneCliJar("screenAudioCliJar", "screen-audio", "com.shaku.hero.cli.ScreenAudioCli"),
+    registerStandaloneCliJar("acousticEvidenceCliJar", "acoustic-evidence", "com.shaku.hero.cli.AcousticEvidenceCli"),
   )
 
 tasks.named<Jar>("screenAudioCliJar") {
