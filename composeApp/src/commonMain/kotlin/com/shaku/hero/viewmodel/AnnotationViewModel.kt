@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToLong
 
 data class AnnotationNoteEvent(
   val startMs: Long,
@@ -58,6 +59,16 @@ enum class AnnotationPlaybackMode(
   BOTH(true, true),
 }
 
+enum class AnnotationPlaybackSpeed(
+  val factor: Float,
+) {
+  HALF(0.5f),
+  THREE_QUARTERS(0.75f),
+  NORMAL(1f),
+  ONE_AND_A_QUARTER(1.25f),
+  ONE_AND_A_HALF(1.5f),
+}
+
 data class AnnotationUiState(
   val songs: List<ShakuhachiSong>,
   val selectedSong: ShakuhachiSong?,
@@ -71,6 +82,7 @@ data class AnnotationUiState(
   val isSpectrogramPreparing: Boolean = false,
   val isAudioAvailable: Boolean = false,
   val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
+  val playbackSpeed: AnnotationPlaybackSpeed = AnnotationPlaybackSpeed.NORMAL,
   val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
   val humanReferenceEvents: List<AnnotationNoteEvent> = emptyList(),
@@ -145,7 +157,7 @@ class AnnotationViewModel(
   private val draftStorage: AnnotationDraftStorage,
 ) : ViewModel() {
   private val annotationSongs = annotationSongsFor(songDatabase.getAllSongs())
-  private val _uiState = MutableStateFlow(AnnotationUiState(annotationSongs, annotationSongs.firstOrNull()))
+  private val _uiState = MutableStateFlow(AnnotationUiState(annotationSongs, selectedSong = null))
   val uiState: StateFlow<AnnotationUiState> = _uiState.asStateFlow()
 
   private var analysisJob: Job? = null
@@ -174,14 +186,7 @@ class AnnotationViewModel(
   private val redoHistory = mutableListOf<TimelineSnapshot>()
   private var playbackSpan: PlaybackSpan? = null
 
-  init {
-    val latestDraft = draftStorage.loadLatest()
-    if (latestDraft != null) {
-      openImportedDraft(latestDraft.id)
-    } else {
-      annotationSongs.firstOrNull()?.let(::loadSong)
-    }
-  }
+  internal fun latestDraft(): AudioAnnotationDraft? = draftStorage.loadLatest()
 
   fun openImportedDraft(draftId: String) {
     if (activeDraft?.id == draftId && _uiState.value.selectedSong?.id == draftId) return
@@ -458,6 +463,21 @@ class AnnotationViewModel(
     tonePlayer.stopTone()
     _uiState.value = state.copy(playbackPositionMs = position)
     if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
+  }
+
+  fun setPlaybackSpeed(speed: AnnotationPlaybackSpeed) {
+    val state = _uiState.value
+    if (state.playbackSpeed == speed) return
+    val now = MonotonicTime.nowMs()
+    val position = if (state.isPlaying) currentSourcePosition(state, now) else state.playbackPositionMs
+    audioPlayer.setPlaybackSpeed(speed.factor)
+    playbackStartPositionMs = position
+    playbackStartTimeMs = now
+    _uiState.value = state.copy(playbackSpeed = speed, playbackPositionMs = position)
+    if (state.isPlaying && state.playbackMode.includesGenerated) {
+      currentToneEvent = -1
+      playGeneratedNoteAt(position)
+    }
   }
 
   fun setPlaybackMode(mode: AnnotationPlaybackMode) {
@@ -874,6 +894,7 @@ class AnnotationViewModel(
           } else {
             AnnotationPlaybackMode.AUDIO
           },
+        playbackSpeed = _uiState.value.playbackSpeed,
         isPreparing = true,
         isSpectrogramPreparing = true,
         shakuhachiLength = importedDraft?.length ?: manuallySelectedLength ?: ShakuhachiLength.L_1_8,
@@ -1133,13 +1154,7 @@ class AnnotationViewModel(
       viewModelScope.launch {
         while (_uiState.value.isPlaying) {
           val state = _uiState.value
-          val rawPosition =
-            if (state.playbackMode.includesAudio) {
-              audioPlayer.currentPositionMs()
-            } else {
-              playbackStartPositionMs + (MonotonicTime.nowMs() - playbackStartTimeMs)
-            }
-          val position = rawPosition.coerceIn(0L, state.durationMs)
+          val position = currentSourcePosition(state, MonotonicTime.nowMs())
           val span = playbackSpan
           val playbackEndMs = span?.endMs ?: state.durationMs
           if (position >= playbackEndMs) {
@@ -1156,6 +1171,19 @@ class AnnotationViewModel(
           delay(30L)
         }
       }
+  }
+
+  private fun currentSourcePosition(
+    state: AnnotationUiState,
+    nowMs: Long,
+  ): Long {
+    val position =
+      if (state.playbackMode.includesAudio) {
+        audioPlayer.currentPositionMs()
+      } else {
+        playbackStartPositionMs + ((nowMs - playbackStartTimeMs) * state.playbackSpeed.factor.toDouble()).toLong()
+      }
+    return position.coerceIn(0L, state.durationMs)
   }
 
   private fun generatedPlaybackEvents(state: AnnotationUiState): List<AnnotationNoteEvent> {
@@ -1186,8 +1214,8 @@ class AnnotationViewModel(
       selectedPitchTable.firstOrNull { candidate -> candidate.note == note.note && candidate.register == note.register }
         ?: return
     tonePlayer.playTone(
-      frequency = pitch.frequency,
-      durationMs = (event.endMs - positionMs).coerceAtLeast(1L),
+      frequency = pitch.frequency * state.playbackSpeed.factor,
+      durationMs = ((event.endMs - positionMs) / state.playbackSpeed.factor.toDouble()).roundToLong().coerceAtLeast(1L),
       volume = 0.7f,
     )
   }

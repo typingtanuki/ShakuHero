@@ -1,6 +1,10 @@
 # Release notes
 
 ## Unreleased
+- Open audio annotation from a song list and group BPM, tracks, and speed in a Playback popup.
+- Let annotation users mark a note as a rest from the Register selector without changing its timing.
+- Keep annotation controls above the scrolling spectrogram and let users hide them to reclaim timeline space.
+- Change annotation playback speed from 0.5× to 1.5× for both source audio and generated tones without retiming edits.
 - Loop the selected annotation span with context and split an event at the playhead, with exact undo.
 - Align the two human-score passes in GOT annotation to each recording’s approximate opening and ending landmarks without changing the audio.
 - Re-enable the three GOT passage checks and the Ueda-ryū Ochiba recording check; distinguish quiet rendered tones from silence and qualify source pitch references.

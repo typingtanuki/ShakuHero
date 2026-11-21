@@ -12,6 +12,9 @@ interface AnnotationAudioPlayer {
 
   fun pause()
 
+  /** Changes rate without changing the source-time position or starting paused audio. */
+  fun setPlaybackSpeed(speed: Float)
+
   fun seekTo(positionMs: Long)
 
   fun currentPositionMs(): Long

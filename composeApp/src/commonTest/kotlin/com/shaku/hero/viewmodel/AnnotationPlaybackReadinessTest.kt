@@ -1,5 +1,26 @@
 package com.shaku.hero.viewmodel
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AnnotationDraftEvent
@@ -14,8 +35,11 @@ import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.ui.screens.AnnotationScreen
+import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -443,11 +467,162 @@ class AnnotationPlaybackReadinessTest {
       }
     }
 
+  @Test
+  fun changingBothTrackSpeedReplaysTheRemainingToneAtTheCurrentSourcePosition() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val event = draftEvent()
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(event), listOf(event))))
+      val tones = mutableListOf<Pair<Float, Long>>()
+      val viewModel = createViewModel(player, storage, onTone = { frequency, durationMs -> tones.add(frequency to durationMs) })
+
+      try {
+        awaitAnalysis(viewModel)
+        player.completePreparation()
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.BOTH)
+        viewModel.seekTo(150L)
+        viewModel.startPlayback()
+        val originalTone = tones.single()
+        assertEquals(250L, originalTone.second)
+
+        player.seekTo(200L)
+        viewModel.setPlaybackSpeed(AnnotationPlaybackSpeed.HALF)
+        assertEquals(0.5f, player.speed)
+        assertEquals(1, player.playCount)
+        assertEquals(200L, viewModel.uiState.value.playbackPositionMs)
+        assertEquals(originalTone.first / 2f to 400L, tones.last())
+        assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+        assertEquals(80, viewModel.uiState.value.generatedSongBpm)
+
+        viewModel.pausePlayback()
+        viewModel.setPlaybackSpeed(AnnotationPlaybackSpeed.ONE_AND_A_HALF)
+        assertEquals(1.5f, player.speed)
+        assertEquals(1, player.playCount)
+        assertFalse(viewModel.uiState.value.isPlaying)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun annotationSpeedPickerChangesPlaybackWithoutStartingAudio() =
+    runComposeUiTest {
+      val player = FakeAnnotationAudioPlayer()
+      val viewModel = createViewModel(player)
+      setContent {
+        MaterialTheme {
+          AnnotationScreen(onBack = {}, viewModel = viewModel)
+        }
+      }
+
+      onNodeWithText("Playback speed").assertDoesNotExist()
+      onNodeWithText("Playback").performScrollTo().performClick()
+      onNodeWithText("Source audio BPM").assertExists()
+      onNodeWithText("Generated song BPM").assertExists()
+      onNodeWithText("Playback tracks").assertExists()
+      onNodeWithText("Playback speed").performScrollTo().performTouchInput { click() }
+      onNodeWithText("0.5×").performClick()
+      onNodeWithText("0.5×").assertExists()
+      assertEquals(0.5f, player.speed)
+      assertEquals(0, player.playCount)
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun controlsStayAboveTheTimelineAndCollapseToGiveItMoreRoom() =
+    runComposeUiTest {
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), audioFileReader = SilentAudioFileReader(72_000L))
+      setContent {
+        MaterialTheme {
+          Box(Modifier.size(720.dp, 360.dp)) {
+            AnnotationScreen(onBack = {}, viewModel = viewModel)
+          }
+        }
+      }
+      waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
+
+      val toggle = onNodeWithText("Hide controls")
+      val timeline = onNodeWithContentDescription("Annotation timeline")
+      val pinnedBounds = toggle.fetchSemanticsNode().boundsInRoot
+      val expandedHeight = timeline.fetchSemanticsNode().boundsInRoot.height
+      assertTrue(expandedHeight > 0f)
+
+      timeline.performScrollToIndex(3)
+      assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
+      onNodeWithText("Playback").assertExists()
+
+      toggle.performClick()
+      onNodeWithText("Playback").assertDoesNotExist()
+      assertTrue(timeline.fetchSemanticsNode().boundsInRoot.height > expandedHeight)
+      timeline.performScrollToIndex(4)
+      onNodeWithText("Show controls").performClick()
+
+      assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
+      onNodeWithText("Playback").assertExists()
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun registerPickerMarksTheEventAsRestWithoutChangingItsBounds() =
+    runComposeUiTest {
+      val event = draftEvent()
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(event), listOf(event))))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+      setContent {
+        MaterialTheme {
+          AnnotationScreen(onBack = {}, viewModel = viewModel)
+        }
+      }
+      waitUntil(timeoutMillis = 5_000L) {
+        val notes = viewModel.uiState.value.notes
+        notes.isNotEmpty()
+      }
+
+      onNodeWithText("Edit pitch").performScrollTo().performClick()
+      onNodeWithText("Register").performTouchInput { click() }
+      onNode(hasText("Rest") and hasAnyAncestor(isPopup())).performClick()
+      onNodeWithText("Note").assertDoesNotExist()
+      onNodeWithText("Apply").performClick()
+      assertEquals(listOf(noteEvent(event).copy(note = null)), viewModel.uiState.value.notes)
+
+      onNodeWithText("Undo").performScrollTo().performClick()
+      assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun songSelectionDoesNotOpenAudioUntilARecordingIsChosen() =
+    runComposeUiTest {
+      val player = FakeAnnotationAudioPlayer()
+      val viewModel = createViewModel(player, openInitialRecording = false)
+      setContent {
+        var song by remember { mutableStateOf<ShakuhachiSong?>(null) }
+        val selected = song
+        MaterialTheme {
+          if (selected == null) {
+            AnnotationSongSelectionScreen(onBack = {}, onSelectSong = { song = it }, onResumeDraft = {}, viewModel = viewModel)
+          } else {
+            AnnotationScreen(onBack = { song = null }, initialSong = selected, viewModel = viewModel)
+          }
+        }
+      }
+      onNodeWithText("Select a song to annotate").assertExists()
+      assertNull(player.preparedAudioPath)
+      onNodeWithText("Shadows In The Fog - GOT").performClick()
+      onNodeWithText("Select a song to annotate").assertDoesNotExist()
+      assertEquals("annotation-audio://GOT-Shadows-In-The-Fog", player.preparedAudioPath)
+      onNodeWithContentDescription("Back from audio annotation").performClick()
+      onNodeWithText("Select a song to annotate").assertExists()
+    }
+
   private fun createViewModel(
     audioPlayer: FakeAnnotationAudioPlayer,
     draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),
     audioFileReader: AudioFileReader = SilentAudioFileReader(),
     onTonePlayed: () -> Unit = {},
+    onTone: (Float, Long) -> Unit = { _, _ -> onTonePlayed() },
+    openInitialRecording: Boolean = true,
   ): AnnotationViewModel {
     val resourceReader =
       object : MidiResourceReader {
@@ -457,7 +632,17 @@ class AnnotationPlaybackReadinessTest {
           if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
       }
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(resourceReader)))
-    return AnnotationViewModel(songDatabase, audioPlayer, audioFileReader, NoOpTonePlayer(onTonePlayed), draftStorage)
+    return AnnotationViewModel(songDatabase, audioPlayer, audioFileReader, NoOpTonePlayer(onTone), draftStorage).also { viewModel ->
+      if (openInitialRecording) {
+        val draft = draftStorage.loadLatest()
+        if (draft == null) {
+          val songs = viewModel.uiState.value.songs
+          viewModel.selectSong(songs.first())
+        } else {
+          viewModel.openImportedDraft(draft.id)
+        }
+      }
+    }
   }
 
   private fun draftEvent() =
@@ -508,6 +693,8 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
     private set
   var seekPositionMs = 0L
     private set
+  var speed = 1f
+    private set
 
   override fun prepare(
     audioPath: String,
@@ -528,6 +715,10 @@ private class FakeAnnotationAudioPlayer : AnnotationAudioPlayer {
   }
 
   override fun pause() = Unit
+
+  override fun setPlaybackSpeed(speed: Float) {
+    this.speed = speed
+  }
 
   override fun seekTo(positionMs: Long) {
     seekPositionMs = positionMs
@@ -575,7 +766,7 @@ private class SilentAudioFileReader(
 }
 
 private class NoOpTonePlayer(
-  private val onTonePlayed: () -> Unit = {},
+  private val onTonePlayed: (Float, Long) -> Unit = { _, _ -> },
 ) : TonePlayer {
   override fun playTone(
     frequency: Float,
@@ -593,7 +784,7 @@ private class NoOpTonePlayer(
     portamento: Boolean,
     repeatArticulation: Boolean,
     endVolume: Float,
-  ) = onTonePlayed()
+  ) = onTonePlayed(frequency, durationMs)
 
   override fun stopTone() = Unit
 }

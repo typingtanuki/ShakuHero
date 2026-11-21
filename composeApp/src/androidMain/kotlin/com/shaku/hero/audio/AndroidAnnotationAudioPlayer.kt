@@ -8,6 +8,8 @@ class AndroidAnnotationAudioPlayer(
   private val context: Context,
 ) : AnnotationAudioPlayer {
   private var activePlayer: MediaPlayer? = null
+  private var playbackSpeed = 1f
+  private var isPrepared = false
 
   override fun prepare(
     audioPath: String,
@@ -21,6 +23,7 @@ class AndroidAnnotationAudioPlayer(
       activePlayer = player
       player.setOnPreparedListener { prepared ->
         if (activePlayer === prepared) {
+          isPrepared = true
           onPrepared(prepared.duration.toLong())
         }
       }
@@ -32,6 +35,7 @@ class AndroidAnnotationAudioPlayer(
       player.setOnErrorListener { failed, _, _ ->
         if (activePlayer === failed) {
           activePlayer = null
+          isPrepared = false
           failed.release()
           onFailure("Could not play annotation recording $audioPath")
         }
@@ -58,7 +62,8 @@ class AndroidAnnotationAudioPlayer(
     activePlayer?.let { player ->
       if (!player.isPlaying) {
         if (player.currentPosition >= player.duration) player.seekTo(0)
-        player.start()
+        player.playbackParams = player.playbackParams.setSpeed(playbackSpeed).setPitch(playbackSpeed)
+        if (!player.isPlaying) player.start()
       }
     }
   }
@@ -66,6 +71,15 @@ class AndroidAnnotationAudioPlayer(
   override fun pause() {
     activePlayer?.let { player ->
       if (player.isPlaying) player.pause()
+    }
+  }
+
+  override fun setPlaybackSpeed(speed: Float) {
+    if (playbackSpeed == speed) return
+    playbackSpeed = speed
+    val player = activePlayer ?: return
+    if (isPrepared && player.isPlaying) {
+      player.playbackParams = player.playbackParams.setSpeed(speed).setPitch(speed)
     }
   }
 
@@ -80,6 +94,7 @@ class AndroidAnnotationAudioPlayer(
   override fun stop() {
     val player = activePlayer ?: return
     activePlayer = null
+    isPrepared = false
     player.release()
   }
 }

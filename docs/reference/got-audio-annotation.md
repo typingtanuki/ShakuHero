@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 28
+revision: 34
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference
@@ -10,7 +10,7 @@ quadrant: reference
 
 # Audio annotation editor
 
-The main menu opens an annotation editor for the three GOT songs Lament of the Storm, Shadows in the Fog, and The Sun Warm Embrace, plus the Taizan-ha solo shakuhachi recordings San-ya, Asuka Reibo, and Taki Ochi. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
+**Tools → Annotation** opens a song selection list. Choose a song to open the editor, or use **Resume draft** when a local draft is available. Back from the editor returns to the list when opened this way. The list includes the three GOT songs Lament of the Storm, Shadows in the Fog, and The Sun Warm Embrace, plus the Taizan-ha solo shakuhachi recordings San-ya, Asuka Reibo, and Taki Ochi. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
 
 ## Analysis view
 
@@ -22,7 +22,12 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 ## Playback
 
+Open the **Playback** popup to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. **Play**, **Pause**, and **Stop** stay in the main controls.
+
+The controls panel stays above the spectrogram timeline while its rows scroll. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
+
 - **Play** and **Pause** control playback; **Stop** returns to the start.
+- **Playback speed** offers 0.5×, 0.75×, 1×, 1.25×, and 1.5×. It changes the listening rate and pitch of both source audio and generated tones by the same factor, including in combined playback and span loops. It does not change BPM fields, annotation timestamps, or the source file. The chosen speed stays set while switching recordings in the editor.
 - **Playback tracks** selects **Audio**, **Generated**, or **Both**. Generated-only playback advances from a monotonic timeline clock and does not require the audio player; Audio and Both require the source player to be available.
 - For the three built-in GOT songs, playback defaults to **Both**. The Generated option is labeled **Human score**, and Both is labeled **Audio + human score**. The source audio plays unchanged. The reference lane and audible human score use the same two recording-specific time spans. The written score is stretched uniformly within each pass; the second pass starts at the next recorded opening rather than after a fixed rest. Approximate spans in seconds: Lament 2.7–51.8 and 55.3–95.0; Shadows 2.4–63.2 and 66.4–124.9; Sun 1.5–58.7 and 61.1–115.0. These spans come from pitch landmarks, not independently verified note boundaries; individual notes may drift, and later recorded material is not scored. Ordinary imported recordings continue to use their reviewed timeline and keep the Audio default.
 - The time slider seeks through the selected playback mode. In Both mode, source audio position is the clock for audio and human-score notes; Generated-only playback uses a monotonic timeline clock.
@@ -30,7 +35,7 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 ## Editing
 
 - Tap a generated note to select and highlight it; a popup menu offers **Edit**, **Shift start**, and **Shift end**. Tapping outside the popup closes it. The shift popup stays anchored to the chart row while the note shape changes.
-- **Edit** opens separate **Register** and **Note** selectors. A REST event can be changed into a pitched note; REST is not a selectable pitch.
+- **Edit** opens separate **Register** and **Note** selectors. To mark an event as a rest, select **Rest** under **Register**, then **Apply**. This keeps its start and end times. To turn a rest back into a pitched note, select a register and note, then **Apply**.
 - The shift controls use **<** to move earlier and **>** to move later by one 1/64 note at 80 BPM. This is 46.875 ms, rounded to 47 ms because annotation event times are stored as integer milliseconds. Shifts adjust the neighboring event boundary to keep events aligned and preserve a minimum 50 ms segment.
 - Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.
 - **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. After a successful split, selection moves to the right-hand segment. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.

@@ -44,6 +44,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -81,6 +83,7 @@ import com.shaku.hero.viewmodel.ANNOTATION_MIN_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
 import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationPlaybackMode
+import com.shaku.hero.viewmodel.AnnotationPlaybackSpeed
 import com.shaku.hero.viewmodel.AnnotationReportFormatter
 import com.shaku.hero.viewmodel.AnnotationTextCodec
 import com.shaku.hero.viewmodel.AnnotationTimelineEditor
@@ -106,19 +109,44 @@ private val noteColors =
     Color(0xFFD8DEE9),
   )
 
+@Composable
+internal fun AnnotationSongSelectionScreen(
+  onBack: () -> Unit,
+  onSelectSong: (ShakuhachiSong) -> Unit,
+  onResumeDraft: (String) -> Unit,
+  viewModel: AnnotationViewModel = koinViewModel(),
+) {
+  val state by viewModel.uiState.collectAsState()
+  val latestDraft = remember(viewModel) { viewModel.latestDraft() }
+  Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    PageHeader(title = "Select a song to annotate", onBack = onBack, backDescription = "Back to Tools")
+    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (latestDraft != null) {
+        item {
+          Button(onClick = { onResumeDraft(latestDraft.id) }, modifier = Modifier.fillMaxWidth()) {
+            Text("Resume draft: ${latestDraft.title}")
+          }
+        }
+      }
+      items(state.songs, key = { song -> song.id }) { song ->
+        Button(onClick = { onSelectSong(song) }, modifier = Modifier.fillMaxWidth()) {
+          Text(song.title)
+        }
+      }
+    }
+  }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnnotationScreen(
   onBack: () -> Unit,
+  initialSong: ShakuhachiSong? = null,
   initialDraftId: String? = null,
   onUseReviewedResult: (ShakuhachiSong) -> Unit = {},
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
-  var generatedSongBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
-  val generatedSongBpmInput = generatedSongBpmText.toIntOrNull()
-  val generatedSongBpmInputIsValid =
-    generatedSongBpmInput != null && generatedSongBpmInput in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM
   val humanReferenceEvents = state.humanReferenceEvents
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var editingTimingIndex by remember { mutableStateOf<Int?>(null) }
@@ -127,7 +155,10 @@ fun AnnotationScreen(
   var popupRowIndex by remember { mutableStateOf<Int?>(null) }
   var popupPage by remember { mutableStateOf(AnnotationNotePopupPage.ACTIONS) }
   var showReport by remember { mutableStateOf(false) }
+  var showPlaybackSettings by remember { mutableStateOf(false) }
   var showAnnotationTransfer by remember { mutableStateOf(false) }
+  var controlsExpanded by rememberSaveable { mutableStateOf(true) }
+  val controlsScrollState = rememberScrollState()
   val timelineListState = rememberLazyListState()
   val selectedEventIndex = (state.selectedEventIndex ?: 0).coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
@@ -143,31 +174,39 @@ fun AnnotationScreen(
   }
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
-  DisposableEffect(viewModel) {
+  DisposableEffect(viewModel, initialSong, initialDraftId) {
+    if (initialDraftId != null) {
+      viewModel.openImportedDraft(initialDraftId)
+    } else if (initialSong != null) {
+      viewModel.selectSong(initialSong)
+    }
     viewModel.onScreenEntered()
     onDispose { viewModel.onScreenExited() }
-  }
-  LaunchedEffect(initialDraftId) {
-    initialDraftId?.let(viewModel::openImportedDraft)
   }
   LaunchedEffect(state.selectedEventIndex) {
     if (focusedEventIndex != null) focusedEventIndex = state.selectedEventIndex
   }
-  LaunchedEffect(focusedEventIndex, selectedEventIndex, state.notes, state.durationMs, state.spectrogram) {
-    if (state.spectrogram == null || state.notes.isEmpty()) return@LaunchedEffect
+  val rowCount =
+    if (state.spectrogram != null) {
+      ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+    } else {
+      0
+    }
+  LaunchedEffect(focusedEventIndex, selectedEventIndex, state.notes, rowCount) {
+    if (rowCount == 0) return@LaunchedEffect
     val selected = state.notes.getOrNull(focusedEventIndex ?: selectedEventIndex) ?: return@LaunchedEffect
-    val rowIndex = (selected.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-    timelineListState.animateScrollToItem(if (focusedEventIndex != null) 1 else rowIndex + 1)
+    val rowIndex = (selected.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt().coerceIn(0, rowCount - 1)
+    timelineListState.animateScrollToItem(if (focusedEventIndex != null) 0 else rowIndex)
   }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(
-      title = "Audio annotation",
+      title = state.selectedSong?.title ?: "Audio annotation",
       onBack = {
         coroutineScope.launch {
           if (viewModel.flushDraft()) onBack()
         }
       },
-      backDescription = "Back to Tools",
+      backDescription = "Back from audio annotation",
       actions = {
         TextButton(
           onClick = { showAnnotationTransfer = true },
@@ -201,33 +240,24 @@ fun AnnotationScreen(
         color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
       )
     }
-    val rowCount =
-      if (state.spectrogram != null) {
-        ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-      } else {
-        0
-      }
-    LazyColumn(
-      state = timelineListState,
-      modifier = Modifier.weight(1f),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      item {
+    TextButton(onClick = { controlsExpanded = !controlsExpanded }) {
+      Text(if (controlsExpanded) "Hide controls" else "Show controls")
+    }
+    if (controlsExpanded) {
+      Box(
+        modifier =
+          Modifier.fillMaxWidth().layout { measurable, constraints ->
+            // Keep timeline space available even when the controls overflow in landscape.
+            val panelConstraints =
+              if (constraints.hasBoundedHeight) constraints.copy(maxHeight = constraints.maxHeight * 3 / 5) else constraints
+            val panel = measurable.measure(panelConstraints)
+            layout(panel.width, panel.height) { panel.placeRelative(0, 0) }
+          },
+      ) {
         Column(
-          modifier = Modifier.fillMaxWidth(),
+          modifier = Modifier.fillMaxWidth().verticalScroll(controlsScrollState),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          if (state.songs.isNotEmpty()) {
-            HeroDropdown(
-              label = "Annotation recording",
-              options = state.songs,
-              selected = state.selectedSong ?: state.songs.first(),
-              onSelected = viewModel::selectSong,
-              optionToText = { song -> song.title },
-            )
-          } else {
-            Text("No annotation recordings are available in this build.")
-          }
           if (state.spectrogram != null) {
             HeroDropdown(
               label = "Shakuhachi length",
@@ -236,55 +266,6 @@ fun AnnotationScreen(
               onSelected = viewModel::setShakuhachiLength,
               optionToText = { length -> "${length.value} shaku" },
             )
-          }
-          if (state.spectrogram != null) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              OutlinedTextField(
-                value = state.sourceAudioBpm?.toString() ?: "—",
-                onValueChange = {},
-                readOnly = true,
-                label = { Text("Source audio BPM") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-              )
-              OutlinedTextField(
-                value = generatedSongBpmText,
-                onValueChange = { value ->
-                  val numericValue = value.filter(Char::isDigit)
-                  generatedSongBpmText = numericValue
-                  numericValue.toIntOrNull()?.let(viewModel::setGeneratedSongBpm)
-                },
-                label = { Text("Generated song BPM") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                enabled = !state.hasDraftDurationMismatch,
-                singleLine = true,
-                isError = !generatedSongBpmInputIsValid,
-                modifier = Modifier.weight(1f),
-              )
-            }
-            val sourceTempoConfidence = state.sourceTempoConfidence
-            Text(
-              text =
-                when {
-                  state.sourceAudioBpm == null -> "No source tempo estimate. Generated tempo does not change reviewed event times."
-                  sourceTempoConfidence == null -> "Source estimate · generated tempo does not change reviewed event times."
-                  else ->
-                    "Source estimate confidence ${(sourceTempoConfidence * 100f).roundToInt()}% · " +
-                      "generated tempo does not change reviewed event times."
-                },
-              style = MaterialTheme.typography.caption,
-            )
-            if (!generatedSongBpmInputIsValid) {
-              Text(
-                "Generated song BPM must be from $ANNOTATION_MIN_BPM to $ANNOTATION_MAX_BPM.",
-                style = MaterialTheme.typography.caption,
-                color = MaterialTheme.colors.error,
-              )
-            }
           }
           FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -300,22 +281,9 @@ fun AnnotationScreen(
             Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
               Text("Stop")
             }
-            HeroDropdown(
-              label = "Playback tracks",
-              options = AnnotationPlaybackMode.entries,
-              selected = state.playbackMode,
-              onSelected = viewModel::setPlaybackMode,
-              modifier = Modifier.width(220.dp),
-              optionToText = { mode ->
-                when (mode) {
-                  AnnotationPlaybackMode.AUDIO -> "Audio"
-                  AnnotationPlaybackMode.GENERATED ->
-                    if (usesHumanScorePlayback(state)) "Human score" else "Generated"
-                  AnnotationPlaybackMode.BOTH ->
-                    if (usesHumanScorePlayback(state)) "Audio + human score" else "Both"
-                }
-              },
-            )
+            TextButton(onClick = { showPlaybackSettings = true }, enabled = state.selectedSong != null) {
+              Text("Playback")
+            }
             Button(
               onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
               enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
@@ -536,8 +504,13 @@ fun AnnotationScreen(
           }
         }
       }
+    }
+    LazyColumn(
+      state = timelineListState,
+      modifier = Modifier.weight(1f).semantics { contentDescription = "Annotation timeline" },
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
       if (state.durationMs > 0L && state.spectrogram != null) {
-        val rowCount = ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
         val focusedNote = focusedEventIndex?.let { index -> state.notes.getOrNull(index) }
         if (focusedNote != null) {
           val rowIndex = (focusedNote.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
@@ -616,6 +589,16 @@ fun AnnotationScreen(
     }
   }
 
+  if (showPlaybackSettings) {
+    AnnotationPlaybackDialog(
+      state = state,
+      onGeneratedBpmChanged = viewModel::setGeneratedSongBpm,
+      onPlaybackModeChanged = viewModel::setPlaybackMode,
+      onPlaybackSpeedChanged = viewModel::setPlaybackSpeed,
+      onDismiss = { showPlaybackSettings = false },
+    )
+  }
+
   editingNoteIndex?.let { index ->
     if (index in state.notes.indices) {
       val currentPitch = state.notes[index].note
@@ -627,6 +610,10 @@ fun AnnotationScreen(
         onDismiss = { editingNoteIndex = null },
         onChoose = { note, register ->
           viewModel.changeNote(index, note, register)
+          editingNoteIndex = null
+        },
+        onChooseRest = {
+          viewModel.markEventAsRest(index)
           editingNoteIndex = null
         },
         onDelete = {
@@ -700,6 +687,90 @@ fun AnnotationScreen(
         error
       },
     )
+  }
+}
+
+@Composable
+private fun AnnotationPlaybackDialog(
+  state: AnnotationUiState,
+  onGeneratedBpmChanged: (Int) -> Unit,
+  onPlaybackModeChanged: (AnnotationPlaybackMode) -> Unit,
+  onPlaybackSpeedChanged: (AnnotationPlaybackSpeed) -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var generatedBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
+  val isBpmValid = generatedBpmText.toIntOrNull()?.let { it in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM } == true
+  val sourceConfidence = state.sourceTempoConfidence
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text("Playback", style = MaterialTheme.typography.h6)
+        OutlinedTextField(
+          value = state.sourceAudioBpm?.toString() ?: "—",
+          onValueChange = {},
+          readOnly = true,
+          label = { Text("Source audio BPM") },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        if (state.sourceAudioBpm == null || sourceConfidence != null) {
+          Text(
+            if (state.sourceAudioBpm == null) {
+              "No source tempo estimate."
+            } else {
+              "Source estimate confidence ${((sourceConfidence ?: 0f) * 100f).roundToInt()}%"
+            },
+            style = MaterialTheme.typography.caption,
+          )
+        }
+        OutlinedTextField(
+          value = generatedBpmText,
+          onValueChange = { value ->
+            generatedBpmText = value.filter(Char::isDigit)
+            generatedBpmText.toIntOrNull()?.let(onGeneratedBpmChanged)
+          },
+          label = { Text("Generated song BPM") },
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+          enabled = state.spectrogram != null && !state.hasDraftDurationMismatch,
+          singleLine = true,
+          isError = !isBpmValid,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        Text(
+          if (isBpmValid) {
+            "Generated tempo does not change reviewed event times."
+          } else {
+            "Generated song BPM must be from $ANNOTATION_MIN_BPM to $ANNOTATION_MAX_BPM."
+          },
+          style = MaterialTheme.typography.caption,
+          color = if (isBpmValid) MaterialTheme.colors.onSurface else MaterialTheme.colors.error,
+        )
+        HeroDropdown(
+          label = "Playback tracks",
+          options = AnnotationPlaybackMode.entries,
+          selected = state.playbackMode,
+          onSelected = onPlaybackModeChanged,
+          optionToText = { mode ->
+            when (mode) {
+              AnnotationPlaybackMode.AUDIO -> "Audio"
+              AnnotationPlaybackMode.GENERATED -> if (usesHumanScorePlayback(state)) "Human score" else "Generated"
+              AnnotationPlaybackMode.BOTH -> if (usesHumanScorePlayback(state)) "Audio + human score" else "Both"
+            }
+          },
+        )
+        HeroDropdown(
+          label = "Playback speed",
+          options = AnnotationPlaybackSpeed.entries,
+          selected = state.playbackSpeed,
+          onSelected = onPlaybackSpeedChanged,
+          optionToText = { speed -> "${speed.factor}×" },
+        )
+        TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Done") }
+      }
+    }
   }
 }
 
@@ -1191,18 +1262,17 @@ private fun NoteChoiceDialog(
   canDelete: Boolean,
   onDismiss: () -> Unit,
   onChoose: (ShakuhachiNote, ShakuhachiRegister) -> Unit,
+  onChooseRest: () -> Unit,
   onDelete: () -> Unit,
 ) {
   val pitches = remember(length) { ShakuhachiPitchDatabase.getPitchesWithRegister(length) }
-  var selectedRegister by remember(currentPitch) { mutableStateOf(currentPitch?.register ?: ShakuhachiRegister.OTSU) }
+  var selectedRegister by remember(currentPitch) { mutableStateOf(currentPitch?.register) }
   val noteOptions =
     remember(pitches, selectedRegister) {
       pitches.filter { pitch -> pitch.register == selectedRegister }.map { pitch -> pitch.note }
     }
-  var selectedNote by
-    remember(currentPitch) {
-      mutableStateOf(currentPitch?.note?.takeIf { note -> pitches.any { pitch -> pitch.note == note } } ?: noteOptions.first())
-    }
+  var preferredNote by remember(currentPitch) { mutableStateOf(currentPitch?.note) }
+  val selectedNote = preferredNote?.takeIf { it in noteOptions } ?: noteOptions.firstOrNull()
 
   Dialog(onDismissRequest = onDismiss) {
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
@@ -1210,18 +1280,20 @@ private fun NoteChoiceDialog(
         Text("Change note", style = MaterialTheme.typography.h6)
         HeroDropdown(
           label = "Register",
-          options = ShakuhachiRegister.entries,
+          options = ShakuhachiRegister.entries + listOf(null),
           selected = selectedRegister,
           onSelected = { register -> selectedRegister = register },
-          optionToText = { register -> register.name },
+          optionToText = { register -> register?.name ?: "Rest" },
         )
-        HeroDropdown(
-          label = "Note",
-          options = noteOptions,
-          selected = selectedNote,
-          onSelected = { note -> selectedNote = note },
-          optionToText = { note -> note.name },
-        )
+        if (selectedNote != null) {
+          HeroDropdown(
+            label = "Note",
+            options = noteOptions,
+            selected = selectedNote,
+            onSelected = { note -> preferredNote = note },
+            optionToText = { note -> note.name },
+          )
+        }
         acousticPitchEstimate?.let { estimate ->
           Text("Acoustic F0 median: ${estimate.medianFrequencyHz} Hz")
           if (estimate.pitchTableAlternatives.size > 1) {
@@ -1242,7 +1314,17 @@ private fun NoteChoiceDialog(
           }
           Spacer(Modifier.weight(1f))
           TextButton(onClick = onDismiss) { Text("Cancel") }
-          Button(onClick = { onChoose(selectedNote, selectedRegister) }) { Text("Apply") }
+          Button(
+            onClick = {
+              val register = selectedRegister
+              if (register == null) {
+                onChooseRest()
+              } else if (selectedNote != null) {
+                onChoose(selectedNote, register)
+              }
+            },
+            enabled = selectedRegister == null || selectedNote != null,
+          ) { Text("Apply") }
         }
       }
     }

@@ -59,6 +59,22 @@ class AppNavigationStateTest {
   }
 
   @Test
+  fun bundledAnnotationReturnsToTheSongListAfterRestore() {
+    val song = ShakuhachiSong(id = "shadows-in-the-fog", title = "Shadows", notes = emptyList())
+    val state =
+      AppNavigationState()
+        .navigateTo(AppRoute.TOOLS)
+        .navigateTo(AppRoute.ANNOTATION_SELECTION)
+        .navigateTo(AppRoute.ANNOTATION, initialSong = song)
+    val restored = restoreAppNavigationState(state.toSaveableState())
+
+    assertEquals(song, restored.initialSong)
+    assertEquals(AppRoute.ANNOTATION_SELECTION, restored.back().currentRoute)
+    assertNull(restored.back().initialSong)
+    assertEquals(AppRoute.TOOLS, restored.back().back().currentRoute)
+  }
+
+  @Test
   fun courseLessonReturnsToCourseAndNavigationPayloadSurvivesSaveRestore() {
     val song =
       ShakuhachiSong(
