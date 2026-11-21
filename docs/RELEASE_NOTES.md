@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Add score-free PESTO/CREPE and fixed-F0 boundary experiments with grouped comparisons, explicit abstentions, and current-exec memory measurements; retain the production transcriber.
 - Add private public-dataset adapters, a raw-acoustic pYIN exporter, and source-time pitch/note evaluation independent of shakuhachi notation.
 - Add a private transcription-corpus inventory CLI with canonical MIDI resolution, provenance-qualified candidate pairs, and leakage-conservative frozen groups.
 - Hide routine annotation status messages, move shakuhachi length to Playback settings, and keep Split and Split at playhead in place of Add boundary.

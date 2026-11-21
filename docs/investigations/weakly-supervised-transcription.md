@@ -74,6 +74,14 @@ The correlations give candidate song correspondences, **not** time synchronizati
 
 This addition is tracked by `shaku-hero-0yj.39`; `.33` ingests the correlation and label CSVs, and `.36` should use the solo-labeled candidates as its first local alignment pilot. Metadata checks alone do not validate an alignment.
 
+### Updated recording-label snapshot
+
+The owner's subsequent CSV update contains 378 distinct existing paths: 190 labeled solo and 188 labeled with accompaniment, effects or multiple shakuhachi. Its SHA-256 is `cfa8105968d612567b1ff0112342d366f59d9ce4d647e74926f5c8cf1526d86b`. A new private inventory preserves the original freeze and records the changed label input: inventory hash `6176becfef6bd2693eb0aa0f2cc6403dd553bcd9a22ec3ca2c44eeaa6a68480e`. Asset/group counts are unchanged, and independent local holdouts remain unqualified.
+
+Among the 46 MIDI correlations, four are now solo-labeled, four explicitly non-solo and 38 unlabeled. The added solo candidates are a second Hon Shirabe (`__youtube-hK04QvwSy0A.opus`) and Kojo No Tsuki (`__youtube-RuD-8rgEi70.opus`). They supplement, rather than replace, the two initial pilot candidates; arrangement, melody voice and acoustic support still require validation.
+
+Two upload identifiers have contradictory labels across filename aliases. `bjlkC9j7NCo` is labeled both solo and singing; exclude both aliases from monophonic weak-label selection unless resolved. `lRYl8-CMUeM` has competing sanshin/koto labels, both non-solo. Neither conflict affects the four currently correlated solo candidates. Recording classes do not establish synchronized note truth, original-source rights or independent performers.
+
 ## Approach 1: flexible score-guided alignment
 
 ### A practical design
@@ -169,6 +177,54 @@ No warp or transposition search was used during grading. Note tolerances are 50 
 
 Only the GuitarSet subset was acquired successfully. NSynth acquisition failed on TLS/remote-transfer errors without disabling certificate validation; its adapter and nominal-label semantics were tested with isolated fixtures. URMP/Bach10 acquisition remains permission-gated. These limits do not prevent the permissively licensed acoustic baseline.
 
+## Executed fixed-pitch boundary comparison
+
+The [acoustic ablation tools](../reference/cli/acoustic-transcription-ablations.md) keep every pYIN frame unchanged while adding independent spectral-flux/energy attacks and release decisions. A second mode adds bounded attack/sustain/release duration states; neither uses a score or minimum-note-length filter.
+
+On the same GuitarSet recording, both modes produce the same event counts. Relative to the baseline above:
+
+| Fixed-F0 boundary result | Measured value |
+|---|---:|
+| Onset-and-pitch F1 | 48.37% (−6.17 percentage points) |
+| Onset/offset-and-pitch F1 | 43.72% (+6.15 percentage points) |
+| Predicted events / reference events | 155 / 60 |
+| Short-note target recall, under 150 ms | 27 / 30 |
+| Same-pitch reattack target recall | 9 / 9 |
+| Added attack / duration stage runtime | 0.345 / 0.351 seconds |
+
+Subset recalls independently match those targets one-to-one, without a subset precision claim. Improved attack recall is outweighed by extra false events. **Retain the production baseline; do not adopt this decoder from this result.** One connected recording group cannot support a confidence interval, and thirteen supplied unvoiced timestamps cannot establish whole-recording rest accuracy.
+
+Six separate original procedural diagnostics cover vibrato, a same-pitch reattack, a 70-ms note, breath/rest, a bend and unpitched noise. Both boundary modes recover all eight generated note commands within onset/offset tolerances, keep the short note and reattack, and emit no noise-only notes. Duration-mode event occupancy falsely covers 17 / 420 supplied unvoiced frames versus 60 / 420 for the baseline. This diagnoses the intended mechanisms, not real-instrument accuracy; these shared-generator cases are excluded from real-population confidence intervals.
+
+## Executed pretrained-teacher comparison
+
+Real CPU inference compared PESTO `mir-1k_g7` (pesto-pitch 2.0.1) and full CREPE (torchcrepe 0.0.24, weighted argmax) using Torch/torchaudio 2.6.0. No score or reference labels enter inference. Frame F0 is segmentation-independent; note comparisons retain the exact pYIN intervals and substitute only the teacher's median supported pitch. An interval with no voiced teacher samples abstains rather than inventing a pitch.
+
+| Teacher | Raw pitch accuracy | Missed voiced frames | Octave-error frames | Fixed-boundary onset / onset+offset F1 |
+|---|---:|---:|---:|---:|
+| PESTO | 77.68% | 451 | 0 | 71.43% / 48.21% |
+| CREPE full | 94.55% | 42 | 1 | 62.41% / 43.97% |
+
+PESTO's apparent event-F1 gain is not better boundary detection: it retains only 52 of the 105 baseline intervals and matches 40 reference attacks, versus the baseline's 45. CREPE retains 81 intervals and matches 44. Both lose short-note targets relative to the baseline. Under these frozen, uncalibrated confidence gates, PESTO's high abstention cost outweighs its fewer false-voiced frames; CREPE's raw-pitch improvement is modest and expensive.
+
+Fresh resource capture on the same six channels:
+
+| Process/stage | Record wall-time (s) | Separate setup (s) | Peak RSS (MiB) |
+|---|---:|---:|---:|
+| pYIN JVM | 6.95 | Not measured | 152.8 |
+| PESTO, four Torch threads | 4.97 | 2.60 | 795.2 |
+| CREPE full, four Torch threads | 200.95 | 2.25 | 1,260.0 |
+| Attack stage only, separate Python process | 0.345 | Included | 70.4 |
+| Duration stage only, separate Python process | 0.351 | Included | 70.6 |
+
+Neural RSS is Linux current-exec `VmHWM`, including imports/model/setup/prior records, not incremental model storage. An inherited launcher peak made `ru_maxrss` unsuitable here; a minimal Python process reported 820,144 KiB there versus 11,900 KiB in `VmHWM`. JVM RSS comes from the child process under `/usr/bin/time`; stage peaks must not be added as if a combined process were measured. Runtime excludes separately recorded neural setup and JVM startup. Fresh CREPE capture had two fewer within-50-cent frame matches than the first capture; exact-repeatability claims are not warranted.
+
+On the procedural probes both teachers preserve pitched-frame accuracy and the short note, but fixed baseline boundaries still miss the same-pitch reattack and fragment the bend. Raw false-voiced frame counts improve to 24 (PESTO) and 41 (CREPE) from 60; this does not repair the unchanged event intervals. Per-recording/class deltas and abstention counts remain in private comparison artifacts. The single real recording group has no defensible confidence interval; shared-generator probes do not supply independent real-population uncertainty.
+
+PESTO checkpoint SHA-256 is `16c32e06ddd950e3e4866dfa3c7f8a87c4988f8adf43e57977b189f031f26f3e`; CREPE full is `133225604dedd2e4005f8bbd1bd0a2ec073ba8b7a6cd31ff6d5edbbfa3539986`. PESTO's [upstream training description](https://github.com/SonyCSLParis/pesto) names MIR-1K. [CREPE's](https://github.com/marl/crepe) also names Bach10, RWC-Synth, MedleyDB, MDB-STEM-Synth and NSynth, making those unsuitable as unqualified unseen benchmarks for that checkpoint. GuitarSet is not listed, not proof of no performer/recording overlap. Upstream repository terms are LGPL-3.0 / MIT; no separate checkpoint-specific grant was verified, and weights remain outside Git/app distribution.
+
+**Decision: retain production pYIN and its existing decoder.** CREPE can supply offline comparative evidence, not a justified app replacement from one guitar performance. These experiments separate pitch, abstention and boundary failures without commissioning synchronized shakuhachi notation.
+
 ## Ordered experiments in Beads
 
 Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
@@ -177,7 +233,7 @@ Beads is authoritative for status and dependencies. These are experiments with a
 |---|---|---|
 | 1 | `shaku-hero-0yj.33` | Implemented [private inventory CLI](../reference/cli/transcription-inventory.md): hashes, canonical score paths, qualified candidate pairs and frozen connected groups. Current local provenance only supports train-only membership, not independent local holdouts. |
 | 2 | `shaku-hero-0yj.34` | Implemented [public acoustic evaluation](../reference/cli/public-acoustic-evaluation.md), with an exploratory real GuitarSet baseline and permission-gated wind adapters. |
-| 3 | `shaku-hero-0yj.35` | Teacher and boundary-decoder ablations with score-free inference, runtime and per-failure-class comparisons. Depends on `.34`. |
+| 3 | `shaku-hero-0yj.35` | Implemented [teacher/boundary ablations](../reference/cli/acoustic-transcription-ablations.md); real and procedural results separate pitch, abstention, segmentation, runtime and memory. Production baseline retained. |
 | 4 | `shaku-hero-0yj.36` | Flexible-tempo, repeat/edit-aware weak alignment with alternatives, abstentions and controlled/public-reference validation. Depends on `.33`; can run alongside the acoustic comparisons. |
 | 5 | `shaku-hero-0yj.37` | Diverse renderer/sample-based synthetic phrases with exact performed-event targets and held-out melody/renderer families. Depends on `.33`. |
 | 6 | `shaku-hero-0yj.38` | Confidence-masked weak-label adaptation versus no-adaptation and synthetic-only baselines. Depends on `.35`, `.36`, `.37`; reject unsupported changes rather than forcing a model deployment. |
@@ -191,3 +247,5 @@ Inspected the transcriber, catalog generator, MIDI roundtrip test, existing GOT 
 The inventory CLI was exercised on the actual app and sibling corpus: 6,078 assets, 46 candidate correlations, no missing correlated paths, two solo-labeled pairs and 501 connected groups. Every asset remains train-only because original source/performer or score-origin provenance is incomplete; qualified audio holdouts are zero. The frozen manifest stays outside Git. Twelve Python regression tests passed, along with `assemble`, `:androidApp:assembleDebug`, and `ktlintCheck`. Read-only reviews covered grouping and private-data safety; an origin-validation issue was corrected and regression-tested.
 
 Public-evaluation verification: 52 Python tests passed; focused exporter/transcriber desktop tests, standalone JAR, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. The real GuitarSet export/evaluation completed outside Git. Reviews covered dataset time conventions, reference licensing/grouping and metric semantics; out-of-duration predictions and sparse-voicing reporting were corrected and regression-tested.
+
+Acoustic-ablation verification: 82 Python tests passed; real pYIN, PESTO, CREPE and both boundary modes ran on frozen public/procedural inputs. `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Reviews covered teacher clocks/checkpoint loading and boundary/comparison semantics. Current-exec memory collection has separate regression coverage; no models or private data were committed.
