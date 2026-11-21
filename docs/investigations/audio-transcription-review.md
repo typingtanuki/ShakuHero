@@ -2,7 +2,7 @@
 
 ## Recommendation
 
-Fix the diagnostic clock and collect independently timed solo excerpts before tuning pYIN or note grouping. In parallel, route WAV/MP3 imports through the annotation workspace. The persistent local review workspace is now implemented; this investigation is not an accuracy claim, and the independently labeled benchmark and reason-based triage remain open.
+For the original human-validation track, independently timed solo excerpts remain necessary before claiming precise real-shakuhachi timing accuracy; the diagnostic clock fix and persistent local review workspace are implemented. They are no longer prerequisites for all improvement experiments: [Transcription without hand-synchronized notation](weakly-supervised-transcription.md) describes a separate path using existing weak score/audio pairs, externally labeled public data, synthetic phrases, and acoustic teachers. Automatically aligned scores remain weak labels, not independent timing ground truth.
 
 ## Current workflow
 

@@ -1,0 +1,170 @@
+# Improving transcription without hand-synchronized notation
+
+## Recommendation
+
+**Use existing scores as weak supervision, not as exact performances. Start with an offline, repeat-aware alignment experiment and pretrained acoustic baselines; do not wait for a newly hand-timed shakuhachi corpus.** Public datasets with existing labels can test the machinery independently. Domain-randomized synthetic phrases can supply exact training targets, and confident matches in real recordings can adapt the system to shakuhachi.
+
+There are two different products:
+
+- **Known-score assistance:** the song is supplied, and the system estimates how it was performed. This can improve immediately through score constraints, without training a new model. Preserve extra/missing notes and expressive timing rather than copying the score.
+- **Score-free transcription:** the system must transcribe an unknown recording. Use scores during offline training, but never supply the test song to the transcriber at inference. This needs separate evidence of generalization.
+
+Both can be investigated without anyone manually synchronizing notation. Neither makes an automatically warped score independent ground truth. Exact real-shakuhachi onset accuracy remains unmeasured unless a suitable existing reference becomes available; this limits claims, not the ability to experiment.
+
+This is a repository and literature investigation, not a new accuracy measurement. No detector, training job, dataset download, or app behavior was changed for this report.
+
+## What the project already provides
+
+The following counts come from filesystem and metadata inspection. Files are not necessarily unique compositions, independent performances, licensed training examples, or correct transcriptions.
+
+| Local resource | Observed inventory | Useful role and caveat |
+|---|---:|---|
+| MIDI resources | 75 `.mid`/`.midi` files under `composeApp/src/commonMain/resources/midi` | Symbolic phrases and exact synthesis commands; choose the melody track and preserve tempo maps before converting to shakuhachi identities. |
+| Imported text notation | 1,946 files under `midi/import` | Candidate weak scores and sequence priors; headers have titles/schools but no explicit source/version fields in the inspected metadata inventory. |
+| Filename families after removing trailing numeric suffixes | 499 | A crude deduplication lead, not a verified count of tunes. Variants of the same melody must not leak across evaluation splits. |
+| Audio under `media` | 34 WAV/MP3/Opus files | Includes alternate encodings and crops, not an independent-recording count. |
+
+Candidate pair families already exist: `San_ya_Taizan_Ha` / `Taizan-ha-San-ya.wav`, `Asuka_Reibo_Taizan_Ha` / `Taizan-ha-Asuka-Reibo.wav`, `Taki_Ochi_Taizan_Ha` / `Taizan-ha-Taki-Ochi.wav`, and `Zuiko` / the Tozan Zuiko recording. Matching names establish candidates only: check lineage, edition, arrangement, passage, and whether the notation came from that very recording. Likewise, a Kojo MIDI and a Kojo recording need not have identical arrangement or key.
+
+Important implementation findings:
+
+- [`AudioFileTranscriber`](../../composeApp/src/commonMain/kotlin/com/shaku/hero/audio/AudioFileTranscriber.kt) computes custom pYIN candidates, chooses a flute length, restores supported candidates, groups notes, then resolves ambiguous note identities using sequence information. It does not currently consume a reference song. Frame F0, note segmentation, and intended fingering/notation are separate problems.
+- Its current default is `TranscriptionCleanupMode.PRESERVE_EVENTS`; aggressive cleanup is opt-in. Some older prose in the [pipeline reference](../reference/audio-to-notation-conversion.md) describes historical default artifact merging. Use implementation and pinned revisions for experiment configuration, not those historical defaults.
+- [`GenerateImportedNotationIndexCli`](../../composeApp/src/jvmMain/kotlin/com/shaku/hero/cli/GenerateImportedNotationIndexCli.kt) uses `audio-transcription` as the fallback version label. This does **not** prove every text file is automatic, but it does mean the catalog cannot certify an independent human score. Record provenance explicitly before training or evaluating.
+- The [GOT investigation](got-audio-score-alignment.md) already tried fixed-tempo offset searches and local pYIN transition matching. Sparse correspondences and timing ambiguity did not support production corrections. Flexible tempo and structural alignment are materially different experiments; rerunning global offset search is not enough.
+- [`BundledMidiToneRoundTripTest`](../../composeApp/src/desktopTest/kotlin/com/shaku/hero/audio/BundledMidiToneRoundTripTest.kt) supplies an existing synthetic foundation, but merges adjacent identical pitches. It therefore cannot validate detection of same-pitch re-attacks. A new synthetic corpus must preserve those attacks.
+- The [private corpus](../explanations/solo-audio-screening/local-corpus-validation.md) has permission for local training/evaluation, not redistribution; recording-level solo/mixed labels are not note labels. Performer/source grouping is incomplete. Keep its audio and derived weights out of Git under the existing permission terms.
+
+### Additional sibling corpus: `shaku_finder`
+
+The owner subsequently identified `../shaku_finder/resource-downloads/` and `../shaku_finder/midi-audio-correlations.csv`. This substantially expands the local weak-supervision opportunity beyond the app fixtures. **Use these existing correlations as the first pairing input, before searching for more training recordings.** Public datasets still provide an external labeled evaluation track.
+
+Filesystem/CSV inspection and `ffprobe` metadata checks established:
+
+| Sibling-corpus resource | Observed inventory |
+|---|---:|
+| Audio filenames with WAV/Opus/M4A/MP3/FLAC/OGG extensions, excluding `.part` files | 1,876 |
+| MIDI files in `resource-downloads` | 96 |
+| Explicit correlation rows / unique MIDI-audio pairs | 46 |
+| Distinct correlated MIDI files / audio files | 5 / 46 |
+| Correlated duration from container metadata | Approximately 4.75 hours |
+| Correlated files missing on disk | 0 |
+| Correlated audio files successfully inspected by `ffprobe` | 46 |
+| Correlated recordings labeled solo / labeled non-solo / unlabeled | 2 / 2 / 42 |
+
+The existing `audio-labels.csv` contains recording-level labels for only part of the directory. An unlabeled recording is **not** assumed solo. Among the correlated non-solo labels, one has sound effects and one has other accompaniment; retain them as separate mixed/noisy diagnostics rather than the initial monophonic training subset.
+
+| Correlated MIDI | Audio candidates | MIDI header track count | Existing solo labels |
+|---|---:|---:|---:|
+| `Echigo Jishi.mid` | 10 | 3 | 1 |
+| `Hon Shirabe.mid` | 17 | 1 | 1 |
+| `Kimigayo.mid` | 2 | 2 | 0 |
+| `Kojo No Tsuki.mid` | 16 | 7 | 0 |
+| `Kosunoto.mid` | 1 | 3 | 0 |
+
+These are MIDI header track counts, including any metadata tracks, not verified melody-voice counts. All correlated MIDI files are byte-identical by SHA-256 to the same-named files under the app's source `composeApp/src/commonMain/resources/midi/`. The CSV currently points into `composeApp/build/processedResources/metadata/commonMain/midi/`; resolve to the verified source files in the inventory instead of depending on disposable build outputs. Do not rewrite the owner's CSV to conceal this distinction.
+
+**Pilot choice:** start with the existing solo-labeled Hon Shirabe recording (`__youtube-8WTR8Mk9Qtk.opus`), then the solo-labeled Echigo Jishi recording (`__youtube-fGmhLC7JQaE.opus`). Hon Shirabe has the smallest initial track-selection burden; neither solo labels nor a single MIDI track guarantee an exact melody/performance match. Verify note polyphony, tempo/transposition, section order and acoustic support before accepting an alignment. Both are stereo Opus; mono analysis and timestamp handling must be explicit.
+
+The current documented file-import path supports WAV/MP3, while this pilot contains Opus/M4A. The offline harness should decode those into a private analysis cache, preserving the source hash, channel policy and source-time mapping; do not assume the app reader accepts them directly. `ffprobe` metadata inspection confirms container readability, not full decoding or an absence of audible corruption.
+
+Group duplicates before choosing train/test examples. Across the audio directory, filename inspection found 133 YouTube identifiers appearing under multiple filenames; none of the correlated identifiers had that particular duplication. This is a duplicate-grouping clue, not a performer/source identity guarantee. Use content/fingerprint and provenance grouping as well, and keep all recordings of the same composition together for score-free generalization tests. The five MIDI families are a useful pilot, not a large independent-repertoire benchmark.
+
+The correlations give candidate song correspondences, **not** time synchronization, acoustic validation, performer identity or a rights grant. Preserve the existing local-only/non-redistribution constraints; keep audio, label CSVs and generated private manifests outside Git. The download manifest's URL fields do not override the previously documented owner clarification that YouTube references may be upload destinations rather than original sources.
+
+This addition is tracked by `shaku-hero-0yj.39`; `.33` must ingest the correlation and label CSVs, and `.36` should use the solo-labeled candidates as its first local alignment pilot. Neither inventory/split construction nor alignment is marked complete by these metadata checks.
+
+## Approach 1: flexible score-guided alignment
+
+### A practical design
+
+1. **Pair and normalize.** Store source hashes, score provenance, edition/school, melody track, nominal pitch convention, and known repeat structure. Retain original MIDI timing and unmodified notation. Unknown or transcriber-derived scores remain weak evidence, never evaluation gold.
+2. **Find sections before notes.** Compare score-derived chroma/onset features against audio CQT/chroma and onset features. Search plausible global transpositions and tuning; retain absolute-frequency evidence separately. Use subsequence alignment for introductions, excerpts, and outros.
+3. **Allow local tempo variation.** Use a constrained multiscale DTW baseline, not a fixed BPM or a single stretched duration. Penalize implausible stretches so silence or one sustained pitch cannot explain a whole phrase.
+4. **Handle structural differences explicitly.** Within sections, use insertion/deletion/substitution transitions. Between sections, use bounded repeat/skip edges or enumerate plausible traversals. Ordinary monotone DTW and standard CTC cannot represent arbitrary backward jumps through the score without this extra structure.
+5. **Refine with independent attack evidence.** Use short-time spectral change, energy, and voicing alongside pitch. An onset may occur without a pitch change; a bend may change pitch without starting a new written note. Keep note release distinct from the next attack and from reverberant decay.
+6. **Keep alternatives and unmatched events.** Export competing paths, section/repeat decisions, source-time intervals, coverage, local acoustic support, and reasons for abstention. Reject unrelated scores and unsupported matches. Do not manufacture a note or a rest simply to complete the score.
+
+[Sync Toolbox](https://github.com/groupmm/synctoolbox) provides an MIT-licensed Python reference for multiscale audio/score synchronization using chroma and onset features; its example audio has separate terms. [Parangonar](https://github.com/sildater/parangonar), Apache-2.0, offers symbolic/audio matching and mismatch-related tools worth comparing before writing another aligner. These are research dependencies, not drop-in common Kotlin components. [Nakamura et al.](https://eita-nakamura.github.io/articles/TNakamura_etal_AudioScofo_ACMIEEE_TASLP_2015.pdf) specifically model performance errors and arbitrary repeats/skips; the relevant idea is a score-position graph with explicit jumps.
+
+For shakuhachi, chroma alone loses octave/register identity, and nominal semitones do not fully describe meri, bends, or alternate fingerings. Use chroma for coarse search, then octave-aware pitch evidence and soft notation priors. A score can suggest a likely identity, but sound alone may not distinguish acoustically equivalent fingerings.
+
+### Why this can improve score-free transcription too
+
+[Note_EM, Maman and Bermano, ICML 2022](https://proceedings.mlr.press/v162/maman22a.html) directly addresses our situation: synthetic pretraining, alignment of separate-source MIDI to real performances using predicted note/onset likelihoods, then retraining with aligned labels and pseudo-labels. The method combines uncertain-label masking and pitch-shift augmentation; it is not merely waveform similarity between a renderer and a recording. Its published experiments support the method family, not an expected shakuhachi accuracy gain.
+
+A conservative adaptation is to use only score events supported by independent acoustic teachers and a stable alignment. Treat uncertain regions as **unknown**, not silence. Train a small onset/voicing or pitch model first; compare with synthetic-only and no-adaptation baselines. Repeated relabeling can reinforce mistakes, so limit iterations and select on a frozen external validation split rather than decreasing training alignment cost.
+
+## Approach 2: public datasets with existing labels
+
+Prioritize **isolated real wind tracks** for domain relevance and **explicitly licensed data** for a baseline that does not depend on permission requests. Downloadability is not a training or redistribution license. The terms below are observed source terms, not a legal opinion; pin the actual version and license with each acquired dataset.
+
+| Dataset and primary source | What it supplies | Relevance and limitations | Access / observed terms |
+|---|---|---|---|
+| [URMP](https://labsites.rochester.edu/air/projects/URMP.html), [documentation](https://labsites.rochester.edu/air/projects/URMP/URMP_doc.pdf) | Separately recorded real instrumental tracks, MIDI/PDF scores, frame F0 and note onset/pitch/duration files across 44 chamber pieces. Includes flute, clarinet, oboe, bassoon and other winds. | **Best first wind target.** Use `AuSep` tracks, not mixtures, for the monophonic pipeline. MIDI score timing and performed-note timing are different references. Classical concert flute is not shakuhachi. | Sample available directly; full package linked through a form. No explicit blanket reuse license was found in the inspected official page/document; confirm applicable terms. |
+| [Bach10 documentation](https://labsites.rochester.edu/air/datasets/Bach10%20Dataset_v1.0.pdf) | Ten chorales with isolated violin, clarinet, saxophone and bassoon, mixtures, MIDI, F0/note labels and beat-based score alignment. | Compact real-wind benchmark. F0 was YIN-derived with manual corrections; score note alignment is interpolated from tapped beats. These are not perfectly independent measurements of every acoustic boundary. | Official description links a registration/download form; no explicit blanket reuse license found in that document. |
+| [MedleyDB Pitch Tracking Subset](https://zenodo.org/records/2620624) | 103 solo monophonic stems with manually annotated F0. | Better pitch/voicing comparison than full mixtures; select instrument metadata. Does not automatically supply every note onset/offset or shakuhachi identity. Do not confuse it with the separate predominant-melody mix subset. | Zenodo marks access restricted; check granted terms. |
+| [NSynth](https://magenta.tensorflow.org/datasets/nsynth) | Four-second isolated notes with pitch, velocity, instrument/source and quality metadata; acoustic and synthetic flute-family samples. | Good timbre coverage and sample-based synthetic phrases. Nominal MIDI labels are not sample-accurate acoustic onset/release or continuous-F0 truth. Not expressive solo performances. | **CC BY 4.0**, explicit official license; instrument-disjoint provided splits. |
+| [GuitarSet](https://zenodo.org/records/3371780) | Real guitar audio, per-string pickup recordings, time-aligned pitch contours and rich annotations. | Accessible external acoustic control; plucked strings differ substantially from wind attacks. Check the published known timing/duplicate-note issues. | **CC BY 4.0**, verified in the [record metadata](https://zenodo.org/api/records/3371780). |
+| [TRIOS](https://zenodo.org/records/6797837) | Separated tracks and aligned MIDI for five chamber trios. | Small alignment supplement, not a broad shakuhachi benchmark. | Explicit **CC BY-NC-SA 2.0 UK**; noncommercial/share-alike restrictions. |
+| [Slakh2100-redux](https://zenodo.org/records/4599666) | Synthesized stems and aligned MIDI, with instrument-patch metadata. | Exact symbolic synthesis targets and varied timbres; not evidence of real wind performance. Start small rather than fetching the full corpus. Use redux splits and exclude the documented duplicated-MIDI `omitted` set. | **CC BY 4.0**, verified record metadata. |
+| [PH_Shaku / GANkyoku](https://arxiv.org/abs/1911.10119), [repository](https://github.com/omarperacha/GANkyoku) | Shakuhachi-specific **symbolic** music. | Useful sequence prior/repertoire lead. **Not synchronized audio or F0 labels.** Existing local symbolic material may already be more immediately useful. | Repository software license does not by itself establish separate dataset rights; verify before reuse. |
+
+**Acquisition order:** NSynth/GuitarSet for a clearly licensed baseline while seeking URMP terms; URMP isolated flute/wind tracks for the main external wind comparison; MedleyDB-Pitch for broader real pitch behavior. Bach10 and TRIOS are supplementary. Slakh is optional pretraining data, not the first large download.
+
+MusicNet and its [Note_EM relabeling](https://benadar293.github.io/) are relevant weak-supervision examples, but automatically improved labels are still not independent gold for evaluating the same labeling method. MAESTRO is useful for precise piano-oriented benchmarks, not a substitute for winds. Commercial shakuhachi dataset listings found during search did not establish downloadable, trustworthy event-level annotations and training terms; they are not recommended on marketing descriptions alone.
+
+No reviewed source established a large, clearly licensed expressive-shakuhachi corpus with trusted event-level annotations. This is a search result, not a claim that no such corpus exists.
+
+## Approach 3: other routes that avoid new synchronized annotation
+
+| Route | Concrete experiment | Important limit |
+|---|---|---|
+| **Pretrained acoustic teachers** | Compare current pYIN with [CREPE](https://github.com/marl/crepe), [PESTO](https://github.com/SonyCSLParis/pesto), and [Basic Pitch](https://github.com/spotify/basic-pitch). Hold note segmentation fixed for F0 comparisons; then hold pitch fixed when testing onsets/offsets. | Better pitch does not automatically fix repeated-note segmentation. Basic Pitch supplies note/onset evidence; CREPE/PESTO primarily supply F0. None establishes intended shakuhachi fingering. Check evaluation-data overlap and checkpoint terms. |
+| **Self-supervised pitch adaptation** | [SPICE](https://research.google/pubs/spice-self-supervised-pitch-estimation/) and PESTO learn pitch-shift equivariance from unlabelled audio. Test PESTO inference first; consider adaptation to permitted solo shakuhachi later. | Equivariance alone cannot certify absolute pitch/octave, voicing, boundaries, or notation. A consistently wrong estimator can pass a consistency test. |
+| **Synthetic paired phrases with domain randomization** | Render MIDI/notation with both existing generators and reusable flute samples; vary tuning, continuous tempo, envelopes, breaths, vibrato, re-attacks, short ornaments, room/noise and codec. Deliberately alter performed notes and save those altered events as targets. | Domain gap remains. Do not grade on the generator used for training alone, merge identical-pitch repeats, or label a sustained reverberant tail as a new note. Do not confuse intended score with deliberately changed performance targets. |
+| **Duration-aware attack/sustain/release decoding** | Combine spectral flux, energy, voicing and F0 in a small semi-Markov/state decoder with soft duration priors. Compare to current grouping at fixed F0. | A minimum-duration rule can erase genuine ornaments. An [Irish-flute study](https://archives.ismir.net/ismir2015/paper/000106.pdf) motivates separate note, ornament, breath and silence states, but its model used manually labeled initialization; it is not evidence of zero-label shakuhachi performance. Bootstrap from synthetic/public/weak labels instead. |
+| **Agreement and consistency on unlabelled recordings** | Keep only teacher-agreed pitches/voicing, stable bidirectional alignments and transformations whose timestamps/pitches are known. Use repeated GOT passes as a consistency check after independently matching sections. | Agreement is a precision-oriented filter, not truth. Teachers share errors; difficult breaths/ornaments may be excluded disproportionately. Report rejected coverage, not only agreement. Separate passes from one recording are not independent held-out performers. |
+| **Symbolic sequence priors** | Learn soft interval, register, duration and phrase priors from independent notation, conditioned on school/length where known. Apply only to acoustically plausible alternatives. | Can improve conventionality while making the actual performance less accurate. Preserve deviations and alternatives; do not train on unknown-origin transcription files as if authoritative. |
+| **Unpaired cycle-consistent audio/symbolic learning** | The 2026 [Music Transcription with (Almost) No Supervision implementation](https://github.com/SaebyeolShin/almost_unsupervised_amt) combines a symbolic VAE and audio/symbolic cycle training, including unpaired data. | The authors recommend a small paired anchor; this is not proof that arbitrary unpaired scores/audio identify the correct mapping. Training infrastructure and reuse terms need investigation. Higher-risk than teacher baselines and weak pairing. |
+| **Analysis by synthesis / differentiable rendering** | Use reconstruction or harmonic-consistency as an auxiliary loss when adapting to permitted unlabelled recordings. | The existing sound model is not a validated physical instrument. A renderer can fit pitch/timbre with wrong note identities; waveform similarity cannot independently validate notation. Not the first project to implement. |
+
+PESTO's repository is LGPL-3.0 and includes ONNX export tooling; Basic Pitch is Apache-2.0 and distributes TFLite/ONNX variants; CREPE code is MIT. Package, checkpoint, dependency and training-data terms still need separate review. Prototype on desktop outside the app first. Only after a measured gain consider a small model or distilled decoder for Android; no Python runtime or unbounded neural work belongs in the live audio callback.
+
+## Evaluation without commissioning hand-timed notation
+
+Use distinct evidence tracks rather than a single misleading accuracy number:
+
+1. **Existing external labels:** evaluate raw F0 in cents, octave errors, voicing, one-to-one onset and onset-plus-offset precision/recall, and boundary residuals where labels support them. Pin frame-center conventions and tolerances, and distinguish performed-note files from beat-interpolated score timing. Public labels may have known annotation defects; report those limits.
+2. **Exact synthetic targets:** test known tempo warps, inserted/deleted/substituted notes, repeats, long gaps, same-pitch attacks and noisy rejection cases. Hide the injected alignment path from the aligner. Labels represent generated events, not universal acoustic onset definitions.
+3. **Unaligned local scores:** compare pitch/interval sequence edit distance, insertions/deletions/substitutions, repeat-aware coverage and broad phrase structure after declaring the allowed transposition/warp. [MV2H's non-aligned evaluation](https://arxiv.org/html/1906.00566v2) demonstrates that score-content assessment need not require manually aligned timestamps. Content agreement with an intended score is a useful proxy, not proof the performer played it or that milliseconds are correct.
+4. **Unlabelled local audio:** report teacher disagreement, octave instability, unsupported jumps, unexplained onsets, rest coverage, transformation consistency and rejected spans. These diagnose risks; they are not transcription accuracy percentages.
+
+Freeze splits **before** augmentation, matching, pseudo-label creation or parameter tuning. Group compositions/arrangements as well as performers, instruments, sessions, source files, crops and transcodes; filename suffixes and hashes alone do not prevent melody leakage. Where provenance cannot support a clean split, label that result exploratory. Check whether a pretrained model already trained on the chosen external benchmark; otherwise its apparent held-out result may not be held out.
+
+Do not improve a result by selecting the easiest matched window, discarding unmatched notes, changing the allowed key per event, or increasing timing tolerance after seeing errors. Fit transposition and tempo on training/alignment evidence, expose ambiguous alternate paths, and freeze evaluation rules. Calibrate pseudo-label acceptance on public reference data with its labels hidden during alignment; report precision **and retained coverage**, including short notes, rests, breaths and repeats.
+
+For score-free tests, the matching score is unavailable at inference; compute weak score-content metrics afterward. For known-score assistance, explicitly label results score-informed. Never compare score-informed agreement directly with score-free transcription as though they were the same task.
+
+A gain on public wind data supports cross-domain acoustic performance; a gain on synthetic data supports controlled behavior. Neither alone proves exact shakuhachi event accuracy. The original [independent corpus work](audio-transcription-review.md#beads) remains valuable for stronger claims but is **not a prerequisite for the new research path**.
+
+## Ordered experiments in Beads
+
+Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
+
+| Order | Bead | Deliverable |
+|---|---|---|
+| 1 | `shaku-hero-0yj.33` | Implemented [private inventory CLI](../reference/cli/transcription-inventory.md): hashes, canonical score paths, qualified candidate pairs and frozen connected groups. Current local provenance only supports train-only membership, not independent local holdouts. |
+| 2 | `shaku-hero-0yj.34` | Public-label/raw-acoustic evaluation harness; start with accessible CC BY data, add wind adapters without blocking on a newly curated corpus. Depends on `.33`. |
+| 3 | `shaku-hero-0yj.35` | Teacher and boundary-decoder ablations with score-free inference, runtime and per-failure-class comparisons. Depends on `.34`. |
+| 4 | `shaku-hero-0yj.36` | Flexible-tempo, repeat/edit-aware weak alignment with alternatives, abstentions and controlled/public-reference validation. Depends on `.33`; can run alongside the acoustic comparisons. |
+| 5 | `shaku-hero-0yj.37` | Diverse renderer/sample-based synthetic phrases with exact performed-event targets and held-out melody/renderer families. Depends on `.33`. |
+| 6 | `shaku-hero-0yj.38` | Confidence-masked weak-label adaptation versus no-adaptation and synthetic-only baselines. Depends on `.35`, `.36`, `.37`; reject unsupported changes rather than forcing a model deployment. |
+
+The investigation itself is `shaku-hero-0yj.32`. Existing `.6`, `.16`, `.17` retain their stronger independent-shakuhachi-label scope; their blockers were not bypassed or relabeled as solved.
+
+## Verification and remaining uncertainty
+
+Inspected the transcriber, catalog generator, MIDI roundtrip test, existing GOT investigations, local metadata inventory and permission record. Checked primary papers, official repositories, dataset descriptions and Zenodo license/access metadata. No new aligner/model was executed, no public dataset was downloaded, and no accuracy improvement is claimed.
+
+The inventory CLI was exercised on the actual app and sibling corpus: 6,078 assets, 46 candidate correlations, no missing correlated paths, two solo-labeled pairs and 501 connected groups. Every asset remains train-only because original source/performer or score-origin provenance is incomplete; qualified audio holdouts are zero. The frozen manifest stays outside Git. Twelve Python regression tests passed, along with `assemble`, `:androidApp:assembleDebug`, and `ktlintCheck`. Read-only reviews covered grouping and private-data safety; an origin-validation issue was corrected and regression-tested.

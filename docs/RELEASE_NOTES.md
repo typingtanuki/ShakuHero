@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Add a private transcription-corpus inventory CLI with canonical MIDI resolution, provenance-qualified candidate pairs, and leakage-conservative frozen groups.
 - Hide routine annotation status messages, move shakuhachi length to Playback settings, and keep Split and Split at playhead in place of Add boundary.
 - Put Play/Pause, Stop, and Playback settings icons beside Save / Load in the annotation header.
 - Show annotation as one horizontally scrolling, double-height spectrogram band and remove the in-editor legends and instructions.

@@ -46,6 +46,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and prototype audio screening.
+- [Private transcription inventory](reference/cli/transcription-inventory.md) — hash local score/audio candidates, preserve provenance qualifications, and freeze grouped splits outside Git.
 - [Audio screening CLI](reference/cli/standalone-audio-screening.md) — batch screening options, JSONL results, local model behavior, and prototype limits.
 - [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — use the desktop screening task for local WAV/WAVE/MP3 files; see the reference for model training and limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
@@ -90,6 +91,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Investigations
 
 - [Audio transcription accuracy and human validation](investigations/audio-transcription-review.md) — diagnostic defects, independent evaluation, and a faster review workflow.
+- [Transcription without hand-synchronized notation](investigations/weakly-supervised-transcription.md) — weak score/audio alignment, public datasets, pretrained teachers, and label-free evaluation limits.
 - [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — provisional score-grid offsets and their validation limits.
 
 ## Work trackers
