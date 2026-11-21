@@ -225,6 +225,49 @@ PESTO checkpoint SHA-256 is `16c32e06ddd950e3e4866dfa3c7f8a87c4988f8adf43e57977b
 
 **Decision: retain production pYIN and its existing decoder.** CREPE can supply offline comparative evidence, not a justified app replacement from one guitar performance. These experiments separate pitch, abstention and boundary failures without commissioning synchronized shakuhachi notation.
 
+## Executed weak-score alignment
+
+The [weak-alignment CLI](../reference/cli/weak-score-alignment.md) now compares independent spectral chroma/onset multiscale DTW with an edit-aware score-position graph. It exports three competing paths where available, global transposition, traversal visits, skips/substitutions, full source-clock intervals and unknown regions. The graph permits bounded repeat edges, local dwell/tempo changes and observed insertions; it does not copy nominal score timing onto audio.
+
+Original procedural controls with withheld performed times exercise nonlinear tempo, +25-cent tuning/+3-semitone transposition, same-pitch attacks, two passes separated by an exact five-second pause, and performance insertions/deletions/substitutions:
+
+| Control | DTW raw onset / onset+offset F1 | Graph raw onset / onset+offset F1 |
+|---|---:|---:|
+| Rubato and tuning | 83.33% / 83.33% | 100% / 100% |
+| Double pass and long pause | 55.56% / 55.56% | 100% / 100% |
+| Missing, extra and substituted events | 66.67% / 33.33% | 72.73% / 72.73% |
+
+Both methods reject the unrelated-score and noise controls; no weak targets survive those cases. These are controlled mathematical signals, not measured real-shakuhachi accuracy.
+
+For the existing GuitarSet performance, each string's annotation pitch order became a known-score proxy with uniform nominal timing. Performed timestamps were withheld from inference; this supplies song content, not an independent external MIDI edition. Whole-reference results, including rejected channels and all errors:
+
+| Public result | DTW | Repeat/edit graph |
+|---|---:|---:|
+| Accepted channels, from one six-channel recording | 0 | 3 |
+| Raw onset matches / reference / predicted events | 15 / 60 / 57 | 42 / 60 / 58 |
+| Raw onset F1 | 25.64% | 71.19% |
+| Raw onset+offset F1 | 10.26% | 49.15% |
+| Fully qualified onset matches / retained events | 0 / 0 | 33 / 35 |
+| Fully qualified onset recall against all 60 reference events | 0% | 55% |
+| Fully qualified onset+offset matches / retained events | 0 / 0 | 23 / 35 |
+
+The graph's retained onset precision is useful partial evidence, but release timing remains much less reliable, and rejected/unmatched regions remain unknown rather than silence. Do not compare known-score-assisted results with score-free pYIN as if they were the same task. Confidence gates are uncalibrated engineering priors; one recording does not establish generalization or justify app deployment.
+
+The local Hon Shirabe pilot was decoded from stereo Opus into private mono float WAV at its native 48 kHz, preserving the decoded playback clock and source/cache hashes. Decoded duration is 207.2535 seconds; the supplied 42-note MIDI voice is monophonic, with nominal last-note offset 78.2492 seconds. A declared −12…+24-semitone search finds +18 as the best global shift in both methods:
+
+| Hon Shirabe primary path | Supported score events | Explained active audio | Search wall-time |
+|---|---:|---:|---:|
+| DTW | 47.62% | 29.82% | 8.76 s |
+| Repeat/edit graph | 40.48% | 50.28% | 50.67 s |
+
+Both fail the frozen score-support gate and retain **zero** training-target seconds. That is an abstention, not a corrected notation or evidence the pairing is exact. Full competing paths and excluded coverage remain available for diagnosis.
+
+The Echigo Jishi MIDI has one note-bearing track/channel, 163 notes and five overlapping events. It is not certified monophonic merely because its recording is solo-labeled; the current prototype refuses a guessed highest-note reduction. Its legitimate sequential tempo updates at tick zero follow MIDI playback order, not an erroneous conflicting-tempo rejection. This input finding does not authorize deleting notes or changing the owner's correlation CSV.
+
+A regression caught cheap, brief unsupported graph visits masquerading as missing score notes; event-level edit priors corrected that behavior. Timing grading was also corrected to count each score-event/traversal visit once, retain substitutions in raw errors, and require fully qualified spans for retained-event metrics. Existing inference artifacts were regraded without changing paths, timing tolerances or reference denominators.
+
+**Decision:** keep the graph as an offline weak-label research tool, not a source of automatic gold notation. It recovers structural repeats in controlled cases and some public timing, while conservatively refusing the current local Hon Shirabe alignment. No new human-synchronized labels were needed to obtain these findings.
+
 ## Ordered experiments in Beads
 
 Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
@@ -234,7 +277,7 @@ Beads is authoritative for status and dependencies. These are experiments with a
 | 1 | `shaku-hero-0yj.33` | Implemented [private inventory CLI](../reference/cli/transcription-inventory.md): hashes, canonical score paths, qualified candidate pairs and frozen connected groups. Current local provenance only supports train-only membership, not independent local holdouts. |
 | 2 | `shaku-hero-0yj.34` | Implemented [public acoustic evaluation](../reference/cli/public-acoustic-evaluation.md), with an exploratory real GuitarSet baseline and permission-gated wind adapters. |
 | 3 | `shaku-hero-0yj.35` | Implemented [teacher/boundary ablations](../reference/cli/acoustic-transcription-ablations.md); real and procedural results separate pitch, abstention, segmentation, runtime and memory. Production baseline retained. |
-| 4 | `shaku-hero-0yj.36` | Flexible-tempo, repeat/edit-aware weak alignment with alternatives, abstentions and controlled/public-reference validation. Depends on `.33`; can run alongside the acoustic comparisons. |
+| 4 | `shaku-hero-0yj.36` | Implemented [repeat/edit-aware weak alignment](../reference/cli/weak-score-alignment.md), complete alternatives/abstentions, controlled/public timing trials and a provenance-qualified local pilot. |
 | 5 | `shaku-hero-0yj.37` | Diverse renderer/sample-based synthetic phrases with exact performed-event targets and held-out melody/renderer families. Depends on `.33`. |
 | 6 | `shaku-hero-0yj.38` | Confidence-masked weak-label adaptation versus no-adaptation and synthetic-only baselines. Depends on `.35`, `.36`, `.37`; reject unsupported changes rather than forcing a model deployment. |
 
@@ -249,3 +292,5 @@ The inventory CLI was exercised on the actual app and sibling corpus: 6,078 asse
 Public-evaluation verification: 52 Python tests passed; focused exporter/transcriber desktop tests, standalone JAR, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. The real GuitarSet export/evaluation completed outside Git. Reviews covered dataset time conventions, reference licensing/grouping and metric semantics; out-of-duration predictions and sparse-voicing reporting were corrected and regression-tested.
 
 Acoustic-ablation verification: 82 Python tests passed; real pYIN, PESTO, CREPE and both boundary modes ran on frozen public/procedural inputs. `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Reviews covered teacher clocks/checkpoint loading and boundary/comparison semantics. Current-exec memory collection has separate regression coverage; no models or private data were committed.
+
+Weak-alignment verification: 120 Python tests passed; `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Controlled and six-string public trials ran, plus original-source Hon Shirabe decode/alignment; Echigo voice/polyphony was inspected without reduction. Reviews covered dynamic-programming clocks/search and weak-target/provenance safety. Inference artifacts, decoded private audio and the refreshed label inventory remain outside Git.
