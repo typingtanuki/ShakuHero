@@ -37,6 +37,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -69,6 +70,12 @@ enum class AnnotationPlaybackSpeed(
   ONE_AND_A_HALF(1.5f),
 }
 
+enum class AnnotationAnalysisStage {
+  DECODING,
+  TRANSCRIBING,
+  BUILDING_TIMELINE,
+}
+
 data class AnnotationUiState(
   val songs: List<ShakuhachiSong>,
   val selectedSong: ShakuhachiSong?,
@@ -80,6 +87,7 @@ data class AnnotationUiState(
   val pendingShakuhachiLength: ShakuhachiLength? = null,
   val isPreparing: Boolean = false,
   val isSpectrogramPreparing: Boolean = false,
+  val analysisStage: AnnotationAnalysisStage? = null,
   val isAudioAvailable: Boolean = false,
   val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
   val playbackSpeed: AnnotationPlaybackSpeed = AnnotationPlaybackSpeed.NORMAL,
@@ -105,6 +113,8 @@ data class AnnotationUiState(
   val hasDraftDurationMismatch: Boolean = false,
   val status: String = "Loading annotation recordings…",
 )
+
+private const val SOURCE_PLAYBACK_PREPARING = "Opening source audio for playback…"
 
 private val annotationRecordingNamesBySongId =
   mapOf(
@@ -896,14 +906,13 @@ class AnnotationViewModel(
           },
         playbackSpeed = _uiState.value.playbackSpeed,
         isPreparing = true,
-        isSpectrogramPreparing = true,
+        analysisStage = AnnotationAnalysisStage.DECODING,
         shakuhachiLength = importedDraft?.length ?: manuallySelectedLength ?: ShakuhachiLength.L_1_8,
         generatedSongBpm = importedDraft?.generatedSongBpm ?: ANNOTATION_BPM,
         sourceAudioBpm = importedDraft?.sourceAudioBpm,
         sourceTempoConfidence = importedDraft?.sourceTempoConfidence,
         isLocalAudioDraft = importedDraft != null,
         draftSourceFingerprint = importedDraft?.sourceFingerprint,
-        status = "Analyzing ${song.title}…",
       )
     val forcedLength = importedDraft?.length ?: manuallySelectedLength
     val recordingName = importedDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
@@ -915,6 +924,10 @@ class AnnotationViewModel(
         try {
           val audioPath = if (importedDraft == null) "$playerPath.wav" else playerPath
           val audio = withContext(Dispatchers.IO) { loadAudio(audioPath) }
+          if (generation != loadGeneration) return@launch
+          _uiState.update {
+            it.copy(analysisStage = AnnotationAnalysisStage.TRANSCRIBING, isSpectrogramPreparing = true)
+          }
           val result =
             coroutineScope {
               val transcription =
@@ -934,18 +947,29 @@ class AnnotationViewModel(
                   )
                 }
               val spectrogram =
-                async(Dispatchers.Default) {
-                  SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate) { progress ->
-                    if (generation == loadGeneration) {
-                      _uiState.value =
-                        _uiState.value.copy(
-                          spectrogramGenerationProgress = progress.coerceIn(0f, 1f),
-                          isSpectrogramPreparing = progress < 1f,
-                        )
+                async {
+                  val data =
+                    withContext(Dispatchers.Default) {
+                      SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate) { progress ->
+                        _uiState.update { state ->
+                          if (generation == loadGeneration) {
+                            state.copy(spectrogramGenerationProgress = progress.coerceIn(0f, 1f))
+                          } else {
+                            state
+                          }
+                        }
+                      }
                     }
+                  if (generation == loadGeneration) {
+                    _uiState.update { it.copy(isSpectrogramPreparing = false) }
                   }
+                  data
                 }
-              transcription.await() to spectrogram.await()
+              val transcriptionResult = transcription.await()
+              if (generation == loadGeneration) {
+                _uiState.update { it.copy(analysisStage = AnnotationAnalysisStage.BUILDING_TIMELINE) }
+              }
+              transcriptionResult to spectrogram.await()
             }
           if (generation != loadGeneration) return@launch
           loadedAudio = audio
@@ -992,6 +1016,7 @@ class AnnotationViewModel(
               humanReferenceEvents = humanReferenceEvents,
               pitchContour = evidenceContour,
               spectrogram = result.second,
+              analysisStage = null,
               isSpectrogramPreparing = false,
               spectrogramGenerationProgress = 1f,
               shakuhachiLength = effectiveLength,
@@ -1006,10 +1031,10 @@ class AnnotationViewModel(
               status =
                 when {
                   durationChanged -> "Source duration changed. Existing draft is protected; edits are not saved."
-                  importedDraft != null -> "Local draft · not independently reviewed ground truth."
-                  playerReady -> "Ready · ${effectiveLength.value} shaku · ${importedDraft?.generatedSongBpm ?: ANNOTATION_BPM} BPM."
                   playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
-                  else -> "Preparing audio player…"
+                  !playerReady -> SOURCE_PLAYBACK_PREPARING
+                  importedDraft != null -> "Local draft · not independently reviewed ground truth."
+                  else -> readyStatus(effectiveLength, ANNOTATION_BPM)
                 },
             )
           updateReadyState(durationMs)
@@ -1032,11 +1057,14 @@ class AnnotationViewModel(
             persistActiveDraft()
           }
           regenerateSoundModelSpectrogram()
+        } catch (exception: CancellationException) {
+          throw exception
         } catch (exception: Exception) {
           if (generation == loadGeneration) {
             _uiState.value =
               _uiState.value.copy(
                 isPreparing = false,
+                analysisStage = null,
                 isSpectrogramPreparing = false,
                 status = exception.message ?: "Could not analyze recording.",
               )
@@ -1069,7 +1097,7 @@ class AnnotationViewModel(
     when {
       playerReady -> "Ready · ${length.value} shaku · $generatedSongBpm BPM."
       playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
-      else -> "Preparing audio player…"
+      else -> SOURCE_PLAYBACK_PREPARING
     }
 
   private fun preparePlayer(
@@ -1078,7 +1106,7 @@ class AnnotationViewModel(
   ) {
     val requestGeneration = ++playerRequestGeneration
     playerRequestActive = true
-    _uiState.value = _uiState.value.copy(isPreparing = true, isAudioAvailable = false, status = "Preparing audio player…")
+    _uiState.value = _uiState.value.copy(isPreparing = true, isAudioAvailable = false, status = SOURCE_PLAYBACK_PREPARING)
     audioPlayer.prepare(
       audioPath = audioPath,
       onPrepared = { durationMs ->

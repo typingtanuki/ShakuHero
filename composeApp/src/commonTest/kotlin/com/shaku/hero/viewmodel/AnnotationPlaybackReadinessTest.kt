@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
@@ -592,7 +593,7 @@ class AnnotationPlaybackReadinessTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  fun songSelectionDoesNotOpenAudioUntilARecordingIsChosen() =
+  fun sharedSongSearchOpensOnlyTheChosenRecordingAndShowsPlaybackPreparation() =
     runComposeUiTest {
       val player = FakeAnnotationAudioPlayer()
       val viewModel = createViewModel(player, openInitialRecording = false)
@@ -609,9 +610,16 @@ class AnnotationPlaybackReadinessTest {
       }
       onNodeWithText("Select a song to annotate").assertExists()
       assertNull(player.preparedAudioPath)
+      onNodeWithText("Lament Of The Storm - GOT").assertExists()
+      onNodeWithText("Search by title, artist, catalog, school, or century...").performTextInput("shadows")
+      onNodeWithText("Lament Of The Storm - GOT").assertDoesNotExist()
       onNodeWithText("Shadows In The Fog - GOT").performClick()
       onNodeWithText("Select a song to annotate").assertDoesNotExist()
       assertEquals("annotation-audio://GOT-Shadows-In-The-Fog", player.preparedAudioPath)
+      waitUntil(timeoutMillis = 15_000) { viewModel.uiState.value.spectrogram != null }
+      onNodeWithText("Opening source audio for playback…").assertExists()
+      runOnIdle { player.completePreparation() }
+      onNodeWithText("Opening source audio for playback…").assertDoesNotExist()
       onNodeWithContentDescription("Back from audio annotation").performClick()
       onNodeWithText("Select a song to annotate").assertExists()
     }

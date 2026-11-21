@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -73,14 +72,18 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
+import com.shaku.hero.data.SongNoteFilterSummary
+import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
 import com.shaku.hero.ui.components.PageHeader
+import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.ANNOTATION_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_MAX_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_MIN_BPM
 import com.shaku.hero.viewmodel.ANNOTATION_TIMELINE_ROW_DURATION_MS
+import com.shaku.hero.viewmodel.AnnotationAnalysisStage
 import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationPlaybackMode
 import com.shaku.hero.viewmodel.AnnotationPlaybackSpeed
@@ -89,6 +92,8 @@ import com.shaku.hero.viewmodel.AnnotationTextCodec
 import com.shaku.hero.viewmodel.AnnotationTimelineEditor
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
+import com.shaku.hero.viewmodel.DifficultyFilters
+import com.shaku.hero.viewmodel.HeroUiState
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.ceil
@@ -118,22 +123,34 @@ internal fun AnnotationSongSelectionScreen(
 ) {
   val state by viewModel.uiState.collectAsState()
   val latestDraft = remember(viewModel) { viewModel.latestDraft() }
-  Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    PageHeader(title = "Select a song to annotate", onBack = onBack, backDescription = "Back to Tools")
-    LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      if (latestDraft != null) {
-        item {
-          Button(onClick = { onResumeDraft(latestDraft.id) }, modifier = Modifier.fillMaxWidth()) {
-            Text("Resume draft: ${latestDraft.title}")
-          }
-        }
-      }
-      items(state.songs, key = { song -> song.id }) { song ->
-        Button(onClick = { onSelectSong(song) }, modifier = Modifier.fillMaxWidth()) {
-          Text(song.title)
-        }
+  var difficulty by remember { mutableStateOf(DifficultyFilters()) }
+  var searchQuery by rememberSaveable { mutableStateOf("") }
+  val visibleSongs =
+    remember(state.songs, difficulty, searchQuery) {
+      state.songs.filter { song ->
+        val notes = song.noteFilterSummary ?: SongNoteFilterSummary.fromNotes(song.notes)
+        song.matchesSearchQuery(searchQuery) &&
+          (difficulty.enableKanFilter || !notes.hasKan) &&
+          (difficulty.enableDaiKanFilter || !notes.hasDaiKan) &&
+          (difficulty.enableMeriFilter || !notes.hasMeri) &&
+          (difficulty.enableDaiMeriFilter || !notes.hasDaiMeri)
       }
     }
+  Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    PageHeader(title = "Select a song to annotate", onBack = onBack, backDescription = "Back to Tools")
+    if (latestDraft != null) {
+      Button(onClick = { onResumeDraft(latestDraft.id) }, modifier = Modifier.fillMaxWidth()) {
+        Text("Resume draft: ${latestDraft.title}")
+      }
+    }
+    songSelectionSection(
+      uiState = HeroUiState(availableSongs = visibleSongs, filters = difficulty, searchQuery = searchQuery),
+      onSongSelected = onSelectSong,
+      onDeleteSavedSong = {},
+      onFiltersChanged = { difficulty = it },
+      onSearchQueryChanged = { searchQuery = it },
+      onClearError = {},
+    )
   }
 }
 
@@ -239,6 +256,23 @@ fun AnnotationScreen(
         style = MaterialTheme.typography.caption,
         color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
       )
+    }
+    val preparationStatus =
+      when (state.analysisStage) {
+        AnnotationAnalysisStage.DECODING -> "Decoding recording…"
+        AnnotationAnalysisStage.TRANSCRIBING -> "Transcribing notes and estimating source tempo…"
+        AnnotationAnalysisStage.BUILDING_TIMELINE -> if (state.isSpectrogramPreparing) null else "Building annotation timeline…"
+        null -> state.status
+      }
+    if (preparationStatus != null) {
+      Text(preparationStatus, style = MaterialTheme.typography.caption)
+    }
+    if (state.isSpectrogramPreparing) {
+      Text(
+        "Generating audio spectrogram · ${(state.spectrogramGenerationProgress * 100f).roundToInt()}%",
+        style = MaterialTheme.typography.caption,
+      )
+      LinearProgressIndicator(progress = state.spectrogramGenerationProgress, modifier = Modifier.fillMaxWidth())
     }
     TextButton(onClick = { controlsExpanded = !controlsExpanded }) {
       Text(if (controlsExpanded) "Hide controls" else "Show controls")
@@ -437,7 +471,6 @@ fun AnnotationScreen(
               }
             }
           }
-          Text(state.status, style = MaterialTheme.typography.caption)
           if (state.durationMs > 0L) {
             Text(
               if (state.isLocalAudioDraft) {
@@ -459,28 +492,7 @@ fun AnnotationScreen(
               Text(formatTime(state.durationMs))
             }
           }
-          val spectrogram = state.spectrogram
-          if (spectrogram == null) {
-            if (state.isSpectrogramPreparing) {
-              Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-              ) {
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Text("Generating audio spectrogram", style = MaterialTheme.typography.caption)
-                  Text("${(state.spectrogramGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
-                }
-                LinearProgressIndicator(
-                  progress = state.spectrogramGenerationProgress,
-                  modifier = Modifier.fillMaxWidth(),
-                )
-              }
-            }
-          } else {
+          if (state.spectrogram != null) {
             if (state.isSoundModelPreparing) {
               Column(
                 modifier = Modifier.fillMaxWidth(),
