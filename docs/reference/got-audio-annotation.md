@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 37
+revision: 38
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference
@@ -22,7 +22,7 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 ## Playback
 
-Open the **Playback** popup to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. **Play**, **Pause**, and **Stop** stay in the main controls.
+The header next to **Save / Load** contains a **Play / Pause** icon, a **Stop** icon, and a **Playback settings** gear. They stay visible when the edit controls are collapsed. Open the gear to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**.
 
 The controls panel stays above the spectrogram timeline while the band scrolls horizontally. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
 

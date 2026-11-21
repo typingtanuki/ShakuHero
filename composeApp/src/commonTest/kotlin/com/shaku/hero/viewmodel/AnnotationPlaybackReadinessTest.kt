@@ -525,7 +525,7 @@ class AnnotationPlaybackReadinessTest {
       }
 
       onNodeWithText("Playback speed").assertDoesNotExist()
-      onNodeWithText("Playback").performScrollTo().performClick()
+      onNodeWithContentDescription("Playback settings").performClick()
       onNodeWithText("Source audio BPM").assertExists()
       onNodeWithText("Generated song BPM").assertExists()
       onNodeWithText("Playback tracks").assertExists()
@@ -540,7 +540,8 @@ class AnnotationPlaybackReadinessTest {
   @Test
   fun controlsStayAboveTheTimelineAndCollapseToGiveItMoreRoom() =
     runComposeUiTest {
-      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), audioFileReader = SilentAudioFileReader(72_000L))
+      val player = FakeAnnotationAudioPlayer()
+      val viewModel = createViewModel(player, audioFileReader = SilentAudioFileReader(72_000L))
       setContent {
         MaterialTheme {
           Box(Modifier.size(720.dp, 360.dp)) {
@@ -549,6 +550,7 @@ class AnnotationPlaybackReadinessTest {
         }
       }
       waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
+      runOnIdle { player.completePreparation() }
 
       val toggle = onNodeWithText("Hide controls")
       val timeline = onNodeWithContentDescription("Annotation timeline")
@@ -561,16 +563,28 @@ class AnnotationPlaybackReadinessTest {
       assertTrue(scrolledTimeline[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
       assertFalse(SemanticsProperties.VerticalScrollAxisRange in scrolledTimeline)
       assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
-      onNodeWithText("Playback").assertExists()
+      val settings = onNodeWithContentDescription("Playback settings")
+      val settingsBounds = settings.fetchSemanticsNode().boundsInRoot
+      val saveBounds = onNodeWithText("Save / Load").fetchSemanticsNode().boundsInRoot
+      assertEquals(saveBounds.center.y, settingsBounds.center.y, 1f)
 
       toggle.performClick()
-      onNodeWithText("Playback").assertDoesNotExist()
+      onNodeWithText("Add boundary").assertDoesNotExist()
+      assertEquals(settingsBounds, settings.fetchSemanticsNode().boundsInRoot)
+      onNodeWithContentDescription("Play").performClick()
+      onNodeWithContentDescription("Pause").performClick()
+      runOnIdle { viewModel.seekTo(12_000L) }
+      onNodeWithContentDescription("Play").performClick()
+      onNodeWithContentDescription("Stop").performClick()
+      onNodeWithContentDescription("Play").assertExists()
+      assertEquals(2, player.playCount)
+      assertEquals(0L, viewModel.uiState.value.playbackPositionMs)
       assertTrue(timeline.fetchSemanticsNode().boundsInRoot.height > expandedHeight)
       timeline.performScrollToIndex(4)
       onNodeWithText("Show controls").performClick()
 
       assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
-      onNodeWithText("Playback").assertExists()
+      onNodeWithText("Add boundary").assertExists()
     }
 
   @OptIn(ExperimentalTestApi::class)

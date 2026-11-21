@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Put Play/Pause, Stop, and Playback settings icons beside Save / Load in the annotation header.
 - Show annotation as one horizontally scrolling, double-height spectrogram band and remove the in-editor legends and instructions.
 - Use the shared song picker for annotation recordings and show separate decoding, transcription, spectrogram, timeline, and playback preparation statuses.
 - Open audio annotation from a song list and group BPM, tracks, and speed in a Playback popup.

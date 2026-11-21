@@ -29,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.DropdownMenu
 import androidx.compose.material.DropdownMenuItem
+import androidx.compose.material.Icon
+import androidx.compose.material.IconButton
 import androidx.compose.material.LinearProgressIndicator
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
@@ -36,6 +38,11 @@ import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -79,6 +86,7 @@ import com.shaku.hero.data.SongNoteFilterSummary
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.components.HeroDropdown
+import com.shaku.hero.ui.components.HoverTooltip
 import com.shaku.hero.ui.components.PageHeader
 import com.shaku.hero.ui.components.songSelectionSection
 import com.shaku.hero.ui.toClipEntry
@@ -209,6 +217,25 @@ fun AnnotationScreen(
       },
       backDescription = "Back from audio annotation",
       actions = {
+        val playbackAction = if (state.isPlaying) "Pause" else "Play"
+        HoverTooltip(playbackAction) {
+          IconButton(
+            onClick = viewModel::togglePlayback,
+            enabled = state.isPlaying || annotationPlaybackEnabled(state),
+          ) {
+            Icon(if (state.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow, contentDescription = playbackAction)
+          }
+        }
+        HoverTooltip("Stop") {
+          IconButton(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
+            Icon(Icons.Filled.Stop, contentDescription = "Stop")
+          }
+        }
+        HoverTooltip("Playback settings") {
+          IconButton(onClick = { showPlaybackSettings = true }, enabled = state.selectedSong != null) {
+            Icon(Icons.Filled.Settings, contentDescription = "Playback settings")
+          }
+        }
         TextButton(
           onClick = { showAnnotationTransfer = true },
           enabled = state.durationMs > 0L && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
@@ -283,29 +310,11 @@ fun AnnotationScreen(
               optionToText = { length -> "${length.value} shaku" },
             )
           }
-          FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+          Button(
+            onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
+            enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
           ) {
-            Button(
-              onClick = viewModel::togglePlayback,
-              enabled = state.isPlaying || annotationPlaybackEnabled(state),
-            ) {
-              Text(if (state.isPlaying) "Pause" else "Play")
-            }
-            Button(onClick = viewModel::stopPlayback, enabled = state.playbackPositionMs > 0L || state.isPlaying) {
-              Text("Stop")
-            }
-            TextButton(onClick = { showPlaybackSettings = true }, enabled = state.selectedSong != null) {
-              Text("Playback")
-            }
-            Button(
-              onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
-              enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
-            ) {
-              Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
-            }
+            Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
           }
           if (selectedEvent != null) {
             val selectedEventDescription = annotationTimelineEventDescription(selectedEventIndex, selectedEvent)
