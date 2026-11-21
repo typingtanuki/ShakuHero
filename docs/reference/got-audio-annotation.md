@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 38
+revision: 39
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference
@@ -14,7 +14,7 @@ quadrant: reference
 
 ## Analysis view
 
-The editor analyzes each bundled recording with the offline pYIN transcription pipeline and shows a single spectrogram band that scrolls horizontally from left to right. The band is 320 dp high when space permits; hide the controls to free space on short screens. Automatic transcription events are drawn over the upper half; human-validated score notation appears in the lower half when available. Note fills are lightly translucent, and note labels are white with a black shadow. The lower reference lane is read-only; note edits and boundary taps apply only to the upper lane. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
+The editor analyzes each bundled recording with the offline pYIN transcription pipeline and shows a single spectrogram band that scrolls horizontally from left to right. The band is 320 dp high when space permits; hide the controls to free space on short screens. Automatic transcription events are drawn over the upper half; human-validated score notation appears in the lower half when available. Note fills are lightly translucent, and note labels are white with a black shadow. The lower reference lane is read-only; note edits apply only to the upper lane. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. Transcription uses the app default of 80 BPM.
 
 The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
@@ -22,7 +22,7 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 ## Playback
 
-The header next to **Save / Load** contains a **Play / Pause** icon, a **Stop** icon, and a **Playback settings** gear. They stay visible when the edit controls are collapsed. Open the gear to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**.
+The header next to **Save / Load** contains a **Play / Pause** icon, a **Stop** icon, and a **Playback settings** gear. They stay visible when the edit controls are collapsed. Open the gear to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. After analysis, the gear also offers **Shakuhachi length**. Changing length reruns transcription and updates the generated notes and sound-model comparison. A local draft with reviewed edits cannot change length without reimporting the source. Loading and error messages remain visible; routine playback and ready messages are hidden.
 
 The controls panel stays above the spectrogram timeline while the band scrolls horizontally. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
 
@@ -38,7 +38,7 @@ The controls panel stays above the spectrogram timeline while the band scrolls h
 - **Edit** opens separate **Register** and **Note** selectors. To mark an event as a rest, select **Rest** under **Register**, then **Apply**. This keeps its start and end times. To turn a rest back into a pitched note, select a register and note, then **Apply**.
 - The shift controls use **<** to move earlier and **>** to move later by one 1/64 note at 80 BPM. This is 46.875 ms, rounded to 47 ms because annotation event times are stored as integer milliseconds. Shifts adjust the neighboring event boundary to keep events aligned and preserve a minimum 50 ms segment.
 - Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.
-- **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. After a successful split, selection moves to the right-hand segment. For a precise touch split, tap **Add boundary**, then tap within a note region. Splits closer than 50 ms to either end are ignored.
+- **Split** divides the selected event at its midpoint when both resulting segments are at least 50 ms long. After a successful split, selection moves to the right-hand segment. For an exact split, use **Split at playhead**. Splits closer than 50 ms to either end are ignored.
 - **Merge** joins the selected event with its preceding event. The merged region keeps the left-hand pitch, and selection stays on the surviving left-hand event. This also provides a keyboard and screen-reader action for merging a boundary.
 - **Delete note** removes a pitched event and extends the immediately preceding event through its end time. The preceding event keeps its pitch, or remains REST. The first event cannot be deleted because there is no preceding event to extend; REST events cannot be deleted with this control.
 

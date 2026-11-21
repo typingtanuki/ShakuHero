@@ -91,7 +91,6 @@ data class AnnotationUiState(
   val isAudioAvailable: Boolean = false,
   val playbackMode: AnnotationPlaybackMode = AnnotationPlaybackMode.AUDIO,
   val playbackSpeed: AnnotationPlaybackSpeed = AnnotationPlaybackSpeed.NORMAL,
-  val isAddingBoundary: Boolean = false,
   val notes: List<AnnotationNoteEvent> = emptyList(),
   val humanReferenceEvents: List<AnnotationNoteEvent> = emptyList(),
   val selectedEventIndex: Int? = null,
@@ -111,10 +110,8 @@ data class AnnotationUiState(
   val isLocalAudioDraft: Boolean = false,
   val draftSourceFingerprint: String? = null,
   val hasDraftDurationMismatch: Boolean = false,
-  val status: String = "Loading annotation recordings…",
+  val status: String? = null,
 )
-
-private const val SOURCE_PLAYBACK_PREPARING = "Opening source audio for playback…"
 
 private val annotationRecordingNamesBySongId =
   mapOf(
@@ -238,12 +235,6 @@ class AnnotationViewModel(
         state.copy(
           isTranscriptionPreparing = false,
           pendingShakuhachiLength = null,
-          status =
-            if (state.isLocalAudioDraft) {
-              "Local draft · not independently reviewed ground truth."
-            } else {
-              readyStatus(length)
-            },
         )
       if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
       return
@@ -269,7 +260,7 @@ class AnnotationViewModel(
       state.copy(
         isTranscriptionPreparing = true,
         pendingShakuhachiLength = length,
-        status = "Transcribing at ${length.value} shaku…",
+        status = null,
       )
     lengthTranscriptionJob =
       viewModelScope.launch {
@@ -310,12 +301,6 @@ class AnnotationViewModel(
               shakuhachiLength = transcription.length,
               isTranscriptionPreparing = false,
               pendingShakuhachiLength = null,
-              status =
-                if (activeDraft != null) {
-                  "Local draft · not independently reviewed ground truth."
-                } else {
-                  readyStatus(transcription.length)
-                },
             )
           _uiState.value = updatedState
           activeDraft?.let { draft ->
@@ -356,16 +341,7 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.hasDraftDurationMismatch || bpm !in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM) return false
     if (state.generatedSongBpm == bpm) return true
-    _uiState.value =
-      state.copy(
-        generatedSongBpm = bpm,
-        status =
-          if (playerReady && !state.isLocalAudioDraft && !state.isTranscriptionPreparing) {
-            readyStatus(state.shakuhachiLength, bpm)
-          } else {
-            state.status
-          },
-      )
+    _uiState.value = state.copy(generatedSongBpm = bpm)
     persistActiveDraft()
     return true
   }
@@ -436,7 +412,7 @@ class AnnotationViewModel(
     playbackStartPositionMs = state.playbackPositionMs
     playbackStartTimeMs = MonotonicTime.nowMs()
     if (state.playbackMode.includesAudio) audioPlayer.play()
-    _uiState.value = state.copy(isPlaying = true, status = "Playing ${state.selectedSong.title}.")
+    _uiState.value = state.copy(isPlaying = true)
     startPositionUpdates()
     if (state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
   }
@@ -448,13 +424,13 @@ class AnnotationViewModel(
     positionJob = null
     currentToneEvent = -1
     tonePlayer.stopTone()
-    _uiState.value = _uiState.value.copy(isPlaying = false, isLoopingSpan = false, status = "Playback paused.")
+    _uiState.value = _uiState.value.copy(isPlaying = false, isLoopingSpan = false)
   }
 
   fun stopPlayback() {
     pausePlayback()
     audioPlayer.seekTo(0L)
-    _uiState.value = _uiState.value.copy(playbackPositionMs = 0L, status = "Playback stopped.")
+    _uiState.value = _uiState.value.copy(playbackPositionMs = 0L)
   }
 
   fun seekTo(positionMs: Long) {
@@ -542,8 +518,6 @@ class AnnotationViewModel(
         canRedo = false,
         shakuhachiLength = document.shakuhachiLength,
         pendingShakuhachiLength = null,
-        isAddingBoundary = false,
-        status = "Annotations loaded.",
       )
     persistActiveDraft()
     currentToneEvent = -1
@@ -608,7 +582,7 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.hasDraftDurationMismatch || undoHistory.isEmpty()) return false
     redoHistory.add(TimelineSnapshot(state.notes, state.selectedEventIndex))
-    restoreTimeline(undoHistory.removeAt(undoHistory.lastIndex), "Undo complete.")
+    restoreTimeline(undoHistory.removeAt(undoHistory.lastIndex))
     return true
   }
 
@@ -616,20 +590,15 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.hasDraftDurationMismatch || redoHistory.isEmpty()) return false
     undoHistory.add(TimelineSnapshot(state.notes, state.selectedEventIndex))
-    restoreTimeline(redoHistory.removeAt(redoHistory.lastIndex), "Redo complete.")
+    restoreTimeline(redoHistory.removeAt(redoHistory.lastIndex))
     return true
-  }
-
-  fun setAddingBoundary(enabled: Boolean) {
-    if (_uiState.value.hasDraftDurationMismatch) return
-    _uiState.value = _uiState.value.copy(isAddingBoundary = enabled)
   }
 
   fun addBoundary(positionMs: Long): Boolean {
     val state = _uiState.value
     if (state.hasDraftDurationMismatch) return false
     val edited = AnnotationTimelineEditor.split(state.notes, positionMs)
-    return applyTimelineEdit(edited, isAddingBoundary = false)
+    return applyTimelineEdit(edited)
   }
 
   fun splitSelectedEventAtPlayhead(eventIndex: Int): Boolean {
@@ -637,7 +606,7 @@ class AnnotationViewModel(
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
     if (!AnnotationTimelineEditor.canSplitAt(state.notes, eventIndex, state.playbackPositionMs)) return false
     val edited = AnnotationTimelineEditor.split(state.notes, state.playbackPositionMs)
-    return applyTimelineEdit(edited, selectedEventIndex = eventIndex + 1, isAddingBoundary = false)
+    return applyTimelineEdit(edited, selectedEventIndex = eventIndex + 1)
   }
 
   fun removeBoundary(boundaryIndex: Int): Boolean {
@@ -710,7 +679,6 @@ class AnnotationViewModel(
   private fun applyTimelineEdit(
     edited: List<AnnotationNoteEvent>,
     selectedEventIndex: Int? = _uiState.value.selectedEventIndex,
-    isAddingBoundary: Boolean = _uiState.value.isAddingBoundary,
   ): Boolean {
     val state = _uiState.value
     if (edited === state.notes) return false
@@ -721,7 +689,6 @@ class AnnotationViewModel(
         selectedEventIndex = selectedEventIndex,
         canUndo = undoHistory.isNotEmpty(),
         canRedo = false,
-        isAddingBoundary = isAddingBoundary,
       )
     persistActiveDraft()
     currentToneEvent = -1
@@ -736,17 +703,13 @@ class AnnotationViewModel(
     redoHistory.clear()
   }
 
-  private fun restoreTimeline(
-    snapshot: TimelineSnapshot,
-    status: String,
-  ) {
+  private fun restoreTimeline(snapshot: TimelineSnapshot) {
     _uiState.value =
       _uiState.value.copy(
         notes = snapshot.notes,
         selectedEventIndex = snapshot.selectedEventIndex,
         canUndo = undoHistory.isNotEmpty(),
         canRedo = redoHistory.isNotEmpty(),
-        status = status,
       )
     persistActiveDraft()
     currentToneEvent = -1
@@ -1032,12 +995,10 @@ class AnnotationViewModel(
                 when {
                   durationChanged -> "Source duration changed. Existing draft is protected; edits are not saved."
                   playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
-                  !playerReady -> SOURCE_PLAYBACK_PREPARING
-                  importedDraft != null -> "Local draft · not independently reviewed ground truth."
-                  else -> readyStatus(effectiveLength, ANNOTATION_BPM)
+                  else -> null
                 },
             )
-          updateReadyState(durationMs)
+          updateReadyState()
           if (importedDraft != null && !durationChanged) {
             val generated = reusableDraft?.generatedEvents ?: generatedEvents.map { event -> event.toDraftEvent() }
             val reviewed = reusableDraft?.reviewedEvents ?: noteEvents.map { event -> event.toDraftEvent() }
@@ -1073,32 +1034,15 @@ class AnnotationViewModel(
       }
   }
 
-  private fun updateReadyState(playerDurationMs: Long) {
+  private fun updateReadyState() {
     if (!playerReady || !analysisReady) return
     val state = _uiState.value
     _uiState.value =
       state.copy(
         isPreparing = false,
         isAudioAvailable = true,
-        status =
-          when {
-            state.hasDraftDurationMismatch -> state.status
-            state.isLocalAudioDraft -> "Local draft · not independently reviewed ground truth."
-            state.isTranscriptionPreparing -> state.status
-            else -> readyStatus(state.shakuhachiLength)
-          },
       )
   }
-
-  private fun readyStatus(
-    length: ShakuhachiLength,
-    generatedSongBpm: Int = _uiState.value.generatedSongBpm,
-  ): String =
-    when {
-      playerReady -> "Ready · ${length.value} shaku · $generatedSongBpm BPM."
-      playerFailed -> playerFailureMessage ?: "Audio playback is unavailable."
-      else -> SOURCE_PLAYBACK_PREPARING
-    }
 
   private fun preparePlayer(
     generation: Long,
@@ -1106,15 +1050,15 @@ class AnnotationViewModel(
   ) {
     val requestGeneration = ++playerRequestGeneration
     playerRequestActive = true
-    _uiState.value = _uiState.value.copy(isPreparing = true, isAudioAvailable = false, status = SOURCE_PLAYBACK_PREPARING)
+    _uiState.value = _uiState.value.copy(isPreparing = true, isAudioAvailable = false)
     audioPlayer.prepare(
       audioPath = audioPath,
-      onPrepared = { durationMs ->
+      onPrepared = {
         if (generation != loadGeneration || requestGeneration != playerRequestGeneration) return@prepare
         playerRequestActive = false
         playerReady = true
         playerFailed = false
-        updateReadyState(durationMs)
+        updateReadyState()
       },
       onCompleted = {
         val state = _uiState.value
@@ -1260,7 +1204,6 @@ class AnnotationViewModel(
         isPlaying = false,
         isLoopingSpan = false,
         playbackPositionMs = positionMs,
-        status = "Playback finished.",
       )
   }
 

@@ -261,12 +261,19 @@ fun AnnotationScreen(
         ) { Text("Use reviewed result") }
       },
     )
+    val pendingLength = state.pendingShakuhachiLength
     val preparationStatus =
       when (state.analysisStage) {
         AnnotationAnalysisStage.DECODING -> "Decoding recording…"
         AnnotationAnalysisStage.TRANSCRIBING -> "Transcribing notes and estimating source tempo…"
         AnnotationAnalysisStage.BUILDING_TIMELINE -> if (state.isSpectrogramPreparing) null else "Building annotation timeline…"
-        null -> state.status
+        null ->
+          when {
+            state.status != null -> state.status
+            state.isPreparing -> "Opening source audio for playback…"
+            pendingLength != null -> "Transcribing at ${pendingLength.value} shaku…"
+            else -> null
+          }
       }
     if (preparationStatus != null) {
       Text(preparationStatus, style = MaterialTheme.typography.caption)
@@ -301,21 +308,6 @@ fun AnnotationScreen(
           modifier = Modifier.fillMaxWidth().verticalScroll(controlsScrollState),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          if (state.spectrogram != null) {
-            HeroDropdown(
-              label = "Shakuhachi length",
-              options = ShakuhachiPitchDatabase.getAllLengths(),
-              selected = state.pendingShakuhachiLength ?: state.shakuhachiLength,
-              onSelected = viewModel::setShakuhachiLength,
-              optionToText = { length -> "${length.value} shaku" },
-            )
-          }
-          Button(
-            onClick = { viewModel.setAddingBoundary(!state.isAddingBoundary) },
-            enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
-          ) {
-            Text(if (state.isAddingBoundary) "Tap timeline…" else "Add boundary")
-          }
           if (selectedEvent != null) {
             val selectedEventDescription = annotationTimelineEventDescription(selectedEventIndex, selectedEvent)
             Row(
@@ -555,9 +547,6 @@ fun AnnotationScreen(
                 popupPage = AnnotationNotePopupPage.ACTIONS
                 selectTimelineEvent(eventIndex)
               },
-              onAddBoundary = { positionMs ->
-                if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
-              },
               onEditNote = { eventIndex ->
                 if (!state.isTranscriptionPreparing) editingNoteIndex = eventIndex
               },
@@ -580,6 +569,7 @@ fun AnnotationScreen(
       onGeneratedBpmChanged = viewModel::setGeneratedSongBpm,
       onPlaybackModeChanged = viewModel::setPlaybackMode,
       onPlaybackSpeedChanged = viewModel::setPlaybackSpeed,
+      onShakuhachiLengthChanged = viewModel::setShakuhachiLength,
       onDismiss = { showPlaybackSettings = false },
     )
   }
@@ -681,6 +671,7 @@ private fun AnnotationPlaybackDialog(
   onGeneratedBpmChanged: (Int) -> Unit,
   onPlaybackModeChanged: (AnnotationPlaybackMode) -> Unit,
   onPlaybackSpeedChanged: (AnnotationPlaybackSpeed) -> Unit,
+  onShakuhachiLengthChanged: (ShakuhachiLength) -> Unit,
   onDismiss: () -> Unit,
 ) {
   var generatedBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
@@ -693,6 +684,15 @@ private fun AnnotationPlaybackDialog(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text("Playback", style = MaterialTheme.typography.h6)
+        if (state.spectrogram != null && !state.hasDraftDurationMismatch) {
+          HeroDropdown(
+            label = "Shakuhachi length",
+            options = ShakuhachiPitchDatabase.getAllLengths(),
+            selected = state.pendingShakuhachiLength ?: state.shakuhachiLength,
+            onSelected = onShakuhachiLengthChanged,
+            optionToText = { length -> "${length.value} shaku" },
+          )
+        }
         OutlinedTextField(
           value = state.sourceAudioBpm?.toString() ?: "—",
           onValueChange = {},
@@ -912,7 +912,6 @@ private fun AnnotationSpectrogramTile(
   onPopupPageChange: (AnnotationNotePopupPage) -> Unit,
   onDismissNotePopup: () -> Unit,
   onSelectNote: (Int, Long) -> Unit,
-  onAddBoundary: (Long) -> Unit,
   onEditNote: (Int) -> Unit,
   onShiftStart: (Int, Int) -> Unit,
   onShiftEnd: (Int, Int) -> Unit,
@@ -944,22 +943,17 @@ private fun AnnotationSpectrogramTile(
   val pitchContourColor = MaterialTheme.colors.secondary
 
   val selectNote by rememberUpdatedState(onSelectNote)
-  val addBoundary by rememberUpdatedState(onAddBoundary)
   BoxWithConstraints(
     modifier =
       modifier
         .clipToBounds()
         .background(Color.Black)
-        .pointerInput(visibleEvents, state.isAddingBoundary, rowStartMs, rowEndMs) {
+        .pointerInput(visibleEvents, rowStartMs, rowEndMs) {
           detectTapGestures { tap ->
             if (!annotationTapTargetsGeneratedLane(tap.y, size.height.toFloat())) return@detectTapGestures
             val positionMs = (rowStartMs + tap.x / size.width * (rowEndMs - rowStartMs)).toLong()
-            if (state.isAddingBoundary) {
-              addBoundary(positionMs)
-            } else {
-              val event = visibleEvents.firstOrNull { positionMs >= it.second.startMs && positionMs < it.second.endMs }
-              if (event != null) selectNote(event.first, positionMs)
-            }
+            val event = visibleEvents.firstOrNull { positionMs >= it.second.startMs && positionMs < it.second.endMs }
+            if (event != null) selectNote(event.first, positionMs)
           }
         },
   ) {

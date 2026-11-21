@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Hide routine annotation status messages, move shakuhachi length to Playback settings, and keep Split and Split at playhead in place of Add boundary.
 - Put Play/Pause, Stop, and Playback settings icons beside Save / Load in the annotation header.
 - Show annotation as one horizontally scrolling, double-height spectrogram band and remove the in-editor legends and instructions.
 - Use the shared song picker for annotation recordings and show separate decoding, transcription, spectrogram, timeline, and playback preparation statuses.

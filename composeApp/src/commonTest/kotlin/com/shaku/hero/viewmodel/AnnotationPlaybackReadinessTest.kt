@@ -461,6 +461,7 @@ class AnnotationPlaybackReadinessTest {
             .uiState
             .value
             .status
+            .orEmpty()
             .contains("Existing draft is protected"),
         )
         assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
@@ -524,8 +525,11 @@ class AnnotationPlaybackReadinessTest {
         }
       }
 
+      waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
+      onNodeWithText("Shakuhachi length").assertDoesNotExist()
       onNodeWithText("Playback speed").assertDoesNotExist()
       onNodeWithContentDescription("Playback settings").performClick()
+      onNodeWithText("Shakuhachi length").assertExists()
       onNodeWithText("Source audio BPM").assertExists()
       onNodeWithText("Generated song BPM").assertExists()
       onNodeWithText("Playback tracks").assertExists()
@@ -551,6 +555,7 @@ class AnnotationPlaybackReadinessTest {
       }
       waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
       runOnIdle { player.completePreparation() }
+      onNodeWithText("Ready ·", substring = true).assertDoesNotExist()
 
       val toggle = onNodeWithText("Hide controls")
       val timeline = onNodeWithContentDescription("Annotation timeline")
@@ -579,12 +584,14 @@ class AnnotationPlaybackReadinessTest {
       onNodeWithContentDescription("Play").assertExists()
       assertEquals(2, player.playCount)
       assertEquals(0L, viewModel.uiState.value.playbackPositionMs)
+      onNodeWithText("Playback stopped.").assertDoesNotExist()
       assertTrue(timeline.fetchSemanticsNode().boundsInRoot.height > expandedHeight)
       timeline.performScrollToIndex(4)
       onNodeWithText("Show controls").performClick()
 
       assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
-      onNodeWithText("Add boundary").assertExists()
+      onNodeWithText("Add boundary").assertDoesNotExist()
+      onNodeWithText("Split").assertExists()
     }
 
   @OptIn(ExperimentalTestApi::class)
