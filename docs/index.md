@@ -51,6 +51,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Acoustic ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoders and fixed-boundary pitch evidence with grouped, source-time metrics.
 - [Weak audio-score alignment](reference/cli/weak-score-alignment.md) — compare multiscale DTW and bounded repeat/edit paths with explicit uncertainty, source-clock intervals, and retained coverage.
 - [Synthetic paired corpus](reference/cli/synthetic-paired-corpus.md) — seeded score/performance edits, genuine app generators, licensed sample playback, held-out computed families, and explicit dry-versus-wet truth limits.
+- [Confidence-masked adaptation](reference/cli/weak-voicing-adaptation.md) — audit weak labels separately from creation, fit a score-free voicing gate, and compare frozen public, synthetic and unlabelled local proxies.
 - [Audio screening CLI](reference/cli/standalone-audio-screening.md) — batch screening options, JSONL results, local model behavior, and prototype limits.
 - [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — use the desktop screening task for local WAV/WAVE/MP3 files; see the reference for model training and limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.

@@ -286,6 +286,39 @@ The two oscillator splits contain 12,030 known dry-model centers and 1,338 omitt
 
 The private seed is `shaku-synthetic-v1`; plan SHA-256 is `89cf3efc46014367bdbffb5beadd7531acd7ef7448c438c4f640c482b8426a1d` and completed manifest SHA-256 is `97a8551196ff4c611c05c0992f82bcc3a047d9a4de6ab966afd91c5cddbd4d0f`. Audio, donor samples and manifests stay outside Git. This corpus enables the next ablation; it is not a trained or adopted transcriber.
 
+## Executed confidence-masked adaptation
+
+The [weak-target and student tools](../reference/cli/weak-voicing-adaptation.md) now separate label creation, timed-reference audit, training and score-free inference. Fresh GuitarSet train (`00_BN1-147-Gb_solo`) and validation (`04_Jazz1-130-D_solo`) performances were acquired as CRC-checked, hashed ZIP members under CC BY 4.0; whole-archive MD5 was not verified. The original `05_Funk1-114-Ab_solo` test manifest was frozen unchanged before pseudo-label creation. Each split contains six strings of one performance, not six independent recordings.
+
+For this public proxy, ordered reference note pitches become a score with uniform dummy durations; all original timing is removed before alignment. This is public-label-derived pitch-order assistance, not an independent written score. Positive masks require an accepted zero-transposition graph core and pYIN/CREPE/score agreement. Sustained acoustic quiet plus both teachers unvoiced can supply negative masks independently of score rejection. Boundary uncertainty, missing teachers, deviations and pitch ambiguity remain unknown.
+
+| Mask audit | Positive / negative / unknown centers | Audited positive voicing precision | Reference coverage |
+|---|---:|---:|---:|
+| Train | 152 / 227 / 9,743 | 114/114 | 6.54% |
+| Validation | 387 / 1,559 / 9,502 | 354/355 | 29.32% |
+| Test, score-assisted audit only | 292 / 4,480 / 8,284 | 266/266 | 25.44% |
+
+Conditional positive pitch correctness within 50 cents was 100% on matched voiced references. **Negative precision is unavailable:** no negative mask matched an annotated reference timestamp. Neither missing reference times nor high conditional pitch consistency establishes silence precision, repeated-note identity, or attack/release accuracy. Test-assisted masks never train the student and are not its score-free predictions.
+
+A deterministic logistic voicing gate was fitted from controlled dry-model targets, then from those targets plus only the public train mask, with equal domain weight. Unknown/zero-weight centers affect neither fitted normalization nor loss. Student inference uses local acoustics and pYIN only; it never receives score, CREPE or test labels, and never changes a retained frequency. Validation contained only 17 known-unvoiced centers, below the frozen minimum, so both models used the predeclared uncalibrated 0.5 threshold.
+
+| Measurement and reference scope | No adaptation | Synthetic-only | Weak-adapted |
+|---|---:|---:|---:|
+| Public test raw F0 accuracy, 50 cents | 92.53% | 92.53% | 92.33% |
+| Public test voicing F1 | 99.20% | 99.20% | 99.13% |
+| Public test generic-decoder onset F1 | 54.55% | 54.55% | 61.15% |
+| Public test generic-decoder onset/offset F1 | 37.58% | 37.58% | 43.31% |
+| Held-out synthetic dry-model voicing F1 | 97.50% | 98.34% | 98.51% |
+| Unlabelled Hon Shirabe voiced-support retention, **not accuracy** | 100% | 100% | 100% |
+
+Public event gains coexist with slightly worse voicing/F0 and come from the generic six-frame decoder on one guitar performance. Synthetic gains measure known oscillator support, not independent wet-acoustic or real-wind correctness. The 207.2535-second original-source Hon Shirabe proxy retained all 13,113 baseline voiced centers in every variant; its previous known-score graph alignment still contributes zero qualified seconds. Local accuracy remains unavailable rather than being inferred from retention or score agreement.
+
+**Decision: reject production adoption.** The frozen criteria found no voicing gain over controls, insufficient independent test performances, insufficient known-unvoiced test support and no independent wind test audio. Do not loosen masks or tune on the test performance to turn these results into an adoption. The promising event-F1 change is a bounded research finding, not a shakuhachi improvement claim.
+
+No new human-timed labels were required. Existing recordings, ordered scores, public performed references and controlled synthesis are enough to run this falsifiable experiment, but they do not automatically establish reliable silence labels or target-domain gains. This supplies a reproducible alternative to curating an entire synchronized notation corpus while preserving the stronger blockers on `.6`, `.16` and `.17`.
+
+Private trial protocol SHA-256 is `553c8389046e690639d4ca5f61873b9fde0d8660254f830639f4b9e1d7f8b6b2`; summary SHA-256 is `2d88cb164bcc3097ca6856b45b228e5fe3bd2f48cb42def92cdf56bf6d83a6a2`. Frozen references, audio, pseudo-labels, predictions and model weights remain outside Git.
+
 ## Ordered experiments in Beads
 
 Beads is authoritative for status and dependencies. These are experiments with adopt/reject decisions, not promises of a particular improvement.
@@ -297,7 +330,7 @@ Beads is authoritative for status and dependencies. These are experiments with a
 | 3 | `shaku-hero-0yj.35` | Implemented [teacher/boundary ablations](../reference/cli/acoustic-transcription-ablations.md); real and procedural results separate pitch, abstention, segmentation, runtime and memory. Production baseline retained. |
 | 4 | `shaku-hero-0yj.36` | Implemented [repeat/edit-aware weak alignment](../reference/cli/weak-score-alignment.md), complete alternatives/abstentions, controlled/public timing trials and a provenance-qualified local pilot. |
 | 5 | `shaku-hero-0yj.37` | Implemented [paired synthesis](../reference/cli/synthetic-paired-corpus.md) with actual app generators, licensed acoustic-flute samples, seeded performance/effect edits, dry-model uncertainty and disjoint computed score/renderer families. |
-| 6 | `shaku-hero-0yj.38` | Confidence-masked weak-label adaptation versus no-adaptation and synthetic-only baselines. Depends on `.35`, `.36`, `.37`; reject unsupported changes rather than forcing a model deployment. |
+| 6 | `shaku-hero-0yj.38` | Implemented [confidence-masked adaptation](../reference/cli/weak-voicing-adaptation.md), hidden-timing public mask audits and real synthetic-only/weak-student training; held-out and local-proxy findings support rejecting production adoption. |
 
 The investigation itself is `shaku-hero-0yj.32`. Existing `.6`, `.16`, `.17` retain their stronger independent-shakuhachi-label scope; their blockers were not bypassed or relabeled as solved.
 
@@ -314,3 +347,5 @@ Acoustic-ablation verification: 82 Python tests passed; real pYIN, PESTO, CREPE 
 Weak-alignment verification: 120 Python tests passed; `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Controlled and six-string public trials ran, plus original-source Hon Shirabe decode/alignment; Echigo voice/polyphony was inspected without reduction. Reviews covered dynamic-programming clocks/search and weak-target/provenance safety. Inference artifacts, decoded private audio and the refreshed label inventory remain outside Git.
 
 Paired-synthesis verification: 136 Python suite tests passed, followed by 12 focused corpus tests after adding rendered-prefix leakage protection. Eighteen desktop renderer/generator cases, the standalone renderer JAR, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. The actual 12-clip corpus rendered with room/noise and both Opus/uncompressed paths. Reviews covered oscillator labels, source clocks, sample loops and split safety.
+
+Weak-adaptation verification: all 160 Python tests, `assemble`, `:androidApp:assembleDebug` and `ktlintCheck` passed. Fresh licensed public acquisition, genuine pYIN/CREPE export, pitch-order alignment, separate mask audits, both student fits and frozen public/synthetic/local inference completed. Regression coverage includes unknown-mask normalization leakage, source clocks, boundaries/reverb tails, unchanged microtonal F0 and public split aliases. No new production runtime or redistributed audio/models were introduced.
