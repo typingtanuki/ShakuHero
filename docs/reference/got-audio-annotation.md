@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 35
+revision: 37
 trailingNewlines: 0
 description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
 quadrant: reference
@@ -14,17 +14,17 @@ quadrant: reference
 
 ## Analysis view
 
-The editor analyzes each bundled recording with the offline pYIN transcription pipeline and shows a 160 dp spectrogram chart for each 12-second row. Automatic transcription events are drawn over the upper half; human-validated score notation appears in the lower half when available. Note fills are lightly translucent, and note labels are white with a black shadow. The lower reference lane is read-only; note edits and boundary taps apply only to the upper lane. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
+The editor analyzes each bundled recording with the offline pYIN transcription pipeline and shows a single spectrogram band that scrolls horizontally from left to right. The band is 320 dp high when space permits; hide the controls to free space on short screens. Automatic transcription events are drawn over the upper half; human-validated score notation appears in the lower half when available. Note fills are lightly translucent, and note labels are white with a black shadow. The lower reference lane is read-only; note edits and boundary taps apply only to the upper lane. Timeline labels include shakuhachi register when the event is wide enough to display them. The **Previous** and **Next** controls select every event in order; the selected event label includes its pitch/register or REST. Transcription selects a shakuhachi length automatically from pitch-table fit, using 1.8 shaku as the preferred length when fits tie. After analysis, the **Shakuhachi length** selector lets the reviewer choose another supported length; this changes generated-note pitch lookup and the sound-model comparison, not the detected note events or source transcription. Transcription uses the app default of 80 BPM.
 
 The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
-The sound-model spectrogram is synthesized from the current note timeline at 22,050 Hz and compared with source-audio energy in the same chart. It shares the 12-second row time range and playback head, and regenerates after note, length, or boundary edits. It is a sound-model output, not a validated physical shakuhachi simulation.
+The sound-model spectrogram is synthesized from the current note timeline at 22,050 Hz and compared with source-audio energy in the same chart. It shares the recording timeline and playback head, and regenerates after note, length, or boundary edits. It is a sound-model output, not a validated physical shakuhachi simulation.
 
 ## Playback
 
 Open the **Playback** popup to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. **Play**, **Pause**, and **Stop** stay in the main controls.
 
-The controls panel stays above the spectrogram timeline while its rows scroll. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
+The controls panel stays above the spectrogram timeline while the band scrolls horizontally. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
 
 - **Play** and **Pause** control playback; **Stop** returns to the start.
 - **Playback speed** offers 0.5×, 0.75×, 1×, 1.25×, and 1.5×. It changes the listening rate and pitch of both source audio and generated tones by the same factor, including in combined playback and span loops. It does not change BPM fields, annotation timestamps, or the source file. The chosen speed stays set while switching recordings in the editor.
@@ -34,7 +34,7 @@ The controls panel stays above the spectrogram timeline while its rows scroll. S
 
 ## Editing
 
-- Tap a generated note to select and highlight it; a popup menu offers **Edit**, **Shift start**, and **Shift end**. Tapping outside the popup closes it. The shift popup stays anchored to the chart row while the note shape changes.
+- Tap a generated note to select and highlight it; a popup menu offers **Edit**, **Shift start**, and **Shift end**. Tapping outside the popup closes it. The shift popup stays anchored to the tapped time while the note shape changes.
 - **Edit** opens separate **Register** and **Note** selectors. To mark an event as a rest, select **Rest** under **Register**, then **Apply**. This keeps its start and end times. To turn a rest back into a pitched note, select a register and note, then **Apply**.
 - The shift controls use **<** to move earlier and **>** to move later by one 1/64 note at 80 BPM. This is 46.875 ms, rounded to 47 ms because annotation event times are stored as integer milliseconds. Shifts adjust the neighboring event boundary to keep events aligned and preserve a minimum 50 ms segment.
 - Use **Previous** and **Next** to select any event. They are keyboard-focusable and have event-specific screen-reader labels; the selected event label identifies the current event even when its canvas label is hidden because it is narrow.

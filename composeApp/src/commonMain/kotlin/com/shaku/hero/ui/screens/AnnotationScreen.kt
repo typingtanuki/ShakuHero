@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,10 +44,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -114,6 +117,13 @@ private val noteColors =
     Color(0xFFD8DEE9),
   )
 
+private val annotationSpectrogramHeight = 320.dp
+
+private data class AnnotationNotePopup(
+  val eventIndex: Int,
+  val positionMs: Long,
+)
+
 @Composable
 internal fun AnnotationSongSelectionScreen(
   onBack: () -> Unit,
@@ -164,12 +174,10 @@ fun AnnotationScreen(
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
-  val humanReferenceEvents = state.humanReferenceEvents
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var editingTimingIndex by remember { mutableStateOf<Int?>(null) }
-  var focusedEventIndex by remember(state.selectedSong?.id) { mutableStateOf<Int?>(null) }
-  var popupEventIndex by remember { mutableStateOf<Int?>(null) }
-  var popupRowIndex by remember { mutableStateOf<Int?>(null) }
+  var isTimelineFocused by remember(state.selectedSong?.id) { mutableStateOf(false) }
+  var notePopup by remember(state.selectedSong?.id) { mutableStateOf<AnnotationNotePopup?>(null) }
   var popupPage by remember { mutableStateOf(AnnotationNotePopupPage.ACTIONS) }
   var showReport by remember { mutableStateOf(false) }
   var showPlaybackSettings by remember { mutableStateOf(false) }
@@ -179,16 +187,7 @@ fun AnnotationScreen(
   val timelineListState = rememberLazyListState()
   val selectedEventIndex = (state.selectedEventIndex ?: 0).coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
-  val selectTimelineEvent: (Int) -> Unit = { index ->
-    viewModel.selectEvent(index)
-    if (focusedEventIndex != null) focusedEventIndex = index
-  }
-  val showNoteActions: (Int, Int) -> Unit = { index, rowIndex ->
-    selectTimelineEvent(index)
-    popupEventIndex = index
-    popupRowIndex = rowIndex
-    popupPage = AnnotationNotePopupPage.ACTIONS
-  }
+  val selectTimelineEvent = viewModel::selectEvent
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
   DisposableEffect(viewModel, initialSong, initialDraftId) {
@@ -199,21 +198,6 @@ fun AnnotationScreen(
     }
     viewModel.onScreenEntered()
     onDispose { viewModel.onScreenExited() }
-  }
-  LaunchedEffect(state.selectedEventIndex) {
-    if (focusedEventIndex != null) focusedEventIndex = state.selectedEventIndex
-  }
-  val rowCount =
-    if (state.spectrogram != null) {
-      ceil(state.durationMs.toDouble() / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-    } else {
-      0
-    }
-  LaunchedEffect(focusedEventIndex, selectedEventIndex, state.notes, rowCount) {
-    if (rowCount == 0) return@LaunchedEffect
-    val selected = state.notes.getOrNull(focusedEventIndex ?: selectedEventIndex) ?: return@LaunchedEffect
-    val rowIndex = (selected.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt().coerceIn(0, rowCount - 1)
-    timelineListState.animateScrollToItem(if (focusedEventIndex != null) 0 else rowIndex)
   }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(
@@ -250,13 +234,6 @@ fun AnnotationScreen(
         ) { Text("Use reviewed result") }
       },
     )
-    if (state.isLocalAudioDraft) {
-      Text(
-        text = "Local audio draft · not independently verified ground truth",
-        style = MaterialTheme.typography.caption,
-        color = MaterialTheme.colors.onSurface.copy(alpha = 0.7f),
-      )
-    }
     val preparationStatus =
       when (state.analysisStage) {
         AnnotationAnalysisStage.DECODING -> "Decoding recording…"
@@ -283,7 +260,12 @@ fun AnnotationScreen(
           Modifier.fillMaxWidth().layout { measurable, constraints ->
             // Keep timeline space available even when the controls overflow in landscape.
             val panelConstraints =
-              if (constraints.hasBoundedHeight) constraints.copy(maxHeight = constraints.maxHeight * 3 / 5) else constraints
+              if (constraints.hasBoundedHeight) {
+                val remaining = constraints.maxHeight - annotationSpectrogramHeight.roundToPx() - 6.dp.roundToPx()
+                constraints.copy(maxHeight = remaining.coerceIn(constraints.maxHeight / 3, constraints.maxHeight * 3 / 5))
+              } else {
+                constraints
+              }
             val panel = measurable.measure(panelConstraints)
             layout(panel.width, panel.height) { panel.placeRelative(0, 0) }
           },
@@ -398,12 +380,10 @@ fun AnnotationScreen(
                 Text(if (state.isLoopingSpan) "Stop span loop" else "Loop span")
               }
               TextButton(
-                onClick = {
-                  focusedEventIndex = if (focusedEventIndex == selectedEventIndex) null else selectedEventIndex
-                },
+                onClick = { isTimelineFocused = !isTimelineFocused },
                 enabled = state.spectrogram != null,
               ) {
-                Text(if (focusedEventIndex == selectedEventIndex) "Full timeline" else "Focus")
+                Text(if (isTimelineFocused) "Full timeline" else "Focus")
               }
               TextButton(
                 onClick = { editingNoteIndex = selectedEventIndex },
@@ -472,14 +452,6 @@ fun AnnotationScreen(
             }
           }
           if (state.durationMs > 0L) {
-            Text(
-              if (state.isLocalAudioDraft) {
-                "Tap a generated event to select it; use Play span to audition it with context, Focus to zoom, Time (ms) for exact boundaries, Rest to mark a pause, and Undo/Redo to reverse edits. Local audio has no independent notation reference; generated notes and pitch contour are evidence, not ground truth. Previous and Next keep these controls keyboard- and screen-reader-accessible."
-              } else {
-                "Tap a generated event to select it; use Play span to audition it with context, Focus to zoom, Time (ms) for exact boundaries, Rest, and Undo/Redo. The lower half is the read-only score reference. Save / Load keeps exact event times in milliseconds; Previous and Next make event controls accessible to keyboard and screen-reader users."
-              },
-              style = MaterialTheme.typography.caption,
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
               Text(formatTime(state.playbackPositionMs))
               Slider(
@@ -517,82 +489,74 @@ fun AnnotationScreen(
         }
       }
     }
-    LazyColumn(
-      state = timelineListState,
-      modifier = Modifier.weight(1f).semantics { contentDescription = "Annotation timeline" },
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      if (state.durationMs > 0L && state.spectrogram != null) {
-        val focusedNote = focusedEventIndex?.let { index -> state.notes.getOrNull(index) }
-        if (focusedNote != null) {
-          val rowIndex = (focusedNote.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-          val rowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
-          val rowEndMs = min(rowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
-          val windowStartMs = max(rowStartMs, focusedNote.startMs - 1_500L)
-          val windowEndMs = min(rowEndMs, focusedNote.endMs + 1_500L)
-          item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-              Text(
-                "Focused ${annotationTimelineEventDescription(focusedEventIndex ?: selectedEventIndex, focusedNote)} · " +
-                  "${formatTime(windowStartMs)}–${formatTime(windowEndMs)}",
-                style = MaterialTheme.typography.caption,
-              )
-              AnnotationTimelineRow(
-                state = state,
-                humanReferenceEvents = humanReferenceEvents,
-                rowIndex = rowIndex,
-                popupEventIndex = popupEventIndex,
-                popupRowIndex = popupRowIndex,
-                popupPage = popupPage,
-                onPopupPageChange = { page -> popupPage = page },
-                onDismissNotePopup = {
-                  popupEventIndex = null
-                  popupRowIndex = null
-                },
-                onSelectNote = { index -> showNoteActions(index, rowIndex) },
-                onAddBoundary = { positionMs ->
-                  if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
-                },
-                onEditNote = { index ->
-                  if (!state.isTranscriptionPreparing) editingNoteIndex = index
-                },
-                onShiftStart = { index, direction ->
-                  if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
-                },
-                onShiftEnd = { index, direction ->
-                  if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
-                },
-                windowStartMs = windowStartMs,
-                windowEndMs = windowEndMs,
-              )
+    val spectrogram = state.spectrogram
+    if (state.durationMs > 0L && spectrogram != null) {
+      val focusedNote = selectedEvent.takeIf { isTimelineFocused }
+      val windowStartMs = focusedNote?.let { (it.startMs - 1_500L).coerceAtLeast(0L) } ?: 0L
+      val windowEndMs = focusedNote?.let { (it.endMs + 1_500L).coerceAtMost(state.durationMs) } ?: state.durationMs
+      val firstTile = (windowStartMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+      val lastTile = ((windowEndMs - 1) / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
+      val viewportDurationMs =
+        if (focusedNote != null) windowEndMs - windowStartMs else min(windowEndMs, ANNOTATION_TIMELINE_ROW_DURATION_MS)
+      BoxWithConstraints(
+        modifier = Modifier.weight(1f, fill = false).fillMaxWidth().height(annotationSpectrogramHeight),
+      ) {
+        val viewportWidth = maxWidth
+        LaunchedEffect(focusedNote != null, selectedEvent?.startMs, state.selectedSong?.id) {
+          val event = selectedEvent ?: return@LaunchedEffect
+          if (focusedNote != null) {
+            timelineListState.scrollToItem(0)
+          } else if (notePopup == null) {
+            val tile = (event.startMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt().coerceIn(firstTile, lastTile)
+            val index = tile - firstTile
+            val layout = timelineListState.layoutInfo
+            val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+            val tileOffsetMs = event.startMs - tile * ANNOTATION_TIMELINE_ROW_DURATION_MS
+            val eventOffset = layout.viewportSize.width * (tileOffsetMs.toFloat() / viewportDurationMs)
+            val eventX = item?.let { it.offset + eventOffset }
+            if (eventX == null || eventX < layout.viewportStartOffset || eventX >= layout.viewportEndOffset) {
+              timelineListState.animateScrollToItem(index)
             }
           }
-        } else {
-          items(rowCount) { rowIndex ->
-            AnnotationTimelineRow(
+        }
+        LazyRow(
+          state = timelineListState,
+          modifier = Modifier.fillMaxSize().semantics { contentDescription = "Annotation timeline" },
+        ) {
+          items(lastTile - firstTile + 1, key = { firstTile + it }) { index ->
+            val tile = firstTile + index
+            val tileStartMs = tile * ANNOTATION_TIMELINE_ROW_DURATION_MS
+            val startMs = max(tileStartMs, windowStartMs)
+            val endMs = min(tileStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, windowEndMs)
+            val tileWidth = viewportWidth * ((endMs - startMs).toFloat() / viewportDurationMs)
+            AnnotationSpectrogramTile(
+              modifier = Modifier.width(tileWidth.coerceAtLeast(1.dp)).fillMaxHeight(),
               state = state,
-              humanReferenceEvents = humanReferenceEvents,
-              rowIndex = rowIndex,
-              popupEventIndex = popupEventIndex,
-              popupRowIndex = popupRowIndex,
+              spectrogram = spectrogram,
+              tileIndex = tile,
+              rowStartMs = startMs,
+              rowEndMs = endMs,
+              selectedEventIndex = selectedEventIndex,
+              notePopup = notePopup?.takeIf { it.positionMs >= startMs && it.positionMs < endMs },
               popupPage = popupPage,
-              onPopupPageChange = { page -> popupPage = page },
-              onDismissNotePopup = {
-                popupEventIndex = null
-                popupRowIndex = null
+              onPopupPageChange = { popupPage = it },
+              onDismissNotePopup = { notePopup = null },
+              onSelectNote = { eventIndex, positionMs ->
+                notePopup = AnnotationNotePopup(eventIndex, positionMs)
+                popupPage = AnnotationNotePopupPage.ACTIONS
+                selectTimelineEvent(eventIndex)
               },
-              onSelectNote = { index -> showNoteActions(index, rowIndex) },
               onAddBoundary = { positionMs ->
                 if (!state.isTranscriptionPreparing) viewModel.addBoundary(positionMs)
               },
-              onEditNote = { index ->
-                if (!state.isTranscriptionPreparing) editingNoteIndex = index
+              onEditNote = { eventIndex ->
+                if (!state.isTranscriptionPreparing) editingNoteIndex = eventIndex
               },
-              onShiftStart = { index, direction ->
-                if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(index, direction)
+              onShiftStart = { eventIndex, direction ->
+                if (!state.isTranscriptionPreparing) viewModel.shiftNoteStart(eventIndex, direction)
               },
-              onShiftEnd = { index, direction ->
-                if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(index, direction)
+              onShiftEnd = { eventIndex, direction ->
+                if (!state.isTranscriptionPreparing) viewModel.shiftNoteEnd(eventIndex, direction)
               },
             )
           }
@@ -926,31 +890,26 @@ private fun AnnotationTransferDialog(
 }
 
 @Composable
-private fun AnnotationTimelineRow(
+private fun AnnotationSpectrogramTile(
+  modifier: Modifier,
   state: AnnotationUiState,
-  rowIndex: Int,
-  humanReferenceEvents: List<AnnotationNoteEvent>,
-  popupEventIndex: Int?,
-  popupRowIndex: Int?,
+  spectrogram: SpectrogramData,
+  tileIndex: Int,
+  rowStartMs: Long,
+  rowEndMs: Long,
+  selectedEventIndex: Int,
+  notePopup: AnnotationNotePopup?,
   popupPage: AnnotationNotePopupPage,
   onPopupPageChange: (AnnotationNotePopupPage) -> Unit,
   onDismissNotePopup: () -> Unit,
-  onSelectNote: (Int) -> Unit,
+  onSelectNote: (Int, Long) -> Unit,
   onAddBoundary: (Long) -> Unit,
   onEditNote: (Int) -> Unit,
   onShiftStart: (Int, Int) -> Unit,
   onShiftEnd: (Int, Int) -> Unit,
-  windowStartMs: Long? = null,
-  windowEndMs: Long? = null,
 ) {
-  val spectrogram = state.spectrogram ?: return
-  val defaultRowStartMs = rowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
-  val rowStartMs = windowStartMs ?: defaultRowStartMs
-  val rowEndMs =
-    windowEndMs ?: min(defaultRowStartMs + ANNOTATION_TIMELINE_ROW_DURATION_MS, state.durationMs)
-  val soundModelRowIndex = (rowStartMs / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
-  val soundModelStartMs = soundModelRowIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
-  val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(soundModelRowIndex)
+  val soundModelStartMs = tileIndex * ANNOTATION_TIMELINE_ROW_DURATION_MS
+  val soundModelSpectrogram = state.soundModelSpectrograms?.getOrNull(tileIndex)
   val visibleEvents =
     remember(state.notes, rowStartMs, rowEndMs) {
       state.notes.mapIndexedNotNull { index, event ->
@@ -958,8 +917,8 @@ private fun AnnotationTimelineRow(
       }
     }
   val visibleHumanEvents =
-    remember(humanReferenceEvents, rowStartMs, rowEndMs) {
-      humanReferenceEvents.mapIndexedNotNull { index, event ->
+    remember(state.humanReferenceEvents, rowStartMs, rowEndMs) {
+      state.humanReferenceEvents.mapIndexedNotNull { index, event ->
         if (event.endMs <= rowStartMs || event.startMs >= rowEndMs) null else index to event
       }
     }
@@ -975,159 +934,135 @@ private fun AnnotationTimelineRow(
     }
   val pitchContourColor = MaterialTheme.colors.secondary
 
-  Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-      Text("Audio", style = MaterialTheme.typography.caption, color = Color(0xFFFF2020))
-      Text("+", style = MaterialTheme.typography.caption)
-      Text("Generated tone", style = MaterialTheme.typography.caption, color = Color(0xFF0080FF))
-      Text("· overlap is green", style = MaterialTheme.typography.caption)
-    }
-    Text(
-      "F0 contour · opacity reflects pYIN periodicity support, not accuracy",
-      style = MaterialTheme.typography.caption,
-      color = pitchContourColor,
-    )
-    Text(
-      "Automatic transcription · top half    Human-validated notation · bottom half",
-      style = MaterialTheme.typography.caption,
-    )
-    BoxWithConstraints(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .height(160.dp)
-          .background(Color.Black, RoundedCornerShape(4.dp))
-          .pointerInput(state.notes, state.isAddingBoundary, rowStartMs, rowEndMs) {
-            detectTapGestures { tap ->
-              if (!annotationTapTargetsGeneratedLane(tap.y, size.height.toFloat())) return@detectTapGestures
-              val positionMs = (rowStartMs + tap.x / size.width * (rowEndMs - rowStartMs)).toLong()
-              if (state.isAddingBoundary) {
-                onAddBoundary(positionMs)
-              } else {
-                val noteIndex =
-                  state.notes.indexOfFirst { event ->
-                    positionMs >= event.startMs && positionMs < event.endMs
-                  }
-                if (noteIndex >= 0) onSelectNote(noteIndex)
-              }
-            }
-          },
-    ) {
-      val rowWidth = maxWidth
-      val laneHeight = maxHeight / 2f
-      Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
-      Canvas(modifier = Modifier.fillMaxSize()) {
-        drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
-        drawPitchContour(
-          points = visiblePitchContour,
-          sampleRate = spectrogram.sampleRate,
-          rowStartMs = rowStartMs,
-          rowEndMs = rowEndMs,
-          color = pitchContourColor,
-        )
-        drawAnnotationEvents(
-          visibleEvents,
-          rowStartMs,
-          rowEndMs,
-          0f,
-          size.height / 2f,
-          selectedEventIndex = popupEventIndex.takeIf { popupRowIndex == rowIndex },
-        )
-        drawAnnotationEvents(visibleHumanEvents, rowStartMs, rowEndMs, size.height / 2f, size.height / 2f)
-        drawLine(
-          color = Color.White.copy(alpha = 0.6f),
-          start = Offset(0f, size.height / 2f),
-          end = Offset(size.width, size.height / 2f),
-          strokeWidth = 1f,
-        )
-        drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
-      }
-      if (soundModelSpectrogram == null && state.soundModelError == null) {
-        Text(
-          text = if (state.isSoundModelPreparing) "Generating…" else "Waiting for transcription…",
-          modifier = Modifier.padding(4.dp),
-          style = MaterialTheme.typography.caption,
-          color = Color.White,
-        )
-      }
-      AnnotationNoteLabels(
-        indexedEvents = visibleEvents,
-        rowStartMs = rowStartMs,
-        rowEndMs = rowEndMs,
-        rowWidth = rowWidth,
-        laneTop = 0.dp,
-        laneHeight = laneHeight,
-        showAmbiguity = true,
-      )
-      AnnotationNoteLabels(
-        indexedEvents = visibleHumanEvents,
-        rowStartMs = rowStartMs,
-        rowEndMs = rowEndMs,
-        rowWidth = rowWidth,
-        laneTop = laneHeight,
-        laneHeight = laneHeight,
-        showAmbiguity = false,
-      )
-      DropdownMenu(
-        expanded = popupRowIndex == rowIndex && popupEventIndex != null,
-        onDismissRequest = onDismissNotePopup,
-      ) {
-        val eventIndex = popupEventIndex
-        if (eventIndex != null) {
-          when (popupPage) {
-            AnnotationNotePopupPage.ACTIONS -> {
-              DropdownMenuItem(
-                onClick = {
-                  onEditNote(eventIndex)
-                  onDismissNotePopup()
-                },
-              ) { Text("Edit") }
-              DropdownMenuItem(onClick = { onPopupPageChange(AnnotationNotePopupPage.SHIFT_START) }) {
-                Text("Shift start")
-              }
-              DropdownMenuItem(onClick = { onPopupPageChange(AnnotationNotePopupPage.SHIFT_END) }) {
-                Text("Shift end")
-              }
-            }
-            AnnotationNotePopupPage.SHIFT_START,
-            AnnotationNotePopupPage.SHIFT_END,
-            -> {
-              val shiftingStart = popupPage == AnnotationNotePopupPage.SHIFT_START
-              Text(
-                if (shiftingStart) "Shift start · 1/64 note at 80 BPM" else "Shift end · 1/64 note at 80 BPM",
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.caption,
-              )
-              Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                  onClick = {
-                    if (shiftingStart) onShiftStart(eventIndex, -1) else onShiftEnd(eventIndex, -1)
-                  },
-                  modifier =
-                    Modifier.semantics(mergeDescendants = true) {
-                      contentDescription = "Shift note ${if (shiftingStart) "start" else "end"} earlier by 1/64 note"
-                    },
-                ) { Text("<") }
-                TextButton(
-                  onClick = {
-                    if (shiftingStart) onShiftStart(eventIndex, 1) else onShiftEnd(eventIndex, 1)
-                  },
-                  modifier =
-                    Modifier.semantics(mergeDescendants = true) {
-                      contentDescription = "Shift note ${if (shiftingStart) "start" else "end"} later by 1/64 note"
-                    },
-                ) { Text(">") }
-                TextButton(onClick = { onPopupPageChange(AnnotationNotePopupPage.ACTIONS) }) { Text("Back") }
-              }
+  val selectNote by rememberUpdatedState(onSelectNote)
+  val addBoundary by rememberUpdatedState(onAddBoundary)
+  BoxWithConstraints(
+    modifier =
+      modifier
+        .clipToBounds()
+        .background(Color.Black)
+        .pointerInput(visibleEvents, state.isAddingBoundary, rowStartMs, rowEndMs) {
+          detectTapGestures { tap ->
+            if (!annotationTapTargetsGeneratedLane(tap.y, size.height.toFloat())) return@detectTapGestures
+            val positionMs = (rowStartMs + tap.x / size.width * (rowEndMs - rowStartMs)).toLong()
+            if (state.isAddingBoundary) {
+              addBoundary(positionMs)
+            } else {
+              val event = visibleEvents.firstOrNull { positionMs >= it.second.startMs && positionMs < it.second.endMs }
+              if (event != null) selectNote(event.first, positionMs)
             }
           }
+        },
+  ) {
+    val rowWidth = maxWidth
+    val laneHeight = maxHeight / 2f
+    Canvas(modifier = Modifier.fillMaxSize(), onDraw = drawComparisonSpectrogram)
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      drawSixteenthGrid(rowStartMs, rowEndMs, Color.White)
+      drawPitchContour(
+        points = visiblePitchContour,
+        sampleRate = spectrogram.sampleRate,
+        rowStartMs = rowStartMs,
+        rowEndMs = rowEndMs,
+        color = pitchContourColor,
+      )
+      drawAnnotationEvents(visibleEvents, rowStartMs, rowEndMs, 0f, size.height / 2f, selectedEventIndex)
+      drawAnnotationEvents(visibleHumanEvents, rowStartMs, rowEndMs, size.height / 2f, size.height / 2f)
+      drawLine(
+        color = Color.White.copy(alpha = 0.6f),
+        start = Offset(0f, size.height / 2f),
+        end = Offset(size.width, size.height / 2f),
+        strokeWidth = 1f,
+      )
+      drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
+    }
+    AnnotationNoteLabels(
+      indexedEvents = visibleEvents,
+      rowStartMs = rowStartMs,
+      rowEndMs = rowEndMs,
+      rowWidth = rowWidth,
+      laneTop = 0.dp,
+      laneHeight = laneHeight,
+      showAmbiguity = true,
+    )
+    AnnotationNoteLabels(
+      indexedEvents = visibleHumanEvents,
+      rowStartMs = rowStartMs,
+      rowEndMs = rowEndMs,
+      rowWidth = rowWidth,
+      laneTop = laneHeight,
+      laneHeight = laneHeight,
+      showAmbiguity = false,
+    )
+    if (notePopup != null) {
+      val anchorX = rowWidth * ((notePopup.positionMs - rowStartMs).toFloat() / (rowEndMs - rowStartMs))
+      Box(Modifier.offset(x = anchorX, y = laneHeight / 2f)) {
+        AnnotationNoteActionsMenu(
+          page = popupPage,
+          onPageChange = onPopupPageChange,
+          onDismiss = onDismissNotePopup,
+          onEdit = { onEditNote(notePopup.eventIndex) },
+          onShiftStart = { onShiftStart(notePopup.eventIndex, it) },
+          onShiftEnd = { onShiftEnd(notePopup.eventIndex, it) },
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun AnnotationNoteActionsMenu(
+  page: AnnotationNotePopupPage,
+  onPageChange: (AnnotationNotePopupPage) -> Unit,
+  onDismiss: () -> Unit,
+  onEdit: () -> Unit,
+  onShiftStart: (Int) -> Unit,
+  onShiftEnd: (Int) -> Unit,
+) {
+  DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
+    when (page) {
+      AnnotationNotePopupPage.ACTIONS -> {
+        DropdownMenuItem(
+          onClick = {
+            onEdit()
+            onDismiss()
+          },
+        ) { Text("Edit") }
+        DropdownMenuItem(onClick = { onPageChange(AnnotationNotePopupPage.SHIFT_START) }) {
+          Text("Shift start")
+        }
+        DropdownMenuItem(onClick = { onPageChange(AnnotationNotePopupPage.SHIFT_END) }) {
+          Text("Shift end")
+        }
+      }
+      AnnotationNotePopupPage.SHIFT_START, AnnotationNotePopupPage.SHIFT_END -> {
+        val shiftingStart = page == AnnotationNotePopupPage.SHIFT_START
+        val shift = if (shiftingStart) onShiftStart else onShiftEnd
+        val boundary = if (shiftingStart) "start" else "end"
+        Text(
+          "Shift $boundary · 1/64 note at 80 BPM",
+          modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+          style = MaterialTheme.typography.caption,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          TextButton(
+            onClick = { shift(-1) },
+            modifier =
+              Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "Shift note $boundary earlier by 1/64 note"
+              },
+          ) { Text("<") }
+          TextButton(
+            onClick = { shift(1) },
+            modifier =
+              Modifier.semantics(mergeDescendants = true) {
+                contentDescription = "Shift note $boundary later by 1/64 note"
+              },
+          ) { Text(">") }
+          TextButton(onClick = { onPageChange(AnnotationNotePopupPage.ACTIONS) }) { Text("Back") }
         }
       }
     }
-    Canvas(modifier = Modifier.fillMaxWidth().height(1.dp)) {
-      drawPlaybackHead(state.playbackPositionMs, rowStartMs, rowEndMs, size.width, size.height)
-    }
-    Spacer(Modifier.height(2.dp))
   }
 }
 
@@ -1429,16 +1364,17 @@ private fun DrawScope.drawComparisonSpectrogramRows(
   val startFrame = (rowStartMs.toDouble() / audioHopMs).toInt().coerceAtLeast(0)
   val endFrame = ceil(rowEndMs.toDouble() / audioHopMs).toInt().coerceAtMost(audio.frameCount)
   if (endFrame <= startFrame) return
-  val visibleFrameCount = endFrame - startFrame
-  val cellWidth = size.width / visibleFrameCount
+  val pixelsPerMs = size.width / (rowEndMs - rowStartMs).toDouble()
+  val cellWidth = (audioHopMs * pixelsPerMs).toFloat()
   val cellHeight = size.height / audio.frequencyBandCount
   val generatedHopMs =
     generated
       ?.takeIf { spectrogram -> spectrogram.frameCount > 0 && spectrogram.frequencyBandCount > 0 }
       ?.let { spectrogram -> spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate }
   for (frame in startFrame until endFrame) {
-    val x = (frame - startFrame) * cellWidth
-    val relativeTimeMs = (frame * audioHopMs - generatedStartMs).coerceAtLeast(0.0)
+    val frameTimeMs = frame * audioHopMs
+    val x = ((frameTimeMs - rowStartMs) * pixelsPerMs).toFloat()
+    val relativeTimeMs = (frameTimeMs - generatedStartMs).coerceAtLeast(0.0)
     val generatedFrame =
       if (generated != null && generatedHopMs != null) {
         (relativeTimeMs / generatedHopMs).toInt().coerceIn(0, generated.frameCount - 1)

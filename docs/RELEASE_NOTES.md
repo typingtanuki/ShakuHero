@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Show annotation as one horizontally scrolling, double-height spectrogram band and remove the in-editor legends and instructions.
 - Use the shared song picker for annotation recordings and show separate decoding, transcription, spectrogram, timeline, and playback preparation statuses.
 - Open audio annotation from a song list and group BPM, tracks, and speed in a Playback popup.
 - Let annotation users mark a note as a rest from the Register selector without changing its timing.

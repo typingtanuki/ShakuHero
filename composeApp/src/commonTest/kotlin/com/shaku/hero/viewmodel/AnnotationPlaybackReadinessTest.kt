@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AnnotationAudioPlayer
@@ -41,8 +44,10 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -151,23 +156,25 @@ class AnnotationPlaybackReadinessTest {
           viewModel.selectSong(song)
           awaitAnalysis(viewModel)
         }
-        player.completePreparation()
-        val state = viewModel.uiState.value
-        assertEquals(1_500L, state.humanReferenceEvents.first().startMs)
-        assertTrue(state.humanReferenceEvents.any { event -> event.startMs == 61_100L && event.note != null })
+        withContext(Dispatchers.Main) {
+          player.completePreparation()
+          val state = viewModel.uiState.value
+          assertEquals(1_500L, state.humanReferenceEvents.first().startMs)
+          assertTrue(state.humanReferenceEvents.any { event -> event.startMs == 61_100L && event.note != null })
 
-        assertEquals(AnnotationPlaybackMode.BOTH, state.playbackMode)
-        viewModel.seekTo(1_500L)
-        viewModel.startPlayback()
-        assertEquals(1, player.playCount)
-        assertEquals(1, tonePlayCount)
+          assertEquals(AnnotationPlaybackMode.BOTH, state.playbackMode)
+          viewModel.seekTo(1_500L)
+          viewModel.startPlayback()
+          assertEquals(1, player.playCount)
+          assertEquals(1, tonePlayCount)
 
-        viewModel.pausePlayback()
-        viewModel.seekTo(61_100L)
-        viewModel.startPlayback()
+          viewModel.pausePlayback()
+          viewModel.seekTo(61_100L)
+          viewModel.startPlayback()
 
-        assertEquals(2, player.playCount)
-        assertTrue(tonePlayCount >= 2)
+          assertEquals(2, player.playCount)
+          assertTrue(tonePlayCount >= 2)
+        }
       } finally {
         viewModel.onScreenExited()
       }
@@ -549,7 +556,10 @@ class AnnotationPlaybackReadinessTest {
       val expandedHeight = timeline.fetchSemanticsNode().boundsInRoot.height
       assertTrue(expandedHeight > 0f)
 
-      timeline.performScrollToIndex(3)
+      timeline.performTouchInput { swipeLeft() }
+      val scrolledTimeline = timeline.fetchSemanticsNode().config
+      assertTrue(scrolledTimeline[SemanticsProperties.HorizontalScrollAxisRange].value() > 0f)
+      assertFalse(SemanticsProperties.VerticalScrollAxisRange in scrolledTimeline)
       assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
       onNodeWithText("Playback").assertExists()
 
@@ -561,6 +571,43 @@ class AnnotationPlaybackReadinessTest {
 
       assertEquals(pinnedBounds, toggle.fetchSemanticsNode().boundsInRoot)
       onNodeWithText("Playback").assertExists()
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun timelineDoublesHeightAndFocusKeepsNotesThatCrossTilesEditable() =
+    runComposeUiTest {
+      val rest = AnnotationDraftEvent(0L, 11_500L, null)
+      val note = draftEvent().copy(startMs = 11_500L, endMs = 12_500L)
+      val events = listOf(rest, note)
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(24_000L, events, events)))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, SilentAudioFileReader(24_000L))
+      setContent {
+        MaterialTheme {
+          Box(Modifier.size(720.dp, 520.dp)) {
+            AnnotationScreen(onBack = {}, viewModel = viewModel)
+          }
+        }
+      }
+      waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
+
+      onNodeWithText("Hide controls").performClick()
+      val timeline = onNodeWithContentDescription("Annotation timeline")
+      val chartHeight = timeline.fetchSemanticsNode().boundsInRoot.height
+      assertEquals(320.dp, with(density) { chartHeight.toDp() })
+      onNodeWithText("overlap is green", substring = true).assertDoesNotExist()
+      timeline.performScrollToIndex(1)
+      timeline.performTouchInput { click(Offset(width * 0.02f, height * 0.25f)) }
+      onNode(hasText("Edit") and hasAnyAncestor(isPopup())).performClick()
+      assertEquals(1, viewModel.uiState.value.selectedEventIndex)
+      onNodeWithText("Cancel").performClick()
+
+      onNodeWithText("Show controls").performClick()
+      onNodeWithText("Focus").performScrollTo().performClick()
+      onNodeWithText("Full timeline").assertExists()
+      timeline.performTouchInput { click(Offset(width * 0.45f, height * 0.25f)) }
+      onNode(hasText("Shift start") and hasAnyAncestor(isPopup())).assertExists()
+      assertEquals(1, viewModel.uiState.value.selectedEventIndex)
     }
 
   @OptIn(ExperimentalTestApi::class)
