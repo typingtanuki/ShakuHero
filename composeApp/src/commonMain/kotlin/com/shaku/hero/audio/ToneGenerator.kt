@@ -44,8 +44,6 @@ class ToneGenerator(
       if (value && !field) {
         volumeRampPosition = 0L
         sustainDecayFactor = 1f
-        lfoPhase = 0.0
-        tremoloPhase = 0.0
         noteStartTime = MonotonicTime.nowMs()
       } else if (!value && field) {
         noteEndTime = MonotonicTime.nowMs()
@@ -91,6 +89,10 @@ class ToneGenerator(
   private var tremoloPhase: Double = 0.0
   private var envelopeValue: Float = 0f
   private var sustainDecayFactor: Float = 1f
+
+  // Note changes can arrive before the preceding envelope has reached silence.
+  private val gainSmoothingStep = (1.0 - exp(-1.0 / (sampleRate * 0.005))).toFloat()
+  private var smoothedGain = 0f
   private var currentFreq: Float = 440f
 
   internal val renderedFrequencyHz: Float
@@ -153,6 +155,7 @@ class ToneGenerator(
 
     val attackStep = 1f / ((attackMs / 1000f) * sampleRate)
     val releaseStep = 1f / ((releaseMs / 1000f) * sampleRate)
+    val wasSilent = envelopeValue == 0f
 
     if (noteActive) {
       envelopeValue = (envelopeValue + attackStep).coerceAtMost(1f)
@@ -243,6 +246,9 @@ class ToneGenerator(
         0f
       }
     val currentVolume = targetVolume + (endVolume - targetVolume) * rampProgress
+    val targetGain = currentVolume * expression * sustainDecayFactor
+    smoothedGain =
+      if (wasSilent) targetGain else smoothedGain + (targetGain - smoothedGain) * gainSmoothingStep
     if (noteActive && volumeRampSamples > 0L && volumeRampPosition < volumeRampSamples) volumeRampPosition++
     var repeatGain = 1f
     if (repeatArticulationRemainingSamples > 0) {
@@ -264,7 +270,7 @@ class ToneGenerator(
         }
       repeatArticulationRemainingSamples--
     }
-    val sample = f4 * envelopeValue * currentVolume * expression * sustainDecayFactor * tremoloFactor * repeatGain
+    val sample = f4 * envelopeValue * smoothedGain * tremoloFactor * repeatGain
 
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI

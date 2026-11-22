@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 7
+revision: 8
 trailingNewlines: 0
-description: "Explains how the default guide-tone generator and optional desktop harmonic-synthesis model produce audio, including articulation, expression, and breath limits."
+description: "Describes guide-tone synthesis, de-clicked level transitions, expression and repeated-note articulation, and optional desktop sound-model limits."
 quadrant: reference
 ---
 
@@ -23,6 +23,8 @@ The base note frequency comes from internal pitch identity, register, and select
 The default generator advances one sine-wave oscillator per output sample, then shapes it through a stateful four-stage low-pass filter. It is a compact synthesized tone, not a sampled flute recording and not a sum of calibrated bamboo harmonics. Filter cutoff depends on current pitch, volume, expression, brightness, and a small vibrato-related term.
 
 The note envelope ramps up while a note is active and ramps down after stop. Nominal attack and release durations are approximately `40 ms / attackStrength` and `75 ms / releaseStrength`; very short notes divide their actual duration into a 30% attack and 70% release. A sustain-decay control gradually reduces the level during a held note. Portamento, when enabled, smooths frequency changes rather than jumping immediately to the target.
+
+Note-level gain changes (volume, expression and sustain-decay resets) are smoothed with a 5 ms time constant while the envelope is audible. This prevents an adjacent note from abruptly restoring gain before the preceding sound reaches silence. A cold attack seeds its requested gain directly and still uses the normal attack envelope. Vibrato and tremolo phases continue across adjacent notes and reset only at true silence; the explicit repeat-articulation dip remains separate from gain smoothing.
 
 | Control | Current generated effect |
 |---|---|

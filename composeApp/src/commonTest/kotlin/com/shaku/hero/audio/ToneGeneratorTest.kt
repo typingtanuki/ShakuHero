@@ -4,6 +4,7 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -13,6 +14,55 @@ import kotlin.test.assertTrue
 class ToneGeneratorTest {
   private val sampleRate = 44100f
   private val generator = ToneGenerator(sampleRate)
+
+  @Test
+  fun restartingAnAudibleNoteDoesNotStepItsGainOrModulationPhase() {
+    for (offset in listOf(0, 17, 37, 73)) {
+      val sustained = transitionVoice(0.7f)
+      val restarted = transitionVoice(0.7f)
+      repeat(72_000 + offset) {
+        sustained.nextSample()
+        restarted.nextSample()
+      }
+      restarted.isNoteActive = false
+      restarted.isNoteActive = true
+      val uninterruptedSample = sustained.nextSample()
+      val restartedSample = restarted.nextSample()
+      assertTrue(abs(restartedSample - uninterruptedSample) < 0.002, "Note restart must not introduce a gain step")
+      var energy = 0.0
+      repeat(3_000) {
+        val sample = restarted.nextSample()
+        energy += sample * sample
+      }
+      assertTrue(sqrt(energy / 3_000) > 0.05, "Restart must retain audible note energy")
+    }
+  }
+
+  @Test
+  fun changingNoteVolumeIsSmoothAndStillReachesTheRequestedLevel() {
+    val reference = transitionVoice(0.2f)
+    val louder = transitionVoice(0.2f)
+    repeat(72_037) {
+      reference.nextSample()
+      louder.nextSample()
+    }
+    louder.setVolumeRamp(0.8f, 0.8f, 1_000L)
+    assertTrue(abs(louder.nextSample() - reference.nextSample()) < 0.003, "Volume change must not click")
+    repeat(2_400) {
+      reference.nextSample()
+      louder.nextSample()
+    }
+    var referenceEnergy = 0.0
+    var louderEnergy = 0.0
+    repeat(2_400) {
+      val referenceSample = reference.nextSample()
+      val louderSample = louder.nextSample()
+      referenceEnergy += referenceSample * referenceSample
+      louderEnergy += louderSample * louderSample
+    }
+    val amplitudeRatio = sqrt(louderEnergy / referenceEnergy)
+    assertTrue(amplitudeRatio in 3.6..4.4, "Smoothing must preserve the requested fourfold gain change: $amplitudeRatio")
+  }
 
   @Test
   fun testShortNoteProducesSound() {
@@ -138,4 +188,11 @@ class ToneGeneratorTest {
 
     assertTrue(windowRms(repeatedSamples) < windowRms(sustainedSamples) * 0.7)
   }
+
+  private fun transitionVoice(volume: Float): ToneGenerator =
+    ToneGenerator(48_000f).apply {
+      targetFrequency = 440f
+      setVolumeRamp(volume, volume, 4_000L)
+      isNoteActive = true
+    }
 }
