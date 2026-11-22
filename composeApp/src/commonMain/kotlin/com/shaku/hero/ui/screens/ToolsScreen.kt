@@ -25,6 +25,7 @@ fun ToolsScreen(
   onOpenTuner: () -> Unit,
   onOpenAnnotation: () -> Unit,
   onOpenImport: () -> Unit,
+  onOpenReviewTrial: () -> Unit,
 ) {
   Column(
     modifier = Modifier.fillMaxSize().padding(24.dp),
@@ -49,6 +50,14 @@ fun ToolsScreen(
         onClick = onOpenAnnotation,
         backgroundColor = MaterialTheme.colors.primary,
         contentColor = MaterialTheme.colors.onPrimary,
+        modifier = Modifier.fillMaxWidth(),
+      )
+      ActionCardButton(
+        title = "Review trial (temporary)",
+        icon = Icons.Default.Edit,
+        onClick = onOpenReviewTrial,
+        backgroundColor = MaterialTheme.colors.surface,
+        contentColor = MaterialTheme.colors.onSurface,
         modifier = Modifier.fillMaxWidth(),
       )
       Text("Import", style = MaterialTheme.typography.h6)

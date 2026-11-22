@@ -2,9 +2,9 @@
 
 id: "data-models"
 title: "Data models"
-revision: 5
-trailingNewlines: 0
-description: "Shared song, transcription-provenance, performance-take, preference, and calibration models with their storage boundaries."
+revision: 6
+trailingNewlines: 1
+description: "Shared song, provenance, temporary review-trial, performance-take, preference and calibration models with storage boundaries."
 quadrant: reference
 ---
 
@@ -47,3 +47,7 @@ Bundled MIDI metadata is read at build time from the repository file `shakuhachi
 Preferences use shared interfaces with platform-specific implementations. User-saved songs are stored as song models by the Android and desktop adapters. See [configuration](configuration.md) and [MIDI technical details](midi-technical-details.md) for related model behavior.
 
 `InstrumentPitchCalibration` stores a measured pitch center and accepted range as cents relative to the existing target, keyed by note, shakuhachi length, and register. It applies only to that exact combination; uncalibrated combinations retain equal-tempered or existing school-specific fallbacks. Android DataStore and desktop preferences persist the calibration.
+
+## Temporary review-trial state
+
+`ReviewTrialState` and `ReviewTrialResult` hold the same-build synthetic review protocol, run order, monotonic active-time segments, recorded touch count, correction/undo verdicts and boundary-error diagnostics. `AnnotationViewModel.reviewTrialState` exposes the current in-memory session. Three packaged audio clips and immutable seed/reference timelines are separate from user drafts. Sessions pause on backgrounding and require explicit resume; CSV copying is the only result export. They are not persisted across process death and are not human transcription labels. See [the on-device review trial](got-audio-annotation.md#temporary-on-device-review-trial).

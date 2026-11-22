@@ -793,6 +793,62 @@ class AnnotationPlaybackReadinessTest {
       assertEquals(AnnotationPlaybackMode.GENERATED, viewModel.uiState.value.playbackMode)
     }
 
+  @Test
+  fun reviewTrialKeepsUserDraftsIsolatedAndResetsPairedEdits() =
+    runBlocking {
+      val original = importedDraft(3_000L, listOf(draftEvent()), listOf(draftEvent()))
+      val storage = InMemoryAnnotationDraftStorage(listOf(original))
+      val player = FakeAnnotationAudioPlayer()
+      val reader =
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) {
+            onInfo(AudioStreamInfo(sampleRate = 16_000, channels = 1, durationMs = 3_000L))
+            onSamples(FloatArray(48_000))
+          }
+        }
+      val viewModel = createViewModel(player, storage, reader, openInitialRecording = false)
+      try {
+        viewModel.startReviewTrial("Reviewer", reverseOrder = false)
+        player.completePreparation()
+        awaitAnalysis(viewModel)
+        assertEquals(ReviewTrialCase.SHORT_NOTE.initialEvents, viewModel.uiState.value.notes)
+        assertFalse(viewModel.playSelectedEventWithContext(1, loop = true))
+        viewModel.recordReviewTrialTouch()
+        viewModel.selectEvent(1)
+        assertTrue(viewModel.addBoundary(945L))
+        viewModel.selectEvent(2)
+        assertTrue(viewModel.setEventBounds(2, 1_100L, 1_240L))
+        viewModel.selectEvent(1)
+        assertTrue(viewModel.setEventBounds(1, 650L, 1_100L))
+        viewModel.selectEvent(2)
+        viewModel.changeNote(2, ShakuhachiNote.TSU, ShakuhachiRegister.OTSU)
+        viewModel.captureReviewTrialCorrection()
+        repeat(4) { assertTrue(viewModel.undo()) }
+        viewModel.finishReviewTrialUndo()
+        val trial = viewModel.reviewTrialState.value!!
+        val result = trial.results.single()
+        assertTrue(result.correctionMatches)
+        assertTrue(result.undoMatches)
+        assertEquals(original, storage.loadLatest())
+        viewModel.nextReviewTrialRun()
+        player.completePreparation()
+        awaitAnalysis(viewModel)
+        assertEquals(ReviewTrialMode.ASSISTED, viewModel.reviewTrialState.value!!.mode)
+        assertEquals(ReviewTrialCase.SHORT_NOTE.initialEvents, viewModel.uiState.value.notes)
+        assertFalse(viewModel.uiState.value.canUndo)
+        assertTrue(viewModel.playSelectedEventWithContext(1, loop = true))
+        assertTrue(viewModel.uiState.value.isLoopingSpan)
+        assertTrue(viewModel.flushDraft())
+        assertEquals(original, storage.loadLatest())
+      } finally {
+        viewModel.finishReviewTrial()
+      }
+    }
+
   private fun createViewModel(
     audioPlayer: FakeAnnotationAudioPlayer,
     draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),

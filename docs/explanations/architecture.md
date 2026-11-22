@@ -2,9 +2,9 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 13
+revision: 14
 trailingNewlines: 0
-description: "System boundaries, verified components, and audio, file-import, and playback data flows for ShakuHero."
+description: "Application boundaries and data flows, including isolated temporary annotation review trials."
 quadrant: explanation
 ---
 
@@ -98,6 +98,10 @@ Hero recording attaches a sample observer to the existing `AudioCapture` stream,
 - User-saved songs are stored through `SavedSongStorage`. Sharing uses a versioned notation-text representation; Android opens the native chooser and desktop copies the text to the system clipboard.
 
 MIDI conversion and audio transcription are approximations, not preservation of arbitrary source arrangements. Transcribed notes retain measured durations for playback; displayed notation uses simplified timing.
+
+### Temporary annotation review trials
+
+The Tools review-trial route hosts a separately keyed annotation ViewModel with packaged synthetic source audio and seeded timelines. The same editor runs Basic and Assisted control sets, records active-time/touch measurements, and scores correction and exact undo against immutable synthetic references. The trial bypasses transcription, never writes normal draft/song storage, and exports memory-only results to the clipboard. It pauses with the app lifecycle; a process restart discards the session. This measures editing usability, not transcription accuracy. See [the trial protocol and controls](../reference/got-audio-annotation.md#temporary-on-device-review-trial).
 
 ### Notation rendering
 

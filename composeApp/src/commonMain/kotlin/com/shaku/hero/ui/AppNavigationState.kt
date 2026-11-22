@@ -47,7 +47,7 @@ data class AppNavigationState(
     when (this) {
       AppRoute.MAIN_MENU -> AppRoute.MAIN_MENU
       AppRoute.PLAY_MODE_SELECTION, AppRoute.TOOLS, AppRoute.SETTINGS -> AppRoute.MAIN_MENU
-      AppRoute.TUNER, AppRoute.IMPORT, AppRoute.ANNOTATION_SELECTION -> AppRoute.TOOLS
+      AppRoute.TUNER, AppRoute.IMPORT, AppRoute.ANNOTATION_SELECTION, AppRoute.ANNOTATION_REVIEW_TRIAL -> AppRoute.TOOLS
       AppRoute.ANNOTATION -> AppRoute.ANNOTATION_SELECTION
       AppRoute.HERO, AppRoute.CHALLENGE, AppRoute.BEGINNER_COURSE -> AppRoute.PLAY_MODE_SELECTION
     }

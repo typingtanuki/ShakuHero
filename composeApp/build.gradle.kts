@@ -170,6 +170,9 @@ tasks.register<Copy>("copyAnnotationAudio") {
   from(recordings.map { recording -> rootProject.file("media/test_data/$recording") }) {
     into("annotation-audio")
   }
+  from(rootProject.file("media/annotation-review-trial")) {
+    into("annotation-audio")
+  }
   into(generatedAnnotationAudio)
 }
 

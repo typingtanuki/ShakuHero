@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.shaku.hero.ui.screens.AnnotationReviewTrialScreen
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
@@ -36,6 +37,7 @@ enum class AppRoute {
   BEGINNER_COURSE,
   ANNOTATION,
   ANNOTATION_SELECTION,
+  ANNOTATION_REVIEW_TRIAL,
 }
 
 /**
@@ -95,6 +97,9 @@ fun commonNavigation() {
           },
           onOpenImport = {
             navigationState = navigationState.navigateTo(AppRoute.IMPORT, initialSong = null)
+          },
+          onOpenReviewTrial = {
+            navigationState = navigationState.navigateTo(AppRoute.ANNOTATION_REVIEW_TRIAL, initialSong = null, initialAudioDraftId = null)
           },
         )
 
@@ -171,6 +176,11 @@ fun commonNavigation() {
           onResumeDraft = { draftId ->
             navigationState = navigationState.navigateTo(AppRoute.ANNOTATION, initialSong = null, initialAudioDraftId = draftId)
           },
+        )
+
+      AppRoute.ANNOTATION_REVIEW_TRIAL ->
+        AnnotationReviewTrialScreen(
+          onBack = { navigationState = navigationState.back() },
         )
 
       AppRoute.ANNOTATION ->

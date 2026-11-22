@@ -2,9 +2,9 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 40
-trailingNewlines: 0
-description: "Documents annotation editing, independent audio/generated/human playback tracks, tempo and speed, and reference timing limits."
+revision: 41
+trailingNewlines: 1
+description: "Documents annotation playback/editing and the temporary isolated on-device basic/assisted review trial."
 quadrant: reference
 ---
 
@@ -53,3 +53,15 @@ Edits are held in memory only. They are not saved to user songs or written to bu
 For pitch identity ambiguity and manual review, see [Reviewing acoustic pitch identity](got-audio-annotation/pitch-identity-review.md).
 
 For source-versus-generated tempo semantics, see [Source and generated BPM](got-audio-annotation/bpm-fields.md).
+
+## Temporary on-device review trial
+
+Open **Tools → Review trial (temporary)**, enter a reviewer identifier, optionally reverse the paired order, and choose **Begin six-run trial**. The app packages three three-second synthetic clips: a missing short TSU, a merged repeated TSU, and a false REST. Each case starts from the same seeded mistakes in both runs. No transcription rerun or external desktop checkout is needed.
+
+This is protocol `same-build-controls-v1`: **Basic** hides only **Loop span** and **Split at playhead**; **Assisted** enables them in the same current editor. It is a control ablation, not a comparison of historical APKs. Default order is Basic/Assisted for the short note, Assisted/Basic for the repeated note, and Basic/Assisted for the false rest. Reversing the order swaps each pair.
+
+Wait for audio and the source spectrogram. Listen, locate the seeded mistake and correct the editable lane. **Capture correction** freezes the candidate result without revealing the reference. Then use **Undo** to restore all original events and the selection held before the first edit, and choose **Finish undo verification**. Correction scoring requires the same event count/order and pitch/register, with each boundary within ±50 ms of the synthetic reference; the CSV also reports maximum boundary error when event counts match. Undo requires the exact starting event data and captured selection. In-app correction/undo verdicts and exact reference timestamps stay hidden until all six runs finish, so the first run does not reveal scoring feedback before its pair.
+
+Active time starts at the first recorded editor touch after preparation, includes listening and trial controls, and ends after undo verification. **Pause trial**, or background the app, stops playback and timing; **Resume** is explicit and does not start a never-touched run's clock. The action metric counts recorded app touch gestures, including trial controls and menu choices; keyboard/IME keystrokes are excluded. It is not the desktop protocol's semantic action count.
+
+After scoring, choose **Next run**. **Copy results CSV** includes the protocol, action metric, reviewer, case, mode, order, active seconds, touch count, correction verdict, maximum boundary error and undo verdict. Results and trial edits stay only in the trial ViewModel's memory: copy the CSV before leaving or process death. The trial uses a separate editor instance, does not load/save normal annotation drafts, does not import test songs into the library, and does not change bundled notation. Android requests landscape orientation for the trial. These results measure synthetic editing usability, not real-recording transcription accuracy or independently labeled performance timing.
