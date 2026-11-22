@@ -24,6 +24,43 @@ import kotlin.test.assertTrue
 
 class AudioFileTranscriberTest {
   @Test
+  fun simplifiesGeneratedNotationButRetainsMeasuredAcousticPitch() {
+    val sampleRate = 8_000
+    val source = listOf(ShakuhachiNote.TSU_M, ShakuhachiNote.RE_M, ShakuhachiNote.CHI_M, ShakuhachiNote.RI_M)
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val frequencies =
+      source.map { note ->
+        pitches.first { pitch -> pitch.note == note && pitch.register == ShakuhachiRegister.OTSU }.frequency
+      }
+    val samples =
+      FloatArray(sampleRate * source.size) { index ->
+        (0.5 * sin(2.0 * PI * frequencies[index / sampleRate] * (index % sampleRate) / sampleRate)).toFloat()
+      }
+    val transcription =
+      emptyTranscriber().transcribeSamples(
+        audioSamples = samples,
+        sampleRate = sampleRate,
+        preferredLength = ShakuhachiLength.L_1_8,
+        bpmOverride = 80,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+
+    assertEquals(
+      listOf(ShakuhachiNote.TSU, ShakuhachiNote.RE, ShakuhachiNote.CHI, ShakuhachiNote.RI),
+      transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note },
+    )
+    assertEquals(1, transcription.notationTranspositionSemitones)
+    assertEquals(source, transcription.untransposedNotes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note })
+    val estimates = transcription.notePitchEstimates.filterNotNull()
+    assertEquals(source.size, estimates.size)
+    frequencies.indices.forEach { index ->
+      assertTrue(abs(estimates[index].medianFrequencyHz - frequencies[index]) < 2f)
+    }
+    assertEquals(ShakuhachiLength.L_1_8, transcription.length)
+    assertTrue(transcription.notes.sumOf { note -> note.measuredDurationMs ?: 0L } in 3_800L..4_000L)
+  }
+
+  @Test
   fun keepsRawSourceTempoEstimateSeparateFromAnnotationBpmOverride() {
     val sampleRate = 8000
     val expectedBpm = 180

@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Prefer simpler audio-transcription fingerings using shared MIDI playability costs and whole-song transposition; preserve melodic intervals, recording timing, and untransposed pitch evidence.
 - Refresh all three GOT audio-transcription bundles with the modulation and period-alias corrections; human-validated scores remain unchanged.
 - Keep continuous vibrato as sustained transcription events and correct spectrally unsupported short period aliases without blanket-removing ornaments; refresh the bundled Sun's Warm Embrace transcription.
 - Remove generated-note gain jumps with smooth level transitions and continuous modulation phase between adjacent notes; preserve attack, release, and repeated-note articulation.

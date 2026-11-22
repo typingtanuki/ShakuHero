@@ -53,7 +53,7 @@ class ContinuousLessonTranscriptionTest {
         ShakuhachiNote.RI,
       )
     val actualNotes =
-      transcription.notes
+      transcription.untransposedNotes
         .filter { note -> note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END }
         .map { note -> note.note }
     assertEquals(
@@ -64,7 +64,7 @@ class ContinuousLessonTranscriptionTest {
     val noteStartTimesMs = ArrayList<Double>(actualNotes.size)
     val noteDurationsMs = ArrayList<Double>(actualNotes.size)
     var elapsedMs = 0.0
-    transcription.notes.forEach { note ->
+    transcription.untransposedNotes.forEach { note ->
       val durationMs =
         note.measuredDurationMs?.toDouble()
           ?: note.noteDuration * 15_000.0 / transcription.bpm

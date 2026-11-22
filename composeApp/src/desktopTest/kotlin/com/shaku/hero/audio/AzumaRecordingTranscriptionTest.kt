@@ -124,6 +124,26 @@ class AzumaRecordingTranscriptionTest {
     )
 
   @Test
+  fun passageAlignmentMatchesEquivalentFingeringsButRejectsDifferentPitches() {
+    val expected =
+      listOf(
+        ShakuhachiNote.RO to ShakuhachiRegister.KAN,
+        ShakuhachiNote.TSU to ShakuhachiRegister.KAN,
+        ShakuhachiNote.RE to ShakuhachiRegister.KAN,
+      )
+    val equivalent =
+      listOf(
+        ShakuhachiNote.HI to ShakuhachiRegister.OTSU,
+        ShakuhachiNote.TSU to ShakuhachiRegister.KAN,
+        ShakuhachiNote.RE to ShakuhachiRegister.KAN,
+      )
+    assertEquals(3, alignScorePassage(expected, equivalent).matchedNoteCount)
+    val wrongPitch = equivalent.toMutableList()
+    wrongPitch[0] = ShakuhachiNote.HI_M to ShakuhachiRegister.OTSU
+    assertEquals(2, alignScorePassage(expected, wrongPitch).matchedNoteCount)
+  }
+
+  @Test
   fun measuredDurationsUseTheScoreGridTempo() {
     assertEquals(1.6, measuredDurationInGridUnits(300.0, 80), 0.0001)
     assertEquals(2.0, measuredDurationInGridUnits(300.0, 100), 0.0001)
@@ -174,7 +194,7 @@ class AzumaRecordingTranscriptionTest {
       val sourcePitchWindows =
         pitchWindows(sourceAudio.samples, sourceAudio.sampleRate, BASELINE_FRAME_SIZE, BASELINE_HOP_SIZE)
       val actualEvents =
-        transcription.notes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
+        transcription.untransposedNotes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
       printSixteenthGridFeatureDiagnostic(
         trackName = recordingAndSong.first,
         reference = reference,
@@ -347,7 +367,10 @@ class AzumaRecordingTranscriptionTest {
     val detectedBpm = TempoDetector.bpmOrDefault(tempoEstimate)
     val production = AudioFileTranscriber(JvmAudioFileReader()).transcribe(recordingFile.path, preferredLength)
     val length = production.length
-    println("$trackName pYIN fit: length=${production.length.value}, tuning=${production.recordingTuning}")
+    println(
+      "$trackName pYIN fit: length=${production.length.value}, tuning=${production.recordingTuning}, " +
+        "playableKeyShift=${production.notationTranspositionSemitones} semitones (source-pitch comparison below)",
+    )
     val referenceSong =
       bundledSongs.singleOrNull { song -> song.id == bundledSongId } ?: error("Missing bundled reference song $bundledSongId")
     val expectedPassage = pitchSequence(referenceSong.notes)
@@ -392,7 +415,7 @@ class AzumaRecordingTranscriptionTest {
       val transcriptions =
         if (bpm == production.bpm) {
           listOf(
-            false to (production.notes to production.leadingSilenceMs),
+            false to (production.untransposedNotes to production.leadingSilenceMs),
             true to transcribeWithYin(bpm, multiPass = true),
           )
         } else {
@@ -540,6 +563,8 @@ class AzumaRecordingTranscriptionTest {
     expected: List<Pair<ShakuhachiNote, ShakuhachiRegister>>,
     actual: List<Pair<ShakuhachiNote, ShakuhachiRegister>>,
   ): ScorePassageAlignment {
+    val expectedIntervals = expected.map { pitch -> pitch.first.intervalFromRo + pitch.second.registerShift }
+    val actualIntervals = actual.map { pitch -> pitch.first.intervalFromRo + pitch.second.registerShift }
     val minimumWindowSize = maxOf(1, expected.size / 2)
     val maximumWindowSize = minOf(actual.size, maxOf(minimumWindowSize, expected.size * 3 / 2))
     var bestMatchedPairs = emptyList<Pair<Int, Int>>()
@@ -547,8 +572,8 @@ class AzumaRecordingTranscriptionTest {
       for (start in 0..actual.size - windowSize) {
         val matches =
           longestCommonSubsequenceEventIndices(
-            expected,
-            actual.subList(start, start + windowSize),
+            expectedIntervals,
+            actualIntervals.subList(start, start + windowSize),
           ).map { pair -> pair.first to pair.second + start }
         val bestSpan =
           bestMatchedPairs.lastOrNull()?.second?.minus(bestMatchedPairs.first().second) ?: Int.MAX_VALUE
@@ -742,7 +767,7 @@ class AzumaRecordingTranscriptionTest {
         bpmOverride = bpm,
       )
     val length = transcriptionResult.length
-    val transcription = transcriptionResult.notes
+    val transcription = transcriptionResult.untransposedNotes
     val notationText = SongNotationParser.toNotationString(transcription, null)
     val notationNotes = SongNotationParser.parseNotation(notationText).second
     assertEquals(pitchSequence(transcription), pitchSequence(notationNotes), "Notation export changed pitch sequence for $trackName")

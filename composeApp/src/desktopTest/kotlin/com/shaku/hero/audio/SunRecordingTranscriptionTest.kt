@@ -3,7 +3,6 @@ package com.shaku.hero.audio
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
-import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import org.junit.Assume.assumeTrue
 import java.io.File
@@ -31,21 +30,19 @@ class SunRecordingTranscriptionTest {
     val events = timedEvents(transcription)
     val vibrato = events.filter { event -> event.startMs < 27_080L && event.endMs > 26_280L }
     assertEquals(1, vibrato.size, "Continuous source vibrato must not become meri/dai-meri note alternations: $vibrato")
-    assertEquals(ShakuhachiNote.RI_M, vibrato.single().note.note)
-    assertEquals(ShakuhachiRegister.OTSU, vibrato.single().note.register)
     val beforeVibrato = events.last { event -> event.endMs <= vibrato.single().startMs }
     val afterVibrato = events.first { event -> event.startMs >= vibrato.single().endMs }
-    assertEquals(ShakuhachiNote.CHI, beforeVibrato.note.note)
-    assertEquals(ShakuhachiNote.TSU_M, afterVibrato.note.note)
-    assertEquals(ShakuhachiRegister.OTSU, afterVibrato.note.register)
+    val shift = interval(beforeVibrato.note) - 7
+    assertTrue(shift in -6..6)
+    assertEquals(9 + shift, interval(vibrato.single().note))
+    assertEquals(2 + shift, interval(afterVibrato.note))
 
     val transition = events.filter { event -> event.startMs < 44_000L && event.endMs > 43_100L }
     assertEquals(
-      listOf(ShakuhachiNote.RI_M, ShakuhachiNote.RE_M),
-      transition.map { event -> event.note.note },
+      listOf(21 + shift, 16 + shift),
+      transition.map { event -> interval(event.note) },
       "The source transition must not contain a low-register subharmonic or artificial rest: $transition",
     )
-    assertTrue(transition.all { event -> event.note.register == ShakuhachiRegister.KAN })
     val rawVibrato =
       transcription.pitchContour.mapNotNull { point ->
         point.frequencyHz.takeIf { point.timeMs in 26_226.0..27_144.0 }
@@ -56,6 +53,8 @@ class SunRecordingTranscriptionTest {
       "The rejected raw pYIN period alias must remain visible as acoustic evidence",
     )
   }
+
+  private fun interval(note: ShakuhachiNoteWithRegister): Int = note.note.intervalFromRo + note.register.registerShift
 
   private fun timedEvents(transcription: AudioTranscription): List<SourceEvent> {
     val events = ArrayList<SourceEvent>(transcription.notes.size)

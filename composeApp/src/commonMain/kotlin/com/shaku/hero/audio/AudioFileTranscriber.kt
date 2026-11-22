@@ -40,6 +40,10 @@ data class AudioTranscription(
   val notePitchEstimates: List<AcousticPitchEstimate?> = emptyList(),
   /** Raw detector output from source audio, independent of a transcription BPM override. */
   val sourceTempoEstimate: TempoEstimate? = null,
+  /** Whole-song semitone shift applied only to playable notation, not to acoustic evidence. */
+  val notationTranspositionSemitones: Int = 0,
+  /** Grouped notes before playability transposition, with the same event timing as [notes]. */
+  val untransposedNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
 )
 
 @Serializable
@@ -312,9 +316,10 @@ class AudioFileTranscriber(
         bpm = bpm,
         leadingSilenceMs = session.leadingSilenceMs,
       )
-    val notes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, supportedPitches)
+    val untransposedNotes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, supportedPitches)
+    val notation = ShakuhachiSequencePitchMapper.simplifyNotation(untransposedNotes)
     return AudioTranscription(
-      notes = notes,
+      notes = notation.notes,
       bpm = bpm,
       length = selectedLength,
       meanSupportedCandidateScore =
@@ -328,6 +333,8 @@ class AudioFileTranscriber(
       pitchContour = pitchContour,
       notePitchEstimates = notePitchEstimates,
       sourceTempoEstimate = sourceTempoEstimate,
+      notationTranspositionSemitones = notation.transpositionSemitones,
+      untransposedNotes = untransposedNotes,
     )
   }
 
@@ -501,8 +508,9 @@ class AudioFileTranscriber(
         leadingSilenceMs = transcription.leadingSilenceMs,
       )
     return transcription.copy(
-      notes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, pitches),
+      notes = sourceNotes,
       notePitchEstimates = notePitchEstimates,
+      untransposedNotes = mergeInternalRestGaps(transcription.untransposedNotes),
     )
   }
 

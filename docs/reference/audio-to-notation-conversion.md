@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 17
+revision: 19
 trailingNewlines: 0
-description: "Documents offline pYIN transcription, conservative modulation/period-alias correction, length ambiguity, source timing and explicit cleanup limits."
+description: "Documents offline pYIN transcription, source timing/evidence, pitch correction, and final MIDI-cost playability transposition."
 quadrant: reference
 ---
 

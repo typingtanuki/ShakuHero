@@ -1,5 +1,6 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -9,12 +10,71 @@ internal data class ShakuhachiPitchSequenceCandidate(
   val midiPosition: Double,
 )
 
+internal data class PlayableShakuhachiNotation(
+  val notes: List<ShakuhachiNoteWithRegister>,
+  val transpositionSemitones: Int,
+)
+
 internal object ShakuhachiSequencePitchMapper {
+  private val playableCandidatesByInterval =
+    ShakuhachiNote.allNotes
+      .filter { note -> note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END }
+      .flatMap { note ->
+        ShakuhachiRegister.allRegisters.map { register ->
+          ShakuhachiPitchSequenceCandidate(note, register, (note.intervalFromRo + register.registerShift).toDouble())
+        }
+      }.groupBy { candidate -> candidate.midiPosition.toInt() }
+
+  fun simplifyNotation(notes: List<ShakuhachiNoteWithRegister>): PlayableShakuhachiNotation {
+    val eventIndices =
+      notes.indices.filter { index ->
+        notes[index].note != ShakuhachiNote.REST && notes[index].note != ShakuhachiNote.PHRASE_END
+      }
+    if (eventIndices.isEmpty()) return PlayableShakuhachiNotation(notes, 0)
+    val sourceIntervals = eventIndices.map { index -> notes[index].note.intervalFromRo + notes[index].register.registerShift }
+    val transitionBreaks = BooleanArray(eventIndices.size) { index -> index > 0 && eventIndices[index] != eventIndices[index - 1] + 1 }
+    var bestCost = Int.MAX_VALUE
+    var bestShift = 0
+    var bestSequence: List<ShakuhachiPitchSequenceCandidate>? = null
+    // All twelve keys, using the closest transposition rather than moving the melody by whole octaves.
+    for (shift in -6..6) {
+      val shiftedIntervals = sourceIntervals.map { interval -> (interval + shift).toDouble() }
+      val candidates = shiftedIntervals.map { interval -> playableCandidatesByInterval[interval.toInt()].orEmpty() }
+      val sequence = mapSequence(shiftedIntervals, candidates, transitionBreaks) ?: continue
+      var cost = 0
+      sequence.forEachIndexed { index, candidate ->
+        cost += fingeringCost(candidate.note, candidate.register)
+        if (index > 0 && !transitionBreaks[index]) {
+          val previous = sequence[index - 1]
+          cost += transitionCost(previous.note, previous.register, candidate.note, candidate.register)
+        }
+      }
+      if (cost < bestCost || (cost == bestCost && abs(shift) < abs(bestShift))) {
+        bestCost = cost
+        bestShift = shift
+        bestSequence = sequence
+      }
+    }
+    val selected = bestSequence ?: return PlayableShakuhachiNotation(notes, 0)
+    var simplifiedNotes: MutableList<ShakuhachiNoteWithRegister>? = null
+    eventIndices.forEachIndexed { index, eventIndex ->
+      val candidate = selected[index]
+      val note = notes[eventIndex]
+      if (note.note != candidate.note || note.register != candidate.register) {
+        val result = simplifiedNotes ?: notes.toMutableList().also { simplifiedNotes = it }
+        result[eventIndex] = note.copy(note = candidate.note, register = candidate.register)
+      }
+    }
+    return PlayableShakuhachiNotation(simplifiedNotes ?: notes, bestShift)
+  }
+
   fun mapSequence(
     observedMidiPositions: List<Double>,
     candidatesByEvent: List<List<ShakuhachiPitchSequenceCandidate>>,
+    transitionBreaks: BooleanArray? = null,
   ): List<ShakuhachiPitchSequenceCandidate>? {
     require(observedMidiPositions.size == candidatesByEvent.size)
+    require(transitionBreaks == null || transitionBreaks.size == observedMidiPositions.size)
     if (observedMidiPositions.isEmpty()) return emptyList()
 
     val costRows = ArrayList<IntArray>(observedMidiPositions.size)
@@ -36,14 +96,15 @@ internal object ShakuhachiSequencePitchMapper {
           previousCandidates.forEachIndexed { previousIndex, previousCandidate ->
             val previousCost = previousCosts[previousIndex]
             if (previousCost != Int.MAX_VALUE) {
+              val movementCost =
+                if (transitionBreaks?.get(eventIndex) == true) {
+                  0
+                } else {
+                  transitionCost(previousCandidate.note, previousCandidate.register, candidate.note, candidate.register)
+                }
               val cost =
                 previousCost +
-                  transitionCost(
-                    previousCandidate.note,
-                    previousCandidate.register,
-                    candidate.note,
-                    candidate.register,
-                  ) +
+                  movementCost +
                   fingeringCost(candidate.note, candidate.register) +
                   pitchFitCost(observedMidiPositions[eventIndex], candidate.midiPosition)
               if (cost < costs[candidateIndex]) {

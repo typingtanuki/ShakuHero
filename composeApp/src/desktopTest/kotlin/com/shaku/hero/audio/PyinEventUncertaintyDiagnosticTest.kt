@@ -143,7 +143,7 @@ class PyinEventUncertaintyDiagnosticTest {
     val frameSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.FRAME_SIZE_SAMPLES, sampleRate)
     val hopSize = scaleAnalysisSamples(AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES, sampleRate)
     val frames = PyinPitchDetector(frameSizeSamples = frameSize).analyze(audio, sampleRate, hopSize)
-    val events = timedEvents(transcription.notes, transcription.length, transcription.bpm, transcription.leadingSilenceMs)
+    val events = timedEvents(transcription.untransposedNotes, transcription.length, transcription.bpm, transcription.leadingSilenceMs)
     val scoreEvents = score?.let { scoreEvents(it, ShakuhachiLength.L_1_8) }
     val aligned =
       scoreEvents?.takeIf { expected -> expected.isNotEmpty() }?.let { expected ->
