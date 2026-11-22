@@ -114,6 +114,9 @@ private const val MIN_RECOVERY_RMS_FLOOR = 0.001f
 private const val MIN_STABLE_CANDIDATE_RECOVERY_FRAMES = 4
 private const val MAX_STABLE_CANDIDATE_RECOVERY_CENTS = 35.0
 private const val MIN_RESTORATION_PERIODICITY_EVIDENCE = 0.5f
+private const val MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE = 0.1f
+private const val MAX_AUDIBLE_PITCH_RECOVERY_GAP_MS = 200
+private const val MAX_WEAK_ANCHOR_TRANSITION_CENTS = 180.0
 private const val RECOVERY_RMS_NOISE_FLOOR_RATIO = 0.6f
 private const val RECOVERY_RMS_PERCENTILE = 0.1
 private const val LENGTH_SELECTION_MATCH_SHARE_MARGIN = 0.01
@@ -562,7 +565,7 @@ class AudioFileTranscriber(
       if (frame.signalRms < minimumRecoveryRms) {
         frame.selected = LOW_RMS_UNVOICED_CANDIDATE
       } else if (!isSupportedCandidate(frame.selected, supportedPitches)) {
-        bestSupportedCandidate(frame.candidates, supportedPitches)
+        bestSupportedCandidate(frame.candidates, supportedPitches, MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE)
           ?.takeIf { candidate ->
             candidate.periodicityEvidence >= MIN_RESTORATION_PERIODICITY_EVIDENCE ||
               hasStableCandidateRecoveryRun(
@@ -583,46 +586,67 @@ class AudioFileTranscriber(
       }
       val gapStart = index
       while (index < frames.size && !isSupportedCandidate(decodedPath[index], supportedPitches)) index++
-      if (gapStart == 0 || index == frames.size) continue
+      if (
+        gapStart == 0 ||
+        index == frames.size ||
+        frames[index].startSample - frames[gapStart].startSample >
+        sampleRate * MAX_AUDIBLE_PITCH_RECOVERY_GAP_MS / 1_000
+      ) {
+        continue
+      }
 
       val leftCandidate = decodedPath[gapStart - 1]
       val rightCandidate = decodedPath[index]
       val leftPitchHz = leftCandidate.pitchHz
       val rightPitchHz = rightCandidate.pitchHz
-      // Bridge only short low-energy dips when stable supported pitches on both sides agree.
-      val quietSamePitchGap =
+      val quietGapAllowed =
+        frames[index].startSample - frames[gapStart].startSample <= sampleRate * MAX_QUIET_PITCH_RECOVERY_GAP_MS / 1_000
+      val samePitchContext =
         leftPitchHz != null &&
           rightPitchHz != null &&
-          frames[index].startSample - frames[gapStart].startSample <=
-          sampleRate * MAX_QUIET_PITCH_RECOVERY_GAP_MS / 1_000 &&
           frames[gapStart - 1].signalRms >= minimumRecoveryRms &&
           frames[index].signalRms >= minimumRecoveryRms &&
           centsDistance(leftPitchHz, rightPitchHz) <= MAX_CENTS_DEVIATION
+      val hasAnchorEvidence =
+        leftCandidate.periodicityEvidence >= MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE &&
+          rightCandidate.periodicityEvidence >= MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE
+      val strongAnchors =
+        leftCandidate.periodicityEvidence >= MIN_RESTORATION_PERIODICITY_EVIDENCE &&
+          rightCandidate.periodicityEvidence >= MIN_RESTORATION_PERIODICITY_EVIDENCE
+      val neighboringAnchors =
+        leftPitchHz != null &&
+          rightPitchHz != null &&
+          centsDistance(leftPitchHz, rightPitchHz) <= MAX_WEAK_ANCHOR_TRANSITION_CENTS
+      val canInferTransition = hasAnchorEvidence && (strongAnchors || neighboringAnchors)
+      var inferredLeft: PyinPitchDetector.Candidate? = null
+      var inferredRight: PyinPitchDetector.Candidate? = null
       for (frameIndex in gapStart until index) {
         val frame = frames[frameIndex]
-        val candidate = bestSupportedCandidate(frame.candidates, supportedPitches)
-        val recoveredCandidate =
-          if (frame.signalRms >= minimumRecoveryRms) {
-            candidate
-              ?: run {
-                val progress = (frameIndex - gapStart + 0.5) / (index - gapStart)
-                if (leftPitchHz == rightPitchHz || progress < 0.5) leftCandidate else rightCandidate
-              }
-          } else if (quietSamePitchGap && candidate != null) {
-            val pitchHz = candidate.pitchHz
-            if (
-              pitchHz != null &&
+        var recovered: PyinPitchDetector.Candidate? = null
+        for (candidate in frame.candidates) {
+          val pitchHz = candidate.pitchHz ?: continue
+          if (!isSupportedCandidate(candidate, supportedPitches)) continue
+          val matchesContext =
+            samePitchContext &&
+              (frame.signalRms >= minimumRecoveryRms || quietGapAllowed) &&
               centsDistance(pitchHz, leftPitchHz) <= MAX_CENTS_DEVIATION &&
               centsDistance(pitchHz, rightPitchHz) <= MAX_CENTS_DEVIATION
-            ) {
-              candidate
-            } else {
-              null
-            }
-          } else {
-            null
+          val supportedByEvidence =
+            frame.signalRms >= minimumRecoveryRms && candidate.periodicityEvidence >= MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE
+          if ((matchesContext || supportedByEvidence) && (recovered == null || candidate.probability > recovered.probability)) {
+            recovered = candidate
           }
-        if (recoveredCandidate != null) frame.selected = recoveredCandidate
+        }
+        if (recovered == null && canInferTransition && frame.signalRms >= minimumRecoveryRms) {
+          if (frameIndex - gapStart < (index - gapStart) / 2.0) {
+            if (inferredLeft == null) inferredLeft = leftCandidate.copy(probability = 0f, periodicityEvidence = 0f)
+            recovered = inferredLeft
+          } else {
+            if (inferredRight == null) inferredRight = rightCandidate.copy(probability = 0f, periodicityEvidence = 0f)
+            recovered = inferredRight
+          }
+        }
+        if (recovered != null) frame.selected = recovered
       }
     }
   }
@@ -637,15 +661,15 @@ class AudioFileTranscriber(
     val firstWindowStart = maxOf(0, frameIndex - MIN_STABLE_CANDIDATE_RECOVERY_FRAMES + 1)
     for (windowStart in firstWindowStart..minOf(frameIndex, lastWindowStart)) {
       val firstCandidate =
-        bestSupportedCandidate(frames[windowStart].candidates, supportedPitches)
-          ?.takeIf { candidate -> frames[windowStart].signalRms >= minimumRecoveryRms }
+        bestSupportedCandidate(frames[windowStart].candidates, supportedPitches, MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE)
+          ?.takeIf { frames[windowStart].signalRms >= minimumRecoveryRms }
           ?: continue
       val referencePitchHz = firstCandidate.pitchHz ?: continue
       var stableRun = true
       for (offset in 1 until MIN_STABLE_CANDIDATE_RECOVERY_FRAMES) {
         val nextFrame = frames[windowStart + offset]
-        val nextPitchHz =
-          bestSupportedCandidate(nextFrame.candidates, supportedPitches)?.pitchHz
+        val nextCandidate = bestSupportedCandidate(nextFrame.candidates, supportedPitches, MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE)
+        val nextPitchHz = nextCandidate?.pitchHz
         if (
           nextFrame.signalRms < minimumRecoveryRms ||
           nextPitchHz == null ||
@@ -671,9 +695,11 @@ class AudioFileTranscriber(
   private fun bestSupportedCandidate(
     candidates: List<PyinPitchDetector.Candidate>,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
+    minimumPeriodicityEvidence: Float = 0f,
   ): PyinPitchDetector.Candidate? {
     var bestCandidate: PyinPitchDetector.Candidate? = null
     for (candidate in candidates) {
+      if (candidate.periodicityEvidence < minimumPeriodicityEvidence) continue
       if (!isSupportedCandidate(candidate, supportedPitches)) continue
       if (bestCandidate == null || candidate.probability > bestCandidate.probability) bestCandidate = candidate
     }

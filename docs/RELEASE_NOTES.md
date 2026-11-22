@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Bound pitch recovery through unvoiced audio and reject prior-only noise, while preserving brief vibrato/transition gaps without inventing confidence.
 - Regenerate and bundle all three GOT audio transcriptions with the final whole-song playability pass; preserve human reference scores.
 - Prefer simpler audio-transcription fingerings using shared MIDI playability costs and whole-song transposition; preserve melodic intervals, recording timing, and untransposed pitch evidence.
 - Refresh all three GOT audio-transcription bundles with the modulation and period-alias corrections; human-validated scores remain unchanged.

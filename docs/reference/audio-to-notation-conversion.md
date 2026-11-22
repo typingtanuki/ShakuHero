@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 19
+revision: 20
 trailingNewlines: 0
-description: "Documents offline pYIN transcription, source timing/evidence, pitch correction, and final MIDI-cost playability transposition."
+description: "Documents offline pYIN transcription, evidence-gated bounded recovery, source timing/ambiguity, and final playability transposition."
 quadrant: reference
 ---
 
@@ -43,7 +43,9 @@ After length selection, the candidate path is compared with that length's suppor
 
 The note classifier chooses the nearest supported pitch by absolute frequency distance. A non-meri identity is preferred when it is within 80 cents and no more than five cents farther from the observation than the nearest overall pitch. Otherwise the nearest pitch—including meri/dai-meri—is retained if within tolerance. The shared fallback pitch table places meri one semitone and dai-meri two semitones below their base identities. Tozan and KSK calibration rules are separate from this audio transcription model; no per-player calibration is applied here.
 
-Before note grouping, the transcriber estimates a low-energy recovery threshold as the larger of 0.001 RMS and 60% of the 10th percentile of nonzero frame RMS. Low-RMS frames below it are unvoiced. Unsupported or unvoiced gaps may be recovered from an alternate supported candidate; a low-energy gap is bridged only when it is at most 100 ms, the surrounding supported pitches agree within 80 cents, and the gap candidates agree with both edges.
+Before note grouping, the transcriber estimates a low-energy recovery threshold as the larger of 0.001 RMS and 60% of the 10th percentile of nonzero frame RMS. Low-RMS frames below it are unvoiced. Independent recovery requires periodicity evidence of at least 0.5; weaker recovery requires at least 0.1 evidence on each of four temporally stable candidate frames. Candidate evidence is filtered before probability ranking, so an absolute-prior peak cannot hide a weaker genuinely periodic alternative. Repeated zero-evidence prior candidates cannot seed voiced runs.
+
+Gap recovery is bounded in source time: at most 200 ms for above-threshold interruptions, and 100 ms for quiet dips. Quiet recovery still requires real candidates agreeing within 80 cents with both neighboring supported pitches. Short audible interruptions may use corroborated candidates, or carry edge pitches only when both anchors have evidence of at least 0.1 and either both have at least 0.5 evidence or their pitches differ by at most 180 cents. Inferred edge carries have zero probability and periodicity evidence, rather than inheriting anchor confidence. The longer audible budget preserves brief low-evidence vibrato excursions without extending pitches through seconds of uncertain background. Raw F0/evidence remains unchanged for review; these heuristics do not establish that every recovered event is a real note.
 
 Modulation stabilization uses bounded continuous pitch runs rather than a 17-frame moving median. Nearby reliable anchors can bridge short low-evidence recovery detours; genuinely quiet/unvoiced gaps and independent attacks remain boundaries. A run needs sustained 30–180-cent movement with multiple meaningful reversals; held plateaus, abrupt pitch jumps and new attacks split the run. Accepted grouping frames use the run median, and only its interior can suppress same-pitch energy-onset splitting. This avoids turning a fading vibrato into alternating meri/dai-meri events. The original source contour and candidate evidence remain unchanged. These are acoustic heuristics, not proof of player intent or a reason to merge all short notes or deliberate ornaments.
 

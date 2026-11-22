@@ -738,16 +738,113 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun stableAbsolutePriorDoesNotTurnBackgroundIntoNotes() {
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val prior = PyinPitchDetector.Candidate(pitches.first().frequency, 0.01f, periodicityEvidence = 0f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+    val frames =
+      List(100) { index ->
+        PyinPitchDetector.FrameResult(index * 512, listOf(prior, unvoiced), unvoiced, 0.02f)
+      }
+
+    emptyTranscriber().restoreSupportedCandidates(frames, pitches, minimumRecoveryRms = 0.001f, sampleRate = 44_100)
+
+    assertTrue(frames.all { frame -> frame.selected.pitchHz == null })
+  }
+
+  @Test
+  fun audibleUnvoicedGapsAreNotFilledFromDistantPitchAnchors() {
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val voiced = PyinPitchDetector.Candidate(pitches.first().frequency, 0.9f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+    listOf(8_000, 48_000).forEach { sampleRate ->
+      val hop = sampleRate / 100
+      val frames =
+        List(52) { index ->
+          val anchor = index == 0 || index == 51
+          PyinPitchDetector.FrameResult(
+            index * hop,
+            if (anchor) listOf(voiced) else listOf(unvoiced),
+            if (anchor) voiced else unvoiced,
+            0.02f,
+          )
+        }
+      emptyTranscriber().restoreSupportedCandidates(frames, pitches, minimumRecoveryRms = 0.001f, sampleRate = sampleRate)
+      assertTrue(frames.subList(1, 51).all { frame -> frame.selected.pitchHz == null })
+      assertEquals(voiced, frames.first().selected)
+      assertEquals(voiced, frames.last().selected)
+    }
+  }
+
+  @Test
+  fun preservesBriefWeakPitchBendsWithoutManufacturingConfidence() {
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val frequency = pitches.first().frequency
+    val left = PyinPitchDetector.Candidate(frequency, 0.2f, periodicityEvidence = 0.2f)
+    val right = PyinPitchDetector.Candidate((frequency * 2.0.pow(1.5 / 12.0)).toFloat(), 0.2f, periodicityEvidence = 0.2f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+    val frames =
+      List(17) { index ->
+        val selected =
+          when (index) {
+            0 -> left
+            16 -> right
+            else -> unvoiced
+          }
+        PyinPitchDetector.FrameResult(index * 480, listOf(selected), selected, 0.02f)
+      }
+    emptyTranscriber().restoreSupportedCandidates(frames, pitches, minimumRecoveryRms = 0.001f, sampleRate = 48_000)
+    assertTrue(frames.subList(1, 16).all { frame -> frame.selected.pitchHz != null })
+    assertTrue(frames.subList(1, 16).all { frame -> frame.selected.probability == 0f && frame.selected.periodicityEvidence == 0f })
+    assertEquals(left, frames.first().selected)
+    assertEquals(right, frames.last().selected)
+  }
+
+  @Test
+  fun shortInferredTransitionsKeepUncertaintyAndRejectUnrelatedPriors() {
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val voiced = PyinPitchDetector.Candidate(pitches.first().frequency, 0.9f)
+    val prior = PyinPitchDetector.Candidate(voiced.pitchHz, 0.01f, periodicityEvidence = 0f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+
+    fun gap(candidate: PyinPitchDetector.Candidate?): List<PyinPitchDetector.FrameResult> {
+      val frames =
+        List(5) { index ->
+          val anchor = index == 0 || index == 4
+          PyinPitchDetector.FrameResult(
+            index * 480,
+            if (anchor) listOf(voiced) else listOfNotNull(candidate, unvoiced),
+            if (anchor) voiced else unvoiced,
+            0.02f,
+          )
+        }
+      emptyTranscriber().restoreSupportedCandidates(frames, pitches, minimumRecoveryRms = 0.001f, sampleRate = 48_000)
+      return frames
+    }
+
+    val inferred = gap(null).subList(1, 4)
+    assertTrue(inferred.all { frame -> frame.selected.pitchHz == voiced.pitchHz })
+    assertTrue(inferred.all { frame -> frame.selected.probability == 0f && frame.selected.periodicityEvidence == 0f })
+    assertTrue(gap(prior).all { frame -> frame.selected.pitchHz == voiced.pitchHz })
+    val frequency = assertNotNull(voiced.pitchHz)
+    val other = pitches.first { pitch -> abs(pitch.frequency - frequency) > frequency * 0.2f }
+    val unrelated = PyinPitchDetector.Candidate(other.frequency, 0.01f, periodicityEvidence = 0f)
+    assertTrue(gap(unrelated).subList(1, 4).all { frame -> frame.selected.pitchHz == voiced.pitchHz })
+  }
+
+  @Test
   fun restoresWeakCandidatesOnlyWhenTheirPitchIsTemporallyStable() {
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
     val pitch = supportedPitches.first().frequency
-    val weakCandidate = PyinPitchDetector.Candidate(pitch, 0.01f, periodicityEvidence = 0f)
-    val unvoiced = PyinPitchDetector.Candidate(null, 0.99f)
+    val weakCandidate = PyinPitchDetector.Candidate(pitch, 0.2f, periodicityEvidence = 0.2f)
+    val unvoiced = PyinPitchDetector.Candidate(null, 0.1f)
+    val otherPitch = supportedPitches.first { candidate -> abs(candidate.frequency - pitch) > pitch * 0.2f }.frequency
+    val strongerPrior = PyinPitchDetector.Candidate(otherPitch, 0.7f, periodicityEvidence = 0f)
     val frames =
       List(4) { index ->
         PyinPitchDetector.FrameResult(
           startSample = index * 512,
-          candidates = listOf(weakCandidate, unvoiced),
+          candidates = listOf(strongerPrior, weakCandidate, unvoiced),
           selected = unvoiced,
           signalRms = 0.02f,
         )
