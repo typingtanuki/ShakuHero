@@ -276,8 +276,9 @@ class AudioFileTranscriber(
         }
       }
     }
+    TranscriptionHarmonicCorrection.correct(candidateFrames, audioSamples, sampleRate, minimumRecoveryRms)
     restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
-    stabilizeVibratoPitch(frames = candidateFrames, minimumRecoveryRms = minimumRecoveryRms)
+    val modulatedSustainFrames = TranscriptionPitchStabilizer.stabilize(candidateFrames, sampleRate, minimumRecoveryRms)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
     val aggressiveCleanup = cleanupMode == TranscriptionCleanupMode.AGGRESSIVE
     val session =
@@ -288,6 +289,7 @@ class AudioFileTranscriber(
             0f,
             analysisFrameSize,
             audioSamples.size,
+            modulatedSustainFrames,
           ),
         hopSize = ANALYSIS_HOP_SIZE,
         minConfidence = 0f,
@@ -650,71 +652,6 @@ class AudioFileTranscriber(
     return false
   }
 
-  private fun stabilizeVibratoPitch(
-    frames: List<PyinPitchDetector.FrameResult>,
-    minimumRecoveryRms: Float,
-  ) {
-    if (frames.size < VIBRATO_WINDOW_FRAMES) return
-    val selectedPitchHz = frames.map { frame -> frame.selected.pitchHz }
-    val radius = VIBRATO_WINDOW_FRAMES / 2
-    val offsetsCents = DoubleArray(VIBRATO_WINDOW_FRAMES)
-    val sortedOffsetsCents = DoubleArray(VIBRATO_WINDOW_FRAMES)
-
-    for (centerIndex in radius until frames.size - radius) {
-      val startIndex = centerIndex - radius
-      val endIndex = centerIndex + radius
-      var validWindow = true
-      for (index in startIndex..endIndex) {
-        if (frames[index].signalRms < minimumRecoveryRms || selectedPitchHz[index] == null) {
-          validWindow = false
-          break
-        }
-      }
-      if (!validWindow) continue
-
-      val centerLogPitch = ln(selectedPitchHz[centerIndex]!!.toDouble())
-      for (offset in 0 until VIBRATO_WINDOW_FRAMES) {
-        val pitchHz = selectedPitchHz[startIndex + offset]!!
-        val cents = 1_200.0 * (ln(pitchHz.toDouble()) - centerLogPitch) / LN_TWO
-        offsetsCents[offset] = cents
-        sortedOffsetsCents[offset] = cents
-      }
-      sortedOffsetsCents.sort()
-      val minimumCents = sortedOffsetsCents.first()
-      val maximumCents = sortedOffsetsCents.last()
-      if (
-        maximumCents - minimumCents !in MIN_VIBRATO_SPAN_CENTS..MAX_VIBRATO_SPAN_CENTS ||
-        countPitchDirectionReversals(offsetsCents) < MIN_VIBRATO_DIRECTION_REVERSALS
-      ) {
-        continue
-      }
-
-      val medianCents = sortedOffsetsCents[radius]
-      val selected = frames[centerIndex].selected
-      frames[centerIndex].selected =
-        selected.copy(pitchHz = (selected.pitchHz!! * exp(medianCents * LN_TWO / 1_200.0)).toFloat())
-    }
-  }
-
-  private fun countPitchDirectionReversals(offsetsCents: DoubleArray): Int {
-    var priorDirection = 0
-    var reversals = 0
-    for (index in 1 until offsetsCents.size) {
-      val difference = offsetsCents[index] - offsetsCents[index - 1]
-      val direction =
-        when {
-          difference >= MIN_VIBRATO_STEP_CENTS -> 1
-          difference <= -MIN_VIBRATO_STEP_CENTS -> -1
-          else -> 0
-        }
-      if (direction != 0) {
-        if (priorDirection != 0 && direction != priorDirection) reversals++
-        priorDirection = direction
-      }
-    }
-    return reversals
-  }
-
   private fun isSupportedCandidate(
     candidate: PyinPitchDetector.Candidate,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
@@ -955,6 +892,7 @@ class AudioFileTranscriber(
     recordingTuningCents: Float,
     private val analysisFrameSizeSamples: Int,
     private val totalSamples: Int,
+    private val modulatedSustainFrames: BooleanArray,
   ) : PitchDetector {
     private val pitchNormalization = exp(-recordingTuningCents * LN_TWO / 1_200.0).toFloat()
     private var index = 0
@@ -963,7 +901,8 @@ class AudioFileTranscriber(
       samples: FloatArray,
       sampleRate: Int,
     ): PitchDetector.PitchResult {
-      val frame = frames.getOrNull(index++)
+      val frameIndex = index++
+      val frame = frames.getOrNull(frameIndex)
       val selected = frame?.selected
       val availableSamples =
         frame?.let { result -> minOf(analysisFrameSizeSamples, totalSamples - result.startSample) } ?: 0
@@ -979,6 +918,7 @@ class AudioFileTranscriber(
             ?.times(1000L)
             ?.div(sampleRate) ?: 0L,
         analysisTimeMs = analysisTimeMs,
+        continuesModulatedSustain = frameIndex < modulatedSustainFrames.size && modulatedSustainFrames[frameIndex],
       )
     }
 
@@ -1005,11 +945,6 @@ class AudioFileTranscriber(
     const val MIN_STABLE_TUNING_FRAMES_PER_PITCH = 4
     const val MIN_STABLE_TUNED_PITCHES = 3
     const val MAX_QUIET_PITCH_RECOVERY_GAP_MS = 100
-    const val VIBRATO_WINDOW_FRAMES = 17
-    const val MIN_VIBRATO_SPAN_CENTS = 30.0
-    const val MAX_VIBRATO_SPAN_CENTS = 180.0
-    const val MIN_VIBRATO_DIRECTION_REVERSALS = 2
-    const val MIN_VIBRATO_STEP_CENTS = 3.0
     const val LN_TWO = 0.6931471805599453
 
     fun scaleAnalysisSamples(

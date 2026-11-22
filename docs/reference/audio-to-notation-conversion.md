@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 16
+revision: 17
 trailingNewlines: 0
-description: "Documents the complete offline WAV/MP3 pipeline from tempo and pYIN frames through length selection, note grouping, duration assignment, and artifact filtering."
+description: "Documents offline pYIN transcription, conservative modulation/period-alias correction, length ambiguity, source timing and explicit cleanup limits."
 quadrant: reference
 ---
 
@@ -37,11 +37,15 @@ The match count is frame-based, not a count of distinct note events. Recording-t
 
 ## Supported pitch choice and meri mapping
 
+Before pitch-table restoration, a short (at most 350 ms) low-period excursion with stable higher-pitch context can be corrected from the source spectrum. Recovery requires a strong coherent upper component, very weak fundamental/lower components and clear dominance over competing non-octave components. This handles common-period aliases from simultaneous third/fourth harmonics, not just octaves. Genuine low fundamentals, long excursions, silence and ambiguous mixtures are left unchanged. Existing supported pYIN candidates are preferred; a spectral-only recovered frequency has zero pYIN probability/periodicity evidence rather than an invented confidence.
+
 After length selection, the candidate path is compared with that length's supported pitch/register table. A supported candidate must be within 80 cents of at least one table pitch. If the selected candidate is unsupported, the transcriber can promote the highest-probability supported alternative from the same pYIN frame. This is intended to prefer stable shakuhachi-compatible subharmonic/fundamental hypotheses over unsupported peaks; it cannot prove which acoustic partial the player intended.
 
 The note classifier chooses the nearest supported pitch by absolute frequency distance. A non-meri identity is preferred when it is within 80 cents and no more than five cents farther from the observation than the nearest overall pitch. Otherwise the nearest pitch—including meri/dai-meri—is retained if within tolerance. The shared fallback pitch table places meri one semitone and dai-meri two semitones below their base identities. Tozan and KSK calibration rules are separate from this audio transcription model; no per-player calibration is applied here.
 
-Before note grouping, the transcriber estimates a low-energy recovery threshold as the larger of 0.001 RMS and 60% of the 10th percentile of nonzero frame RMS. Low-RMS frames below it are unvoiced. Unsupported or unvoiced gaps may be recovered from an alternate supported candidate; a low-energy gap is bridged only when it is at most 100 ms, the surrounding supported pitches agree within 80 cents, and the gap candidates agree with both edges. The implementation also stabilizes vibrato: for a 17-frame window with a 30–180-cent pitch span and at least two direction reversals, the center frame is moved toward the window's median pitch; all frames in that window must be audible. These are heuristics, not proof that a detected oscillation was vibrato rather than intentional pitch movement.
+Before note grouping, the transcriber estimates a low-energy recovery threshold as the larger of 0.001 RMS and 60% of the 10th percentile of nonzero frame RMS. Low-RMS frames below it are unvoiced. Unsupported or unvoiced gaps may be recovered from an alternate supported candidate; a low-energy gap is bridged only when it is at most 100 ms, the surrounding supported pitches agree within 80 cents, and the gap candidates agree with both edges.
+
+Modulation stabilization uses bounded continuous pitch runs rather than a 17-frame moving median. Nearby reliable anchors can bridge short low-evidence recovery detours; genuinely quiet/unvoiced gaps and independent attacks remain boundaries. A run needs sustained 30–180-cent movement with multiple meaningful reversals; held plateaus, abrupt pitch jumps and new attacks split the run. Accepted grouping frames use the run median, and only its interior can suppress same-pitch energy-onset splitting. This avoids turning a fading vibrato into alternating meri/dai-meri events. The original source contour and candidate evidence remain unchanged. These are acoustic heuristics, not proof of player intent or a reason to merge all short notes or deliberate ornaments.
 
 ## Tempo estimate and override
 
@@ -51,11 +55,11 @@ The estimate is a single initial BPM for this transcription result. It does not 
 
 ## Continuous F0 contour and annotation review
 
-`AudioTranscription` retains the Viterbi-selected pYIN fundamental frequency at each analysis-window center before supported-note promotion and vibrato smoothing. The annotation editor overlays this raw contour on the source spectrogram while keeping automatic transcription labels and human reference labels in separate lanes. The contour is not quantized to note-table semitones; gaps remain visible as breaks. Line opacity reflects pYIN periodicity support, not probability of correctness. This lets reviewers inspect bends, vibrato, attacks, and low-energy gaps without the app asserting gesture labels. Existing human-validated GOT scores do not annotate sub-note gestures and cannot validate automatic gesture segmentation.
+`AudioTranscription` retains the Viterbi-selected pYIN fundamental frequency at each analysis-window center before period-alias correction, supported-note promotion and modulation stabilization. The annotation editor overlays this raw contour on the source spectrogram while keeping automatic transcription labels and human reference labels in separate lanes. The contour is not quantized to note-table semitones; gaps remain visible as breaks. Line opacity reflects pYIN periodicity support, not probability of correctness. This lets reviewers inspect bends, vibrato, attacks, and low-energy gaps without the app asserting gesture labels. Existing human-validated GOT scores do not annotate sub-note gestures and cannot validate automatic gesture segmentation.
 
 ## Note boundaries and duration values
 
-The selected pYIN frames are fed to the shared note-grouping engine. Its shorter grouping window scales from 2048 samples at 48 kHz (about 42.7 ms), and its hop matches the pYIN hop. It consumes one selected pYIN candidate per hop, using the candidate’s actual analysis-window center as its timestamp rather than the shorter grouping-window center. A new pitch/register must persist for six frames before it replaces the current group; those six frames span five hops, about 58 ms. Two quiet hops followed by renewed energy create an onset cue. Boundaries otherwise follow the first frame of a stable new pitch. At finish, zero-padded partial grouping frames are processed until every candidate hop before the recording end is consumed. The first and final boundaries are constrained by the recording start and end.
+The selected pYIN frames are fed to the shared note-grouping engine. Its shorter grouping window scales from 2048 samples at 48 kHz (about 42.7 ms), and its hop matches the pYIN hop. It consumes one selected pYIN candidate per hop, using the candidate’s actual analysis-window center as its timestamp rather than the shorter grouping-window center. A new pitch/register must persist for six frames before it replaces the current group; those six frames span five hops, about 58 ms. Two quiet hops followed by renewed energy create an onset cue, except within an identified modulated sustain when the mapped pitch identity is unchanged. Independent attacks at modulation-run boundaries remain onset cues. Boundaries otherwise follow the first frame of a stable new pitch. At finish, zero-padded partial grouping frames are processed until every candidate hop before the recording end is consumed. The first and final boundaries are constrained by the recording start and end.
 
 Each event stores `measuredDurationMs` from those boundaries. Its `noteDuration` is a separate approximate sixteenth-note value: round `durationMs / (15,000 / BPM)` and clamp to at least one unit. A quarter note is four units. Displayed notation may therefore be quantized even while playback retains measured milliseconds. Leading and trailing REST spans are trimmed; interior rests initially remain explicit.
 
@@ -63,7 +67,7 @@ With `multiPass` enabled, a second, finer YIN pass uses a 1024-sample frame and 
 
 ## Artifact and pause filters
 
-The default file-transcription path enables player-articulation filtering. Current post-processing is asymmetric and uses measured milliseconds when available:
+Default file transcription preserves event candidates and interior rests rather than enabling duration-based player-articulation cleanup. The following asymmetric duration filters use measured milliseconds when available and apply in explicit aggressive cleanup mode:
 
 | Pattern | Rule | Result |
 |---|---|---|

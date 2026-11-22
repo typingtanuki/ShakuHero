@@ -440,7 +440,11 @@ class FluteTranscriptionEngine(
         val onsetTimeMs =
           if (onsetPending && blockNote.note != ShakuhachiNote.REST) {
             onsetPending = false
-            processedSamples * 1000.0 / sampleRate.toDouble()
+            if (result.continuesModulatedSustain && blockNote == observations.lastOrNull()?.note) {
+              null
+            } else {
+              processedSamples * 1000.0 / sampleRate.toDouble()
+            }
           } else {
             null
           }

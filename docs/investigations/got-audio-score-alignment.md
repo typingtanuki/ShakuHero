@@ -109,3 +109,24 @@ From the repository root, with the ignored GOT WAV fixtures present under `media
 ```
 
 The diagnostic passed on 2026-11-10. The aligned offsets and error counts above are its observed output; no transcription algorithm changed for this report.
+
+## Source-verified Sun corrections (2026-11-22)
+
+User review identified sustained vibrato misread as alternating meri/dai-meri notes and a short false low-register note at a high-register transition. These checks use fixed source-time windows, not score alignment or output note numbers that change after correction.
+
+| Source window | Observed fault | Verified correction |
+|---|---|---|
+| About 26.2–27.14 s | Alternating RI-meri/RI-dai-meri plus a false same-pitch onset during fading modulation | One Otsu RI-meri event, retaining the preceding CHI and following TSU-meri |
+| About 43.3–43.5 s | A roughly 245 Hz common-period alias under simultaneous components near 730 and 980 Hz | Kan RI-meri transitions to Kan RE-meri without a low TSU or artificial rest |
+
+Supported-anchor interpolation excludes brief low-periodicity recovery detours before bounded modulation is stabilized. Modulation evidence suppresses only same-pitch onset splitting inside a proven sustain; independent attacks, rests, held pitch steps and short grace notes retain separate boundaries. The raw pYIN contour and original candidate objects remain available.
+
+The false low period is not simply an octave error: it can explain simultaneous third/fourth harmonics even when the fundamental and lower harmonics are absent. Recovery requires a short, high-flanked excursion, a strong coherent upper spectral component, very weak lower components and clear dominance over competing non-octave components. Ambiguous cases remain unchanged. A spectral-only replacement receives zero pYIN probability/periodicity rather than invented confidence.
+
+`SunRecordingTranscriptionTest` checks the original private WAV with SHA-256 `8192d6a06d4b419c75be018a44ab3b766b00553ce6c489dc1aee029335dcf833`. All 89 relevant transcription/helper/window/roundtrip tests, including the full source regression, passed with no skips. New deterministic controls cover genuine short low notes, stronger upper harmonics, ambiguous mixtures, independent reattacks, nearby held pitches, grace notes and unvoiced gaps. No score-guided key shift or blanket meri/short-event filtering was added. This is a targeted user-reviewed regression, not a complete independently labelled performance corpus.
+
+Reproduce with the private source present:
+
+```bash
+./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.SunRecordingTranscriptionTest"
+```

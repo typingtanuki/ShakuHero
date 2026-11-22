@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Keep continuous vibrato as sustained transcription events and correct spectrally unsupported short period aliases without blanket-removing ornaments; refresh the bundled Sun's Warm Embrace transcription.
 - Remove generated-note gain jumps with smooth level transitions and continuous modulation phase between adjacent notes; preserve attack, release, and repeated-note articulation.
 - Separate annotation playback into audio, generated notation, human notation, and audio-plus-notation choices; hide human options when no reference is provided.
 - Regenerate the three bundled GOT audio-transcription notations with the current pYIN pipeline at 80 BPM and automatic length selection; preserve the human-validated scores.

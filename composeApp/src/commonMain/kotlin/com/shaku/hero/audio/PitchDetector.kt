@@ -15,6 +15,8 @@ interface PitchDetector {
     val confidence: Float,
     val timestamp: Long,
     val analysisTimeMs: Long? = null,
+    /** Offline grouping evidence for continuous modulation, not a new same-pitch attack. */
+    val continuesModulatedSustain: Boolean = false,
   )
 
   /**
