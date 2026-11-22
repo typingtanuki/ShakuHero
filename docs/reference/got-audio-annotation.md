@@ -2,9 +2,9 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 39
+revision: 40
 trailingNewlines: 0
-description: "Documents annotation controls, playback timing, source and generated BPM, and human-score playback limits."
+description: "Documents annotation editing, independent audio/generated/human playback tracks, tempo and speed, and reference timing limits."
 quadrant: reference
 ---
 
@@ -28,9 +28,9 @@ The controls panel stays above the spectrogram timeline while the band scrolls h
 
 - **Play** and **Pause** control playback; **Stop** returns to the start.
 - **Playback speed** offers 0.5×, 0.75×, 1×, 1.25×, and 1.5×. It changes the listening rate and pitch of both source audio and generated tones by the same factor, including in combined playback and span loops. It does not change BPM fields, annotation timestamps, or the source file. The chosen speed stays set while switching recordings in the editor.
-- **Playback tracks** selects **Audio**, **Generated**, or **Both**. Generated-only playback advances from a monotonic timeline clock and does not require the audio player; Audio and Both require the source player to be available.
-- For the three built-in GOT songs, playback defaults to **Both**. The Generated option is labeled **Human score**, and Both is labeled **Audio + human score**. The source audio plays unchanged. The reference lane and audible human score use the same two recording-specific time spans. The written score is stretched uniformly within each pass; the second pass starts at the next recorded opening rather than after a fixed rest. Approximate spans in seconds: Lament 2.7–51.8 and 55.3–95.0; Shadows 2.4–63.2 and 66.4–124.9; Sun 1.5–58.7 and 61.1–115.0. These spans come from pitch landmarks, not independently verified note boundaries; individual notes may drift, and later recorded material is not scored. Ordinary imported recordings continue to use their reviewed timeline and keep the Audio default.
-- The time slider seeks through the selected playback mode. In Both mode, source audio position is the clock for audio and human-score notes; Generated-only playback uses a monotonic timeline clock.
+- **Playback tracks** offers **Audio only**, **Generated only**, **Human notation only**, **Audio + generated**, and **Audio + human**. The two human choices appear only when a human reference is provided. Generated playback always uses the editable transcription lane; human playback uses the read-only reference lane. Neither silently substitutes for the other.
+- For the three built-in GOT songs with a reference, playback defaults to **Audio + human**. Source audio plays unchanged. The reference lane and human tones use the same two recording-specific spans, uniformly stretching the written score within each pass. The second pass starts at the recorded opening, not after a fixed rest. Approximate spans in seconds: Lament 2.7–51.8 and 55.3–95.0; Shadows 2.4–63.2 and 66.4–124.9; Sun 1.5–58.7 and 61.1–115.0. These pitch landmarks are not independently verified note boundaries; individual notes may drift and later material is not scored. Choose **Generated only** or **Audio + generated** to hear the transcription instead.
+- The time slider seeks through the selected tracks. Any mode containing audio uses source-player position as the shared clock; generated-only and human-only modes use a monotonic timeline clock and do not require an available source player. Tone playback waits for analysis readiness. Switching tracks preserves the current source position and replaces the active tone with the selected notation source.
 
 ## Editing
 

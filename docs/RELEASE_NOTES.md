@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Separate annotation playback into audio, generated notation, human notation, and audio-plus-notation choices; hide human options when no reference is provided.
 - Regenerate the three bundled GOT audio-transcription notations with the current pYIN pipeline at 80 BPM and automatic length selection; preserve the human-validated scores.
 - Add offline confidence-masked weak-label audits and deterministic voicing-student ablations with train-only normalization, unchanged retained F0, and separate public/synthetic/local-proxy reports.
 - Add seeded private transcription fixtures using actual app tone models and licensed flute samples, with separate score/performance events, dry-reference uncertainty, effects clocks, and leakage-checked splits.

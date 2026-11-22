@@ -4,6 +4,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import com.shaku.hero.viewmodel.AnnotationAnalysisStage
 import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationPlaybackMode
 import com.shaku.hero.viewmodel.AnnotationUiState
@@ -42,11 +43,18 @@ class AnnotationLaneInteractionTest {
 
     assertTrue(annotationPlaybackEnabled(state.copy(playbackMode = AnnotationPlaybackMode.GENERATED)))
     assertFalse(annotationPlaybackEnabled(state.copy(playbackMode = AnnotationPlaybackMode.AUDIO)))
-    assertFalse(annotationPlaybackEnabled(state.copy(playbackMode = AnnotationPlaybackMode.BOTH)))
+    assertFalse(annotationPlaybackEnabled(state.copy(playbackMode = AnnotationPlaybackMode.AUDIO_GENERATED)))
     assertTrue(
       annotationPlaybackEnabled(
-        state.copy(playbackMode = AnnotationPlaybackMode.BOTH, isAudioAvailable = true),
+        state.copy(playbackMode = AnnotationPlaybackMode.AUDIO_GENERATED, isAudioAvailable = true),
       ),
     )
+    assertFalse(annotationPlaybackEnabled(state.copy(playbackMode = AnnotationPlaybackMode.HUMAN)))
+    val humanOnly = state.copy(notes = emptyList(), humanReferenceEvents = state.notes, playbackMode = AnnotationPlaybackMode.HUMAN)
+    assertTrue(annotationPlaybackEnabled(humanOnly))
+    assertFalse(annotationPlaybackEnabled(humanOnly.copy(analysisStage = AnnotationAnalysisStage.DECODING)))
+    assertFalse(annotationPlaybackEnabled(humanOnly.copy(playbackMode = AnnotationPlaybackMode.GENERATED)))
+    assertFalse(annotationPlaybackEnabled(humanOnly.copy(playbackMode = AnnotationPlaybackMode.AUDIO_HUMAN)))
+    assertTrue(annotationPlaybackEnabled(humanOnly.copy(playbackMode = AnnotationPlaybackMode.AUDIO_HUMAN, isAudioAvailable = true)))
   }
 }

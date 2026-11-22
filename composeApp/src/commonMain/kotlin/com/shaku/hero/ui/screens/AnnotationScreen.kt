@@ -677,6 +677,11 @@ private fun AnnotationPlaybackDialog(
   var generatedBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
   val isBpmValid = generatedBpmText.toIntOrNull()?.let { it in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM } == true
   val sourceConfidence = state.sourceTempoConfidence
+  val hasHumanNotation = state.humanReferenceEvents.isNotEmpty()
+  val playbackModes =
+    remember(hasHumanNotation) {
+      AnnotationPlaybackMode.entries.filter { mode -> !mode.includesHumanNotation || hasHumanNotation }
+    }
   Dialog(onDismissRequest = onDismiss) {
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
       Column(
@@ -735,14 +740,16 @@ private fun AnnotationPlaybackDialog(
         )
         HeroDropdown(
           label = "Playback tracks",
-          options = AnnotationPlaybackMode.entries,
+          options = playbackModes,
           selected = state.playbackMode,
           onSelected = onPlaybackModeChanged,
           optionToText = { mode ->
             when (mode) {
-              AnnotationPlaybackMode.AUDIO -> "Audio"
-              AnnotationPlaybackMode.GENERATED -> if (usesHumanScorePlayback(state)) "Human score" else "Generated"
-              AnnotationPlaybackMode.BOTH -> if (usesHumanScorePlayback(state)) "Audio + human score" else "Both"
+              AnnotationPlaybackMode.AUDIO -> "Audio only"
+              AnnotationPlaybackMode.GENERATED -> "Generated only"
+              AnnotationPlaybackMode.HUMAN -> "Human notation only"
+              AnnotationPlaybackMode.AUDIO_GENERATED -> "Audio + generated"
+              AnnotationPlaybackMode.AUDIO_HUMAN -> "Audio + human"
             }
           },
         )
@@ -824,18 +831,11 @@ private fun AnnotationTimingDialog(
 
 internal fun annotationPlaybackEnabled(state: AnnotationUiState): Boolean {
   if (state.durationMs <= 0L || state.selectedSong == null || state.isTranscriptionPreparing) return false
-  val hasGeneratedPlaybackEvents =
-    if (usesHumanScorePlayback(state)) state.humanReferenceEvents.isNotEmpty() else state.notes.isNotEmpty()
-  return when (state.playbackMode) {
-    AnnotationPlaybackMode.AUDIO -> state.isAudioAvailable && !state.isPreparing
-    AnnotationPlaybackMode.GENERATED -> hasGeneratedPlaybackEvents
-    AnnotationPlaybackMode.BOTH -> state.isAudioAvailable && !state.isPreparing && hasGeneratedPlaybackEvents
-  }
+  if (state.playbackMode.includesAudio && (!state.isAudioAvailable || state.isPreparing)) return false
+  if (state.playbackMode.includesTone && state.analysisStage != null) return false
+  val events = if (state.playbackMode.includesHumanNotation) state.humanReferenceEvents else state.notes
+  return !state.playbackMode.includesTone || events.isNotEmpty()
 }
-
-private fun usesHumanScorePlayback(state: AnnotationUiState): Boolean =
-  !state.isLocalAudioDraft &&
-    state.selectedSong?.let { song -> AnnotationTimelineEditor.usesHumanScorePlayback(song.id) } == true
 
 private enum class AnnotationNotePopupPage {
   ACTIONS,

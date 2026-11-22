@@ -53,11 +53,14 @@ data class AnnotationNoteEvent(
 
 enum class AnnotationPlaybackMode(
   val includesAudio: Boolean,
-  val includesGenerated: Boolean,
+  val includesTone: Boolean,
+  val includesHumanNotation: Boolean = false,
 ) {
   AUDIO(true, false),
   GENERATED(false, true),
-  BOTH(true, true),
+  HUMAN(false, true, true),
+  AUDIO_GENERATED(true, true),
+  AUDIO_HUMAN(true, true, true),
 }
 
 enum class AnnotationPlaybackSpeed(
@@ -236,7 +239,7 @@ class AnnotationViewModel(
           isTranscriptionPreparing = false,
           pendingShakuhachiLength = null,
         )
-      if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
+      if (state.isPlaying && state.playbackMode.includesTone) playToneAt(state.playbackPositionMs)
       return
     }
     val draft = activeDraft
@@ -315,8 +318,8 @@ class AnnotationViewModel(
             persistActiveDraft()
           }
           regenerateSoundModelSpectrogram()
-          if (updatedState.isPlaying && updatedState.playbackMode.includesGenerated) {
-            playGeneratedNoteAt(updatedState.playbackPositionMs)
+          if (updatedState.isPlaying && updatedState.playbackMode.includesTone) {
+            playToneAt(updatedState.playbackPositionMs)
           }
         } catch (exception: CancellationException) {
           throw exception
@@ -329,8 +332,8 @@ class AnnotationViewModel(
                 status = "Could not transcribe at ${length.value} shaku: ${exception.message ?: "Unknown error"}",
               )
             _uiState.value = currentState
-            if (currentState.isPlaying && currentState.playbackMode.includesGenerated) {
-              playGeneratedNoteAt(currentState.playbackPositionMs)
+            if (currentState.isPlaying && currentState.playbackMode.includesTone) {
+              playToneAt(currentState.playbackPositionMs)
             }
           }
         }
@@ -391,7 +394,7 @@ class AnnotationViewModel(
     val event = state.notes.getOrNull(eventIndex) ?: return false
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return false
-    if (state.playbackMode.includesGenerated && generatedPlaybackEvents(state).isEmpty()) return false
+    if (state.playbackMode.includesTone && (!analysisReady || tonePlaybackEvents(state).isEmpty())) return false
     if (state.isPlaying) pausePlayback()
     val contextBeforeMs = contextMs.coerceAtLeast(0L).coerceAtMost(event.startMs)
     val contextAfterMs =
@@ -408,13 +411,13 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
-    if (state.playbackMode.includesGenerated && generatedPlaybackEvents(state).isEmpty()) return
+    if (state.playbackMode.includesTone && (!analysisReady || tonePlaybackEvents(state).isEmpty())) return
     playbackStartPositionMs = state.playbackPositionMs
     playbackStartTimeMs = MonotonicTime.nowMs()
     if (state.playbackMode.includesAudio) audioPlayer.play()
     _uiState.value = state.copy(isPlaying = true)
     startPositionUpdates()
-    if (state.playbackMode.includesGenerated) playGeneratedNoteAt(state.playbackPositionMs)
+    if (state.playbackMode.includesTone) playToneAt(state.playbackPositionMs)
   }
 
   fun pausePlayback() {
@@ -448,7 +451,7 @@ class AnnotationViewModel(
     currentToneEvent = -1
     tonePlayer.stopTone()
     _uiState.value = state.copy(playbackPositionMs = position)
-    if (state.isPlaying && state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
+    if (state.isPlaying && state.playbackMode.includesTone) playToneAt(position)
   }
 
   fun setPlaybackSpeed(speed: AnnotationPlaybackSpeed) {
@@ -460,34 +463,36 @@ class AnnotationViewModel(
     playbackStartPositionMs = position
     playbackStartTimeMs = now
     _uiState.value = state.copy(playbackSpeed = speed, playbackPositionMs = position)
-    if (state.isPlaying && state.playbackMode.includesGenerated) {
+    if (state.isPlaying && state.playbackMode.includesTone) {
       currentToneEvent = -1
-      playGeneratedNoteAt(position)
+      playToneAt(position)
     }
   }
 
   fun setPlaybackMode(mode: AnnotationPlaybackMode) {
     val state = _uiState.value
+    if (mode.includesHumanNotation && state.humanReferenceEvents.isEmpty()) return
     if (state.playbackMode == mode) return
+    val position = if (state.isPlaying) currentSourcePosition(state, MonotonicTime.nowMs()) else state.playbackPositionMs
     if (state.isPlaying) {
       if (mode.includesAudio) {
         if (!state.isAudioAvailable || !playerReady) {
           pausePlayback()
         } else {
-          audioPlayer.seekTo(state.playbackPositionMs)
+          audioPlayer.seekTo(position)
           audioPlayer.play()
         }
       } else {
         audioPlayer.pause()
       }
-      playbackStartPositionMs = state.playbackPositionMs
+      playbackStartPositionMs = position
       playbackStartTimeMs = MonotonicTime.nowMs()
       currentToneEvent = -1
       tonePlayer.stopTone()
     }
-    _uiState.value = _uiState.value.copy(playbackMode = mode)
+    _uiState.value = _uiState.value.copy(playbackMode = mode, playbackPositionMs = position)
     val updatedState = _uiState.value
-    if (updatedState.isPlaying && mode.includesGenerated) playGeneratedNoteAt(updatedState.playbackPositionMs)
+    if (updatedState.isPlaying && mode.includesTone) playToneAt(updatedState.playbackPositionMs)
   }
 
   fun loadAnnotations(text: String): String? {
@@ -857,16 +862,23 @@ class AnnotationViewModel(
       } else {
         annotationSongs
       }
+    val initialHumanReference =
+      if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
+        AnnotationTimelineEditor.fromHumanReference(song, ANNOTATION_BPM, 0L)
+      } else {
+        emptyList()
+      }
     _uiState.value =
       AnnotationUiState(
         songs = availableSongs,
         selectedSong = song,
         playbackMode =
-          if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
-            AnnotationPlaybackMode.BOTH
+          if (initialHumanReference.isNotEmpty()) {
+            AnnotationPlaybackMode.AUDIO_HUMAN
           } else {
             AnnotationPlaybackMode.AUDIO
           },
+        humanReferenceEvents = initialHumanReference,
         playbackSpeed = _uiState.value.playbackSpeed,
         isPreparing = true,
         analysisStage = AnnotationAnalysisStage.DECODING,
@@ -957,7 +969,9 @@ class AnnotationViewModel(
             }
           val noteEvents = savedReview ?: generatedEvents
           val humanReferenceEvents =
-            if (importedDraft == null) {
+            if (initialHumanReference.isNotEmpty()) {
+              initialHumanReference
+            } else if (importedDraft == null) {
               AnnotationTimelineEditor.fromHumanReference(
                 song,
                 ANNOTATION_BPM,
@@ -1138,7 +1152,7 @@ class AnnotationViewModel(
             }
           } else {
             _uiState.value = state.copy(playbackPositionMs = position)
-            if (state.playbackMode.includesGenerated) playGeneratedNoteAt(position)
+            if (state.playbackMode.includesTone) playToneAt(position)
           }
           delay(30L)
         }
@@ -1158,23 +1172,13 @@ class AnnotationViewModel(
     return position.coerceIn(0L, state.durationMs)
   }
 
-  private fun generatedPlaybackEvents(state: AnnotationUiState): List<AnnotationNoteEvent> {
-    val song = state.selectedSong
-    return if (
-      !state.isLocalAudioDraft &&
-      song != null &&
-      AnnotationTimelineEditor.usesHumanScorePlayback(song.id)
-    ) {
-      state.humanReferenceEvents
-    } else {
-      state.notes
-    }
-  }
+  private fun tonePlaybackEvents(state: AnnotationUiState): List<AnnotationNoteEvent> =
+    if (state.playbackMode.includesHumanNotation) state.humanReferenceEvents else state.notes
 
-  private fun playGeneratedNoteAt(positionMs: Long) {
+  private fun playToneAt(positionMs: Long) {
     val state = _uiState.value
     if (state.isTranscriptionPreparing) return
-    val events = generatedPlaybackEvents(state)
+    val events = tonePlaybackEvents(state)
     val index = events.indexOfFirst { event -> positionMs >= event.startMs && positionMs < event.endMs }
     if (index == currentToneEvent) return
     currentToneEvent = index

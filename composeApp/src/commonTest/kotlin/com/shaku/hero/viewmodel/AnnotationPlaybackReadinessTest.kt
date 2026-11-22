@@ -38,6 +38,7 @@ import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiPitchDatabase
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.ShakuhachiSongDatabase
@@ -162,7 +163,7 @@ class AnnotationPlaybackReadinessTest {
           assertEquals(1_500L, state.humanReferenceEvents.first().startMs)
           assertTrue(state.humanReferenceEvents.any { event -> event.startMs == 61_100L && event.note != null })
 
-          assertEquals(AnnotationPlaybackMode.BOTH, state.playbackMode)
+          assertEquals(AnnotationPlaybackMode.AUDIO_HUMAN, state.playbackMode)
           viewModel.seekTo(1_500L)
           viewModel.startPlayback()
           assertEquals(1, player.playCount)
@@ -174,6 +175,69 @@ class AnnotationPlaybackReadinessTest {
 
           assertEquals(2, player.playCount)
           assertTrue(tonePlayCount >= 2)
+        }
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun switchingTracksUsesTheSelectedNotationAndPreservesTheSourceClock() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val tones = mutableListOf<Float>()
+      val viewModel =
+        createViewModel(
+          player,
+          audioFileReader = SilentAudioFileReader(120_000L),
+          onTone = { frequency, _ -> tones.add(frequency) },
+        )
+      try {
+        awaitAnalysis(viewModel)
+        val songs = viewModel.uiState.value.songs
+        val song = songs.first { candidate -> candidate.id == "sun-warm-embrace" }
+        viewModel.selectSong(song)
+        awaitAnalysis(viewModel)
+        withContext(Dispatchers.Main) {
+          player.completePreparation()
+          val state = viewModel.uiState.value
+          val humanNote = checkNotNull(state.humanReferenceEvents.first().note)
+          val generatedNote =
+            ShakuhachiNoteWithRegister(
+              if (humanNote.note == ShakuhachiNote.RO) ShakuhachiNote.CHI else ShakuhachiNote.RO,
+              ShakuhachiRegister.OTSU,
+              1,
+            )
+          val events = listOf(AnnotationNoteEvent(0L, state.durationMs, generatedNote))
+          assertNull(viewModel.loadAnnotations(AnnotationTextCodec.format(song.id, state.shakuhachiLength, state.durationMs, events)))
+          val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(state.shakuhachiLength)
+          val humanHz = pitches.first { pitch -> pitch.note == humanNote.note && pitch.register == humanNote.register }.frequency
+          val generatedHz =
+            pitches.first { pitch -> pitch.note == generatedNote.note && pitch.register == generatedNote.register }.frequency
+
+          viewModel.seekTo(1_500L)
+          viewModel.startPlayback()
+          assertEquals(humanHz, tones.last())
+          assertEquals(1, player.playCount)
+          player.seekTo(1_600L)
+          viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+          assertEquals(1_600L, viewModel.uiState.value.playbackPositionMs)
+          assertEquals(generatedHz, tones.last())
+          assertEquals(1, player.playCount)
+          viewModel.setPlaybackMode(AnnotationPlaybackMode.HUMAN)
+          assertEquals(humanHz, tones.last())
+          assertEquals(1, player.playCount)
+          viewModel.setPlaybackMode(AnnotationPlaybackMode.AUDIO_GENERATED)
+          assertEquals(generatedHz, tones.last())
+          assertEquals(2, player.playCount)
+          viewModel.setPlaybackMode(AnnotationPlaybackMode.AUDIO_HUMAN)
+          assertEquals(humanHz, tones.last())
+          assertEquals(3, player.playCount)
+          val toneCount = tones.size
+          viewModel.setPlaybackMode(AnnotationPlaybackMode.AUDIO)
+          assertEquals(toneCount, tones.size)
+          assertEquals(4, player.playCount)
+          assertTrue(viewModel.uiState.value.isPlaying)
         }
       } finally {
         viewModel.onScreenExited()
@@ -488,7 +552,7 @@ class AnnotationPlaybackReadinessTest {
       try {
         awaitAnalysis(viewModel)
         player.completePreparation()
-        viewModel.setPlaybackMode(AnnotationPlaybackMode.BOTH)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.AUDIO_GENERATED)
         viewModel.seekTo(150L)
         viewModel.startPlayback()
         val originalTone = tones.single()
@@ -690,6 +754,43 @@ class AnnotationPlaybackReadinessTest {
       onNodeWithText("Opening source audio for playback…").assertDoesNotExist()
       onNodeWithContentDescription("Back from audio annotation").performClick()
       onNodeWithText("Select a song to annotate").assertExists()
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun playbackPickerOffersSeparateHumanAndGeneratedTracks() =
+    runComposeUiTest {
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer())
+      setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = viewModel) } }
+      waitUntil(timeoutMillis = 15_000L) { viewModel.uiState.value.spectrogram != null }
+      onNodeWithContentDescription("Playback settings").performClick()
+      onNodeWithText("Playback tracks").performScrollTo().performTouchInput { click() }
+      onNode(hasText("Audio only") and hasAnyAncestor(isPopup())).assertExists()
+      onNode(hasText("Generated only") and hasAnyAncestor(isPopup())).assertExists()
+      onNode(hasText("Audio + generated") and hasAnyAncestor(isPopup())).assertExists()
+      onNode(hasText("Audio + human") and hasAnyAncestor(isPopup())).assertExists()
+      onNode(hasText("Human notation only") and hasAnyAncestor(isPopup())).performClick()
+      assertEquals(AnnotationPlaybackMode.HUMAN, viewModel.uiState.value.playbackMode)
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun playbackPickerHidesAndRejectsHumanTracksWithoutAReference() =
+    runComposeUiTest {
+      val event = draftEvent()
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(event), listOf(event))))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+      setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = viewModel) } }
+      waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
+      onNodeWithContentDescription("Playback settings").performClick()
+      onNodeWithText("Playback tracks").performScrollTo().performTouchInput { click() }
+      onNode(hasText("Audio only") and hasAnyAncestor(isPopup())).assertExists()
+      onNode(hasText("Audio + generated") and hasAnyAncestor(isPopup())).assertExists()
+      onNodeWithText("Human notation only").assertDoesNotExist()
+      onNodeWithText("Audio + human").assertDoesNotExist()
+      onNode(hasText("Generated only") and hasAnyAncestor(isPopup())).performClick()
+      runOnIdle { viewModel.setPlaybackMode(AnnotationPlaybackMode.HUMAN) }
+      assertEquals(AnnotationPlaybackMode.GENERATED, viewModel.uiState.value.playbackMode)
     }
 
   private fun createViewModel(
