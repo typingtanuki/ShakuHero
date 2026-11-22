@@ -27,11 +27,13 @@ internal object NotationSongPlayer {
     val bpm = song.initialTempoBpm ?: DEFAULT_BPM
     require(bpm > 0f) { "Song tempo must be greater than zero." }
     tonePlayer.prepare()
+    val leadingSilenceMs = song.transcriptionDiagnostics?.leadingSilenceMs ?: 0L
     try {
+      if (leadingSilenceMs > 0L) delay(leadingSilenceMs)
       song.notes.forEachIndexed { index, note ->
         val noteStart = song.noteStartInSixteenths(index)
         val noteDuration = song.audibleNoteDurationInSixteenths(index)
-        val durationMs = song.durationMsAt(noteStart, noteDuration, bpm)
+        val durationMs = song.durationMsAt(noteStart, noteDuration, bpm, note.measuredDurationMs)
         when (note.note) {
           ShakuhachiNote.REST -> {
             tonePlayer.stopTone()

@@ -2,8 +2,9 @@
 
 id: "play-notation-file"
 title: "How to play a notation file on desktop"
-revision: 3
+revision: 4
 trailingNewlines: 0
+description: "Explains desktop notation playback, recommended and overridden flute lengths, and lossless source timing."
 quadrant: how_to
 ---
 
@@ -26,7 +27,7 @@ Replay a text notation file through the desktop tone generator and optionally ch
    ./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt
    ```
 
-   Quote the property value if the path contains spaces. The default length is 1.8 shaku (`L_1_8`). The CLI prints the song title and selected length before playback.
+   Quote the property value if the path contains spaces. Playback uses the song’s recommended length when present, otherwise 1.8 shaku (`L_1_8`). An explicit length overrides the recommendation. The CLI prints the song title and selected length before playback.
 
 2. To select another flute length, add `-Plength` with a supported numeric value or enum name. For example:
 
@@ -45,6 +46,8 @@ Replay a text notation file through the desktop tone generator and optionally ch
 ## Note and rest duration
 
 Notation durations use sixteenth-note units. Four units make one quarter note; at `BPM`, one unit lasts `15,000 / BPM` milliseconds (so four units last 750 ms at 80 BPM). A text-notation note starts at four units, each `|` halves the current duration while it exceeds one unit, and another bar at one unit is invalid. Each `-` adds four units. Playback uses the song tempo when present and 80 BPM otherwise. Rests stop the tone while their written duration elapses. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change.
+
+Audio CLI exports retain measured note/rest milliseconds and source leading silence in their lossless song header; playback honors those instead of approximating the performance from its sixteenth grid. The following readable notation is only a preview: editing it does not change the authoritative song JSON. Plain handwritten notation has no measured timing and continues to use its encoded grid. See [lossless audio exports](../reference/audio-to-notation-conversion.md#lossless-cli-exports-and-review-diagnostics) for provenance and review limits.
 
 ## Verify playback
 

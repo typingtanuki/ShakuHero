@@ -4,6 +4,7 @@ import com.shaku.hero.audio.ShakuhachiSoundModelTonePlayerJvm
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
 import com.shaku.hero.data.ShakuhachiLength
+import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.SongNotationParser
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -20,12 +21,15 @@ object PlayNotationCli {
 
   internal fun run(args: Array<String>): Int {
     if (args.any { it == "--help" || it == "-h" }) {
-      println("$USAGE\nFlute length defaults to 1.8 shakuhachi.\n--realistic uses the shakuhachi sound model.")
+      println(
+        "$USAGE\nFlute length uses the song recommendation, or 1.8 when absent; --length overrides it.\n" +
+          "--realistic uses the shakuhachi sound model.",
+      )
       return 0
     }
 
     var notationPath: String? = null
-    var length = ShakuhachiLength.L_1_8
+    var length: ShakuhachiLength? = null
     var realistic = false
     var index = 0
     while (index < args.size) {
@@ -60,11 +64,12 @@ object PlayNotationCli {
         return 1
       }
 
-    println("Playing ${song.title} on a ${length.value} shakuhachi${if (realistic) " with the realistic sound model" else ""}.")
+    val selectedLength = playbackLength(song, length)
+    println("Playing ${song.title} on a ${selectedLength.value} shakuhachi${if (realistic) " with the realistic sound model" else ""}.")
     val tonePlayer = createTonePlayer(realistic)
     return try {
       runBlocking {
-        NotationSongPlayer.play(song, length, tonePlayer)
+        NotationSongPlayer.play(song, selectedLength, tonePlayer)
         awaitAudioOutput(tonePlayer.getLatencyMs())
       }
       0
@@ -75,6 +80,11 @@ object PlayNotationCli {
       tonePlayer.release()
     }
   }
+
+  internal fun playbackLength(
+    song: ShakuhachiSong,
+    explicitLength: ShakuhachiLength?,
+  ): ShakuhachiLength = explicitLength ?: song.recommendedLength ?: ShakuhachiLength.L_1_8
 
   internal fun createTonePlayer(realistic: Boolean): TonePlayer =
     when (realistic) {

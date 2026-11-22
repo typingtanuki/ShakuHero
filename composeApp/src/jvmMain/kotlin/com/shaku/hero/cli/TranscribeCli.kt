@@ -5,6 +5,7 @@ package com.shaku.hero.cli
 import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.FluteTranscriptionEngine
+import com.shaku.hero.audio.TranscriptionCleanupMode
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
@@ -16,6 +17,8 @@ import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 
 object TranscribeCli {
+  internal val audioCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS
+
   @JvmStatic
   fun main(args: Array<String>) {
     kotlin.system.exitProcess(run(args))
@@ -48,6 +51,7 @@ object TranscribeCli {
             parsed.bpm,
             parsed.multiPass,
             parsed.disableVolume,
+            cleanupMode = audioCleanupMode,
             lengthSelectionMode = parsed.lengthSelectionMode,
           )
         } else {
@@ -57,6 +61,7 @@ object TranscribeCli {
             parsed.bpm,
             parsed.multiPass,
             parsed.disableVolume,
+            cleanupMode = audioCleanupMode,
             lengthSelectionMode = parsed.lengthSelectionMode,
           )
         }
@@ -66,12 +71,12 @@ object TranscribeCli {
       }
     val notes = transcription.notes
     val notation =
-      notationForOutput(
-        notes,
-        parsed.metadata?.englishTitle,
-        parsed.metadata,
-        parsed.disableVolume,
-      )
+      try {
+        SongNotationParser.toSongText(AudioTranscriptionExport.song(transcription, parsed, java.io.File(path)))
+      } catch (exception: Exception) {
+        System.err.println("Failed to export transcription: ${exception.message}")
+        return 1
+      }
     if (!writeNotation(target, notation)) return 1
 
     println(formatAudioMetrics(transcription))
@@ -119,23 +124,25 @@ object TranscribeCli {
     songName: String?,
     metadata: SongNotationMetadata?,
     disableVolume: Boolean,
-  ): String {
-    val exportNotes =
-      if (disableVolume) {
-        notes.map { note ->
-          note.copy(
-            volume = 1f,
-            expression = 1f,
-            expressionCurve = emptyList(),
-            volumeFadeCount = 0,
-            volumeCrescendoCount = 0,
-          )
-        }
-      } else {
-        notes
+  ): String = SongNotationParser.toNotationString(notesForOutput(notes, disableVolume), songName, metadata = metadata)
+
+  internal fun notesForOutput(
+    notes: List<ShakuhachiNoteWithRegister>,
+    disableVolume: Boolean,
+  ): List<ShakuhachiNoteWithRegister> =
+    if (disableVolume) {
+      notes.map { note ->
+        note.copy(
+          volume = 1f,
+          expression = 1f,
+          expressionCurve = emptyList(),
+          volumeFadeCount = 0,
+          volumeCrescendoCount = 0,
+        )
       }
-    return SongNotationParser.toNotationString(exportNotes, songName, metadata = metadata)
-  }
+    } else {
+      notes
+    }
 
   private fun writeNotation(
     outputPath: String,
@@ -345,6 +352,8 @@ object TranscribeCli {
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
         - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
+        - Audio output uses the existing @ShakuHeroSong/1 lossless format: JSON is authoritative; the following notation is a readable preview.
+        - Audio exports retain source/generator SHA-256, options, timing, selected length, BPM, detector support and structural review flags. Generator hash is null when running unpackaged classes.
         - Metadata flags populate the notation header; explicit values override MIDI metadata
         - Multiline metadata values are JSON-quoted in the notation header
         - Supported formats on JVM: WAV, MP3, MIDI

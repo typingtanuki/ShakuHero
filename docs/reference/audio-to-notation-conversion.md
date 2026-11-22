@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 20
+revision: 21
 trailingNewlines: 0
-description: "Documents offline pYIN transcription, evidence-gated bounded recovery, source timing/ambiguity, and final playability transposition."
+description: "Documents offline transcription, bounded recovery, lossless CLI provenance and timing, review flags, and playability limits."
 quadrant: reference
 ---
 
@@ -85,7 +85,17 @@ These filters reduce common Atari, transition, meri-mouth-position, register-har
 
 Relative volume dynamics are not a pitch-match gate. The detector still uses absolute and file-relative RMS thresholds to distinguish likely silence; low-RMS frames can be classified as unvoiced or enter limited gap recovery. Separately, a default RMS analysis estimates starting volume relative to the loudest note and emits a fade/crescendo only for sufficiently linear trends on notes at least four units long. `--disable-volume` omits those starting-volume and fade/crescendo markers. It does not alter the pYIN pitch path.
 
-The result contains note events, selected length, initial BPM, mean supported-candidate score per above-threshold frame, supported-pitch frame coverage, length ambiguity, and an optional recording-tuning diagnostic. Above-threshold frames without a supported pitch contribute zero to the mean score. These metrics describe pYIN detector support; neither is a calibrated probability of transcription correctness. The desktop CLI writes Kinko-style notation text. Audio transcriptions with notes exit successfully regardless of these metrics; no detected notes or operational failures return nonzero. For text syntax and what the generated string can preserve, see [Shakuhachi notation](shakuhachi-notation.md).
+The result contains note events, selected length, initial BPM, mean supported-candidate score per above-threshold frame, supported-pitch frame coverage, length ambiguity, and an optional recording-tuning diagnostic. Above-threshold frames without a supported pitch contribute zero to the mean score. These metrics describe pYIN detector support; neither is a calibrated probability of transcription correctness. The desktop audio CLI writes lossless song text with a readable Kinko-style notation preview, as described below. Audio transcriptions with notes exit successfully regardless of these metrics; no detected notes or operational failures return nonzero. For text syntax and what the generated string can preserve, see [Shakuhachi notation](shakuhachi-notation.md).
+
+## Lossless CLI exports and review diagnostics
+
+Audio CLI output uses the existing `@ShakuHeroSong/1` format: the next line is authoritative song JSON, followed by a readable notation preview. The song retains selected length, initial BPM, per-event measured milliseconds, expression, and detector-support hints. Editing only the preview does not change playback; use the app to edit the song or edit the authoritative JSON while preserving its model constraints. Handwritten plain notation and MIDI CLI output remain supported.
+
+`transcriptionDiagnostics` records the source basename and SHA-256, packaged generator JAR SHA-256, normalized length/BPM/cleanup/multi-pass/continuous-melody/volume options, raw source-tempo estimate, leading silence, length ambiguity and alternatives, tuning estimate, and playability semitone shift. The generator hash is null when running unpackaged classes, so that export does not identify an exact packaged generator. Raw pre-transposition pitch intervals are retained separately; the full frame contour is not embedded.
+
+Generation-time review hints include pitched/rest counts, meri counts (including dai-meri), separate dai-meri counts, adjacent pitched jumps of at least twelve semitones, adjacent repeated pitches, and one-based uncertain event numbers below 0.5 support. Rests and phrase ends break adjacent-pitch comparisons. These are structural flags and detector-support hints, not note-accuracy scores or human acceptance decisions. They describe the original generation snapshot and are not recomputed after song edits.
+
+Desktop notation playback uses embedded measured note/rest durations and leading silence, and selects the recommended flute length unless explicitly overridden. A plain notation file without timing metadata still uses its sixteenth-note grid and the existing 80 BPM fallback. Exported metadata survives renaming or moving the notation file; no filename-based audio lookup is needed. Intentional playability transposition remains audible, so compare the retained shift before attributing pitch differences to detector errors. Source audio itself is not embedded, and human review decisions are not persisted by this export.
 
 ## Known limits for external review
 

@@ -74,6 +74,7 @@ data class ShakuhachiSong(
   val source: SongSource = SongSource.BUNDLED,
   val notationResourcePath: String? = null,
   val noteFilterSummary: SongNoteFilterSummary? = null,
+  val transcriptionDiagnostics: TranscriptionDiagnostics? = null,
 ) {
   init {
     require(kinkoScoreTiming == null || kinkoScoreTiming.noteTimings.size == notes.size) {

@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Retain audio-transcription provenance, support/structural review hints, exact event timing and selected flute length in lossless CLI exports; honor embedded timing and length during desktop review playback.
 - Bound pitch recovery through unvoiced audio and reject prior-only noise, while preserving brief vibrato/transition gaps without inventing confidence.
 - Regenerate and bundle all three GOT audio transcriptions with the final whole-song playability pass; preserve human reference scores.
 - Prefer simpler audio-transcription fingerings using shared MIDI playability costs and whole-song transposition; preserve melodic intervals, recording timing, and untransposed pitch evidence.

@@ -2,9 +2,9 @@
 
 id: "data-models"
 title: "Data models"
-revision: 4
+revision: 5
 trailingNewlines: 0
-description: "Shared song, note, performance-take, preference, and calibration models with their storage boundaries."
+description: "Shared song, transcription-provenance, performance-take, preference, and calibration models with their storage boundaries."
 quadrant: reference
 ---
 
@@ -15,6 +15,10 @@ ShakuHero uses shared Kotlin models in `composeApp/src/commonMain/kotlin/com/sha
 ## Songs
 
 `ShakuhachiSong` contains an identifier, title, note events, difficulty, time signature, and optional tempo/time-signature changes. Optional source timing (`KinkoScoreTiming`) is separate from note durations. Note events carry pitch/register and playback properties. See [notation conversion](notation-conversion.md), [MIDI technical details](midi-technical-details.md), and [time signatures](time-signatures.md).
+
+### Transcription provenance
+
+Optional `transcriptionDiagnostics` is a generation-time snapshot retained by lossless song exports. It records source and packaged-generator hashes, normalized options, raw tempo and length ambiguity, source offset, playability shift and untransposed pitch intervals. Structural event flags remain separate from detector-support metrics and do not represent human votes or calibrated accuracy. Subsequent song edits do not recompute that snapshot. Note events separately retain measured milliseconds and per-event support. See [lossless CLI exports](audio-to-notation-conversion.md#lossless-cli-exports-and-review-diagnostics).
 
 ### Song catalog metadata
 

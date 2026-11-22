@@ -2,9 +2,9 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 36
+revision: 37
 trailingNewlines: 0
-description: "Documents desktop audio/MIDI transcription, notation playback, build-time catalog generation, and batch screening with an optional local recording classifier."
+description: "Documents desktop transcription, lossless audio export diagnostics, source-timed notation playback, and other CLI entry points."
 quadrant: reference
 ---
 
@@ -66,7 +66,7 @@ For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and
 
 For MIDI input, explicitly supplied metadata overrides matching converted-song fields; fields omitted from the command retain MIDI metadata. Audio has no source-song metadata, so only supplied values are written. Metadata values containing newlines, carriage returns, or leading/trailing whitespace are JSON-quoted in the notation header. See [notation metadata front matter](shakuhachi-notation.md#metadata-front-matter) for the format, supported keys, and export behavior.
 
-Both successful input paths produce Kinko-style notation text at the requested output path. An audio transcription with no detected notes leaves the notation file in place and exits nonzero; candidate score and coverage do not affect the exit code.
+Audio output uses the existing `@ShakuHeroSong/1` lossless song format: authoritative JSON followed by a readable Kinko-style notation preview. It retains BPM, selected flute length, measured durations and support hints, plus source/generator SHA-256, normalized options, ambiguity, playability shift and generation-time structural flags. The generator hash is null when running unpackaged classes. Editing the preview does not alter the song. MIDI CLI output remains plain Kinko-style notation text. See [lossless exports and review diagnostics](audio-to-notation-conversion.md#lossless-cli-exports-and-review-diagnostics). An audio transcription with no detected notes leaves the notation file in place and exits nonzero; candidate score and coverage do not affect the exit code.
 
 ## Desktop notation playback
 
@@ -76,13 +76,13 @@ The `play-notation` CLI parses a notation text file and plays its notes using de
 ./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt
 ```
 
-The default flute length is 1.8 shaku (`L_1_8`). Select another length with `-Plength`, using either a numeric value such as `1.6` or an enum name such as `L_1_6`:
+Playback uses the song’s recommended flute length when present, otherwise 1.8 shaku (`L_1_8`). Select another length with `-Plength`, using either a numeric value such as `1.6` or an enum name such as `L_1_6`:
 
 ```bash
 ./gradlew :composeApp:playNotation -PnotationFile=/path/to/song.txt -Plength=1.6
 ```
 
-Supported lengths: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8 shaku. The direct CLI accepts `--length <shaku>` and `--realistic`; the Gradle property `-Prealistic=true` passes the latter option. `--help` and `-h` print usage and identify the 1.8 default. Playback uses a song tempo when present, otherwise 80 BPM. Four sixteenth-note units make one quarter note; at `BPM`, each unit lasts `15,000 / BPM` milliseconds (750 ms for four units at 80 BPM). The notation grammar starts notes at four units, `|` halves the current duration while it is greater than one unit; another bar at one unit is invalid. Each `-` adds four units. Notes and rests are timed from their encoded durations; a rest stops the tone for that span. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change. An unreadable or invalid notation file, unsupported length, or playback failure reports an error and exits nonzero. See [How to play a notation file on desktop](../how-tos/play-notation-file.md) and the [notation duration reference](shakuhachi-notation.md#duration-units).
+Supported lengths: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8 shaku. The direct CLI accepts `--length <shaku>` and `--realistic`; the Gradle property `-Prealistic=true` passes the latter option. `--help` and `-h` print usage and explain the recommended-length default and explicit override. Playback uses a song tempo when present, otherwise 80 BPM. Four sixteenth-note units make one quarter note; at `BPM`, each unit lasts `15,000 / BPM` milliseconds (750 ms for four units at 80 BPM). The notation grammar starts notes at four units, `|` halves the current duration while it is greater than one unit; another bar at one unit is invalid. Each `-` adds four units. Measured note/rest milliseconds take precedence when present without a tempo map, and audio-export leading silence is retained. Otherwise notes and rests use their encoded grid durations; a rest stops the tone for that span. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change. An unreadable or invalid notation file, unsupported length, or playback failure reports an error and exits nonzero. See [How to play a notation file on desktop](../how-tos/play-notation-file.md) and the [notation duration reference](shakuhachi-notation.md#duration-units).
 
 ## Developer build-time generator
 
