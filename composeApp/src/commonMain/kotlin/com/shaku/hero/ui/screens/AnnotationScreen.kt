@@ -108,6 +108,7 @@ import com.shaku.hero.viewmodel.HeroUiState
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
@@ -1361,6 +1362,28 @@ private fun DrawScope.drawPitchContour(
   }
 }
 
+internal fun spectrogramFrameCenterTimeMs(
+  spectrogram: SpectrogramData,
+  frameIndex: Int,
+  originMs: Double = 0.0,
+): Double {
+  val frameStartSamples = frameIndex * spectrogram.hopSizeSamples
+  val centerOffsetSamples = spectrogram.fftSize / 2.0
+  return originMs + (frameStartSamples + centerOffsetSamples) * 1000.0 / spectrogram.sampleRate
+}
+
+internal fun spectrogramFrameIndexAtTimeMs(
+  spectrogram: SpectrogramData,
+  timeMs: Double,
+  originMs: Double = 0.0,
+): Int? {
+  if (spectrogram.frameCount == 0) return null
+  val hopMs = spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate
+  val centerOffsetMs = spectrogram.fftSize * 500.0 / spectrogram.sampleRate
+  val frameIndex = ((timeMs - originMs - centerOffsetMs) / hopMs).roundToInt()
+  return frameIndex.takeIf { index -> index in 0 until spectrogram.frameCount }
+}
+
 private fun DrawScope.drawComparisonSpectrogramRows(
   audio: SpectrogramData,
   generated: SpectrogramData?,
@@ -1370,39 +1393,43 @@ private fun DrawScope.drawComparisonSpectrogramRows(
 ) {
   if (rowEndMs <= rowStartMs || audio.frameCount == 0 || audio.frequencyBandCount == 0) return
   val audioHopMs = audio.hopSizeSamples * 1000.0 / audio.sampleRate
-  val startFrame = (rowStartMs.toDouble() / audioHopMs).toInt().coerceAtLeast(0)
-  val endFrame = ceil(rowEndMs.toDouble() / audioHopMs).toInt().coerceAtMost(audio.frameCount)
+  val audioCenterOffsetMs = audio.fftSize * 500.0 / audio.sampleRate
+  val halfHopMs = audioHopMs / 2.0
+  val startFrame =
+    (floor((rowStartMs - audioCenterOffsetMs - halfHopMs) / audioHopMs).toInt() + 1).coerceAtLeast(0)
+  val endFrame =
+    ceil((rowEndMs + halfHopMs - audioCenterOffsetMs) / audioHopMs).toInt().coerceAtMost(audio.frameCount)
   if (endFrame <= startFrame) return
   val pixelsPerMs = size.width / (rowEndMs - rowStartMs).toDouble()
   val cellWidth = (audioHopMs * pixelsPerMs).toFloat()
   val cellHeight = size.height / audio.frequencyBandCount
-  val generatedHopMs =
-    generated
-      ?.takeIf { spectrogram -> spectrogram.frameCount > 0 && spectrogram.frequencyBandCount > 0 }
-      ?.let { spectrogram -> spectrogram.hopSizeSamples * 1000.0 / spectrogram.sampleRate }
+  val generatedSpectrogram =
+    generated?.takeIf { spectrogram -> spectrogram.frameCount > 0 && spectrogram.frequencyBandCount > 0 }
   for (frame in startFrame until endFrame) {
-    val frameTimeMs = frame * audioHopMs
-    val x = ((frameTimeMs - rowStartMs) * pixelsPerMs).toFloat()
-    val relativeTimeMs = (frameTimeMs - generatedStartMs).coerceAtLeast(0.0)
+    val frameTimeMs = frame * audioHopMs + audioCenterOffsetMs
+    val x = ((frameTimeMs - rowStartMs - halfHopMs) * pixelsPerMs).toFloat()
     val generatedFrame =
-      if (generated != null && generatedHopMs != null) {
-        (relativeTimeMs / generatedHopMs).toInt().coerceIn(0, generated.frameCount - 1)
-      } else {
-        -1
-      }
+      generatedSpectrogram?.let { spectrogram ->
+        spectrogramFrameIndexAtTimeMs(spectrogram, frameTimeMs, generatedStartMs.toDouble())
+      } ?: -1
     val audioOffset = frame * audio.frequencyBandCount
-    val generatedOffset = if (generatedFrame >= 0) generatedFrame * (generated?.frequencyBandCount ?: 0) else 0
+    val generatedOffset =
+      if (generatedFrame >= 0) {
+        generatedFrame * (generatedSpectrogram?.frequencyBandCount ?: 0)
+      } else {
+        0
+      }
     for (band in 0 until audio.frequencyBandCount) {
       val audioLevel = (audio.magnitudes[audioOffset + band].toInt() and 0xff) / 255f
       val generatedBand =
-        if (generated != null && generated.frequencyBandCount > 0) {
-          band * generated.frequencyBandCount / audio.frequencyBandCount
+        if (generatedSpectrogram != null) {
+          band * generatedSpectrogram.frequencyBandCount / audio.frequencyBandCount
         } else {
           0
         }
       val generatedLevel =
-        if (generated != null && generatedFrame >= 0) {
-          (generated.magnitudes[generatedOffset + generatedBand].toInt() and 0xff) / 255f
+        if (generatedSpectrogram != null && generatedFrame >= 0) {
+          (generatedSpectrogram.magnitudes[generatedOffset + generatedBand].toInt() and 0xff) / 255f
         } else {
           0f
         }

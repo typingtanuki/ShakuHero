@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Align source and generated spectrogram frames by FFT-window center time, including generated-tile offsets, so audio, playback, and notation overlays share a timeline.
 - Add ten searchable, timestamped bad-transcription audio excerpts to Annotation with resumable correction drafts and source/clip provenance; leave the Finder corpus unchanged.
 - Retire the temporary annotation usability trial, synthetic clips, and preparation tooling; retain normal review controls and use live feedback instead of formal usability studies.
 - Add a temporary on-device paired annotation review trial with isolated synthetic clips, basic/assisted controls, paused active-time and touch measurements, correction/undo scoring, and copyable CSV results.
