@@ -13,7 +13,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import com.shaku.hero.ui.screens.AnnotationReviewTrialScreen
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
@@ -41,7 +40,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
   val activity = LocalContext.current.findActivity()
   DisposableEffect(activity, navigationState.currentRoute) {
     val previousOrientation = activity?.requestedOrientation
-    if (navigationState.currentRoute == AppRoute.ANNOTATION || navigationState.currentRoute == AppRoute.ANNOTATION_REVIEW_TRIAL) {
+    if (navigationState.currentRoute == AppRoute.ANNOTATION) {
       activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     }
     onDispose {
@@ -51,8 +50,7 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
 
   if (
     navigationState.currentRoute != AppRoute.MAIN_MENU &&
-    navigationState.currentRoute != AppRoute.ANNOTATION &&
-    navigationState.currentRoute != AppRoute.ANNOTATION_REVIEW_TRIAL
+    navigationState.currentRoute != AppRoute.ANNOTATION
   ) {
     BackHandler(onBack = { navigationState = navigationState.back() })
   }
@@ -104,9 +102,6 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
         },
         onOpenImport = {
           navigationState = navigationState.navigateTo(AppRoute.IMPORT, initialSong = null)
-        },
-        onOpenReviewTrial = {
-          navigationState = navigationState.navigateTo(AppRoute.ANNOTATION_REVIEW_TRIAL, initialSong = null, initialAudioDraftId = null)
         },
       )
 
@@ -187,20 +182,6 @@ fun AndroidNavigation(onRequestMicrophonePermission: () -> Unit) {
           navigationState = navigationState.navigateTo(AppRoute.ANNOTATION, initialSong = null, initialAudioDraftId = draftId)
         },
       )
-
-    AppRoute.ANNOTATION_REVIEW_TRIAL -> {
-      val trialViewModel: AnnotationViewModel = koinViewModel(key = "annotation-review-trial")
-      BackHandler(
-        onBack = {
-          trialViewModel.finishReviewTrial()
-          navigationState = navigationState.back()
-        },
-      )
-      AnnotationReviewTrialScreen(
-        onBack = { navigationState = navigationState.back() },
-        viewModel = trialViewModel,
-      )
-    }
 
     AppRoute.ANNOTATION -> {
       val annotationViewModel: AnnotationViewModel = koinViewModel()

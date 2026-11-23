@@ -47,7 +47,7 @@ data class AppNavigationState(
     when (this) {
       AppRoute.MAIN_MENU -> AppRoute.MAIN_MENU
       AppRoute.PLAY_MODE_SELECTION, AppRoute.TOOLS, AppRoute.SETTINGS -> AppRoute.MAIN_MENU
-      AppRoute.TUNER, AppRoute.IMPORT, AppRoute.ANNOTATION_SELECTION, AppRoute.ANNOTATION_REVIEW_TRIAL -> AppRoute.TOOLS
+      AppRoute.TUNER, AppRoute.IMPORT, AppRoute.ANNOTATION_SELECTION -> AppRoute.TOOLS
       AppRoute.ANNOTATION -> AppRoute.ANNOTATION_SELECTION
       AppRoute.HERO, AppRoute.CHALLENGE, AppRoute.BEGINNER_COURSE -> AppRoute.PLAY_MODE_SELECTION
     }
@@ -74,19 +74,21 @@ internal fun AppNavigationState.toSaveableState(): List<String> =
     initialAudioDraftId.orEmpty(),
   )
 
-internal fun restoreAppNavigationState(saved: List<String>): AppNavigationState =
-  AppNavigationState(
-    currentRoute = AppRoute.valueOf(saved[0]),
+internal fun restoreAppNavigationState(saved: List<String>): AppNavigationState {
+  val route = AppRoute.entries.firstOrNull { candidate -> candidate.name == saved[0] } ?: return AppNavigationState()
+  return AppNavigationState(
+    currentRoute = route,
     selectedPlayMode = PlayMode.valueOf(saved[1]),
     backStack =
       saved[2]
         .takeIf { it.isNotEmpty() }
         ?.split(",")
-        ?.map(AppRoute::valueOf)
+        ?.mapNotNull { name -> AppRoute.entries.firstOrNull { candidate -> candidate.name == name } }
         .orEmpty(),
     initialSong = saved[3].takeIf { it.isNotEmpty() }?.let { payload -> Json.decodeFromString<ShakuhachiSong>(payload) },
     initialAudioDraftId = saved.getOrNull(4)?.takeIf { it.isNotEmpty() },
   )
+}
 
 val appNavigationStateSaver =
   listSaver<AppNavigationState, String>(

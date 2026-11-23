@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -106,8 +105,6 @@ import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
 import com.shaku.hero.viewmodel.DifficultyFilters
 import com.shaku.hero.viewmodel.HeroUiState
-import com.shaku.hero.viewmodel.ReviewTrialPhase
-import com.shaku.hero.viewmodel.ReviewTrialState
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.ceil
@@ -175,6 +172,7 @@ internal fun AnnotationSongSelectionScreen(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AnnotationScreen(
   onBack: () -> Unit,
@@ -182,31 +180,10 @@ fun AnnotationScreen(
   initialDraftId: String? = null,
   onUseReviewedResult: (ShakuhachiSong) -> Unit = {},
   viewModel: AnnotationViewModel = koinViewModel(),
-  assistedControls: Boolean = true,
-  trialControls: (@Composable () -> Unit)? = null,
-) {
-  val trial by viewModel.reviewTrialState.collectAsState()
-  val trialTouch = remember(viewModel) { viewModel::recordReviewTrialTouch }
-  CompositionLocalProvider(LocalAnnotationTrialTouch provides if (trial != null) trialTouch else null) {
-    AnnotationEditor(onBack, initialSong, initialDraftId, onUseReviewedResult, viewModel, assistedControls, trialControls, trial)
-  }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AnnotationEditor(
-  onBack: () -> Unit,
-  initialSong: ShakuhachiSong?,
-  initialDraftId: String?,
-  onUseReviewedResult: (ShakuhachiSong) -> Unit,
-  viewModel: AnnotationViewModel,
-  assistedControls: Boolean,
-  trialControls: (@Composable () -> Unit)?,
-  trial: ReviewTrialState?,
 ) {
   val state by viewModel.uiState.collectAsState()
   val canEditTimeline =
-    !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch && (trial == null || trial.phase == ReviewTrialPhase.EDITING)
+    !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch
   var editingNoteIndex by remember { mutableStateOf<Int?>(null) }
   var editingTimingIndex by remember { mutableStateOf<Int?>(null) }
   var isTimelineFocused by remember(state.selectedSong?.id) { mutableStateOf(false) }
@@ -233,7 +210,7 @@ private fun AnnotationEditor(
     onDispose { viewModel.onScreenExited() }
   }
   Column(
-    modifier = Modifier.fillMaxSize().padding(8.dp).reviewTrialTouches(),
+    modifier = Modifier.fillMaxSize().padding(8.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     PageHeader(
@@ -264,34 +241,31 @@ private fun AnnotationEditor(
             Icon(Icons.Filled.Settings, contentDescription = "Playback settings")
           }
         }
-        if (trial == null) {
-          TextButton(
-            onClick = { showAnnotationTransfer = true },
-            enabled = state.durationMs > 0L && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
-          ) { Text("Save / Load") }
-          TextButton(
-            onClick = { showReport = true },
-            enabled = state.notes.isNotEmpty() && !state.hasDraftDurationMismatch,
-          ) { Text("Text report") }
-          TextButton(
-            onClick = {
-              coroutineScope.launch {
-                val song = viewModel.useReviewedResult() ?: return@launch
-                if (!viewModel.flushDraft()) return@launch
-                onUseReviewedResult(song)
-              }
-            },
-            enabled =
-              state.isLocalAudioDraft &&
-                !state.hasDraftDurationMismatch &&
-                !state.isTranscriptionPreparing &&
-                state.durationMs > 0L &&
-                state.notes.isNotEmpty(),
-          ) { Text("Use reviewed result") }
-        }
+        TextButton(
+          onClick = { showAnnotationTransfer = true },
+          enabled = state.durationMs > 0L && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
+        ) { Text("Save / Load") }
+        TextButton(
+          onClick = { showReport = true },
+          enabled = state.notes.isNotEmpty() && !state.hasDraftDurationMismatch,
+        ) { Text("Text report") }
+        TextButton(
+          onClick = {
+            coroutineScope.launch {
+              val song = viewModel.useReviewedResult() ?: return@launch
+              if (!viewModel.flushDraft()) return@launch
+              onUseReviewedResult(song)
+            }
+          },
+          enabled =
+            state.isLocalAudioDraft &&
+              !state.hasDraftDurationMismatch &&
+              !state.isTranscriptionPreparing &&
+              state.durationMs > 0L &&
+              state.notes.isNotEmpty(),
+        ) { Text("Use reviewed result") }
       },
     )
-    trialControls?.invoke()
     val pendingLength = state.pendingShakuhachiLength
     val preparationStatus =
       when (state.analysisStage) {
@@ -399,19 +373,17 @@ private fun AnnotationEditor(
               ) {
                 Text("Play span")
               }
-              if (assistedControls) {
-                TextButton(
-                  onClick = {
-                    if (state.isLoopingSpan) {
-                      viewModel.pausePlayback()
-                    } else {
-                      viewModel.playSelectedEventWithContext(selectedEventIndex, loop = true)
-                    }
-                  },
-                  enabled = state.isLoopingSpan || (annotationPlaybackEnabled(state) && !state.hasDraftDurationMismatch),
-                ) {
-                  Text(if (state.isLoopingSpan) "Stop span loop" else "Loop span")
-                }
+              TextButton(
+                onClick = {
+                  if (state.isLoopingSpan) {
+                    viewModel.pausePlayback()
+                  } else {
+                    viewModel.playSelectedEventWithContext(selectedEventIndex, loop = true)
+                  }
+                },
+                enabled = state.isLoopingSpan || (annotationPlaybackEnabled(state) && !state.hasDraftDurationMismatch),
+              ) {
+                Text(if (state.isLoopingSpan) "Stop span loop" else "Loop span")
               }
               TextButton(
                 onClick = { isTimelineFocused = !isTimelineFocused },
@@ -458,17 +430,15 @@ private fun AnnotationEditor(
               ) {
                 Text("Split")
               }
-              if (assistedControls) {
-                TextButton(
-                  onClick = {
-                    if (viewModel.splitSelectedEventAtPlayhead(selectedEventIndex)) selectTimelineEvent(selectedEventIndex + 1)
-                  },
-                  enabled =
-                    canEditTimeline &&
-                      AnnotationTimelineEditor.canSplitAt(state.notes, selectedEventIndex, state.playbackPositionMs),
-                ) {
-                  Text("Split at playhead")
-                }
+              TextButton(
+                onClick = {
+                  if (viewModel.splitSelectedEventAtPlayhead(selectedEventIndex)) selectTimelineEvent(selectedEventIndex + 1)
+                },
+                enabled =
+                  canEditTimeline &&
+                    AnnotationTimelineEditor.canSplitAt(state.notes, selectedEventIndex, state.playbackPositionMs),
+              ) {
+                Text("Split at playhead")
               }
               TextButton(
                 onClick = {
@@ -598,7 +568,6 @@ private fun AnnotationEditor(
   if (showPlaybackSettings) {
     AnnotationPlaybackDialog(
       state = state,
-      allowNotationSettings = trial == null,
       onGeneratedBpmChanged = viewModel::setGeneratedSongBpm,
       onPlaybackModeChanged = viewModel::setPlaybackMode,
       onPlaybackSpeedChanged = viewModel::setPlaybackSpeed,
@@ -701,7 +670,6 @@ private fun AnnotationEditor(
 @Composable
 private fun AnnotationPlaybackDialog(
   state: AnnotationUiState,
-  allowNotationSettings: Boolean,
   onGeneratedBpmChanged: (Int) -> Unit,
   onPlaybackModeChanged: (AnnotationPlaybackMode) -> Unit,
   onPlaybackSpeedChanged: (AnnotationPlaybackSpeed) -> Unit,
@@ -711,20 +679,19 @@ private fun AnnotationPlaybackDialog(
   var generatedBpmText by remember(state.generatedSongBpm) { mutableStateOf(state.generatedSongBpm.toString()) }
   val isBpmValid = generatedBpmText.toIntOrNull()?.let { it in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM } == true
   val sourceConfidence = state.sourceTempoConfidence
-  val trialTouch = LocalAnnotationTrialTouch.current
   val hasHumanNotation = state.humanReferenceEvents.isNotEmpty()
   val playbackModes =
     remember(hasHumanNotation) {
       AnnotationPlaybackMode.entries.filter { mode -> !mode.includesHumanNotation || hasHumanNotation }
     }
   Dialog(onDismissRequest = onDismiss) {
-    Surface(modifier = Modifier.reviewTrialTouches(), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
       Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text("Playback", style = MaterialTheme.typography.h6)
-        if (allowNotationSettings && state.spectrogram != null && !state.hasDraftDurationMismatch) {
+        if (state.spectrogram != null && !state.hasDraftDurationMismatch) {
           HeroDropdown(
             label = "Shakuhachi length",
             options = ShakuhachiPitchDatabase.getAllLengths(),
@@ -759,7 +726,7 @@ private fun AnnotationPlaybackDialog(
           },
           label = { Text("Generated song BPM") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-          enabled = allowNotationSettings && state.spectrogram != null && !state.hasDraftDurationMismatch,
+          enabled = state.spectrogram != null && !state.hasDraftDurationMismatch,
           singleLine = true,
           isError = !isBpmValid,
           modifier = Modifier.fillMaxWidth(),
@@ -777,10 +744,7 @@ private fun AnnotationPlaybackDialog(
           label = "Playback tracks",
           options = playbackModes,
           selected = state.playbackMode,
-          onSelected = { mode ->
-            trialTouch?.invoke()
-            onPlaybackModeChanged(mode)
-          },
+          onSelected = onPlaybackModeChanged,
           optionToText = { mode ->
             when (mode) {
               AnnotationPlaybackMode.AUDIO -> "Audio only"
@@ -795,10 +759,7 @@ private fun AnnotationPlaybackDialog(
           label = "Playback speed",
           options = AnnotationPlaybackSpeed.entries,
           selected = state.playbackSpeed,
-          onSelected = { speed ->
-            trialTouch?.invoke()
-            onPlaybackSpeedChanged(speed)
-          },
+          onSelected = onPlaybackSpeedChanged,
           optionToText = { speed -> "${speed.factor}×" },
         )
         TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text("Done") }
@@ -819,7 +780,7 @@ private fun AnnotationTimingDialog(
   var errorMessage by remember(event.startMs, event.endMs) { mutableStateOf<String?>(null) }
 
   Dialog(onDismissRequest = onDismiss) {
-    Surface(modifier = Modifier.reviewTrialTouches(), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -1063,7 +1024,7 @@ private fun AnnotationNoteActionsMenu(
   onShiftStart: (Int) -> Unit,
   onShiftEnd: (Int) -> Unit,
 ) {
-  DropdownMenu(expanded = true, onDismissRequest = onDismiss, modifier = Modifier.reviewTrialTouches()) {
+  DropdownMenu(expanded = true, onDismissRequest = onDismiss) {
     when (page) {
       AnnotationNotePopupPage.ACTIONS -> {
         DropdownMenuItem(
@@ -1256,7 +1217,6 @@ private fun NoteChoiceDialog(
   onChooseRest: () -> Unit,
   onDelete: () -> Unit,
 ) {
-  val trialTouch = LocalAnnotationTrialTouch.current
   val pitches = remember(length) { ShakuhachiPitchDatabase.getPitchesWithRegister(length) }
   var selectedRegister by remember(currentPitch) { mutableStateOf(currentPitch?.register) }
   val noteOptions =
@@ -1267,7 +1227,7 @@ private fun NoteChoiceDialog(
   val selectedNote = preferredNote?.takeIf { it in noteOptions } ?: noteOptions.firstOrNull()
 
   Dialog(onDismissRequest = onDismiss) {
-    Surface(modifier = Modifier.reviewTrialTouches(), shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
       Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Change note", style = MaterialTheme.typography.h6)
         HeroDropdown(
@@ -1275,7 +1235,6 @@ private fun NoteChoiceDialog(
           options = ShakuhachiRegister.entries + listOf(null),
           selected = selectedRegister,
           onSelected = { register ->
-            trialTouch?.invoke()
             selectedRegister = register
           },
           optionToText = { register -> register?.name ?: "Rest" },
@@ -1286,7 +1245,6 @@ private fun NoteChoiceDialog(
             options = noteOptions,
             selected = selectedNote,
             onSelected = { note ->
-              trialTouch?.invoke()
               preferredNote = note
             },
             optionToText = { note -> note.name },

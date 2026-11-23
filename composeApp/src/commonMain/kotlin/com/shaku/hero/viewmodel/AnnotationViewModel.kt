@@ -195,74 +195,6 @@ class AnnotationViewModel(
   private val undoHistory = mutableListOf<TimelineSnapshot>()
   private val redoHistory = mutableListOf<TimelineSnapshot>()
   private var playbackSpan: PlaybackSpan? = null
-  private val _reviewTrialState = MutableStateFlow<ReviewTrialState?>(null)
-  val reviewTrialState: StateFlow<ReviewTrialState?> = _reviewTrialState.asStateFlow()
-
-  internal fun startReviewTrial(
-    reviewer: String,
-    reverseOrder: Boolean,
-  ) {
-    if (reviewer.isBlank()) return
-    _reviewTrialState.value = AnnotationReviewTrial.start(reviewer.trim(), reverseOrder)
-    loadReviewTrialRun()
-  }
-
-  internal fun nextReviewTrialRun() {
-    val trial = _reviewTrialState.value ?: return
-    if (trial.phase != ReviewTrialPhase.RESULT) return
-    _reviewTrialState.value = AnnotationReviewTrial.next(trial)
-    if (_reviewTrialState.value?.phase != ReviewTrialPhase.COMPLETE) loadReviewTrialRun()
-  }
-
-  internal fun recordReviewTrialTouch() {
-    val trial = _reviewTrialState.value ?: return
-    val state = _uiState.value
-    if (state.isPreparing || state.analysisStage != null || !state.isAudioAvailable) return
-    _reviewTrialState.value = AnnotationReviewTrial.touch(trial, MonotonicTime.nowMs())
-  }
-
-  internal fun pauseReviewTrial() {
-    val trial = _reviewTrialState.value ?: return
-    _reviewTrialState.value = AnnotationReviewTrial.pause(trial, MonotonicTime.nowMs())
-    pausePlayback()
-  }
-
-  internal fun resumeReviewTrial() {
-    val trial = _reviewTrialState.value ?: return
-    _reviewTrialState.value = AnnotationReviewTrial.resume(trial, MonotonicTime.nowMs())
-  }
-
-  internal fun captureReviewTrialCorrection() {
-    val trial = _reviewTrialState.value ?: return
-    if (_uiState.value.isPreparing || _uiState.value.analysisStage != null || trial.activeStartedAtMs == null) return
-    _reviewTrialState.value = AnnotationReviewTrial.captureCorrection(trial, _uiState.value.notes, MonotonicTime.nowMs())
-    pausePlayback()
-  }
-
-  internal fun finishReviewTrialUndo() {
-    val trial = _reviewTrialState.value ?: return
-    val state = _uiState.value
-    _reviewTrialState.value = AnnotationReviewTrial.finishUndo(trial, state.notes, state.selectedEventIndex, MonotonicTime.nowMs())
-    pausePlayback()
-  }
-
-  internal fun finishReviewTrial() {
-    onScreenExited()
-    analysisJob?.cancel()
-    soundModelJob?.cancel()
-    loadGeneration++
-    _reviewTrialState.value = null
-    _uiState.value = AnnotationUiState(annotationSongs, selectedSong = null)
-  }
-
-  private fun loadReviewTrialRun() {
-    val trial = _reviewTrialState.value ?: return
-    manuallySelectedLength = ShakuhachiLength.L_1_8
-    val song = ShakuhachiSong("review-trial-${trial.runIndex}", trial.case.title, emptyList())
-    stopPlayback()
-    audioPlayer.stop()
-    loadSong(song, trialCase = trial.case)
-  }
 
   internal fun latestDraft(): AudioAnnotationDraft? = draftStorage.loadLatest()
 
@@ -290,7 +222,6 @@ class AnnotationViewModel(
 
   fun setShakuhachiLength(length: ShakuhachiLength) {
     val state = _uiState.value
-    if (_reviewTrialState.value != null) return
     if (state.hasDraftDurationMismatch) return
     if (state.pendingShakuhachiLength == null && state.shakuhachiLength == length) {
       manuallySelectedLength = length
@@ -410,7 +341,6 @@ class AnnotationViewModel(
   }
 
   fun setGeneratedSongBpm(bpm: Int): Boolean {
-    if (_reviewTrialState.value != null) return false
     val state = _uiState.value
     if (state.hasDraftDurationMismatch || bpm !in ANNOTATION_MIN_BPM..ANNOTATION_MAX_BPM) return false
     if (state.generatedSongBpm == bpm) return true
@@ -422,16 +352,12 @@ class AnnotationViewModel(
   fun onScreenEntered() {
     val song = _uiState.value.selectedSong ?: return
     if (!playerReady && !playerRequestActive && !playerFailed) {
-      val recordingName =
-        activeDraft?.audioPath ?: _reviewTrialState.value?.case?.audioResourceName ?: annotationRecordingNamesBySongId[song.id] ?: return
+      val recordingName = activeDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
       preparePlayer(loadGeneration, if (activeDraft == null) "annotation-audio://$recordingName" else recordingName)
     }
   }
 
   fun onScreenExited() {
-    _reviewTrialState.value?.let { trial ->
-      _reviewTrialState.value = AnnotationReviewTrial.pause(trial, MonotonicTime.nowMs())
-    }
     stopPlayback()
     audioPlayer.stop()
     playerRequestGeneration++
@@ -465,7 +391,6 @@ class AnnotationViewModel(
     loop: Boolean = false,
   ): Boolean {
     val state = _uiState.value
-    if (loop && _reviewTrialState.value?.mode == ReviewTrialMode.BASIC) return false
     val event = state.notes.getOrNull(eventIndex) ?: return false
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return false
@@ -683,7 +608,6 @@ class AnnotationViewModel(
 
   fun splitSelectedEventAtPlayhead(eventIndex: Int): Boolean {
     val state = _uiState.value
-    if (_reviewTrialState.value?.mode == ReviewTrialMode.BASIC) return false
     if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
     if (!AnnotationTimelineEditor.canSplitAt(state.notes, eventIndex, state.playbackPositionMs)) return false
     val edited = AnnotationTimelineEditor.split(state.notes, state.playbackPositionMs)
@@ -763,10 +687,6 @@ class AnnotationViewModel(
   ): Boolean {
     val state = _uiState.value
     if (edited === state.notes) return false
-    _reviewTrialState.value?.let { trial ->
-      if (trial.paused || trial.phase != ReviewTrialPhase.EDITING) return false
-      _reviewTrialState.value = AnnotationReviewTrial.rememberInitialSelection(trial, state.selectedEventIndex)
-    }
     rememberUndo(state)
     _uiState.value =
       state.copy(
@@ -919,7 +839,6 @@ class AnnotationViewModel(
   private fun loadSong(
     song: ShakuhachiSong,
     importedDraft: AudioAnnotationDraft? = null,
-    trialCase: ReviewTrialCase? = null,
   ) {
     lengthTranscriptionGeneration++
     lengthTranscriptionJob?.cancel()
@@ -944,7 +863,7 @@ class AnnotationViewModel(
         annotationSongs
       }
     val initialHumanReference =
-      if (trialCase == null && importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
+      if (importedDraft == null && AnnotationTimelineEditor.usesHumanScorePlayback(song.id)) {
         AnnotationTimelineEditor.fromHumanReference(song, ANNOTATION_BPM, 0L)
       } else {
         emptyList()
@@ -971,14 +890,10 @@ class AnnotationViewModel(
         draftSourceFingerprint = importedDraft?.sourceFingerprint,
       )
     val forcedLength = importedDraft?.length ?: manuallySelectedLength
-    val recordingName = trialCase?.audioResourceName ?: importedDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
+    val recordingName = importedDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
     val playerPath = if (importedDraft == null) "annotation-audio://$recordingName" else recordingName
     preparePlayer(generation, playerPath)
     analysisJob?.cancel()
-    if (trialCase != null) {
-      loadReviewTrialAudio(generation, playerPath, trialCase)
-      return
-    }
     analysisJob =
       viewModelScope.launch {
         try {
@@ -1127,52 +1042,6 @@ class AnnotationViewModel(
                 analysisStage = null,
                 isSpectrogramPreparing = false,
                 status = exception.message ?: "Could not analyze recording.",
-              )
-          }
-        }
-      }
-  }
-
-  private fun loadReviewTrialAudio(
-    generation: Long,
-    playerPath: String,
-    trialCase: ReviewTrialCase,
-  ) {
-    analysisJob =
-      viewModelScope.launch {
-        try {
-          val audio = withContext(Dispatchers.IO) { loadAudio("$playerPath.wav") }
-          require(audio.durationMs == 3_000L) { "Review trial recording must be exactly three seconds." }
-          val spectrogram =
-            withContext(Dispatchers.Default) {
-              SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate)
-            }
-          if (generation != loadGeneration) return@launch
-          loadedAudio = audio
-          selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
-          analysisReady = true
-          _uiState.value =
-            _uiState.value.copy(
-              durationMs = audio.durationMs,
-              notes = trialCase.initialEvents,
-              selectedEventIndex = 1,
-              spectrogram = spectrogram,
-              analysisStage = null,
-              shakuhachiLength = ShakuhachiLength.L_1_8,
-              isPreparing = !playerReady && !playerFailed,
-              status = if (playerFailed) playerFailureMessage else null,
-            )
-          updateReadyState()
-          regenerateSoundModelSpectrogram()
-        } catch (exception: CancellationException) {
-          throw exception
-        } catch (exception: Exception) {
-          if (generation == loadGeneration) {
-            _uiState.value =
-              _uiState.value.copy(
-                isPreparing = false,
-                analysisStage = null,
-                status = "Could not prepare review trial: ${exception.message}",
               )
           }
         }

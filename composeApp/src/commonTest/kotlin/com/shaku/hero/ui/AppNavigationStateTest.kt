@@ -11,6 +11,33 @@ import kotlin.test.assertNull
 
 class AppNavigationStateTest {
   @Test
+  fun removedRouteReturnsToMainMenuWithoutStalePayload() {
+    val previous =
+      AppNavigationState(
+        currentRoute = AppRoute.ANNOTATION,
+        initialSong = ShakuhachiSong("old-song", "Old song", emptyList()),
+        initialAudioDraftId = "old-draft",
+        backStack = listOf(AppRoute.TOOLS),
+      )
+    val saved = previous.toSaveableState().toMutableList()
+    saved[0] = "RETIRED_TOOL"
+
+    assertEquals(AppNavigationState(), restoreAppNavigationState(saved))
+  }
+
+  @Test
+  fun removedBackStackEntriesDoNotBreakBackNavigation() {
+    val previous = AppNavigationState(currentRoute = AppRoute.ANNOTATION)
+    val saved = previous.toSaveableState().toMutableList()
+    saved[2] = "MAIN_MENU,RETIRED_TOOL,TOOLS"
+
+    val restored = restoreAppNavigationState(saved)
+    assertEquals(listOf(AppRoute.MAIN_MENU, AppRoute.TOOLS), restored.backStack)
+    assertEquals(AppRoute.TOOLS, restored.back().currentRoute)
+    assertEquals(AppRoute.MAIN_MENU, restored.back().back().currentRoute)
+  }
+
+  @Test
   fun importedSongBackNavigationReturnsThroughModeSelectionAndImport() {
     val song =
       ShakuhachiSong(

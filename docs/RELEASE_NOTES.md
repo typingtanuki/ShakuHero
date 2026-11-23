@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Retire the temporary annotation usability trial, synthetic clips, and preparation tooling; retain normal review controls and use live feedback instead of formal usability studies.
 - Add a temporary on-device paired annotation review trial with isolated synthetic clips, basic/assisted controls, paused active-time and touch measurements, correction/undo scoring, and copyable CSV results.
 - Retain audio-transcription provenance, support/structural review hints, exact event timing and selected flute length in lossless CLI exports; honor embedded timing and length during desktop review playback.
 - Bound pitch recovery through unvoiced audio and reject prior-only noise, while preserving brief vibrato/transition gaps without inventing confidence.

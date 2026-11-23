@@ -157,7 +157,7 @@ val generatedBundledSongs = layout.buildDirectory.dir("generated/bundled-songs")
 val generatedImportedNotationIndex = layout.buildDirectory.dir("generated/imported-notation-index")
 val generatedAnnotationAudio = layout.buildDirectory.dir("generated/annotation-audio")
 
-tasks.register<Copy>("copyAnnotationAudio") {
+tasks.register<Sync>("copyAnnotationAudio") {
   val recordings =
     listOf(
       "GOT-Lament-of-the-Storm.wav",
@@ -168,9 +168,6 @@ tasks.register<Copy>("copyAnnotationAudio") {
       "Taizan-ha-Taki-Ochi.wav",
     )
   from(recordings.map { recording -> rootProject.file("media/test_data/$recording") }) {
-    into("annotation-audio")
-  }
-  from(rootProject.file("media/annotation-review-trial")) {
     into("annotation-audio")
   }
   into(generatedAnnotationAudio)
