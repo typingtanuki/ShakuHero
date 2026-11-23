@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Condition imported annotation audio in memory before transcription: attenuate rumble/hiss, gate low-level noise, silence edge blanks without shifting the timeline, and normalize analysis levels; source playback remains unchanged.
 - Align source and generated spectrogram frames by FFT-window center time, including generated-tile offsets, so audio, playback, and notation overlays share a timeline.
 - Refresh the ten Annotation review clips from current solo-labeled bad-notation/source pairs, remove stale mappings, and include focused low-support excerpts with surrounding audio context and provenance.
 - Retire the temporary annotation usability trial, synthetic clips, and preparation tooling; retain normal review controls and use live feedback instead of formal usability studies.

@@ -5,11 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioFileTranscriber
+import com.shaku.hero.audio.AudioImportPreprocessor
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
+import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AnnotationDraftEvent
@@ -75,6 +77,7 @@ enum class AnnotationPlaybackSpeed(
 
 enum class AnnotationAnalysisStage {
   DECODING,
+  PREPROCESSING,
   TRANSCRIBING,
   BUILDING_TIMELINE,
 }
@@ -912,6 +915,19 @@ class AnnotationViewModel(
             }
           val audio = withContext(Dispatchers.IO) { loadAudio(audioPath) }
           if (generation != loadGeneration) return@launch
+          val shouldPreprocessImportedAudio = importedDraft != null && !playerPath.startsWith("annotation-audio://")
+          val rawSourceTempoEstimate =
+            if (shouldPreprocessImportedAudio) {
+              _uiState.update { it.copy(analysisStage = AnnotationAnalysisStage.PREPROCESSING) }
+              withContext(Dispatchers.Default) {
+                val estimate = TempoDetector.detect(audio.samples, audio.sampleRate)
+                AudioImportPreprocessor.processInPlace(audio.samples, audio.sampleRate)
+                estimate
+              }
+            } else {
+              null
+            }
+          if (generation != loadGeneration) return@launch
           _uiState.update {
             it.copy(analysisStage = AnnotationAnalysisStage.TRANSCRIBING, isSpectrogramPreparing = true)
           }
@@ -924,7 +940,7 @@ class AnnotationViewModel(
                     sampleRate = audio.sampleRate,
                     preferredLength = forcedLength ?: ShakuhachiLength.L_1_8,
                     bpmOverride = ANNOTATION_BPM,
-                    includeSourceTempoEstimate = true,
+                    includeSourceTempoEstimate = !shouldPreprocessImportedAudio,
                     lengthSelectionMode =
                       if (forcedLength == null) {
                         TranscriptionLengthMode.AUTOMATIC
@@ -952,7 +968,13 @@ class AnnotationViewModel(
                   }
                   data
                 }
-              val transcriptionResult = transcription.await()
+              val analyzedTranscription = transcription.await()
+              val transcriptionResult =
+                if (shouldPreprocessImportedAudio) {
+                  analyzedTranscription.copy(sourceTempoEstimate = rawSourceTempoEstimate)
+                } else {
+                  analyzedTranscription
+                }
               if (generation == loadGeneration) {
                 _uiState.update { it.copy(analysisStage = AnnotationAnalysisStage.BUILDING_TIMELINE) }
               }

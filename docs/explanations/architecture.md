@@ -2,7 +2,7 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 15
+revision: 16
 trailingNewlines: 0
 description: "Application components, platform boundaries and normal audio import, annotation and playback data flows."
 quadrant: explanation

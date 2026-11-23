@@ -271,6 +271,7 @@ fun AnnotationScreen(
     val preparationStatus =
       when (state.analysisStage) {
         AnnotationAnalysisStage.DECODING -> "Decoding recording…"
+        AnnotationAnalysisStage.PREPROCESSING -> "Filtering and normalizing imported audio…"
         AnnotationAnalysisStage.TRANSCRIBING -> "Transcribing notes and estimating source tempo…"
         AnnotationAnalysisStage.BUILDING_TIMELINE -> if (state.isSpectrogramPreparing) null else "Building annotation timeline…"
         null ->
