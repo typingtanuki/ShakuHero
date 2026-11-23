@@ -99,6 +99,68 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun selectingReviewSampleUsesItsBundledClipAndResumesSavedCorrections() =
+    runBlocking {
+      val player = FakeAnnotationAudioPlayer()
+      val sample = annotationReviewSamples.first()
+      val originalNote =
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RO,
+          ShakuhachiRegister.OTSU,
+          4,
+          measuredDurationMs = 1_000L,
+        )
+      val savedEvent = AnnotationDraftEvent(0L, 1_000L, originalNote)
+      val initialDraft =
+        sample.newDraft().copy(
+          durationMs = 1_000L,
+          generatedEvents = listOf(savedEvent),
+          reviewedEvents = listOf(savedEvent),
+          updatedAtEpochMs = 1L,
+        )
+      val storage = InMemoryAnnotationDraftStorage(listOf(initialDraft))
+      val viewModel = createViewModel(player, storage, openInitialRecording = false)
+
+      try {
+        viewModel.selectSong(sample.song)
+        assertEquals("annotation-audio://${sample.recordingName}", player.preparedAudioPath)
+        assertTrue(viewModel.uiState.value.isLocalAudioDraft)
+        awaitAnalysis(viewModel)
+
+        val correctedNote = ShakuhachiNote.RI
+        viewModel.changeNote(0, correctedNote, originalNote.register)
+        assertTrue(viewModel.flushDraft())
+
+        val savedDraft = checkNotNull(storage.load(sample.id))
+        assertEquals(sample.clipSha256, savedDraft.sourceFingerprint)
+        assertEquals(viewModel.uiState.value.durationMs, savedDraft.durationMs)
+        val savedEvent = savedDraft.reviewedEvents.single()
+        val savedReviewNote = savedEvent.note?.note
+        assertEquals(correctedNote, savedReviewNote)
+
+        viewModel.onScreenExited()
+        val resumedViewModel =
+          createViewModel(
+            FakeAnnotationAudioPlayer(),
+            storage,
+            openInitialRecording = false,
+          )
+        try {
+          resumedViewModel.openImportedDraft(sample.id)
+          awaitAnalysis(resumedViewModel)
+          val resumedState = resumedViewModel.uiState.value
+          val resumedEvent = resumedState.notes.single()
+          val resumedNote = resumedEvent.note?.note
+          assertEquals(correctedNote, resumedNote)
+        } finally {
+          resumedViewModel.onScreenExited()
+        }
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun generatedOnlyPlaybackUsesTheTimelineClockAndLoadsPreciseAnnotations() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()
@@ -754,6 +816,39 @@ class AnnotationPlaybackReadinessTest {
       onNodeWithText("Opening source audio for playback…").assertDoesNotExist()
       onNodeWithContentDescription("Back from audio annotation").performClick()
       onNodeWithText("Select a song to annotate").assertExists()
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun reviewSampleCanBeSelectedAndItsDraftAutosavesThroughThePicker() =
+    runComposeUiTest {
+      val player = FakeAnnotationAudioPlayer()
+      val storage = InMemoryAnnotationDraftStorage()
+      val viewModel = createViewModel(player, storage, openInitialRecording = false)
+      val sample = annotationReviewSamples.first()
+      setContent {
+        var song by remember { mutableStateOf<ShakuhachiSong?>(null) }
+        val selected = song
+        MaterialTheme {
+          if (selected == null) {
+            AnnotationSongSelectionScreen(onBack = {}, onSelectSong = { song = it }, onResumeDraft = {}, viewModel = viewModel)
+          } else {
+            AnnotationScreen(onBack = { song = null }, initialSong = selected, viewModel = viewModel)
+          }
+        }
+      }
+
+      onNodeWithText("Search by title, artist, catalog, school, or century...").performTextInput("Review 01/10")
+      onNodeWithText(sample.song.title, substring = true).performClick()
+      waitUntil(timeoutMillis = 15_000) {
+        val selectedSong = viewModel.uiState.value.selectedSong
+        selectedSong?.id == sample.id
+      }
+      assertEquals("annotation-audio://${sample.recordingName}", player.preparedAudioPath)
+      waitUntil(timeoutMillis = 15_000) { viewModel.uiState.value.spectrogram != null }
+      assertTrue(viewModel.uiState.value.isLocalAudioDraft)
+      waitUntil(timeoutMillis = 5_000) { storage.load(sample.id) != null }
+      assertEquals(sample.id, storage.load(sample.id)?.id)
     }
 
   @OptIn(ExperimentalTestApi::class)

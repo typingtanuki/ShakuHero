@@ -124,7 +124,7 @@ private val annotationRecordingNamesBySongId =
     "taizan-ha-san-ya" to "Taizan-ha-San-ya",
     "taizan-ha-asuka-reibo" to "Taizan-ha-Asuka-Reibo",
     "taizan-ha-taki-ochi" to "Taizan-ha-Taki-Ochi",
-  )
+  ) + annotationReviewSamples.associate { sample -> sample.id to sample.recordingName }
 
 private val taizanHaAnnotationSongs =
   listOf(
@@ -152,7 +152,9 @@ private val taizanHaAnnotationSongs =
   )
 
 internal fun annotationSongsFor(availableSongs: List<ShakuhachiSong>): List<ShakuhachiSong> =
-  availableSongs.filter { song -> song.id in annotationRecordingNamesBySongId } + taizanHaAnnotationSongs
+  availableSongs.filter { song -> song.id in annotationRecordingNamesBySongId } +
+    taizanHaAnnotationSongs +
+    annotationReviewSamples.map { sample -> sample.song }
 
 internal const val ANNOTATION_BPM = 80
 internal const val ANNOTATION_MIN_BPM = FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM
@@ -217,7 +219,12 @@ class AnnotationViewModel(
     if (song !in annotationSongs || song == _uiState.value.selectedSong) return
     stopPlayback()
     audioPlayer.stop()
-    loadSong(song)
+    val reviewSample = annotationReviewSamples.firstOrNull { sample -> sample.id == song.id }
+    val reviewDraft =
+      reviewSample?.let { sample ->
+        draftStorage.load(sample.id) ?: sample.newDraft()
+      }
+    loadSong(song, reviewDraft)
   }
 
   fun setShakuhachiLength(length: ShakuhachiLength) {
@@ -897,7 +904,12 @@ class AnnotationViewModel(
     analysisJob =
       viewModelScope.launch {
         try {
-          val audioPath = if (importedDraft == null) "$playerPath.wav" else playerPath
+          val audioPath =
+            if (importedDraft == null || playerPath.startsWith("annotation-audio://")) {
+              "$playerPath.wav"
+            } else {
+              playerPath
+            }
           val audio = withContext(Dispatchers.IO) { loadAudio(audioPath) }
           if (generation != loadGeneration) return@launch
           _uiState.update {

@@ -170,6 +170,9 @@ tasks.register<Sync>("copyAnnotationAudio") {
   from(recordings.map { recording -> rootProject.file("media/test_data/$recording") }) {
     into("annotation-audio")
   }
+  from(rootProject.fileTree("media/annotation-review") { include("*.wav") }) {
+    into("annotation-audio")
+  }
   into(generatedAnnotationAudio)
 }
 

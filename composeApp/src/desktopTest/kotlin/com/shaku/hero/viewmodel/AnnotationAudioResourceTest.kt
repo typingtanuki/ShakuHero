@@ -6,7 +6,9 @@ import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiSongDatabase
+import java.security.MessageDigest
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -21,7 +23,9 @@ class AnnotationAudioResourceTest {
         "Taizan-ha-San-ya",
         "Taizan-ha-Asuka-Reibo",
         "Taizan-ha-Taki-Ochi",
-      )
+      ) + annotationReviewSamples.map { sample -> sample.recordingName }
+    val reviewSampleByRecording =
+      annotationReviewSamples.associateBy { sample -> sample.recordingName }
     val gotSongIdsByRecordingName =
       mapOf(
         "GOT-Lament-of-the-Storm" to "lament-of-the-storm",
@@ -52,6 +56,21 @@ class AnnotationAudioResourceTest {
       assertTrue(audioInfo.sampleRate > 0)
       val durationMs = audioInfo.durationMs ?: 0L
       assertTrue(durationMs > 0L)
+      reviewSampleByRecording[recordingName]?.let { sample ->
+        assertEquals(sample.endMs - sample.startMs, durationMs, "$recordingName excerpt duration changed")
+        val resourcePath = "/annotation-audio/${sample.recordingName}.wav"
+        val clipBytes =
+          assertNotNull(
+            javaClass.getResourceAsStream(resourcePath),
+            "$resourcePath was not packaged",
+          ).use { input -> input.readBytes() }
+        val actualHash =
+          MessageDigest
+            .getInstance("SHA-256")
+            .digest(clipBytes)
+            .joinToString("") { byte -> (byte.toInt() and 0xff).toString(16).padStart(2, '0') }
+        assertEquals(sample.clipSha256, actualHash, "$resourcePath content changed")
+      }
 
       val songId = gotSongIdsByRecordingName[recordingName]
       if (songId != null) {
