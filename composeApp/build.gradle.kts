@@ -298,6 +298,29 @@ tasks.register<JavaExec>("transcribe") {
   args = argsList
 }
 
+tasks.register<JavaExec>("cleanAudio") {
+  group = "application"
+  description = "Condition a local WAV/MP3 recording and write a cleaned mono WAV"
+  dependsOn("compileKotlinDesktop")
+
+  classpath =
+    files(
+      kotlin.targets["desktop"].compilations["main"].runtimeDependencyFiles,
+      kotlin.targets["desktop"]
+        .compilations["main"]
+        .output.allOutputs,
+    )
+  mainClass.set("com.shaku.hero.cli.AudioCleaningCli")
+
+  val audioFile = project.findProperty("audioFile")?.toString()
+  val cleanedAudioFile = project.findProperty("cleanedAudioFile")?.toString()
+  args =
+    listOfNotNull(
+      audioFile?.takeIf(String::isNotBlank),
+      cleanedAudioFile?.takeIf(String::isNotBlank),
+    )
+}
+
 tasks.register<JavaExec>("screenAudio") {
   group = "application"
   description = "Screen local WAV/MP3 files with the generic prototype or an optional recording classifier"

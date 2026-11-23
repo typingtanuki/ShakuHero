@@ -1,0 +1,92 @@
+package com.shaku.hero.cli
+
+import com.shaku.hero.data.WavFileParser
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class AudioCleaningCliTest {
+  @Test
+  fun writesCleanedMonoWaveWithoutChangingInputOrSampleTimeline() {
+    val input = File.createTempFile("clean-audio-source-", ".wav")
+    val output = File(input.parentFile, "${input.nameWithoutExtension}-cleaned.wav")
+    try {
+      val sampleRate = 44_100
+      val sourceSamples =
+        FloatArray(sampleRate * 2) { sampleIndex ->
+          val timeSeconds = sampleIndex.toDouble() / sampleRate
+          val note =
+            if ((timeSeconds >= 0.5 && timeSeconds < 0.9) || (timeSeconds >= 1.2 && timeSeconds < 1.6)) {
+              0.05 * sin(2.0 * PI * 440.0 * timeSeconds)
+            } else {
+              0.0
+            }
+          val noise =
+            0.0008 * sin(2.0 * PI * 50.0 * timeSeconds) +
+              0.0008 * sin(2.0 * PI * 12_000.0 * timeSeconds)
+          (note + noise).toFloat()
+        }
+      writeWave(input, sourceSamples, sampleRate)
+      val originalInput = input.readBytes()
+
+      assertEquals(0, AudioCleaningCli.run(arrayOf(input.path, output.path)))
+
+      assertContentEquals(originalInput, input.readBytes())
+      assertTrue(output.isFile)
+      val cleaned = WavFileParser.parse(output.readBytes())
+      assertEquals(sampleRate, cleaned.sampleRate)
+      assertEquals(sourceSamples.size, cleaned.samples.size)
+      assertEquals(0f, cleaned.samples.first())
+      assertEquals(0f, cleaned.samples.last())
+      val peak = cleaned.samples.maxOf { sample -> abs(sample) }
+      assertTrue(peak in 0.75f..0.83f)
+    } finally {
+      input.delete()
+      output.delete()
+    }
+  }
+
+  @Test
+  fun refusesToOverwriteTheInputRecording() {
+    val input = File.createTempFile("clean-audio-source-", ".wav")
+    try {
+      writeWave(input, floatArrayOf(0.1f, -0.1f), 44_100)
+      val originalInput = input.readBytes()
+
+      assertEquals(1, AudioCleaningCli.run(arrayOf(input.path, input.path)))
+
+      assertContentEquals(originalInput, input.readBytes())
+    } finally {
+      input.delete()
+    }
+  }
+
+  private fun writeWave(
+    file: File,
+    samples: FloatArray,
+    sampleRate: Int,
+  ) {
+    val bytes = ByteBuffer.allocate(44 + samples.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+    bytes.put("RIFF".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(36 + samples.size * 2)
+    bytes.put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(16)
+    bytes.putShort(1.toShort())
+    bytes.putShort(1.toShort())
+    bytes.putInt(sampleRate)
+    bytes.putInt(sampleRate * 2)
+    bytes.putShort(2.toShort())
+    bytes.putShort(16.toShort())
+    bytes.put("data".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(samples.size * 2)
+    samples.forEach { sample -> bytes.putShort((sample * Short.MAX_VALUE).toInt().toShort()) }
+    file.writeBytes(bytes.array())
+  }
+}

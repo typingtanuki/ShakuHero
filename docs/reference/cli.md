@@ -2,15 +2,15 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 37
+revision: 39
 trailingNewlines: 0
-description: "Documents desktop transcription, lossless audio export diagnostics, source-timed notation playback, and other CLI entry points."
+description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
 ---
 
 # Command-line interfaces
 
-This reference documents the desktop audio/MIDI transcription and notation playback tools, plus the developer task that generates the bundled song catalog. The Android and desktop apps are primarily operated through their UI; there is no separate end-user CLI for controlling the app.
+This reference documents desktop audio cleaning, audio/MIDI transcription, notation playback, and developer CLI tools such as bundled-song generation. The Android and desktop apps are primarily operated through their UI; there is no separate end-user CLI for controlling the app.
 
 ## End-user audio and MIDI transcription CLI
 
@@ -83,6 +83,20 @@ Playback uses the song’s recommended flute length when present, otherwise 1.8 
 ```
 
 Supported lengths: 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9, 2.0, 2.1, 2.3, 2.4, 2.6, and 2.8 shaku. The direct CLI accepts `--length <shaku>` and `--realistic`; the Gradle property `-Prealistic=true` passes the latter option. `--help` and `-h` print usage and explain the recommended-length default and explicit override. Playback uses a song tempo when present, otherwise 80 BPM. Four sixteenth-note units make one quarter note; at `BPM`, each unit lasts `15,000 / BPM` milliseconds (750 ms for four units at 80 BPM). The notation grammar starts notes at four units, `|` halves the current duration while it is greater than one unit; another bar at one unit is invalid. Each `-` adds four units. Measured note/rest milliseconds take precedence when present without a tempo map, and audio-export leading silence is retained. Otherwise notes and rests use their encoded grid durations; a rest stops the tone for that span. For song data with a `breathPause` marker, the desktop CLI shortens the preceding sound by one unit when its written slot exceeds one. It processes the zero-duration marker without waiting for the remaining slot, so the next sound can begin before its stored onset; the stored onset itself does not change. An unreadable or invalid notation file, unsupported length, or playback failure reports an error and exits nonzero. See [How to play a notation file on desktop](../how-tos/play-notation-file.md) and the [notation duration reference](shakuhachi-notation.md#duration-units).
+
+## Desktop audio-cleaning CLI
+
+Clean a local WAV, WAVE, or MP3 recording with the same preprocessing used for annotation imports:
+
+```bash
+./gradlew :composeApp:cleanAudio \\
+  -PaudioFile=/path/to/recording.mp3 \\
+  -PcleanedAudioFile=/path/to/recording-cleaned.wav
+```
+
+Both Gradle properties are required. The command downmixes decoded audio to mono and writes 16-bit PCM WAV at the decoded source sample rate. It preserves sample count and source-time alignment by silencing low-level leading/trailing blanks with padding instead of deleting frames. Input and output paths must differ; the source is never modified. A separate existing output path is replaced only after the new file has been written successfully.
+
+The shared conditioning attenuates rumble below 80 Hz and hiss above 8 kHz, adaptively gates low-level noise, and normalizes toward a peak of 0.8 with a maximum gain of 24x. This conservative filter is not source separation and does not remove louder overlapping voices or music. Processing stays local.
 
 ## Developer build-time generator
 
