@@ -1,18 +1,29 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.ShakuhachiPitchWithRegister
+import com.shaku.hero.data.ShakuhachiSequencePitchMapper
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.roundToInt
 
-/** Corrects short common-period aliases for grouping, without changing the source pYIN hypotheses. */
+/** Recovers supported octave aliases from stable, harmonic-confirmed pYIN evidence. */
 internal object TranscriptionHarmonicCorrection {
   private const val MAX_EXCURSION_MS = 350
   private const val MIN_REGISTER_RATIO = 1.6f
   private const val CONTEXT_FRAMES = 3
   private const val CONTEXT_CENTS = 100.0
   private const val CANDIDATE_CENTS = 45.0
+
+  // A clip-wide octave correction is unsafe unless one sustained pitch dominates the audio.
+  private const val SUSTAINED_ALIAS_CENTS = 120.0
+  private const val MIN_SUSTAINED_ALIAS_EVIDENCE = 0.001f
+  private const val MIN_SUSTAINED_ALIAS_COVERAGE = 0.3
+  private const val MIN_SUSTAINED_ALIAS_TARGET_SHARE = 0.6
+  private const val MIN_SECOND_HARMONIC_POWER_RATIO = 0.002
+  private const val SPECTRAL_ALIAS_CHECKS = 5
+  private const val MIN_SUSTAINED_ALIAS_SPECTRAL_CHECKS = 2
   private const val LN_TWO = 0.6931471805599453
 
   fun correct(
@@ -20,6 +31,7 @@ internal object TranscriptionHarmonicCorrection {
     samples: FloatArray,
     sampleRate: Int,
     minimumRecoveryRms: Float,
+    supportedPitches: List<ShakuhachiPitchWithRegister> = emptyList(),
   ) {
     if (frames.size < CONTEXT_FRAMES * 2 + 1 || samples.isEmpty() || sampleRate <= 0) return
     val pitches = FloatArray(frames.size) { index -> frames[index].selected.pitchHz ?: 0f }
@@ -32,6 +44,18 @@ internal object TranscriptionHarmonicCorrection {
     val weighted = FloatArray(frameSize)
     val peakPower = DoubleArray(5)
     val peakHz = DoubleArray(5)
+    recoverSustainedSuboctaveAlias(
+      frames,
+      samples,
+      sampleRate,
+      minimumRecoveryRms,
+      supportedPitches,
+      frameSize,
+      window,
+      weighted,
+      peakPower,
+      peakHz,
+    )
     var index = CONTEXT_FRAMES
     while (index < frames.size - CONTEXT_FRAMES) {
       val leftPitch = pitches[index - 1]
@@ -123,6 +147,199 @@ internal object TranscriptionHarmonicCorrection {
         frame.selected = supported ?: PyinPitchDetector.Candidate(replacementHz, 0f, 0f)
       }
     }
+  }
+
+  private fun recoverSustainedSuboctaveAlias(
+    frames: List<PyinPitchDetector.FrameResult>,
+    samples: FloatArray,
+    sampleRate: Int,
+    minimumRecoveryRms: Float,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    frameSize: Int,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+  ) {
+    if (supportedPitches.isEmpty()) return
+    var activeFrameCount = 0
+    frames.forEach { frame ->
+      if (frame.signalRms >= minimumRecoveryRms) {
+        activeFrameCount++
+        if (isSupportedPitch(frame.selected.pitchHz, supportedPitches)) return
+      }
+    }
+    if (activeFrameCount < 8) return
+
+    val targetIndices = IntArray(frames.size) { -1 }
+    val candidatesByFrame = arrayOfNulls<PyinPitchDetector.Candidate>(frames.size)
+    val targetCounts = IntArray(supportedPitches.size)
+    val strongTargetCounts = IntArray(supportedPitches.size)
+    frames.forEachIndexed { index, frame ->
+      if (frame.signalRms >= minimumRecoveryRms) {
+        var bestCandidate =
+          frame.selected.takeIf { candidate ->
+            candidate.pitchHz != null && candidate.periodicityEvidence >= 0.5f
+          }
+        var bestTargetIndex =
+          bestCandidate?.let { candidate ->
+            closestSupportedPitchIndex(candidate.pitchHz!! * 2f, supportedPitches, SUSTAINED_ALIAS_CENTS)
+          } ?: -1
+        if (bestTargetIndex < 0) {
+          bestCandidate = null
+          for (candidate in frame.candidates) {
+            val pitchHz = candidate.pitchHz ?: continue
+            if (candidate.periodicityEvidence < MIN_SUSTAINED_ALIAS_EVIDENCE) continue
+            val targetIndex = closestSupportedPitchIndex(pitchHz * 2f, supportedPitches, SUSTAINED_ALIAS_CENTS)
+            if (
+              targetIndex >= 0 &&
+              candidate.periodicityEvidence > (bestCandidate?.periodicityEvidence ?: Float.NEGATIVE_INFINITY)
+            ) {
+              bestCandidate = candidate
+              bestTargetIndex = targetIndex
+            }
+          }
+        }
+        if (bestCandidate != null) {
+          targetIndices[index] = bestTargetIndex
+          candidatesByFrame[index] = bestCandidate
+          targetCounts[bestTargetIndex]++
+          if (bestCandidate === frame.selected) strongTargetCounts[bestTargetIndex]++
+        }
+      }
+    }
+
+    val minimumMatchingFrames = (activeFrameCount * MIN_SUSTAINED_ALIAS_COVERAGE).roundToInt().coerceAtLeast(8)
+    var bestTargetIndex = 0
+    for (index in 1 until targetCounts.size) {
+      if (targetCounts[index] > targetCounts[bestTargetIndex]) bestTargetIndex = index
+    }
+    var bestStrongTargetIndex = 0
+    for (index in 1 until strongTargetCounts.size) {
+      if (strongTargetCounts[index] > strongTargetCounts[bestStrongTargetIndex]) bestStrongTargetIndex = index
+    }
+    if (strongTargetCounts[bestStrongTargetIndex] >= minimumMatchingFrames) {
+      bestTargetIndex = bestStrongTargetIndex
+    }
+    if (targetCounts[bestTargetIndex] < minimumMatchingFrames) return
+    val totalStrongAliasCandidates = strongTargetCounts.sum()
+    if (
+      strongTargetCounts[bestStrongTargetIndex] < minimumMatchingFrames ||
+      strongTargetCounts[bestStrongTargetIndex].toDouble() <
+      totalStrongAliasCandidates * MIN_SUSTAINED_ALIAS_TARGET_SHARE
+    ) {
+      return
+    }
+
+    val targetFrequency = supportedPitches[bestTargetIndex].frequency
+    var recoveryCandidate: PyinPitchDetector.Candidate? = null
+    for (index in targetIndices.indices) {
+      if (targetIndices[index] == bestTargetIndex) {
+        recoveryCandidate = candidatesByFrame[index]
+        break
+      }
+    }
+    val checkCount = minOf(SPECTRAL_ALIAS_CHECKS, strongTargetCounts[bestTargetIndex])
+    var matchingRank = 0
+    var checkIndex = 0
+    var supportedChecks = 0
+    frames.forEachIndexed { index, frame ->
+      val pitchHz = frame.selected.pitchHz
+      if (
+        targetIndices[index] == bestTargetIndex &&
+        pitchHz != null &&
+        frame.selected.periodicityEvidence >= 0.5f
+      ) {
+        val targetRank = if (checkCount <= 1) 0 else checkIndex * (strongTargetCounts[bestTargetIndex] - 1) / (checkCount - 1)
+        if (matchingRank == targetRank) {
+          if (
+            hasSecondHarmonicSupport(
+              frame,
+              samples,
+              sampleRate,
+              frameSize,
+              pitchHz,
+              window,
+              weighted,
+              peakPower,
+              peakHz,
+            )
+          ) {
+            supportedChecks++
+          }
+          checkIndex++
+        }
+        matchingRank++
+      }
+    }
+    if (supportedChecks < minOf(MIN_SUSTAINED_ALIAS_SPECTRAL_CHECKS, checkCount)) return
+
+    frames.forEachIndexed { index, frame ->
+      if (frame.signalRms < minimumRecoveryRms) return@forEachIndexed
+      val selectedFrequency = frame.selected.pitchHz
+      if (selectedFrequency != null && centsDistance(selectedFrequency * 2f, targetFrequency) > SUSTAINED_ALIAS_CENTS) {
+        return@forEachIndexed
+      }
+      val candidate = candidatesByFrame[index] ?: recoveryCandidate ?: return@forEachIndexed
+      frame.selected =
+        PyinPitchDetector.Candidate(
+          targetFrequency,
+          candidate.probability,
+          candidate.periodicityEvidence,
+        )
+    }
+  }
+
+  private fun isSupportedPitch(
+    frequencyHz: Float?,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+  ): Boolean {
+    if (frequencyHz == null) return false
+    return supportedPitches.any { pitch -> centsDistance(frequencyHz, pitch.frequency) <= CANDIDATE_CENTS }
+  }
+
+  private fun closestSupportedPitchIndex(
+    frequencyHz: Float,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    maximumCents: Double,
+  ): Int {
+    var bestIndex = -1
+    var bestCost = Double.MAX_VALUE
+    supportedPitches.forEachIndexed { index, pitch ->
+      val error = centsDistance(frequencyHz, pitch.frequency)
+      if (error <= maximumCents) {
+        val cost = error + ShakuhachiSequencePitchMapper.fingeringCost(pitch.note, pitch.register)
+        if (cost < bestCost) {
+          bestIndex = index
+          bestCost = cost
+        }
+      }
+    }
+    return bestIndex
+  }
+
+  private fun hasSecondHarmonicSupport(
+    frame: PyinPitchDetector.FrameResult,
+    samples: FloatArray,
+    sampleRate: Int,
+    frameSize: Int,
+    baseFrequencyHz: Float,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+  ): Boolean {
+    if (frame.startSample < 0 || frame.startSample + frameSize > samples.size) return false
+    var energy = 0.0
+    for (offset in 0 until frameSize) {
+      val value = samples[frame.startSample + offset] * window[offset]
+      weighted[offset] = value
+      energy += value * value
+    }
+    if (energy <= 0.0 || !energy.isFinite()) return false
+    findPeak(weighted, sampleRate, baseFrequencyHz.toDouble(), peakPower, peakHz, 1)
+    findPeak(weighted, sampleRate, baseFrequencyHz.toDouble() * 2.0, peakPower, peakHz, 2)
+    return peakPower[2] >= energy * frameSize * MIN_SECOND_HARMONIC_POWER_RATIO
   }
 
   private fun stableContext(

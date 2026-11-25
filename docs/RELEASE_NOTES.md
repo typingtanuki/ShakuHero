@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Add strict event-level transcription regression baselines from three human-reviewed annotation clips, including note identities, register, measured timing, and full-duration coverage.
 - Add the desktop `cleanAudio` CLI to write a filtered, edge-silenced, normalized mono WAV from local WAV/MP3 without modifying the source.
 - Condition imported annotation audio in memory before transcription: attenuate rumble/hiss, gate low-level noise, silence edge blanks without shifting the timeline, and normalize analysis levels; source playback remains unchanged.
 - Align source and generated spectrogram frames by FFT-window center time, including generated-tile offsets, so audio, playback, and notation overlays share a timeline.

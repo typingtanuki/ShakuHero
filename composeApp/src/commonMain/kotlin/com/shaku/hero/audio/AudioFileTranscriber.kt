@@ -283,7 +283,13 @@ class AudioFileTranscriber(
         }
       }
     }
-    TranscriptionHarmonicCorrection.correct(candidateFrames, audioSamples, sampleRate, minimumRecoveryRms)
+    TranscriptionHarmonicCorrection.correct(
+      candidateFrames,
+      audioSamples,
+      sampleRate,
+      minimumRecoveryRms,
+      supportedPitches,
+    )
     restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
     val modulatedSustainFrames = TranscriptionPitchStabilizer.stabilize(candidateFrames, sampleRate, minimumRecoveryRms)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
