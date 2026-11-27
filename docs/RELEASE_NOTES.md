@@ -248,3 +248,5 @@
 - Expand the annotation spectrogram and overlay automatic and human notation in separate lanes.
 - Add versioned annotation copy/paste with exact millisecond timing, selectable audio/generated playback, and 1/64-note boundary shifts.
 - Improve offline transcription of deep downward meri notes using the Review 11 labeled audio fixture; retain tighter non-meri and upward-pitch tolerances.
+
+- Map brief three-pitch bend overshoots to the central written pitch and cover the Review 13 Shadows excerpt with a regression.

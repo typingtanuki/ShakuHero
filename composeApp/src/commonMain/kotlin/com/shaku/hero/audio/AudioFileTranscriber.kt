@@ -525,7 +525,7 @@ class AudioFileTranscriber(
       }
       segmentStart = if (segmentEnd == segmentStart) segmentStart + 1 else segmentEnd
     }
-    normalizeShortBoundedPitchExcursions(notes, mappedNotes, estimates, bpm)
+    normalizeShortPitchExcursions(notes, mappedNotes, estimates, bpm)
     return resolveStablePhrasePitchContext(notes, mappedNotes, estimates, pitches, bpm)
   }
 
@@ -596,7 +596,7 @@ class AudioFileTranscriber(
     return mergedNotes to mergedEstimates
   }
 
-  private fun normalizeShortBoundedPitchExcursions(
+  private fun normalizeShortPitchExcursions(
     notes: List<ShakuhachiNoteWithRegister>,
     mappedNotes: MutableList<ShakuhachiNoteWithRegister>,
     estimates: List<AcousticPitchEstimate?>,
@@ -666,14 +666,28 @@ class AudioFileTranscriber(
       val endpointsAreCoherent =
         centsDistance(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz) <=
           stablePhraseContextCents
-      if (!endpointsAreCoherent) continue
-
       val sameEndpointIdentity = left.note == right.note && left.register == right.register
       val boundedPitchExcursion =
         sameEndpointIdentity &&
+          endpointsAreCoherent &&
           durationMs <= stablePitchExcursionMaxDurationMs &&
           centsDistance(estimate.medianFrequencyHz, stableFrequencyHz) <= stablePitchExcursionCents
-      val ultraShortTransient = durationMs <= ultraShortPitchTransientMaxDurationMs
+      val ultraShortTransient = endpointsAreCoherent && durationMs <= ultraShortPitchTransientMaxDurationMs
+      val leftPitchPosition = left.note.intervalFromRo + left.register.registerShift
+      val currentPitchPosition = current.note.intervalFromRo + current.register.registerShift
+      val rightPitchPosition = right.note.intervalFromRo + right.register.registerShift
+      val currentPitchHz = estimate.medianFrequencyHz
+      val lowerEndpointPitchHz = minOf(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz)
+      val upperEndpointPitchHz = maxOf(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz)
+      val isThreePitchBendOvershoot =
+        !sameEndpointIdentity &&
+          !endpointsAreCoherent &&
+          durationMs > ultraShortPitchTransientMaxDurationMs &&
+          durationMs <= stablePitchExcursionMaxDurationMs &&
+          leftPitchPosition != currentPitchPosition &&
+          currentPitchPosition != rightPitchPosition &&
+          leftPitchPosition != rightPitchPosition &&
+          (currentPitchHz < lowerEndpointPitchHz || currentPitchHz > upperEndpointPitchHz)
       if (boundedPitchExcursion || ultraShortTransient) {
         val leftDurationMs =
           notes[index - 1].measuredDurationMs
@@ -683,6 +697,23 @@ class AudioFileTranscriber(
             ?: notes[index + 1].noteDuration * 60_000L / (bpm * 4L)
         val stableIdentity = if (rightDurationMs > leftDurationMs) right else left
         mappedNotes[index] = current.copy(note = stableIdentity.note, register = stableIdentity.register)
+      } else if (isThreePitchBendOvershoot) {
+        // A short excursion beyond both endpoint pitches is a bend crossing; use the central note.
+        val middlePitchPosition =
+          when {
+            (leftPitchPosition < currentPitchPosition && currentPitchPosition < rightPitchPosition) ||
+              (rightPitchPosition < currentPitchPosition && currentPitchPosition < leftPitchPosition) -> currentPitchPosition
+            (currentPitchPosition < leftPitchPosition && leftPitchPosition < rightPitchPosition) ||
+              (rightPitchPosition < leftPitchPosition && leftPitchPosition < currentPitchPosition) -> leftPitchPosition
+            else -> rightPitchPosition
+          }
+        val middleNote =
+          when (middlePitchPosition) {
+            leftPitchPosition -> left
+            currentPitchPosition -> current
+            else -> right
+          }
+        mappedNotes[index] = current.copy(note = middleNote.note, register = middleNote.register)
       }
     }
   }

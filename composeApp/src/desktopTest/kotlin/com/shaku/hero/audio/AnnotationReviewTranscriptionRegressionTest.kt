@@ -182,6 +182,27 @@ class AnnotationReviewTranscriptionRegressionTest {
     }
   }
 
+  @Test
+  fun review13ShadowsMatchesHumanReviewedNotePathAtDefaultBpm() {
+    assertMatchesReviewedEvents(
+      recordingName = "annotation-review-13",
+      durationMs = 14_000L,
+      expectedEvents =
+        listOf(
+          event(0L, 2_016L, ShakuhachiNote.REST),
+          event(2_016L, 3_224L, ShakuhachiNote.RO_M),
+          event(3_224L, 6_733L, ShakuhachiNote.RE),
+          event(6_733L, 7_999L, ShakuhachiNote.RI_DM),
+          event(7_999L, 8_138L, ShakuhachiNote.RI_M),
+          event(8_138L, 8_960L, ShakuhachiNote.RI_DM),
+          event(8_960L, 11_470L, ShakuhachiNote.TSU_DM),
+          event(11_470L, 13_119L, ShakuhachiNote.RO),
+          // The continuous RO to RO_M to RO bend is written as its central pitch.
+          event(13_119L, 14_000L, ShakuhachiNote.RO_M),
+        ),
+    )
+  }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,
@@ -195,13 +216,15 @@ class AnnotationReviewTranscriptionRegressionTest {
         lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
       )
     var cursorMs = transcription.leadingSilenceMs
-    val detectedEvents =
-      transcription.notes.map { note ->
-        val startMs = cursorMs
-        val noteDurationMs = note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
-        cursorMs += noteDurationMs
-        DetectedEvent(startMs, cursorMs, note.note, note.register)
-      }
+    val detectedEvents = ArrayList<DetectedEvent>(transcription.notes.size + 1)
+    if (cursorMs > 0L) {
+      detectedEvents.add(DetectedEvent(0L, cursorMs, ShakuhachiNote.REST, ShakuhachiRegister.OTSU))
+    }
+    transcription.notes.forEach { note ->
+      val startMs = cursorMs
+      cursorMs += note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
+      detectedEvents.add(DetectedEvent(startMs, cursorMs, note.note, note.register))
+    }
     // Short internal gaps without a supported pitch are ambiguous in an audio-only annotation.
     val actualEvents = collapseAdjacentSameNoteEvents(removeAmbiguousInternalRestGaps(detectedEvents))
     val collapsedExpectedEvents = collapseAdjacentReviewedEvents(expectedEvents)

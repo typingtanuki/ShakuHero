@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 25
+revision: 27
 trailingNewlines: 0
 description: "Documents offline transcription, bounded recovery, lossless CLI provenance and timing, review flags, and playability limits."
 quadrant: reference
@@ -106,3 +106,5 @@ Desktop notation playback uses embedded measured note/rest durations and leading
 - The generated sixteenth-grid notation is an approximation. Measured milliseconds are retained separately; the selected BPM does not prove that every onset lies on a rigid grid.
 
 For pitch identity ambiguity and manual review, see [Acoustic pitch and notation identity](audio-to-notation-conversion/pitch-identity-ambiguity.md).
+
+For short three-pitch bends, see [Short pitch-bend crossings](audio-to-notation-conversion/pitch-bend-crossings.md).
