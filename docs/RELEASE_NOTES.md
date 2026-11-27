@@ -246,3 +246,4 @@
 - Add San-ya, Asuka Reibo, and Taki Ochi as Taizan-ha solo recordings in the annotation tool.
 - Expand the annotation spectrogram and overlay automatic and human notation in separate lanes.
 - Add versioned annotation copy/paste with exact millisecond timing, selectable audio/generated playback, and 1/64-note boundary shifts.
+- Improve offline transcription of deep downward meri notes using the Review 11 labeled audio fixture; retain tighter non-meri and upward-pitch tolerances.

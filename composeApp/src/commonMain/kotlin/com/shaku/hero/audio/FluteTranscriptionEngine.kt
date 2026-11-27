@@ -16,6 +16,9 @@ import kotlin.math.roundToLong
 
 private const val NON_MERI_PREFERENCE_CENTS = 5.0
 private const val MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS = 140.0
+
+// Deep meri can fall more than one semitone below the equal-tempered pitch-table target.
+private const val MAX_DOWNWARD_MERI_DEVIATION_CENTS = 160.0
 private const val REFERENCE_SAMPLE_RATE = 48_000
 private const val MIN_FRAME_SIZE = 256
 
@@ -810,7 +813,13 @@ class FluteTranscriptionEngine(
         nearestPitch
       }
     val cents = if (selectedPitch === nonMeriPitch) nonMeriPitchCents else nearestPitchCents
-    return if (abs(cents) > maxCentsDeviation) {
+    val maximumDeviation =
+      if (selectedPitch.note.meriLevel != MeriLevel.NONE && cents < 0.0) {
+        maxOf(maxCentsDeviation.toDouble(), MAX_DOWNWARD_MERI_DEVIATION_CENTS)
+      } else {
+        maxCentsDeviation.toDouble()
+      }
+    return if (abs(cents) > maximumDeviation) {
       BlockNote(ShakuhachiNote.REST, null)
     } else {
       BlockNote(selectedPitch.note, selectedPitch.register)

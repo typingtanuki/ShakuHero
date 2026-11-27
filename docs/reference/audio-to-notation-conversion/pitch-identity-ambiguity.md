@@ -2,7 +2,7 @@
 
 id: "pitch-identity-ambiguity"
 title: "Acoustic pitch and notation identity"
-revision: 3
+revision: 4
 trailingNewlines: 0
 ---
 
@@ -15,3 +15,5 @@ After that acoustic mapping, a final playability pass tests whole-song transposi
 `AudioTranscription.notes` contains this playable notation. `notationTranspositionSemitones` reports its key shift; `untransposedNotes` retains the grouped notes before that shift, on the same event timeline. Source-pitch diagnostics use the untransposed notes. Continuous-melody mode merges its assumed interior gaps in both note lists without reclassifying the transposed labels against the recording.
 
 Generated playback can therefore be in a different key from the original audio or a human reference. The original audio, raw F0 contour, acoustic medians, pitch-table alternatives, tuning/length diagnostics and human notation are not transposed. Acoustic alternatives still describe the recording, not the simplified score’s shifted labels. This is a playability arrangement, not evidence of the performer’s fingering or a claim that every meri note is an error.
+
+The note classifier allows meri and dai-meri candidates up to 160 cents below their equal-tempered target; the general limit remains 80 cents for upward meri deviations and non-meri pitches. This accommodates deep downward meri without treating unvoiced segments as notes. It remains an acoustic approximation; actual meri intonation varies by player, instrument, and school.

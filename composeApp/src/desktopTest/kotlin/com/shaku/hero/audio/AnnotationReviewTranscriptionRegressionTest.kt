@@ -111,6 +111,31 @@ class AnnotationReviewTranscriptionRegressionTest {
     )
   }
 
+  @Test
+  fun review11ShadowsHasOneHumanLabeledRest() {
+    val transcription =
+      AudioFileTranscriber(JvmAudioFileReader()).transcribe(
+        filePath = "annotation-audio://annotation-review-11.wav",
+        preferredLength = ShakuhachiLength.L_1_8,
+        bpmOverride = GENERATED_BPM,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+    var cursorMs = transcription.leadingSilenceMs
+    val restEvents = ArrayList<DetectedEvent>()
+    transcription.notes.forEach { note ->
+      val startMs = cursorMs
+      val durationMs = note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
+      cursorMs += durationMs
+      if (note.note == ShakuhachiNote.REST) {
+        restEvents.add(DetectedEvent(startMs, cursorMs, note.note, note.register))
+      }
+    }
+
+    assertEquals(1, restEvents.size, "Review 11 human-labeled REST; actual events: ${transcription.notes}")
+    assertTrue(abs(restEvents.single().startMs - 3_915L) <= 250L, "Review 11 REST start: $restEvents")
+    assertTrue(abs(restEvents.single().endMs - 7_543L) <= 250L, "Review 11 REST end: $restEvents")
+  }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,
@@ -143,8 +168,7 @@ class AnnotationReviewTranscriptionRegressionTest {
         "support=${transcription.supportedPitchFrameCoverage}, mean=${transcription.meanSupportedCandidateScore}, " +
         "pitch estimates=${transcription.notePitchEstimates}; " +
         "pitch sample=${transcription.pitchContour
-          .filter { point -> point.timeMs in 8_000.0..14_000.0 }
-          .filterIndexed { index, _ -> index % 10 == 0 }
+          .filterIndexed { index, _ -> index % 30 == 0 }
           .take(40)}",
     )
     assertEquals(
