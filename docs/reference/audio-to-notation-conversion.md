@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 24
+revision: 25
 trailingNewlines: 0
 description: "Documents offline transcription, bounded recovery, lossless CLI provenance and timing, review flags, and playability limits."
 quadrant: reference

@@ -240,7 +240,10 @@ internal fun mergeShortPauses(
     val next = notes.getOrNull(index + 1)
     val isInteriorShortPause =
       note.note == ShakuhachiNote.REST &&
-        (note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs) + timingUncertaintyMs < quarterNoteMs &&
+        (
+          (note.measuredDurationMs?.toDouble() ?: note.noteDuration * sixteenthNoteMs) +
+            timingUncertaintyMs
+        ) < quarterNoteMs / 2.0 &&
         previous != null &&
         previous.note != ShakuhachiNote.REST &&
         previous.note != ShakuhachiNote.PHRASE_END &&

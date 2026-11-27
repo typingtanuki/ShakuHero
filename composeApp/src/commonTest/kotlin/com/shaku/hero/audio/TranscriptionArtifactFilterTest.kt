@@ -138,18 +138,30 @@ class TranscriptionArtifactFilterTest {
   }
 
   @Test
-  fun mergesAnInteriorPauseShorterThanAQuarterNoteIntoThePreviousPitch() {
+  fun mergesAnInteriorPauseShorterThanHalfAQuarterNoteIntoThePreviousPitch() {
     val notes =
       listOf(
         note(ShakuhachiNote.RO, 4, 500L),
-        note(ShakuhachiNote.REST, 4, 499L),
+        note(ShakuhachiNote.REST, 2, 249L),
         note(ShakuhachiNote.TSU, 4, 500L),
       )
 
     val filtered = mergeShortPauses(notes, quarterNoteMs = 500.0)
 
-    assertEquals(listOf(note(ShakuhachiNote.RO, 8, 999L), note(ShakuhachiNote.TSU, 4, 500L)), filtered)
+    assertEquals(listOf(note(ShakuhachiNote.RO, 6, 749L), note(ShakuhachiNote.TSU, 4, 500L)), filtered)
     assertEquals(notes.sumOf { it.measuredDurationMs ?: 0L }, filtered.sumOf { it.measuredDurationMs ?: 0L })
+  }
+
+  @Test
+  fun preservesAnInteriorPauseLongerThanHalfAQuarterNote() {
+    val notes =
+      listOf(
+        note(ShakuhachiNote.RO, 4, 500L),
+        note(ShakuhachiNote.REST, 2, 300L),
+        note(ShakuhachiNote.TSU, 4, 500L),
+      )
+
+    assertEquals(notes, mergeShortPauses(notes, quarterNoteMs = 500.0))
   }
 
   @Test

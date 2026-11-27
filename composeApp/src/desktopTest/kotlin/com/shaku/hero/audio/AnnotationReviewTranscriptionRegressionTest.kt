@@ -136,6 +136,52 @@ class AnnotationReviewTranscriptionRegressionTest {
     assertTrue(abs(restEvents.single().endMs - 7_543L) <= 250L, "Review 11 REST end: $restEvents")
   }
 
+  @Test
+  fun review12SunPreservesHumanLabeledRestsDuringAggressiveCleanup() {
+    val expectedEvents =
+      listOf(
+        event(0L, 232L, ShakuhachiNote.CHI),
+        event(232L, 4_005L, ShakuhachiNote.RI_M),
+        event(4_005L, 4_713L, ShakuhachiNote.REST),
+        event(4_713L, 5_965L, ShakuhachiNote.RI_M, ShakuhachiRegister.KAN),
+        event(5_965L, 6_419L, ShakuhachiNote.CHI),
+        event(6_419L, 6_640L, ShakuhachiNote.RI_M, ShakuhachiRegister.KAN),
+        event(6_640L, 8_208L, ShakuhachiNote.RE_M, ShakuhachiRegister.KAN),
+        event(8_208L, 8_649L, ShakuhachiNote.REST),
+        event(8_649L, 10_274L, ShakuhachiNote.TSU_M, ShakuhachiRegister.KAN),
+        event(10_274L, 10_507L, ShakuhachiNote.RO, ShakuhachiRegister.KAN),
+        event(10_507L, 12_573L, ShakuhachiNote.RE_M, ShakuhachiRegister.KAN),
+        event(12_573L, 13_003L, ShakuhachiNote.REST),
+        event(13_003L, 14_000L, ShakuhachiNote.HI),
+      )
+    val transcription =
+      AudioFileTranscriber(JvmAudioFileReader()).transcribe(
+        filePath = "annotation-audio://annotation-review-12.wav",
+        preferredLength = ShakuhachiLength.L_1_8,
+        bpmOverride = GENERATED_BPM,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+        cleanupMode = TranscriptionCleanupMode.AGGRESSIVE,
+      )
+    var cursorMs = transcription.leadingSilenceMs
+    val restEvents = ArrayList<DetectedEvent>()
+    transcription.notes.forEach { note ->
+      val startMs = cursorMs
+      cursorMs += note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
+      if (note.note == ShakuhachiNote.REST) {
+        restEvents.add(DetectedEvent(startMs, cursorMs, note.note, note.register))
+      }
+    }
+
+    val expectedRests = expectedEvents.filter { event -> event.note == ShakuhachiNote.REST }
+    assertEquals(expectedRests.size, restEvents.size, "Review 12 human-labeled REST events: $restEvents")
+    expectedRests.zip(restEvents).forEach { expectedAndActual ->
+      val expected = expectedAndActual.first
+      val actual = expectedAndActual.second
+      assertTrue(abs(expected.startMs - actual.startMs) <= EVENT_BOUNDARY_TOLERANCE_MS)
+      assertTrue(abs(expected.endMs - actual.endMs) <= EVENT_BOUNDARY_TOLERANCE_MS)
+    }
+  }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,
@@ -158,9 +204,10 @@ class AnnotationReviewTranscriptionRegressionTest {
       }
     // Short internal gaps without a supported pitch are ambiguous in an audio-only annotation.
     val actualEvents = collapseAdjacentSameNoteEvents(removeAmbiguousInternalRestGaps(detectedEvents))
+    val collapsedExpectedEvents = collapseAdjacentReviewedEvents(expectedEvents)
 
     assertEquals(
-      collapseAdjacentNotes(expectedEvents.map { expected -> expected.note }),
+      collapsedExpectedEvents.map { expected -> expected.note },
       actualEvents.map { actual -> actual.note },
       "$recordingName note sequence; actual events: $detectedEvents; " +
         "untransposed=${transcription.untransposedNotes.map { note -> note.note }}; " +
@@ -172,7 +219,7 @@ class AnnotationReviewTranscriptionRegressionTest {
           .take(40)}",
     )
     assertEquals(
-      List(actualEvents.size) { ShakuhachiRegister.OTSU },
+      collapsedExpectedEvents.map { expected -> expected.register },
       actualEvents.map { actual -> actual.register },
       "$recordingName register sequence",
     )
@@ -208,10 +255,15 @@ class AnnotationReviewTranscriptionRegressionTest {
     )
   }
 
-  private fun collapseAdjacentNotes(notes: List<ShakuhachiNote>): List<ShakuhachiNote> {
-    val collapsed = ArrayList<ShakuhachiNote>(notes.size)
-    for (note in notes) {
-      if (collapsed.lastOrNull() != note) collapsed.add(note)
+  private fun collapseAdjacentReviewedEvents(events: List<ReviewedEvent>): List<ReviewedEvent> {
+    val collapsed = ArrayList<ReviewedEvent>(events.size)
+    for (event in events) {
+      val previous = collapsed.lastOrNull()
+      if (previous?.note == event.note && previous.register == event.register) {
+        collapsed[collapsed.lastIndex] = previous.copy(endMs = event.endMs)
+      } else {
+        collapsed.add(event)
+      }
     }
     return collapsed
   }
@@ -270,12 +322,14 @@ class AnnotationReviewTranscriptionRegressionTest {
     startMs: Long,
     endMs: Long,
     note: ShakuhachiNote,
-  ) = ReviewedEvent(startMs, endMs, note)
+    register: ShakuhachiRegister = ShakuhachiRegister.OTSU,
+  ) = ReviewedEvent(startMs, endMs, note, register)
 
   private data class ReviewedEvent(
     val startMs: Long,
     val endMs: Long,
     val note: ShakuhachiNote,
+    val register: ShakuhachiRegister,
   )
 
   private data class DetectedEvent(
