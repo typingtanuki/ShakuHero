@@ -24,6 +24,15 @@ internal object TranscriptionHarmonicCorrection {
   private const val MIN_SECOND_HARMONIC_POWER_RATIO = 0.002
   private const val SPECTRAL_ALIAS_CHECKS = 5
   private const val MIN_SUSTAINED_ALIAS_SPECTRAL_CHECKS = 2
+  private const val MAX_SPECTRAL_GAP_MS = 400
+  private const val MAX_SPECTRAL_TAIL_MS = 4_000
+  private const val SPECTRAL_GAP_RELEASE_MS = 150
+  private const val MIN_SPECTRAL_GAP_POWER_RATIO = 0.001
+  private const val MIN_SPECTRAL_GAP_RMS = 0.001f
+  private const val MAX_SPECTRAL_GAP_CENTS = 65.0
+  private const val MAX_SPECTRAL_ONSET_LOOKBACK_MS = 300
+  private const val MAX_SPECTRAL_TAIL_RMS_RISE = 1.5f
+  private const val MIN_SPECTRAL_ONSET_POWER_RATIO = 0.01
   private const val LN_TWO = 0.6931471805599453
 
   fun correct(
@@ -45,6 +54,18 @@ internal object TranscriptionHarmonicCorrection {
     val peakPower = DoubleArray(5)
     val peakHz = DoubleArray(5)
     recoverSustainedSuboctaveAlias(
+      frames,
+      samples,
+      sampleRate,
+      minimumRecoveryRms,
+      supportedPitches,
+      frameSize,
+      window,
+      weighted,
+      peakPower,
+      peakHz,
+    )
+    recoverSpectrallySupportedGaps(
       frames,
       samples,
       sampleRate,
@@ -147,6 +168,306 @@ internal object TranscriptionHarmonicCorrection {
         frame.selected = supported ?: PyinPitchDetector.Candidate(replacementHz, 0f, 0f)
       }
     }
+  }
+
+  private fun recoverSpectrallySupportedGaps(
+    frames: List<PyinPitchDetector.FrameResult>,
+    samples: FloatArray,
+    sampleRate: Int,
+    minimumRecoveryRms: Float,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    frameSize: Int,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+  ) {
+    if (supportedPitches.isEmpty()) return
+    val maximumGapSamples = sampleRate.toLong() * MAX_SPECTRAL_GAP_MS / 1_000
+    val releaseSamples = sampleRate.toLong() * SPECTRAL_GAP_RELEASE_MS / 1_000
+    var anchorHz = 0f
+    var anchorSample = -1
+    var unsupportedSamples = 0L
+    var previousSample = -1
+    frames.forEachIndexed { index, frame ->
+      val pitchHz = frame.selected.pitchHz
+      if (pitchHz != null && frame.selected.periodicityEvidence >= 0.5f) {
+        if (!isSupportedPitch(pitchHz, supportedPitches)) {
+          anchorHz = 0f
+          anchorSample = -1
+        } else if (
+          anchorHz <= 0f ||
+          anchorSample < 0 ||
+          frame.startSample.toLong() - anchorSample > maximumGapSamples
+        ) {
+          recoverSpectralOnset(
+            frames,
+            index,
+            samples,
+            sampleRate,
+            minimumRecoveryRms,
+            pitchHz,
+            frameSize,
+            window,
+            weighted,
+            peakPower,
+            peakHz,
+          )
+          anchorHz = pitchHz
+          anchorSample = frame.startSample
+        } else if (centsDistance(pitchHz, anchorHz) > CANDIDATE_CENTS) {
+          val anchorSupported =
+            hasSpectralPitchSupport(
+              samples,
+              sampleRate,
+              frame.startSample,
+              frameSize,
+              anchorHz,
+              window,
+              weighted,
+              peakPower,
+              peakHz,
+            )
+          val anchorPower = peakPower[1]
+          val selectedSupported =
+            hasSpectralPitchSupport(
+              samples,
+              sampleRate,
+              frame.startSample,
+              frameSize,
+              pitchHz,
+              window,
+              weighted,
+              peakPower,
+              peakHz,
+              MIN_SPECTRAL_ONSET_POWER_RATIO,
+            )
+          if (anchorSupported && (!selectedSupported || peakPower[1] < anchorPower * 1.5)) {
+            frame.selected = PyinPitchDetector.Candidate(anchorHz, 0f, 0f)
+          } else if (selectedSupported && (!anchorSupported || peakPower[1] >= anchorPower * 1.5)) {
+            recoverSpectralOnset(
+              frames,
+              index,
+              samples,
+              sampleRate,
+              minimumRecoveryRms,
+              pitchHz,
+              frameSize,
+              window,
+              weighted,
+              peakPower,
+              peakHz,
+            )
+            anchorHz = pitchHz
+            anchorSample = frame.startSample
+          }
+        }
+        unsupportedSamples = 0L
+        previousSample = frame.startSample
+        return@forEachIndexed
+      }
+      if (
+        anchorHz <= 0f ||
+        frame.signalRms < MIN_SPECTRAL_GAP_RMS ||
+        frame.startSample < 0 ||
+        frame.startSample.toLong() + frameSize > samples.size ||
+        frame.startSample - anchorSample > maximumGapSamples
+      ) {
+        anchorHz = 0f
+        anchorSample = -1
+        previousSample = frame.startSample
+        return@forEachIndexed
+      }
+      val supported =
+        hasSpectralPitchSupport(
+          samples,
+          sampleRate,
+          frame.startSample,
+          frameSize,
+          anchorHz,
+          window,
+          weighted,
+          peakPower,
+          peakHz,
+        )
+      if (supported) {
+        unsupportedSamples = 0L
+      } else if (previousSample >= 0) {
+        unsupportedSamples += (frame.startSample - previousSample).coerceAtLeast(0)
+      }
+      if (unsupportedSamples <= releaseSamples) {
+        frame.selected = PyinPitchDetector.Candidate(anchorHz, 0f, 0f)
+      } else {
+        anchorHz = 0f
+        anchorSample = -1
+      }
+      previousSample = frame.startSample
+    }
+    recoverTerminalSpectralTail(
+      frames,
+      samples,
+      sampleRate,
+      supportedPitches,
+      frameSize,
+      window,
+      weighted,
+      peakPower,
+      peakHz,
+    )
+  }
+
+  private fun recoverTerminalSpectralTail(
+    frames: List<PyinPitchDetector.FrameResult>,
+    samples: FloatArray,
+    sampleRate: Int,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    frameSize: Int,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+  ) {
+    var anchorIndex = -1
+    var anchorHz = 0f
+    for (index in frames.indices) {
+      val frame = frames[index]
+      val pitchHz = frame.selected.pitchHz
+      if (
+        pitchHz != null &&
+        frame.selected.periodicityEvidence >= 0.5f &&
+        isSupportedPitch(pitchHz, supportedPitches)
+      ) {
+        anchorIndex = index
+        anchorHz = pitchHz
+      }
+    }
+    if (anchorIndex < 0) return
+
+    val maximumTailSamples = sampleRate.toLong() * MAX_SPECTRAL_TAIL_MS / 1_000
+    val releaseSamples = sampleRate.toLong() * SPECTRAL_GAP_RELEASE_MS / 1_000
+    val anchorSample = frames[anchorIndex].startSample
+    val anchorRms = frames[anchorIndex].signalRms
+    var lastSupportedSample = anchorSample
+    var lastSupportedRms = anchorRms
+    for (index in anchorIndex + 1 until frames.size) {
+      val frame = frames[index]
+      val startSample = frame.startSample
+      if (
+        startSample < 0 ||
+        startSample.toLong() + frameSize > samples.size ||
+        startSample.toLong() - anchorSample > maximumTailSamples
+      ) {
+        break
+      }
+      val pitchHz = frame.selected.pitchHz
+      if (
+        pitchHz != null &&
+        frame.selected.periodicityEvidence >= 0.5f &&
+        centsDistance(pitchHz, anchorHz) > MAX_SPECTRAL_GAP_CENTS
+      ) {
+        break
+      }
+      val energyIsContinuous =
+        frame.signalRms > 0f &&
+          frame.signalRms <= anchorRms * MAX_SPECTRAL_TAIL_RMS_RISE &&
+          frame.signalRms <= lastSupportedRms * MAX_SPECTRAL_TAIL_RMS_RISE
+      if (
+        energyIsContinuous &&
+        hasSpectralPitchSupport(
+          samples,
+          sampleRate,
+          startSample,
+          frameSize,
+          anchorHz,
+          window,
+          weighted,
+          peakPower,
+          peakHz,
+          MIN_SPECTRAL_ONSET_POWER_RATIO,
+        )
+      ) {
+        frame.selected = PyinPitchDetector.Candidate(anchorHz, 0f, 0f)
+        lastSupportedSample = startSample
+        lastSupportedRms = frame.signalRms
+      } else if (startSample.toLong() - lastSupportedSample > releaseSamples) {
+        break
+      }
+    }
+  }
+
+  private fun recoverSpectralOnset(
+    frames: List<PyinPitchDetector.FrameResult>,
+    anchorIndex: Int,
+    samples: FloatArray,
+    sampleRate: Int,
+    minimumRecoveryRms: Float,
+    pitchHz: Float,
+    frameSize: Int,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+  ) {
+    val earliestSample = frames[anchorIndex].startSample - sampleRate * MAX_SPECTRAL_ONSET_LOOKBACK_MS / 1_000
+    for (index in anchorIndex - 1 downTo 0) {
+      val frame = frames[index]
+      val selectedPitch = frame.selected.pitchHz
+      if (
+        selectedPitch != null &&
+        frame.selected.periodicityEvidence >= 0.5f &&
+        centsDistance(selectedPitch, pitchHz) > MAX_SPECTRAL_GAP_CENTS
+      ) {
+        break
+      }
+      if (
+        frame.startSample < earliestSample ||
+        frame.signalRms < minimumRecoveryRms ||
+        frame.startSample < 0 ||
+        frame.startSample.toLong() + frameSize > samples.size
+      ) {
+        break
+      }
+      val supported =
+        hasSpectralPitchSupport(
+          samples,
+          sampleRate,
+          frame.startSample,
+          frameSize,
+          pitchHz,
+          window,
+          weighted,
+          peakPower,
+          peakHz,
+          MIN_SPECTRAL_ONSET_POWER_RATIO,
+        )
+      if (!supported) break
+      frame.selected = PyinPitchDetector.Candidate(pitchHz, 0f, 0f)
+    }
+  }
+
+  private fun hasSpectralPitchSupport(
+    samples: FloatArray,
+    sampleRate: Int,
+    startSample: Int,
+    frameSize: Int,
+    pitchHz: Float,
+    window: FloatArray,
+    weighted: FloatArray,
+    peakPower: DoubleArray,
+    peakHz: DoubleArray,
+    minimumPowerRatio: Double = MIN_SPECTRAL_GAP_POWER_RATIO,
+  ): Boolean {
+    if (startSample < 0 || startSample.toLong() + frameSize > samples.size) return false
+    var energy = 0.0
+    for (offset in 0 until frameSize) {
+      val value = samples[startSample + offset] * window[offset]
+      weighted[offset] = value
+      energy += value * value
+    }
+    if (energy <= 0.0 || !energy.isFinite()) return false
+    findPeak(weighted, sampleRate, pitchHz.toDouble(), peakPower, peakHz, 1)
+    return peakPower[1] >= energy * frameSize * minimumPowerRatio &&
+      centsDistance(peakHz[1].toFloat(), pitchHz) <= MAX_SPECTRAL_GAP_CENTS
   }
 
   private fun recoverSustainedSuboctaveAlias(

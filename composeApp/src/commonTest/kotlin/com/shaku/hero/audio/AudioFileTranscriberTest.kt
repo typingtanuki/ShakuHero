@@ -48,6 +48,8 @@ class AudioFileTranscriberTest {
     assertEquals(
       listOf(ShakuhachiNote.TSU, ShakuhachiNote.RE, ShakuhachiNote.CHI, ShakuhachiNote.RI),
       transcription.notes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note },
+      "Mapped=${transcription.notes}; untransposed=${transcription.untransposedNotes}; " +
+        "estimates=${transcription.notePitchEstimates}; shift=${transcription.notationTranspositionSemitones}",
     )
     assertEquals(1, transcription.notationTranspositionSemitones)
     assertEquals(source, transcription.untransposedNotes.filter { note -> note.note != ShakuhachiNote.REST }.map { note -> note.note })

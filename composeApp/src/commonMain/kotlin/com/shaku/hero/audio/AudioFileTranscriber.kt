@@ -9,6 +9,7 @@ import com.shaku.hero.data.ShakuhachiPitchSequenceCandidate
 import com.shaku.hero.data.ShakuhachiPitchWithRegister
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSequencePitchMapper
+import com.shaku.hero.data.ShakuhachiStartingPitchAnchor
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.Serializable
 import kotlin.math.abs
@@ -58,6 +59,11 @@ data class PitchIdentityAlternative(
   val register: ShakuhachiRegister,
   val referenceFrequencyHz: Float,
   val centsFromMedian: Float,
+)
+
+private data class PitchNotationIdentity(
+  val note: ShakuhachiNote,
+  val register: ShakuhachiRegister,
 )
 
 @Serializable
@@ -116,6 +122,7 @@ private const val MAX_STABLE_CANDIDATE_RECOVERY_CENTS = 35.0
 private const val MIN_RESTORATION_PERIODICITY_EVIDENCE = 0.5f
 private const val MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE = 0.1f
 private const val MAX_AUDIBLE_PITCH_RECOVERY_GAP_MS = 200
+private const val MAX_INTERNAL_PITCH_GAP_BRIDGE_MS = 650L
 private const val MAX_WEAK_ANCHOR_TRANSITION_CENTS = 180.0
 private const val RECOVERY_RMS_NOISE_FLOOR_RATIO = 0.6f
 private const val RECOVERY_RMS_PERCENTILE = 0.1
@@ -316,8 +323,17 @@ class AudioFileTranscriber(
         audioSamples.size * 1000L / sampleRate,
       )
     session.addSamples(audioSamples)
-    val sourceNotes = session.finish()
-    val notePitchEstimates =
+    val sourceNotes =
+      mergeShortInternalRestGaps(
+        notes = session.finish(),
+        bpm = bpm,
+        candidateFrames = candidateFrames,
+        supportedPitches = supportedPitches,
+        sampleRate = sampleRate,
+        frameSizeSamples = analysisFrameSize,
+        leadingSilenceMs = session.leadingSilenceMs,
+      )
+    val estimatedNotePitchIdentities =
       estimateNotePitchIdentities(
         notes = sourceNotes,
         pitchContour = pitchContour,
@@ -325,8 +341,13 @@ class AudioFileTranscriber(
         bpm = bpm,
         leadingSilenceMs = session.leadingSilenceMs,
       )
-    val untransposedNotes = mapAudioNotesWithSequence(sourceNotes, notePitchEstimates, supportedPitches)
-    val notation = ShakuhachiSequencePitchMapper.simplifyNotation(untransposedNotes)
+    val (normalizedSourceNotes, notePitchEstimates) =
+      mergeAdjacentEqualPitchEvents(sourceNotes, estimatedNotePitchIdentities, bpm)
+    val untransposedNotes =
+      mapAudioNotesWithSequence(normalizedSourceNotes, notePitchEstimates, supportedPitches, bpm)
+    val startingPitchAnchor =
+      findStartingPitchAnchor(normalizedSourceNotes, notePitchEstimates, supportedPitches, bpm)
+    val notation = ShakuhachiSequencePitchMapper.simplifyNotation(untransposedNotes, startingPitchAnchor)
     return AudioTranscription(
       notes = notation.notes,
       bpm = bpm,
@@ -347,7 +368,16 @@ class AudioFileTranscriber(
     )
   }
 
+  private val maxCredibleMeasuredIdentityCents = 35.0
+  private val equalPitchFragmentCents = 5.0
   private val pitchIdentityAmbiguityMarginCents = 5.0
+  private val stablePhraseContextCents = 80.0
+  private val stablePhraseExcursionCents = 250.0
+  private val stablePhraseLabelDistanceCents = 120.0
+  private val stablePhraseShortEventMs = 700L
+  private val stablePitchExcursionMaxDurationMs = 200L
+  private val stablePitchExcursionCents = 80.0
+  private val ultraShortPitchTransientMaxDurationMs = 50L
 
   private fun estimateNotePitchIdentities(
     notes: List<ShakuhachiNoteWithRegister>,
@@ -416,6 +446,7 @@ class AudioFileTranscriber(
     notes: List<ShakuhachiNoteWithRegister>,
     estimates: List<AcousticPitchEstimate?>,
     pitches: List<ShakuhachiPitchWithRegister>,
+    bpm: Int,
   ): List<ShakuhachiNoteWithRegister> {
     if (notes.isEmpty() || notes.size != estimates.size) return notes
     val mappedNotes = notes.toMutableList()
@@ -442,8 +473,23 @@ class AudioFileTranscriber(
           estimate.pitchTableAlternatives.any { alternative ->
             alternative.note == note.note && alternative.register == note.register
           }
+        val nearestMeasuredAlternativeCents =
+          estimate.pitchTableAlternatives.minOfOrNull { abs(it.centsFromMedian.toDouble()) }
+        val measuredAlternativesMatchSourceRegister =
+          estimate.pitchTableAlternatives.all { alternative -> alternative.register == note.register }
+        val useMeasuredAlternatives =
+          estimate.pitchTableAlternatives.isNotEmpty() &&
+            (
+              if (currentIdentityIsCandidate) {
+                estimate.pitchTableAlternatives.size > 1
+              } else {
+                nearestMeasuredAlternativeCents != null &&
+                  nearestMeasuredAlternativeCents <= maxCredibleMeasuredIdentityCents &&
+                  measuredAlternativesMatchSourceRegister
+              }
+            )
         val candidateOptions =
-          if (estimate.pitchTableAlternatives.size > 1 && currentIdentityIsCandidate) {
+          if (useMeasuredAlternatives) {
             hasAmbiguousEvent = true
             estimate.pitchTableAlternatives.map { alternative ->
               ShakuhachiPitchSequenceCandidate(
@@ -479,7 +525,361 @@ class AudioFileTranscriber(
       }
       segmentStart = if (segmentEnd == segmentStart) segmentStart + 1 else segmentEnd
     }
+    normalizeShortBoundedPitchExcursions(notes, mappedNotes, estimates, bpm)
+    return resolveStablePhrasePitchContext(notes, mappedNotes, estimates, pitches, bpm)
+  }
+
+  private fun mergeAdjacentEqualPitchEvents(
+    notes: List<ShakuhachiNoteWithRegister>,
+    estimates: List<AcousticPitchEstimate?>,
+    bpm: Int,
+  ): Pair<List<ShakuhachiNoteWithRegister>, List<AcousticPitchEstimate?>> {
+    if (notes.size < 2 || notes.size != estimates.size) return notes to estimates
+    val mergedNotes = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+    val mergedEstimates = ArrayList<AcousticPitchEstimate?>(estimates.size)
+    var index = 0
+    while (index < notes.size) {
+      val left = notes[index]
+      val right = notes.getOrNull(index + 1)
+      val leftEstimate = estimates[index]
+      val rightEstimate = estimates.getOrNull(index + 1)
+      val canMerge =
+        right != null &&
+          left.note != ShakuhachiNote.REST &&
+          left.note != ShakuhachiNote.PHRASE_END &&
+          right.note != ShakuhachiNote.REST &&
+          right.note != ShakuhachiNote.PHRASE_END &&
+          (left.note != right.note || left.register != right.register) &&
+          leftEstimate != null &&
+          rightEstimate != null &&
+          centsDistance(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz) <=
+          equalPitchFragmentCents
+      if (!canMerge) {
+        mergedNotes.add(left)
+        mergedEstimates.add(leftEstimate)
+        index++
+        continue
+      }
+
+      val mergedRight = requireNotNull(right)
+      val leftDurationMs =
+        left.measuredDurationMs ?: left.noteDuration * 60_000L / (bpm * 4L)
+      val rightDurationMs =
+        mergedRight.measuredDurationMs ?: mergedRight.noteDuration * 60_000L / (bpm * 4L)
+      val totalDurationMs = leftDurationMs + rightDurationMs
+      val dominant = if (rightDurationMs > leftDurationMs) mergedRight else left
+      val confidence =
+        when {
+          left.transcriptionConfidence != null && mergedRight.transcriptionConfidence != null ->
+            (
+              left.transcriptionConfidence * leftDurationMs.toFloat() +
+                mergedRight.transcriptionConfidence * rightDurationMs.toFloat()
+            ) / totalDurationMs.toFloat()
+          left.transcriptionConfidence != null -> left.transcriptionConfidence
+          else -> mergedRight.transcriptionConfidence
+        }
+      mergedNotes.add(
+        dominant.copy(
+          noteDuration = left.noteDuration + mergedRight.noteDuration,
+          measuredDurationMs =
+            if (left.measuredDurationMs != null || mergedRight.measuredDurationMs != null) {
+              totalDurationMs
+            } else {
+              null
+            },
+          transcriptionConfidence = confidence,
+        ),
+      )
+      mergedEstimates.add(if (rightDurationMs > leftDurationMs) rightEstimate else leftEstimate)
+      index += 2
+    }
+    return mergedNotes to mergedEstimates
+  }
+
+  private fun normalizeShortBoundedPitchExcursions(
+    notes: List<ShakuhachiNoteWithRegister>,
+    mappedNotes: MutableList<ShakuhachiNoteWithRegister>,
+    estimates: List<AcousticPitchEstimate?>,
+    bpm: Int,
+  ) {
+    if (notes.size < 2) return
+
+    // Adjacent events can be split by the detector despite having indistinguishable F0.
+    // Keep both event timings, but use the longer event's identity for the shorter fragment.
+    for (index in 0 until notes.lastIndex) {
+      val leftEvent = notes[index]
+      val rightEvent = notes[index + 1]
+      if (
+        leftEvent.note == ShakuhachiNote.REST ||
+        leftEvent.note == ShakuhachiNote.PHRASE_END ||
+        rightEvent.note == ShakuhachiNote.REST ||
+        rightEvent.note == ShakuhachiNote.PHRASE_END
+      ) {
+        continue
+      }
+      val leftEstimate = estimates[index] ?: continue
+      val rightEstimate = estimates[index + 1] ?: continue
+      if (
+        centsDistance(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz) >
+        equalPitchFragmentCents
+      ) {
+        continue
+      }
+      val left = mappedNotes[index]
+      val right = mappedNotes[index + 1]
+      if (left.note == right.note && left.register == right.register) continue
+      val leftDurationMs =
+        leftEvent.measuredDurationMs ?: leftEvent.noteDuration * 60_000L / (bpm * 4L)
+      val rightDurationMs =
+        rightEvent.measuredDurationMs ?: rightEvent.noteDuration * 60_000L / (bpm * 4L)
+      if (leftDurationMs < rightDurationMs) {
+        mappedNotes[index] = left.copy(note = right.note, register = right.register)
+      } else if (rightDurationMs < leftDurationMs) {
+        mappedNotes[index + 1] = right.copy(note = left.note, register = left.register)
+      }
+    }
+
+    if (notes.size < 3) return
+    for (index in 1 until notes.lastIndex) {
+      val event = notes[index]
+      val left = mappedNotes[index - 1]
+      val current = mappedNotes[index]
+      val right = mappedNotes[index + 1]
+      if (
+        event.note == ShakuhachiNote.REST ||
+        event.note == ShakuhachiNote.PHRASE_END ||
+        left.note == ShakuhachiNote.REST ||
+        left.note == ShakuhachiNote.PHRASE_END ||
+        right.note == ShakuhachiNote.REST ||
+        right.note == ShakuhachiNote.PHRASE_END ||
+        (current.note == left.note && current.register == left.register) ||
+        (current.note == right.note && current.register == right.register)
+      ) {
+        continue
+      }
+      val durationMs =
+        event.measuredDurationMs ?: event.noteDuration * 60_000L / (bpm * 4L)
+      val estimate = estimates[index] ?: continue
+      val leftEstimate = estimates[index - 1] ?: continue
+      val rightEstimate = estimates[index + 1] ?: continue
+      val stableFrequencyHz = (leftEstimate.medianFrequencyHz + rightEstimate.medianFrequencyHz) / 2f
+      val endpointsAreCoherent =
+        centsDistance(leftEstimate.medianFrequencyHz, rightEstimate.medianFrequencyHz) <=
+          stablePhraseContextCents
+      if (!endpointsAreCoherent) continue
+
+      val sameEndpointIdentity = left.note == right.note && left.register == right.register
+      val boundedPitchExcursion =
+        sameEndpointIdentity &&
+          durationMs <= stablePitchExcursionMaxDurationMs &&
+          centsDistance(estimate.medianFrequencyHz, stableFrequencyHz) <= stablePitchExcursionCents
+      val ultraShortTransient = durationMs <= ultraShortPitchTransientMaxDurationMs
+      if (boundedPitchExcursion || ultraShortTransient) {
+        val leftDurationMs =
+          notes[index - 1].measuredDurationMs
+            ?: notes[index - 1].noteDuration * 60_000L / (bpm * 4L)
+        val rightDurationMs =
+          notes[index + 1].measuredDurationMs
+            ?: notes[index + 1].noteDuration * 60_000L / (bpm * 4L)
+        val stableIdentity = if (rightDurationMs > leftDurationMs) right else left
+        mappedNotes[index] = current.copy(note = stableIdentity.note, register = stableIdentity.register)
+      }
+    }
+  }
+
+  private fun resolveStablePhrasePitchContext(
+    notes: List<ShakuhachiNoteWithRegister>,
+    mappedNotes: MutableList<ShakuhachiNoteWithRegister>,
+    estimates: List<AcousticPitchEstimate?>,
+    pitches: List<ShakuhachiPitchWithRegister>,
+    bpm: Int,
+  ): List<ShakuhachiNoteWithRegister> {
+    var phraseStart = 0
+    val durationsByNote = HashMap<PitchNotationIdentity, Long>()
+    while (phraseStart < notes.size) {
+      if (notes[phraseStart].note == ShakuhachiNote.REST || notes[phraseStart].note == ShakuhachiNote.PHRASE_END) {
+        phraseStart++
+        continue
+      }
+      var phraseEnd = phraseStart
+      var phraseDurationMs = 0L
+      durationsByNote.clear()
+      while (
+        phraseEnd < notes.size &&
+        notes[phraseEnd].note != ShakuhachiNote.REST &&
+        notes[phraseEnd].note != ShakuhachiNote.PHRASE_END
+      ) {
+        val durationMs =
+          notes[phraseEnd].measuredDurationMs ?: notes[phraseEnd].noteDuration * 60_000L / (bpm * 4L)
+        val eventNote = mappedNotes[phraseEnd]
+        val identity = PitchNotationIdentity(eventNote.note, eventNote.register)
+        durationsByNote[identity] = (durationsByNote[identity] ?: 0L) + durationMs
+        phraseDurationMs += durationMs
+        phraseEnd++
+      }
+
+      var dominantNote: PitchNotationIdentity? = null
+      var dominantDurationMs = 0L
+      for (entry in durationsByNote.entries) {
+        if (entry.value > dominantDurationMs) {
+          dominantNote = entry.key
+          dominantDurationMs = entry.value
+        }
+      }
+      if (
+        phraseStart == 0 ||
+        (
+          notes[phraseStart - 1].note != ShakuhachiNote.REST &&
+            notes[phraseStart - 1].note != ShakuhachiNote.PHRASE_END
+        ) ||
+        phraseDurationMs < 2_000L ||
+        dominantDurationMs < 2_000L ||
+        dominantNote == null
+      ) {
+        phraseStart = phraseEnd
+        continue
+      }
+
+      var dominantEstimate: AcousticPitchEstimate? = null
+      var longestDominantEventMs = 0L
+      for (eventIndex in phraseStart until phraseEnd) {
+        if (
+          mappedNotes[eventIndex].note != dominantNote.note ||
+          mappedNotes[eventIndex].register != dominantNote.register
+        ) {
+          continue
+        }
+        val durationMs =
+          notes[eventIndex].measuredDurationMs ?: notes[eventIndex].noteDuration * 60_000L / (bpm * 4L)
+        if (durationMs > longestDominantEventMs) {
+          dominantEstimate = estimates[eventIndex]
+          longestDominantEventMs = durationMs
+        }
+      }
+      val dominantFrequencyHz = dominantEstimate?.medianFrequencyHz
+      if (dominantFrequencyHz == null) {
+        phraseStart = phraseEnd
+        continue
+      }
+
+      var contextualNote = dominantNote
+      var foundPriorPitchMatch = false
+      for (previousIndex in phraseStart - 1 downTo 0) {
+        val previousNote = mappedNotes[previousIndex]
+        val previousDurationMs =
+          notes[previousIndex].measuredDurationMs ?: notes[previousIndex].noteDuration * 60_000L / (bpm * 4L)
+        if (
+          previousDurationMs < 1_000L ||
+          previousNote.note == ShakuhachiNote.REST ||
+          previousNote.note == ShakuhachiNote.PHRASE_END
+        ) {
+          continue
+        }
+        val previousPitch =
+          pitches.firstOrNull { pitch ->
+            pitch.note == previousNote.note && pitch.register == previousNote.register
+          } ?: continue
+        if (centsDistance(dominantFrequencyHz, previousPitch.frequency) <= stablePhraseContextCents) {
+          contextualNote = PitchNotationIdentity(previousNote.note, previousNote.register)
+          foundPriorPitchMatch = true
+          break
+        }
+      }
+      if (!foundPriorPitchMatch) {
+        phraseStart = phraseEnd
+        continue
+      }
+
+      val resolvedContextNote = contextualNote ?: continue
+      val dominantReference =
+        pitches.firstOrNull { pitch ->
+          pitch.note == dominantNote.note && pitch.register == dominantNote.register
+        }
+      val contextualReference =
+        pitches.firstOrNull { pitch ->
+          pitch.note == resolvedContextNote.note && pitch.register == resolvedContextNote.register
+        }
+      if (
+        dominantReference == null ||
+        contextualReference == null ||
+        centsDistance(dominantReference.frequency, contextualReference.frequency) > stablePhraseLabelDistanceCents
+      ) {
+        phraseStart = phraseEnd
+        continue
+      }
+      for (eventIndex in phraseStart until phraseEnd) {
+        val estimate = estimates[eventIndex] ?: continue
+        val stablePostRestContext =
+          phraseStart > 0 &&
+            notes[phraseStart - 1].note == ShakuhachiNote.REST &&
+            centsDistance(dominantFrequencyHz, contextualReference.frequency) <= stablePhraseContextCents
+        if (
+          !stablePostRestContext &&
+          estimate.pitchTableAlternatives.none { alternative ->
+            alternative.note == resolvedContextNote.note && alternative.register == resolvedContextNote.register
+          }
+        ) {
+          continue
+        }
+        val eventNote = mappedNotes[eventIndex]
+        val eventReference =
+          pitches.firstOrNull { pitch ->
+            pitch.note == eventNote.note && pitch.register == eventNote.register
+          } ?: continue
+        val eventLabelDistance = centsDistance(eventReference.frequency, contextualReference.frequency)
+        val eventDurationMs =
+          notes[eventIndex].measuredDurationMs ?: notes[eventIndex].noteDuration * 60_000L / (bpm * 4L)
+        if (
+          eventLabelDistance > stablePhraseLabelDistanceCents &&
+          eventDurationMs > stablePhraseShortEventMs
+        ) {
+          continue
+        }
+        if (centsDistance(estimate.medianFrequencyHz, dominantFrequencyHz) <= stablePhraseExcursionCents) {
+          mappedNotes[eventIndex] =
+            eventNote.copy(note = resolvedContextNote.note, register = resolvedContextNote.register)
+        }
+      }
+      phraseStart = phraseEnd
+    }
     return mappedNotes
+  }
+
+  private fun findStartingPitchAnchor(
+    notes: List<ShakuhachiNoteWithRegister>,
+    estimates: List<AcousticPitchEstimate?>,
+    pitches: List<ShakuhachiPitchWithRegister>,
+    bpm: Int,
+  ): ShakuhachiStartingPitchAnchor? {
+    for (index in notes.indices) {
+      val note = notes[index]
+      if (note.note == ShakuhachiNote.REST || note.note == ShakuhachiNote.PHRASE_END) continue
+      val durationMs = note.measuredDurationMs ?: note.noteDuration * 60_000L / (bpm * 4L)
+      if (durationMs < MIN_STABLE_STARTING_PITCH_MS) continue
+      val estimate = estimates.getOrNull(index) ?: continue
+      var closestPitch: ShakuhachiPitchWithRegister? = null
+      var closestDifferenceCents = Double.MAX_VALUE
+      for (pitch in pitches) {
+        val cents =
+          abs(
+            1_200.0 *
+              ln(pitch.frequency.toDouble() / estimate.medianFrequencyHz) /
+              LN_TWO,
+          )
+        if (cents < closestDifferenceCents) {
+          closestPitch = pitch
+          closestDifferenceCents = cents
+        }
+      }
+      val startingPitch = closestPitch
+      if (startingPitch != null && closestDifferenceCents <= MAX_STARTING_PITCH_ANCHOR_CENTS) {
+        return ShakuhachiStartingPitchAnchor(
+          eventIndex = index,
+          midiPosition = (startingPitch.note.intervalFromRo + startingPitch.register.registerShift).toDouble(),
+        )
+      }
+    }
+    return null
   }
 
   private fun frequencyToMidiPosition(frequencyHz: Float): Double = 69.0 + semitoneDistanceFromA4(frequencyHz)
@@ -521,6 +921,109 @@ class AudioFileTranscriber(
       notePitchEstimates = notePitchEstimates,
       untransposedNotes = mergeInternalRestGaps(transcription.untransposedNotes),
     )
+  }
+
+  private fun mergeShortInternalRestGaps(
+    notes: List<ShakuhachiNoteWithRegister>,
+    bpm: Int,
+    candidateFrames: List<PyinPitchDetector.FrameResult>,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    sampleRate: Int,
+    frameSizeSamples: Int,
+    leadingSilenceMs: Long,
+  ): List<ShakuhachiNoteWithRegister> {
+    if (notes.size < 3) return notes
+    val merged = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+    var index = 0
+    var timelineMs = leadingSilenceMs.toDouble()
+    while (index < notes.size) {
+      val rest = notes[index]
+      val previous = merged.lastOrNull()
+      val next = notes.getOrNull(index + 1)
+      val restDurationMs =
+        rest.measuredDurationMs ?: rest.noteDuration * 60_000L / (bpm * 4L)
+      val hasContinuousSupportedPitch =
+        rest.note == ShakuhachiNote.REST &&
+          hasContinuousSupportedPitch(
+            candidateFrames = candidateFrames,
+            supportedPitches = supportedPitches,
+            startMs = timelineMs,
+            endMs = timelineMs + restDurationMs,
+            sampleRate = sampleRate,
+            frameSizeSamples = frameSizeSamples,
+          )
+      if (
+        hasContinuousSupportedPitch &&
+        restDurationMs <= MAX_INTERNAL_PITCH_GAP_BRIDGE_MS &&
+        previous != null &&
+        previous.note != ShakuhachiNote.REST &&
+        previous.note != ShakuhachiNote.PHRASE_END &&
+        next != null &&
+        next.note != ShakuhachiNote.REST &&
+        next.note != ShakuhachiNote.PHRASE_END
+      ) {
+        val nextDurationMs =
+          next.measuredDurationMs ?: next.noteDuration * 60_000L / (bpm * 4L)
+        merged.add(
+          next.copy(
+            noteDuration = next.noteDuration + rest.noteDuration,
+            measuredDurationMs =
+              if (next.measuredDurationMs != null && rest.measuredDurationMs != null) {
+                next.measuredDurationMs + rest.measuredDurationMs
+              } else {
+                null
+              },
+          ),
+        )
+        timelineMs += restDurationMs + nextDurationMs
+        index += 2
+      } else {
+        merged.add(rest)
+        timelineMs += restDurationMs
+        index++
+      }
+    }
+    return merged
+  }
+
+  private fun hasContinuousSupportedPitch(
+    candidateFrames: List<PyinPitchDetector.FrameResult>,
+    supportedPitches: List<ShakuhachiPitchWithRegister>,
+    startMs: Double,
+    endMs: Double,
+    sampleRate: Int,
+    frameSizeSamples: Int,
+  ): Boolean {
+    var low = 0
+    var high = candidateFrames.size
+    while (low < high) {
+      val middle = (low + high) / 2
+      val frameCenterMs =
+        (candidateFrames[middle].startSample + frameSizeSamples / 2) * 1000.0 / sampleRate
+      if (frameCenterMs < startMs) {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+    if (low == candidateFrames.size) return false
+    var foundFrame = false
+    for (frameIndex in low until candidateFrames.size) {
+      val frame = candidateFrames[frameIndex]
+      val centerMs = (frame.startSample + frameSizeSamples / 2) * 1000.0 / sampleRate
+      if (centerMs >= endMs) break
+      foundFrame = true
+      if (
+        bestSupportedCandidate(
+          frame.candidates,
+          supportedPitches,
+          MIN_STABLE_RECOVERY_PERIODICITY_EVIDENCE,
+        ) == null
+      ) {
+        return false
+      }
+    }
+    return foundFrame
   }
 
   internal fun mergeInternalRestGaps(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
@@ -980,6 +1483,8 @@ class AudioFileTranscriber(
     const val ANALYSIS_HOP_SIZE = AudioTranscriptionAnalysisGeometry.HOP_SIZE_SAMPLES
     const val MIN_ANALYSIS_FRAME_SIZE = 128
     const val MAX_CENTS_DEVIATION = 80.0
+    const val MIN_STABLE_STARTING_PITCH_MS = 300L
+    const val MAX_STARTING_PITCH_ANCHOR_CENTS = 80.0
     const val MAX_RECORDING_TUNING_CENTS = 40.0
     const val MAX_TUNING_OFFSET_DISAGREEMENT_CENTS = 15.0
     const val MIN_STABLE_TUNING_FRAMES_PER_PITCH = 4

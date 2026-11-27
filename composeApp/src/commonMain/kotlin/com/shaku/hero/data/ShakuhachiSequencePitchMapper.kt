@@ -15,7 +15,14 @@ internal data class PlayableShakuhachiNotation(
   val transpositionSemitones: Int,
 )
 
+internal data class ShakuhachiStartingPitchAnchor(
+  val eventIndex: Int,
+  val midiPosition: Double,
+)
+
 internal object ShakuhachiSequencePitchMapper {
+  private const val MAX_STARTING_PITCH_ANCHOR_PENALTY = 10
+
   private val playableCandidatesByInterval =
     ShakuhachiNote.allNotes
       .filter { note -> note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END }
@@ -25,7 +32,10 @@ internal object ShakuhachiSequencePitchMapper {
         }
       }.groupBy { candidate -> candidate.midiPosition.toInt() }
 
-  fun simplifyNotation(notes: List<ShakuhachiNoteWithRegister>): PlayableShakuhachiNotation {
+  fun simplifyNotation(
+    notes: List<ShakuhachiNoteWithRegister>,
+    startingPitchAnchor: ShakuhachiStartingPitchAnchor? = null,
+  ): PlayableShakuhachiNotation {
     val eventIndices =
       notes.indices.filter { index ->
         notes[index].note != ShakuhachiNote.REST && notes[index].note != ShakuhachiNote.PHRASE_END
@@ -33,17 +43,34 @@ internal object ShakuhachiSequencePitchMapper {
     if (eventIndices.isEmpty()) return PlayableShakuhachiNotation(notes, 0)
     val sourceIntervals = eventIndices.map { index -> notes[index].note.intervalFromRo + notes[index].register.registerShift }
     val transitionBreaks = BooleanArray(eventIndices.size) { index -> index > 0 && eventIndices[index] != eventIndices[index - 1] + 1 }
+    val anchoredSourceNote = startingPitchAnchor?.eventIndex?.let { eventIndex -> notes.getOrNull(eventIndex) }
+    val startingAnchorSequenceIndex = startingPitchAnchor?.let { anchor -> eventIndices.indexOf(anchor.eventIndex) } ?: -1
     var bestCost = Int.MAX_VALUE
     var bestShift = 0
     var bestSequence: List<ShakuhachiPitchSequenceCandidate>? = null
-    // All twelve keys, using the closest transposition rather than moving the melody by whole octaves.
-    for (shift in -6..6) {
+    val allowedTranspositions =
+      if (startingPitchAnchor == null) {
+        -6..6
+      } else {
+        -1..1
+      }
+    for (shift in allowedTranspositions) {
       val shiftedIntervals = sourceIntervals.map { interval -> (interval + shift).toDouble() }
       val candidates = shiftedIntervals.map { interval -> playableCandidatesByInterval[interval.toInt()].orEmpty() }
       val sequence = mapSequence(shiftedIntervals, candidates, transitionBreaks) ?: continue
+      if (startingAnchorSequenceIndex >= 0 && anchoredSourceNote != null) {
+        val mappedAnchor = sequence[startingAnchorSequenceIndex]
+        if (fingeringCost(mappedAnchor.note, mappedAnchor.register) > fingeringCost(anchoredSourceNote.note, anchoredSourceNote.register)) {
+          continue
+        }
+      }
       var cost = 0
       sequence.forEachIndexed { index, candidate ->
         cost += fingeringCost(candidate.note, candidate.register)
+        if (index == startingAnchorSequenceIndex) {
+          val anchorPosition = startingPitchAnchor?.midiPosition ?: candidate.midiPosition
+          cost += pitchFitCost(anchorPosition, candidate.midiPosition).coerceAtMost(MAX_STARTING_PITCH_ANCHOR_PENALTY)
+        }
         if (index > 0 && !transitionBreaks[index]) {
           val previous = sequence[index - 1]
           cost += transitionCost(previous.note, previous.register, candidate.note, candidate.register)

@@ -15,6 +15,7 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 private const val NON_MERI_PREFERENCE_CENTS = 5.0
+private const val MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS = 140.0
 private const val REFERENCE_SAMPLE_RATE = 48_000
 private const val MIN_FRAME_SIZE = 256
 
@@ -143,7 +144,12 @@ class FluteTranscriptionEngine(
       val fineNotes = refinementSession?.finish().orEmpty()
       if (observations.isEmpty()) return finalizeNotes(fineNotes)
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
-      val filtered = if (preserveBriefPitchExcursions) merged else mergeBriefPitchExcursions(merged, msPer16th)
+      val filtered =
+        if (preserveBriefPitchExcursions) {
+          mergeUnarticulatedSamePitchExcursions(merged)
+        } else {
+          mergeBriefPitchExcursions(merged, msPer16th)
+        }
       leadingSilenceDurationMs =
         merged
           .takeWhile { note -> note.note == ShakuhachiNote.REST }
@@ -153,6 +159,76 @@ class FluteTranscriptionEngine(
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
       return finalizeNotes(notes)
     }
+
+    private fun mergeUnarticulatedSamePitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+      val filtered = ArrayList<ShakuhachiNoteWithRegister>(notes.size)
+      var index = 0
+      var cursorMs = 0.0
+      var firstObservationAtOrAfterCursor = 0
+      while (index < notes.size) {
+        val transient = notes[index]
+        val durationMs = transient.measuredDurationMs?.toDouble() ?: transient.noteDuration * msPer16th
+        val endMs = cursorMs + durationMs
+        while (
+          firstObservationAtOrAfterCursor < observations.size &&
+          observations[firstObservationAtOrAfterCursor].timeMs < cursorMs
+        ) {
+          firstObservationAtOrAfterCursor++
+        }
+        var hasOnset = false
+        var excursionConfidenceTotal = 0.0
+        var excursionObservationCount = 0
+        var observationIndex = firstObservationAtOrAfterCursor
+        while (observationIndex < observations.size && observations[observationIndex].timeMs < endMs) {
+          val observation = observations[observationIndex]
+          val onsetTimeMs = observation.onsetTimeMs
+          if (onsetTimeMs != null && onsetTimeMs in cursorMs..endMs) {
+            hasOnset = true
+          }
+          excursionConfidenceTotal += observation.confidence.coerceIn(0f, 1f)
+          excursionObservationCount++
+          observationIndex++
+        }
+        val hasStrongPitchEvidence =
+          excursionObservationCount > 0 && excursionConfidenceTotal / excursionObservationCount >= 0.55
+        val previous = filtered.lastOrNull()
+        val next = notes.getOrNull(index + 1)
+        if (
+          previous != null &&
+          next != null &&
+          durationMs <= MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS &&
+          !hasOnset &&
+          !hasStrongPitchEvidence &&
+          isTranscribablePitch(previous) &&
+          isTranscribablePitch(transient) &&
+          previous.note == next.note &&
+          previous.register == next.register
+        ) {
+          val nextDurationMs = next.measuredDurationMs?.toDouble() ?: next.noteDuration * msPer16th
+          val measuredDurationMs =
+            if (previous.measuredDurationMs != null && transient.measuredDurationMs != null && next.measuredDurationMs != null) {
+              previous.measuredDurationMs + transient.measuredDurationMs + next.measuredDurationMs
+            } else {
+              null
+            }
+          filtered[filtered.lastIndex] =
+            previous.copy(
+              noteDuration = previous.noteDuration + transient.noteDuration + next.noteDuration,
+              measuredDurationMs = measuredDurationMs,
+            )
+          cursorMs += durationMs + nextDurationMs
+          index += 2
+        } else {
+          filtered.add(transient)
+          cursorMs = endMs
+          index++
+        }
+      }
+      return filtered
+    }
+
+    private fun isTranscribablePitch(note: ShakuhachiNoteWithRegister): Boolean =
+      note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
 
     private fun finalizeNotes(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
       val atariFiltered = if (filterPlayerArticulations) mergeBriefPitchExcursions(notes, msPer16th) else notes
@@ -448,13 +524,38 @@ class FluteTranscriptionEngine(
           } else {
             null
           }
-        observations.add(Observation(timeMs, blockNote, onsetTimeMs, frameRms, result.confidence))
-
+        observations.add(
+          Observation(
+            timeMs,
+            blockNote,
+            onsetTimeMs,
+            frameRms,
+            result.confidence,
+            result.pitch,
+            result.continuesModulatedSustain,
+          ),
+        )
         head = (head + safeHopSize) % buffer.size
         val consumedSamples = min(safeHopSize, count)
         count -= consumedSamples
         processedSamples += safeHopSize.toLong()
       }
+    }
+
+    private fun meanObservedPitch(
+      startIndex: Int,
+      endIndex: Int,
+    ): Float {
+      var pitchTotal = 0.0
+      var pitchCount = 0
+      for (index in startIndex until endIndex) {
+        val pitch = observations[index].pitch
+        if (pitch != null && pitch > 0f) {
+          pitchTotal += pitch
+          pitchCount++
+        }
+      }
+      return if (pitchCount == 0) Float.NaN else (pitchTotal / pitchCount).toFloat()
     }
 
     private fun mergeObservations(totalDurationMs: Double): List<ShakuhachiNoteWithRegister> {
@@ -479,7 +580,112 @@ class FluteTranscriptionEngine(
 
         var runEnd = index + 1
         while (runEnd < observations.size && observations[runEnd].note == candidate) runEnd++
-        if (runEnd - index >= minimumStableFrames) {
+        val runLength = runEnd - index
+        var runHasOnset = false
+        var modulatedFrameCount = 0
+        for (runIndex in index until runEnd) {
+          val observation = observations[runIndex]
+          if (observation.onsetTimeMs != null) runHasOnset = true
+          if (observation.continuesModulatedSustain) modulatedFrameCount++
+        }
+        val runDurationMs =
+          observations[runEnd - 1].timeMs - observations[index].timeMs +
+            safeHopSize * 1000.0 / sampleRate.toDouble()
+        val runMeanPitch = meanObservedPitch(index, runEnd)
+        if (
+          modulatedFrameCount * 2 > runLength &&
+          !runHasOnset &&
+          current.note != ShakuhachiNote.REST &&
+          candidate.note != ShakuhachiNote.REST
+        ) {
+          index = runEnd
+          continue
+        }
+        val anchorPitch = meanObservedPitch(segmentStartObservationIndex, index)
+        if (
+          !runHasOnset &&
+          runDurationMs <= 50.0 &&
+          current.note != ShakuhachiNote.REST &&
+          candidate.note != ShakuhachiNote.REST &&
+          !anchorPitch.isNaN() &&
+          runEnd < observations.size &&
+          observations[runEnd].onsetTimeMs == null
+        ) {
+          var followingRunEnd = runEnd + 1
+          val followingNote = observations[runEnd].note
+          while (followingRunEnd < observations.size && observations[followingRunEnd].note == followingNote) followingRunEnd++
+          val followingPitch = meanObservedPitch(runEnd, followingRunEnd)
+          if (
+            followingNote.note != ShakuhachiNote.REST &&
+            !followingPitch.isNaN() &&
+            abs(1200.0 * log2(followingPitch / anchorPitch)) <= 25.0
+          ) {
+            index = runEnd
+            continue
+          }
+        }
+        val previousPitch = anchorPitch
+        if (
+          current.note != ShakuhachiNote.REST &&
+          candidate.note != ShakuhachiNote.REST &&
+          observations[index].onsetTimeMs == null &&
+          !runMeanPitch.isNaN() &&
+          previousPitch > 0f &&
+          abs(1200.0 * log2(runMeanPitch / previousPitch)) <= 25.0
+        ) {
+          current = candidate
+          index = runEnd
+          continue
+        }
+        if (
+          current.note != ShakuhachiNote.REST &&
+          candidate.note != ShakuhachiNote.REST &&
+          runDurationMs <= MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS &&
+          !runHasOnset &&
+          runEnd < observations.size &&
+          observations[runEnd].onsetTimeMs == null &&
+          observations[runEnd].note == current &&
+          observations[index - 1].note == current
+        ) {
+          val nextPitch = observations[runEnd].pitch ?: Float.NaN
+          if (
+            !runMeanPitch.isNaN() &&
+            previousPitch > 0f &&
+            nextPitch > 0f &&
+            abs(1200.0 * log2(runMeanPitch / previousPitch)) <= 85.0 &&
+            abs(1200.0 * log2(runMeanPitch / nextPitch)) <= 85.0
+          ) {
+            index = runEnd
+            continue
+          }
+        }
+        val hasStrongShortPitchEvidence =
+          if (runLength >= minimumStableFrames) {
+            false
+          } else {
+            var hasOnset = false
+            var confidenceTotal = 0.0
+            for (runIndex in index until runEnd) {
+              val observation = observations[runIndex]
+              if (observation.onsetTimeMs != null) hasOnset = true
+              confidenceTotal += observation.confidence.coerceIn(0f, 1f)
+            }
+            val meanConfidence = confidenceTotal / runLength
+            val articulatedPitch =
+              runLength >= 2 && hasOnset && meanConfidence >= 0.55
+            val supportedPassingPitch =
+              runLength >= 3 &&
+                !hasOnset &&
+                meanConfidence >= 0.55 &&
+                current.note != ShakuhachiNote.REST &&
+                current.note != ShakuhachiNote.PHRASE_END &&
+                candidate.note != ShakuhachiNote.REST &&
+                candidate.note != ShakuhachiNote.PHRASE_END &&
+                runEnd < observations.size &&
+                observations[runEnd].note == current
+            articulatedPitch || supportedPassingPitch
+          }
+        if (runLength >= minimumStableFrames || hasStrongShortPitchEvidence) {
           val boundaryMs = observations[index].onsetTimeMs ?: observations[index].timeMs
           merged.add(toNote(current, boundaryMs - segmentStartMs, meanConfidence(segmentStartObservationIndex, index)))
           current = candidate
@@ -632,8 +838,7 @@ class FluteTranscriptionEngine(
   private fun trimRests(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
     val firstNonRest = notes.indexOfFirst { it.note != ShakuhachiNote.REST }
     if (firstNonRest == -1) return emptyList()
-    val lastNonRest = notes.indexOfLast { it.note != ShakuhachiNote.REST }
-    return notes.subList(firstNonRest, lastNonRest + 1)
+    return notes.subList(firstNonRest, notes.size)
   }
 
   private fun log2(value: Float): Double = ln(value.toDouble()) / ln(2.0)
@@ -644,6 +849,8 @@ class FluteTranscriptionEngine(
     val onsetTimeMs: Double?,
     val rms: Float,
     val confidence: Float,
+    val pitch: Float?,
+    val continuesModulatedSustain: Boolean,
   )
 
   private data class VolumeEstimate(
