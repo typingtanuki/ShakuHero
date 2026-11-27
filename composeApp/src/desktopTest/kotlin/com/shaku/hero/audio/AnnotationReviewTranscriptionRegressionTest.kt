@@ -203,6 +203,24 @@ class AnnotationReviewTranscriptionRegressionTest {
     )
   }
 
+  @Test
+  fun review14ReirohTreatsIntroAsLeadingSilenceAndMatchesLabeledScale() {
+    assertMatchesReviewedEvents(
+      recordingName = "annotation-review-14",
+      durationMs = 6_400L,
+      expectedEvents =
+        listOf(
+          event(0L, 2_275L, ShakuhachiNote.REST),
+          event(2_275L, 3_401L, ShakuhachiNote.RO),
+          event(3_401L, 4_086L, ShakuhachiNote.TSU),
+          event(4_086L, 4_760L, ShakuhachiNote.RE),
+          event(4_760L, 5_433L, ShakuhachiNote.CHI),
+          event(5_433L, 6_357L, ShakuhachiNote.RI),
+          event(6_357L, 6_400L, ShakuhachiNote.REST),
+        ),
+    )
+  }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,

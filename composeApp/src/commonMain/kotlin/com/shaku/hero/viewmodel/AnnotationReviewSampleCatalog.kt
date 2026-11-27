@@ -205,10 +205,10 @@ internal val annotationReviewSamples =
     ),
     AnnotationReviewSample(
       number = 14,
-      title = "REIROH scale — leading RE_M pickup",
+      title = "REIROH scale — voice/music intro",
       school = "1.8 shaku lesson",
       sourceFile = "media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav",
-      notationFile = "Known-length lesson label: RE_M, RO, TSU, RE, CHI, RI",
+      notationFile = "Known-length lesson label: RO, TSU, RE, CHI, RI",
       sourceLabel = "transcription regression fixture",
       manifestConfidence = null,
       startMs = 0L,
@@ -216,7 +216,7 @@ internal val annotationReviewSamples =
       focusStartMs = 0L,
       focusEndMs = 2_275L,
       clipSha256 = "5ad18e57ad19723176d4758e0ba86f5827de4b5ca439df97f0d67fdd23bf1364",
-      reviewReason = "Two transcription tests expect a leading RE_M pickup that the detector does not emit.",
+      reviewReason = "Voice and music precede the first shakuhachi note; RO begins at 2.275 s.",
     ),
     AnnotationReviewSample(
       number = 15,

@@ -250,3 +250,5 @@
 - Improve offline transcription of deep downward meri notes using the Review 11 labeled audio fixture; retain tighter non-meri and upward-pitch tolerances.
 
 - Map brief three-pitch bend overshoots to the central written pitch and cover the Review 13 Shadows excerpt with a regression.
+
+- Correct REIROH sample labels and regressions so the voice/music intro is leading REST, not an unsupported RE_M pickup.

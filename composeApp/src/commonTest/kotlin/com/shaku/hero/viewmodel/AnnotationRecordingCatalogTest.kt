@@ -63,11 +63,16 @@ class AnnotationRecordingCatalogTest {
         "Bundled GOT score: Shadows in the Fog",
         "Bundled GOT score: The Sun's Warm Embrace",
         "Bundled GOT score: Shadows in the Fog",
-        "Known-length lesson label: RE_M, RO, TSU, RE, CHI, RI",
+        "Known-length lesson label: RO, TSU, RE, CHI, RI",
         "Kojo No Tsuki.mid",
         "Sound-model transcription regression",
       ),
       annotationReviewSamples.map { sample -> sample.notationFile },
+    )
+
+    assertEquals(
+      "REIROH scale — voice/music intro",
+      annotationReviewSamples.first { sample -> sample.number == 14 }.title,
     )
     assertEquals(
       listOf(

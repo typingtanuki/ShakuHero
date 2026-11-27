@@ -69,7 +69,6 @@ class PyinEventUncertaintyDiagnosticTest {
     assertEquals("5ad18e57ad19723176d4758e0ba86f5827de4b5ca439df97f0d67fdd23bf1364", fixtureSha256)
     val expected =
       listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RE_M, ShakuhachiRegister.KAN, 1),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1),
         ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
         ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 1),

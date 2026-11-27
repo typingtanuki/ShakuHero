@@ -45,7 +45,6 @@ class ContinuousLessonTranscriptionTest {
     )
     val expectedNotes =
       listOf(
-        ShakuhachiNote.RE_M,
         ShakuhachiNote.RO,
         ShakuhachiNote.TSU,
         ShakuhachiNote.RE,
@@ -59,11 +58,11 @@ class ContinuousLessonTranscriptionTest {
     assertEquals(
       expectedNotes,
       actualNotes,
-      "The trimmed passage should contain one leading RE_M pickup followed by the complete scale",
+      "Voice and music precede the shakuhachi entry; the passage should contain the labeled five-note scale",
     )
     val noteStartTimesMs = ArrayList<Double>(actualNotes.size)
     val noteDurationsMs = ArrayList<Double>(actualNotes.size)
-    var elapsedMs = 0.0
+    var elapsedMs = transcription.leadingSilenceMs.toDouble()
     transcription.untransposedNotes.forEach { note ->
       val durationMs =
         note.measuredDurationMs?.toDouble()
@@ -75,8 +74,8 @@ class ContinuousLessonTranscriptionTest {
       elapsedMs += durationMs
     }
 
-    val expectedOnsetTimesMs = listOf(0.0, 510.0, 2_020.0, 2_710.0, 3_370.0, 4_080.0)
-    val expectedDurationsMs = listOf(510.0, 1_510.0, 690.0, 660.0, 710.0, 960.0)
+    val expectedOnsetTimesMs = listOf(2_275.0, 3_401.0, 4_086.0, 4_760.0, 5_433.0)
+    val expectedDurationsMs = listOf(1_126.0, 685.0, 674.0, 673.0, 924.0)
     val timingToleranceMs = 250.0
     assertEquals(expectedNotes.size, noteStartTimesMs.size)
     expectedNotes.indices.forEach { index ->
