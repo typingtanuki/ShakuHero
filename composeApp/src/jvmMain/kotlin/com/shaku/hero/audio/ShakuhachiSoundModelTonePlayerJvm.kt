@@ -29,6 +29,9 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
   private var noteStartNanos = 0L
 
   @Volatile
+  private var repeatArticulationStartNanos = Long.MIN_VALUE
+
+  @Volatile
   private var noteEndNanos = 0L
 
   private var activeLine: SourceDataLine? = null
@@ -73,6 +76,7 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
     fingeringOpenness = brightness.coerceIn(0f, 1f)
     noteStartNanos = now
     noteEndNanos = now + durationMs.coerceAtLeast(0L) * NANOS_PER_MILLISECOND
+    repeatArticulationStartNanos = if (repeatArticulation) now else Long.MIN_VALUE
   }
 
   override fun stopTone() {
@@ -135,6 +139,11 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
         val chunkStartNanos = System.nanoTime()
         for (index in 0 until SAMPLES_PER_CHUNK) {
           val sampleTime = chunkStartNanos + index * NANOS_PER_SECOND / SAMPLE_RATE
+          val repeatStart = repeatArticulationStartNanos
+          if (repeatStart != Long.MIN_VALUE && sampleTime >= repeatStart) {
+            soundModel.triggerRepeatArticulation()
+            repeatArticulationStartNanos = Long.MIN_VALUE
+          }
           val sample = soundModel.nextSample(targetFrequency, pressureAt(sampleTime), fingeringOpenness)
           val value = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
           val low = (value and 0xff).toByte()

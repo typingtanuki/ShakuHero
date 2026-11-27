@@ -29,6 +29,29 @@ class ShakuhachiSoundModelTest {
   }
 
   @Test
+  fun repeatArticulationHasABriefAmplitudeDipAndRecovers() {
+    val sampleRate = 8_000f
+    val frequency = 220f
+    val pressure = 0.8f
+    val openness = 0.5f
+    val model = ShakuhachiSoundModel(sampleRate)
+    repeat(800) { model.nextSample(frequency, pressure, openness) }
+    val startState = model.snapshot()
+    val baseline = FloatArray(64) { model.nextSample(frequency, pressure, openness) }
+    val baselineRms = rms(baseline)
+
+    model.restore(startState)
+    model.triggerRepeatArticulation()
+    val articulated = FloatArray(64) { model.nextSample(frequency, pressure, openness) }
+    val recovered = FloatArray(256) { model.nextSample(frequency, pressure, openness) }
+    val articulatedRms = rms(articulated)
+    val recoveredRms = rms(recovered)
+
+    assertTrue(articulatedRms < baselineRms * 0.65f, "Articulation dip was too weak: $articulatedRms vs $baselineRms")
+    assertTrue(recoveredRms > baselineRms * 0.8f, "Tone did not recover after articulation: $recoveredRms vs $baselineRms")
+  }
+
+  @Test
   fun generatedToneHasNoBroadbandNoise() {
     val sampleRate = 8_000f
     val frequency = 400f
@@ -82,4 +105,6 @@ class ShakuhachiSoundModelTest {
     }
     return sqrt(real * real + imaginary * imaginary)
   }
+
+  private fun rms(samples: FloatArray): Float = sqrt(samples.sumOf { sample -> sample.toDouble() * sample } / samples.size).toFloat()
 }

@@ -252,6 +252,10 @@ class AzumaRecordingTranscriptionTest {
         }
       val actualEvents =
         transcription.notes.filter { note -> note.note != ShakuhachiNote.PHRASE_END && note.noteDuration > 0 }
+      val actualEventDurationsMs =
+        actualEvents.map { note ->
+          note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / transcription.bpm
+        }
 
       val comparison =
         bestDurationWindow(
@@ -261,6 +265,17 @@ class AzumaRecordingTranscriptionTest {
           transcription.bpm,
           playerDefaultBpm,
         )
+      val passageStartMs = transcription.leadingSilenceMs + actualEventDurationsMs.take(comparison.startIndex).sum()
+      val passageEndMs = transcription.leadingSilenceMs + actualEventDurationsMs.take(comparison.endIndexExclusive).sum()
+      val restEventTimesMs =
+        actualEvents.indices.mapNotNull { index ->
+          if (index in comparison.startIndex until comparison.endIndexExclusive && actualEvents[index].note == ShakuhachiNote.REST) {
+            val startMs = transcription.leadingSilenceMs + actualEventDurationsMs.take(index).sum()
+            "$startMs+${actualEventDurationsMs[index]}"
+          } else {
+            null
+          }
+        }
       if (abs(comparison.actualRestCount - comparison.expectedRestCount) > MAX_REST_COUNT_DIFFERENCE) {
         failures.add(
           "${recordingAndSong.first}: REST count ${comparison.actualRestCount}, expected ${comparison.expectedRestCount}",
@@ -274,7 +289,9 @@ class AzumaRecordingTranscriptionTest {
           "passage=${"%.0f".format(comparison.actualTotalDurationMs)}ms/" +
           "${"%.0f".format(comparison.expectedTotalDurationMs)}ms, " +
           "rests=${comparison.actualRestCount}/${comparison.expectedRestCount}, " +
-          "events=${expectedDurationMs.size}, passageNotes=${comparison.startIndex}..${comparison.endIndexExclusive}",
+          "events=${expectedDurationMs.size}, passageNotes=${comparison.startIndex}..${comparison.endIndexExclusive}, " +
+          "sourceWindow=${(passageStartMs - 4_000.0).coerceAtLeast(0.0)}..${passageEndMs + 4_000.0}ms, " +
+          "restEventStart+durationMs=$restEventTimesMs",
       )
       if (
         comparison.meanAbsoluteErrorPercent > MAX_DURATION_ERROR_PERCENT ||
@@ -449,6 +466,16 @@ class AzumaRecordingTranscriptionTest {
         assertTrue(alignment.matchedNoteCount > 0, "No bundled score passage matched the transcription for $trackName at $bpm BPM")
         val passageRange =
           actualEvents[alignment.actualStartEvent].second..actualEvents[alignment.actualEndEventExclusive - 1].second
+        val sourcePassageStartMs =
+          leadingSilenceMs +
+            transcription.take(passageRange.first).sumOf { note ->
+              note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+            }
+        val sourcePassageEndMs =
+          leadingSilenceMs +
+            transcription.take(passageRange.last + 1).sumOf { note ->
+              note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+            }
         if (!multiPass && bpm == production.bpm) {
           printScorePassageEventDiagnostics(trackName, expectedPassage, actualEvents, notationNotes, alignment, bpm)
         }
@@ -496,6 +523,8 @@ class AzumaRecordingTranscriptionTest {
             "(${comparison.pairedPitchWindows}/${comparison.sourcePitchWindows}), " +
             "pitchMatch=${"%.1f".format(comparison.pitchMatchPercent)}%, " +
             "volumeMatch=${"%.1f".format(comparison.volumeMatchPercent)}%, " +
+            "sourceWindow=${(sourcePassageStartMs - 4_000.0).coerceAtLeast(0.0).toLong()}.." +
+            "${(sourcePassageEndMs + 4_000.0).toLong()}ms, " +
             "longestPitchGap=${comparison.longestPitchGapMs}ms, volumeNotes=$volumeNoteCount",
         )
         if (bpm == production.bpm) {

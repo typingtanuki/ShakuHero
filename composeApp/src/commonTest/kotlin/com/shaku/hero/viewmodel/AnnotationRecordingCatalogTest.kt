@@ -26,9 +26,6 @@ class AnnotationRecordingCatalogTest {
         "taizan-ha-san-ya",
         "taizan-ha-asuka-reibo",
         "taizan-ha-taki-ochi",
-        "bad-transcription-review-01",
-        "bad-transcription-review-02",
-        "bad-transcription-review-03",
         "bad-transcription-review-04",
         "bad-transcription-review-05",
         "bad-transcription-review-06",
@@ -36,6 +33,12 @@ class AnnotationRecordingCatalogTest {
         "bad-transcription-review-08",
         "bad-transcription-review-09",
         "bad-transcription-review-10",
+        "bad-transcription-review-11",
+        "bad-transcription-review-12",
+        "bad-transcription-review-13",
+        "bad-transcription-review-14",
+        "bad-transcription-review-15",
+        "bad-transcription-review-16",
       ),
       songs.map { song -> song.id },
     )
@@ -47,12 +50,9 @@ class AnnotationRecordingCatalogTest {
 
   @Test
   fun reviewSamplesMatchCurrentSoloSourcePairsAndKeepTheirReviewWindows() {
-    assertEquals((1..10).toList(), annotationReviewSamples.map { sample -> sample.number })
+    assertEquals((4..16).toList(), annotationReviewSamples.map { sample -> sample.number })
     assertEquals(
       listOf(
-        "bad/Chōshi_5.txt",
-        "bad/Oumano Oyako_2.txt",
-        "bad/Zangemon.txt",
         "bad/Shishi_4.txt",
         "bad/Reibo_2.txt",
         "bad/Tamuke.txt",
@@ -60,14 +60,17 @@ class AnnotationRecordingCatalogTest {
         "bad/San'ya_9.txt",
         "bad/Umibe no Yubae.txt",
         "bad/Chōshi (Yamato).txt",
+        "Bundled GOT score: Shadows in the Fog",
+        "Bundled GOT score: The Sun's Warm Embrace",
+        "Bundled GOT score: Shadows in the Fog",
+        "Known-length lesson label: RE_M, RO, TSU, RE, CHI, RI",
+        "Kojo No Tsuki.mid",
+        "Sound-model transcription regression",
       ),
       annotationReviewSamples.map { sample -> sample.notationFile },
     )
     assertEquals(
       listOf(
-        "Myoan_Shinpo-ryū-Chōshi-Myoan_Shinpo_Ryu__youtube-yHXT4eAVMu0.opus",
-        "Min-yo-Oumano_Oyako__youtube-N66IM4siRuo.opus",
-        "Myoan_Shinpo-ryū-Zangemon__youtube-LadTWb7clX0.opus",
         "Chikuho-ryū-Nezasa-ha-Kimpū-ryū-根笹派-錦風流-Shishi__youtube-peuSuCcRXPY.opus",
         "Seien-ryū-Reibo-Seien_Ryu__youtube-fWR_g04K4h4.m4a",
         "Dokyoku-Chikushinkai-Tamuke__youtube-hfM3EllRH6I.opus",
@@ -75,22 +78,25 @@ class AnnotationRecordingCatalogTest {
         "Seien-ryū-San-ya-Seien_Ryu__youtube-qXNwGOW7HQk.opus",
         "Tozan-ryū-都山流-Umibe_no_Yubae__youtube-vU5erCl9i-k.opus",
         "Chikuho-ryū-Chōshi-Yamato__youtube-DB5Ta348HG8.opus",
+        "media/test_data/GOT-Shadows-In-The-Fog.wav",
+        "media/test_data/GOT-The-Suns-Warm-Embrace.wav",
+        "media/test_data/GOT-Shadows-In-The-Fog.wav",
+        "media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav",
+        "media/kojo_no_tsuki.mp3",
+        "media/test_data/AzumaKomoriuta.wav",
       ),
       annotationReviewSamples.map { sample -> sample.sourceFile },
     )
     assertEquals(
-      List(10) { "shakuhachi solo" },
+      List(7) { "shakuhachi solo" } + List(6) { "transcription regression fixture" },
       annotationReviewSamples.map { sample -> sample.sourceLabel },
     )
     assertEquals(
-      listOf(0.490f, 0.495f, 0.518f, 0.533f, 0.548f, 0.557f, 0.611f, 0.620f, 0.633f, 0.644f),
+      listOf(0.533f, 0.548f, 0.557f, 0.611f, 0.620f, 0.633f, 0.644f) + List<Float?>(6) { null },
       annotationReviewSamples.map { sample -> sample.manifestConfidence },
     )
     assertEquals(
       listOf(
-        261_300L to 275_300L,
-        27_000L to 41_000L,
-        413_500L to 427_500L,
         112_500L to 126_500L,
         127_500L to 141_500L,
         383_500L to 397_500L,
@@ -98,14 +104,17 @@ class AnnotationRecordingCatalogTest {
         293_000L to 307_000L,
         183_000L to 197_000L,
         105_500L to 119_500L,
+        76_805L to 90_805L,
+        36_785L to 50_785L,
+        382L to 14_382L,
+        0L to 6_400L,
+        41_868L to 55_868L,
+        678L to 14_678L,
       ),
       annotationReviewSamples.map { sample -> sample.startMs to sample.endMs },
     )
     assertEquals(
       listOf(
-        265_300L to 271_300L,
-        31_000L to 37_000L,
-        417_500L to 423_500L,
         116_500L to 122_500L,
         131_500L to 137_500L,
         387_500L to 393_500L,
@@ -113,9 +122,16 @@ class AnnotationRecordingCatalogTest {
         297_000L to 303_000L,
         187_000L to 193_000L,
         109_500L to 115_500L,
+        80_805L to 86_805L,
+        40_785L to 46_785L,
+        4_382L to 10_382L,
+        0L to 2_275L,
+        45_868L to 51_868L,
+        4_678L to 10_678L,
       ),
       annotationReviewSamples.map { sample -> sample.focusStartMs to sample.focusEndMs },
     )
+    assertEquals(6, annotationReviewSamples.count { sample -> sample.reviewReason != null })
     assertTrue(annotationReviewSamples.all { sample -> sample.clipSha256.length == 64 })
   }
 }

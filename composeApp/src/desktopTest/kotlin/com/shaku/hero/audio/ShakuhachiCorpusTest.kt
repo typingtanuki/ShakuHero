@@ -248,7 +248,9 @@ class ShakuhachiCorpusTest {
             "matched=${eventTiming.matched}, within tolerance=${eventTiming.withinTolerance}, " +
             "missed=${eventTiming.missing}, extra=${eventTiming.extra}, substitutions=${eventTiming.substitutions}, " +
             "max onset/offset error=${"%.0f".format(eventTiming.maxOnsetErrorMs)}/" +
-            "${"%.0f".format(eventTiming.maxOffsetErrorMs)} ms",
+            "${"%.0f".format(eventTiming.maxOffsetErrorMs)} ms, " +
+            "worst-onset-window=${(eventTiming.worstOnsetActualStartMs - 4_000).coerceAtLeast(0.0).toLong()}.." +
+            "${(eventTiming.worstOnsetActualStartMs + 10_000).toLong()}ms",
         )
         assertTrue(eventTiming.matched >= 30, "Kojo pitch event matches fell below the provisional baseline")
         assertTrue(eventTiming.withinTolerance >= 25, "Kojo timed event matches fell below the provisional baseline")
@@ -580,6 +582,7 @@ class ShakuhachiCorpusTest {
     var substitutions = 0
     var maxOnsetErrorMs = 0.0
     var maxOffsetErrorMs = 0.0
+    var worstOnsetActualStartMs = 0.0
     var i = expected.size
     var j = actual.size
     while (i > 0 || j > 0) {
@@ -592,7 +595,10 @@ class ShakuhachiCorpusTest {
             val onsetErrorMs = abs(expectedEvent.startMs - actualEvent.startMs)
             val offsetErrorMs = abs(expectedEvent.endMs - actualEvent.endMs)
             if (onsetErrorMs <= toleranceMs && offsetErrorMs <= toleranceMs) withinTolerance++
-            maxOnsetErrorMs = maxOf(maxOnsetErrorMs, onsetErrorMs)
+            if (onsetErrorMs > maxOnsetErrorMs) {
+              maxOnsetErrorMs = onsetErrorMs
+              worstOnsetActualStartMs = actualEvent.startMs
+            }
             maxOffsetErrorMs = maxOf(maxOffsetErrorMs, offsetErrorMs)
           } else {
             substitutions++
@@ -614,7 +620,16 @@ class ShakuhachiCorpusTest {
         else -> error("Invalid timed-event alignment at $i,$j")
       }
     }
-    return TimedEventMetrics(matched, withinTolerance, missing, extra, substitutions, maxOnsetErrorMs, maxOffsetErrorMs)
+    return TimedEventMetrics(
+      matched = matched,
+      withinTolerance = withinTolerance,
+      missing = missing,
+      extra = extra,
+      substitutions = substitutions,
+      maxOnsetErrorMs = maxOnsetErrorMs,
+      maxOffsetErrorMs = maxOffsetErrorMs,
+      worstOnsetActualStartMs = worstOnsetActualStartMs,
+    )
   }
 
   private fun noteSequenceEdits(
@@ -743,6 +758,7 @@ class ShakuhachiCorpusTest {
     val substitutions: Int,
     val maxOnsetErrorMs: Double,
     val maxOffsetErrorMs: Double,
+    val worstOnsetActualStartMs: Double,
   )
 
   private data class NoteSequenceMetrics(

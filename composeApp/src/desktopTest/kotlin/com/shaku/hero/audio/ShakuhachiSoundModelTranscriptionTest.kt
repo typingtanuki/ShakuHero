@@ -37,6 +37,14 @@ class ShakuhachiSoundModelTranscriptionTest {
     val actualMapping = mappedNotes(detectedNotes)
     val mappedCount = mappedSequenceLength(expectedMapping, actualMapping)
     val mappingPercent = mappedCount * 100f / expectedMapping.size
+    val firstMismatchIndex =
+      expectedMapping.indices.firstOrNull { index -> expectedMapping[index] != actualMapping.getOrNull(index) }
+    val firstMismatchStartMs =
+      firstMismatchIndex?.let { index ->
+        referenceNotes.take(index).sumOf { note ->
+          note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
+        }
+      }
 
     val sourceWindows = pitchWindows(recording.samples, recording.sampleRate)
     val renderedWindows = pitchWindows(rendered, recording.sampleRate)
@@ -73,7 +81,8 @@ class ShakuhachiSoundModelTranscriptionTest {
         "medianError=${"%.1f".format(median(pitchErrorsCents))}c); " +
         "volumeMatching=$matchedVolumes/${volumeErrorsDb.size} (${"%.1f".format(volumeMatchPercent)}%, " +
         "medianError=${"%.1f".format(median(volumeErrorsDb))}dB, " +
-        "gainCorrection=${"%.1f".format(20f * log10(volumeScale))}dB)",
+        "gainCorrection=${"%.1f".format(20f * log10(volumeScale))}dB), " +
+        "firstMismatch=$firstMismatchIndex at ${firstMismatchStartMs?.toLong()}ms",
     )
 
     assertTrue(referenceNotes.isNotEmpty(), "The reference recording produced no transcription")
@@ -103,6 +112,9 @@ class ShakuhachiSoundModelTranscriptionTest {
     var sampleOffset = 0
     for (index in notes.indices) {
       val note = notes[index]
+      if (note.hasRepeatArticulationAfter(notes.getOrNull(index - 1))) {
+        model.triggerRepeatArticulation()
+      }
       val durationSamples = (durationsMs[index] * sampleRate / 1000.0).roundToInt().coerceAtLeast(0)
       val isPitched = note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
       if (isPitched) {
@@ -117,7 +129,8 @@ class ShakuhachiSoundModelTranscriptionTest {
         }
       val endPressure = if (isPitched) (endVolume * note.expression).coerceIn(0f, 1f) else 0f
       for (sampleIndex in 0 until durationSamples) {
-        val progress = if (durationSamples <= 1) 1f else sampleIndex.toFloat() / (durationSamples - 1)
+        val progress =
+          if (durationSamples <= 1) 1f else sampleIndex.toFloat() / (durationSamples - 1)
         val pressure = startPressure + (endPressure - startPressure) * progress
         samples[sampleOffset++] = model.nextSample(frequency, pressure, note.brightness)
       }

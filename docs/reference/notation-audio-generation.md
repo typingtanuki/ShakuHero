@@ -2,7 +2,7 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 8
+revision: 9
 trailingNewlines: 0
 description: "Describes guide-tone synthesis, de-clicked level transitions, expression and repeated-note articulation, and optional desktop sound-model limits."
 quadrant: reference
@@ -63,7 +63,7 @@ A measured REST stops the current tone and waits for the rest duration. A phrase
 
 The alternative `ShakuhachiSoundModel` produces a fundamental plus the second through eighth sine harmonics. `fingeringOpenness` changes the level of each overtone. Frequency transitions are smoothed over roughly 15 ms; breath pressure drives an envelope with roughly 30 ms attack and 80 ms release. The desktop player maps volume/expression to starting and ending pressure, and brightness to fingering openness.
 
-This player applies target pitch and pitch bend, volume/expression pressure, end-volume ramps, and the brightness/openness input. Its current implementation does not apply the default player's vibrato, tremolo, decay, aftertouch, portamento, attack/release strengths, or repeated-note Atari cue. It does not add mura-iki or breath-noise samples. The harmonic coefficients are hand-tuned; the checked spectral comparison against two 1.8-shaku notes did not match their measured harmonic balance. Treat it as an experimental timbre option, not a validated shakuhachi acoustic model.
+This player applies target pitch and pitch bend, volume/expression pressure, end-volume ramps, and the brightness/openness input. The model applies the default generator repeated-note amplitude dip (about 8 ms), but not its brief pitch excursion. It still does not apply vibrato, tremolo, decay, aftertouch, portamento, or attack/release strengths. It does not add mura-iki or breath-noise samples. The harmonic coefficients are hand-tuned; the checked spectral comparison against two 1.8-shaku notes did not match their measured harmonic balance. Treat it as an experimental timbre option, not a validated shakuhachi acoustic model.
 
 ## Practical review checklist
 

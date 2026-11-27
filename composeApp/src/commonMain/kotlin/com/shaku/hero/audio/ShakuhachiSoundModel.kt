@@ -9,9 +9,11 @@ class ShakuhachiSoundModel(
   private val transitionStep = 1f / (sampleRate * 0.015f).coerceAtLeast(1f)
   private val attackStep = 1f / (sampleRate * 0.03f).coerceAtLeast(1f)
   private val releaseStep = 1f / (sampleRate * 0.08f).coerceAtLeast(1f)
+  private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
   private var phase = 0.0
   private var currentFrequency = 440f
   private var envelope = 0f
+  private var repeatArticulationRemainingSamples = 0
 
   internal val renderedFrequencyHz: Float
     get() = currentFrequency
@@ -23,14 +25,20 @@ class ShakuhachiSoundModel(
     val phase: Double,
     val currentFrequency: Float,
     val envelope: Float,
+    val repeatArticulationRemainingSamples: Int,
   )
 
-  internal fun snapshot(): State = State(phase, currentFrequency, envelope)
+  internal fun snapshot(): State = State(phase, currentFrequency, envelope, repeatArticulationRemainingSamples)
 
   internal fun restore(state: State) {
     phase = state.phase
     currentFrequency = state.currentFrequency
     envelope = state.envelope
+    repeatArticulationRemainingSamples = state.repeatArticulationRemainingSamples
+  }
+
+  fun triggerRepeatArticulation() {
+    repeatArticulationRemainingSamples = repeatArticulationDurationSamples
   }
 
   init {
@@ -71,6 +79,26 @@ class ShakuhachiSoundModel(
 
     phase += 2.0 * PI * currentFrequency / sampleRate
     if (phase >= 2.0 * PI) phase -= 2.0 * PI
-    return (signal * envelope).coerceIn(-1f, 1f)
+    return (signal * envelope * nextRepeatArticulationGain()).coerceIn(-1f, 1f)
+  }
+
+  private fun nextRepeatArticulationGain(): Float {
+    if (repeatArticulationRemainingSamples <= 0) return 1f
+    val progress =
+      (repeatArticulationDurationSamples - repeatArticulationRemainingSamples).toFloat() /
+        repeatArticulationDurationSamples
+    repeatArticulationRemainingSamples--
+    return when {
+      progress < 0.25f -> {
+        val fade = progress / 0.25f
+        1f - fade * fade * (3f - 2f * fade)
+      }
+
+      progress < 0.375f -> 0f
+      else -> {
+        val fade = (progress - 0.375f) / 0.625f
+        fade * fade * (3f - 2f * fade)
+      }
+    }
   }
 }

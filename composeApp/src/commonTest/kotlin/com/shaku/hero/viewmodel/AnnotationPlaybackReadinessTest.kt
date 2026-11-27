@@ -838,7 +838,7 @@ class AnnotationPlaybackReadinessTest {
         }
       }
 
-      onNodeWithText("Search by title, artist, catalog, school, or century...").performTextInput("Review 01/10")
+      onNodeWithText("Search by title, artist, catalog, school, or century...").performTextInput("Review 04")
       onNodeWithText(sample.song.title, substring = true).performClick()
       waitUntil(timeoutMillis = 15_000) {
         val selectedSong = viewModel.uiState.value.selectedSong

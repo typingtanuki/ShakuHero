@@ -23,7 +23,8 @@ internal object AnnotationSoundModelRenderer {
     val totalSampleCount = ((durationMs * SAMPLE_RATE + 999L) / 1_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     val rowSampleCount = (rowDurationMs * SAMPLE_RATE / 1_000L).coerceAtLeast(1L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
     val timeline =
-      events.map { event ->
+      events.mapIndexed { eventIndex, event ->
+        val previousNote = events.getOrNull(eventIndex - 1)?.note
         val note = event.note
         val startSample = event.startMs * SAMPLE_RATE / 1_000L
         val endSample = event.endMs * SAMPLE_RATE / 1_000L
@@ -49,6 +50,7 @@ internal object AnnotationSoundModelRenderer {
           startPressure = startPressure,
           endPressure = endPressure,
           openness = note?.brightness ?: 0.5f,
+          repeatArticulation = note?.hasRepeatArticulationAfter(previousNote) == true,
         )
       }
 
@@ -57,6 +59,7 @@ internal object AnnotationSoundModelRenderer {
     val rows = ArrayList<SpectrogramData>(estimatedRowCount)
     var eventIndex = 0
     var currentFrequency = 440f
+    var renderedEventIndex = -1
     var sampleOffset = 0
     while (sampleOffset < totalSampleCount) {
       ensureActive()
@@ -70,6 +73,13 @@ internal object AnnotationSoundModelRenderer {
         val event = timeline.getOrNull(eventIndex)
         var pressure = 0f
         var openness = 0.5f
+        val currentEventIndex = if (event != null && sampleIndex >= event.startSample) eventIndex else -1
+        if (currentEventIndex != renderedEventIndex) {
+          if (currentEventIndex >= 0 && timeline[currentEventIndex].repeatArticulation) {
+            model.triggerRepeatArticulation()
+          }
+          renderedEventIndex = currentEventIndex
+        }
         if (event != null && sampleIndex >= event.startSample) {
           event.frequency?.let { frequency -> currentFrequency = frequency }
           val eventDuration = (event.endSample - event.startSample).coerceAtLeast(1L)
@@ -86,6 +96,7 @@ internal object AnnotationSoundModelRenderer {
       }
 
       val rowEndState = model.snapshot()
+      val rowEndRenderedEventIndex = renderedEventIndex
       val rowEndEventIndex = eventIndex
       val rowEndFrequency = currentFrequency
       for (lookaheadIndex in 0 until lookaheadSampleCount) {
@@ -94,6 +105,7 @@ internal object AnnotationSoundModelRenderer {
       }
       model.restore(rowEndState)
       eventIndex = rowEndEventIndex
+      renderedEventIndex = rowEndRenderedEventIndex
       currentFrequency = rowEndFrequency
 
       val analyzed = SpectrogramAnalyzer.analyze(samples, SAMPLE_RATE)
@@ -122,5 +134,6 @@ internal object AnnotationSoundModelRenderer {
     val startPressure: Float,
     val endPressure: Float,
     val openness: Float,
+    val repeatArticulation: Boolean,
   )
 }
