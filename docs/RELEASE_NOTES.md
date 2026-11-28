@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Keep recording-tuning estimates diagnostic: synthetic ±35-cent shifts remain measurable, while tuning-aware length scoring produced no note-identity gain on Reviews 11–15 and previously regressed GOT event count.
+- Add an end-to-end synthetic multi-note test for octave tracking with a dominant second harmonic; reject a vibrato-merge change that regressed sustained-vibrato behavior.
 - Add fixed-span transcription benchmarking for user-edited Reviews 11–15 with manifest provenance, boundary, voicing/rest, and note-identity diagnostics; document non-blind-reference limits.
 - Restore an 8 ms repeated-note articulation in sound-model playback and annotation preview; remove passing review samples from the selector and add six focused excerpts for failing transcription gates.
 - Preserve short human-validated interior rests during aggressive audio-transcription cleanup, based on the Review 12 Sun's Warm Embrace excerpt.

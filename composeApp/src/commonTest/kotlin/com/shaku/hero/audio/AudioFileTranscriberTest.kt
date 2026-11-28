@@ -292,6 +292,77 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun retainsFundamentalAcrossMelodyWithDominantSecondHarmonic() {
+    val sampleRate = 44_100
+    val samplesPerNote = sampleRate * 600 / 1_000
+    val targetNotes =
+      listOf(
+        ShakuhachiNote.RO,
+        ShakuhachiNote.TSU,
+        ShakuhachiNote.RE,
+        ShakuhachiNote.CHI,
+        ShakuhachiNote.RI,
+        ShakuhachiNote.HI,
+      )
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val fundamentalAmplitudes = listOf(0.04, 0.025, 0.06, 0.035, 0.02, 0.05)
+    val samples = FloatArray(samplesPerNote * targetNotes.size)
+    var phase = 0.0
+
+    for (segment in targetNotes.indices) {
+      val frequency =
+        pitches
+          .first { pitch ->
+            pitch.note == targetNotes[segment] && pitch.register == ShakuhachiRegister.OTSU
+          }.frequency
+      for (sample in 0 until samplesPerNote) {
+        phase += 2.0 * PI * frequency / sampleRate
+        samples[segment * samplesPerNote + sample] =
+          (
+            fundamentalAmplitudes[segment] * sin(phase) +
+              sin(2.0 * phase) +
+              0.3 * sin(3.0 * phase) +
+              0.1 * sin(4.0 * phase)
+          ).toFloat()
+      }
+    }
+
+    val transcription =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        ShakuhachiLength.L_1_8,
+        durationMs = 3_600L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+
+    val segmentMedianFrequencies =
+      targetNotes.indices.map { segment ->
+        val frequencies =
+          transcription.pitchContour
+            .filter { point -> point.timeMs in (segment * 600.0 + 200.0)..(segment * 600.0 + 400.0) }
+            .mapNotNull { point -> point.frequencyHz }
+            .sorted()
+        frequencies.getOrNull(frequencies.size / 2)
+      }
+
+    assertEquals(
+      targetNotes,
+      transcription.untransposedNotes
+        .filter { note -> note.note != ShakuhachiNote.REST }
+        .map { note -> note.note },
+      "Dominant second harmonics changed the measured pitch sequence: " +
+        "${transcription.notes}; segment median F0=$segmentMedianFrequencies",
+    )
+    assertTrue(
+      transcription.untransposedNotes
+        .filter { note -> note.note != ShakuhachiNote.REST }
+        .all { note -> note.register == ShakuhachiRegister.OTSU },
+      "Dominant second harmonics caused an octave error: ${transcription.notes}",
+    )
+  }
+
+  @Test
   fun preservesRealPitchChangesWithoutVibrato() {
     val sampleRate = 44_100
     val length = ShakuhachiLength.L_1_8
