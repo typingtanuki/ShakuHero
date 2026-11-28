@@ -1342,7 +1342,8 @@ class AudioFileTranscriber(
   ): LengthFit {
     val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
     val tuningEstimate = estimateRecordingTuning(frames, length, minimumRecoveryRms)
-    val tuningOffsetCents = tuningEstimate?.offsetCents?.toDouble() ?: 0.0
+    // Per-length tuning fits increased GOT event counts; retain the estimate as diagnostics only.
+    val tuningOffsetCents = 0.0
     var matchedFrameCount = 0
     var totalVoicedFrameCount = 0
     var totalAbsolutePitchErrorCents = 0.0

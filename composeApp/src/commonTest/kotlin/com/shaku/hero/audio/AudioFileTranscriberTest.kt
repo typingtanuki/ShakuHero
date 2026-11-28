@@ -596,6 +596,51 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun estimatesTuningFromEndToEndPureToneSamplesAcrossModerateOffsets() {
+    val length = ShakuhachiLength.L_1_8
+    val notes =
+      listOf(
+        ShakuhachiNote.RO,
+        ShakuhachiNote.TSU,
+        ShakuhachiNote.RE,
+        ShakuhachiNote.CHI,
+        ShakuhachiNote.RI,
+        ShakuhachiNote.HI,
+      )
+    val sampleRate = 48_000
+    val samplesPerNote = sampleRate / 2
+
+    listOf(-35.0, 35.0).forEach { offsetCents ->
+      val samples = FloatArray(samplesPerNote * notes.size)
+      var sampleIndex = 0
+      notes.forEach { note ->
+        val pitch =
+          ShakuhachiPitchDatabase.getPitchesWithRegister(length).first { candidate ->
+            candidate.note == note && candidate.register == ShakuhachiRegister.OTSU
+          }
+        val frequency = pitch.frequency * 2.0.pow(offsetCents / 1_200.0)
+        var phase = 0.0
+        repeat(samplesPerNote) {
+          phase += 2.0 * PI * frequency / sampleRate
+          samples[sampleIndex++] = (0.8 * sin(phase)).toFloat()
+        }
+      }
+
+      val transcription =
+        transcribeSamples(
+          samples,
+          sampleRate,
+          length,
+          durationMs = samples.size * 1_000L / sampleRate,
+          lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+        )
+      val estimate = assertNotNull(transcription.recordingTuning)
+      assertEquals(offsetCents, estimate.offsetCents.toDouble(), 8.0)
+      assertEquals(notes.size, estimate.stableNonMeriPitchCount)
+    }
+  }
+
+  @Test
   fun refusesTuningEstimateWithoutEnoughStableNotesOrOutsideSafeRange() {
     val transcriber = emptyTranscriber()
     val length = ShakuhachiLength.L_1_8

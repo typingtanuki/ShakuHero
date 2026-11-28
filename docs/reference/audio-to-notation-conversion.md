@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 27
+revision: 28
 trailingNewlines: 0
 description: "Documents offline transcription, bounded recovery, lossless CLI provenance and timing, review flags, and playability limits."
 quadrant: reference
@@ -29,11 +29,11 @@ This is ShakuHero's pYIN-style probabilistic YIN implementation, not a call to a
 
 File transcription can use either a known length or automatic inference. The Tools > Import UI defaults to **Use selected length**, which evaluates only the selected flute's pitch table; **Detect automatically** compares all supported lengths. The desktop transcription CLI defaults to automatic inference. Its `--length <ShakuhachiLength>` option fixes a known length, while `--auto-length` explicitly selects automatic inference.
 
-For automatic inference, each supported length is evaluated against its complete pitch/register table, including meri and dai-meri identities. Every frame above the recovery RMS threshold contributes at most one match: the highest-probability pYIN candidate that lies within 80 cents of a supported pitch after applying that length's recording-tuning estimate, when available. Lengths rank first by matched-frame count, then by mean absolute pitch error.
+For automatic inference, each supported length is evaluated against its complete pitch/register table, including meri and dai-meri identities. Every frame above the recovery RMS threshold contributes at most one match: the highest-probability pYIN candidate within 80 cents of a supported pitch. Stable per-length recording-tuning estimates are retained for diagnostics but are not used to shift this scoring tolerance. Lengths rank first by matched-frame count, then by mean absolute pitch error.
 
 The transcriber retains alternative lengths when they are within one percent of the best matched-frame count (at least one frame) and within 15 cents of the best mean pitch error. When more than one length is plausible, the requested length is used only as a display fallback if it is among those candidates; otherwise the best-scoring length is shown. The result marks the selection ambiguous and keeps each candidate's tuning estimate, but withholds a single recording-tuning estimate. Identical or insufficient pitch evidence cannot establish the physical flute length.
 
-The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. The estimate helps compare length hypotheses but is not applied to note classification; ambiguities remain visible rather than being hidden by the preferred length.
+The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. Recording-tuning estimates are diagnostic only and do not affect length scoring or note classification. Applying the estimate during length scoring increased GOT Shadows from 26 to 44 events (outside the 24–40 gate) and changed selected alternatives on two generated-visible review clips without changing any note-identity match; these are not held-out instrument-length results. Ambiguities remain visible rather than being hidden by the preferred length.
 
 ## Supported pitch choice and meri mapping
 

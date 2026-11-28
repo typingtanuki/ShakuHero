@@ -57,6 +57,50 @@ class AnnotationReviewBenchmarkTest {
     }
   }
 
+  @Test
+  fun reportsAutomaticLengthScoringAgainstReviewedClips() {
+    val samplesByNumber = annotationReviewSamples.associateBy { sample -> sample.number }
+    AnnotationReviewHumanReferenceData.benchmarkReferences.forEach { reference ->
+      val sample = checkNotNull(samplesByNumber[reference.reviewNumber])
+      val durationMs = sample.endMs - sample.startMs
+      val expected = reference.eventsForBenchmark().map { event -> event.toFixedSpanEvent() }
+      val cleanupMode = reference.cleanupMode ?: TranscriptionCleanupMode.PRESERVE_EVENTS
+      val knownLength = transcribe(reference.reviewNumber, cleanupMode)
+      val automatic = transcribe(reference.reviewNumber, cleanupMode, TranscriptionLengthMode.AUTOMATIC)
+      val knownMetrics =
+        FixedSpanTranscriptionMetrics.evaluate(
+          expected,
+          transcriptionEvents(knownLength).map { event -> event.toFixedSpanEvent() },
+          durationMs,
+          BOUNDARY_TOLERANCE_MS,
+        )
+      val automaticMetrics =
+        FixedSpanTranscriptionMetrics.evaluate(
+          expected,
+          transcriptionEvents(automatic).map { event -> event.toFixedSpanEvent() },
+          durationMs,
+          BOUNDARY_TOLERANCE_MS,
+        )
+
+      println(
+        "Automatic-length pilot Review ${reference.reviewNumber}: selected=${automatic.length} " +
+          "ambiguous=${automatic.lengthIsAmbiguous} events=${automatic.notes.size} " +
+          "candidates=" +
+          automatic.lengthCandidates.joinToString { candidate ->
+            val tuning = candidate.recordingTuning?.offsetCents?.let { "%.1f".format(Locale.ROOT, it) } ?: "n/a"
+            "${candidate.length}:${candidate.matchedFrameCount}/${candidate.totalVoicedFrameCount}" +
+              "/${candidate.meanAbsolutePitchErrorCents?.let { "%.1f".format(Locale.ROOT, it) } ?: "n/a"}c" +
+              "/tuning=${tuning}c"
+          } +
+          " onset=${automaticMetrics.onsetCounts.matchedCount}/${automaticMetrics.onsetCounts.expectedCount}" +
+          " interval=${automaticMetrics.onsetAndReleaseCounts.matchedCount}/" +
+          "${automaticMetrics.onsetAndReleaseCounts.expectedCount}" +
+          " identity=${automaticMetrics.noteIdentityMatches}/${automaticMetrics.noteIdentityCompared}" +
+          " knownLengthIdentity=${knownMetrics.noteIdentityMatches}/${knownMetrics.noteIdentityCompared}",
+      )
+    }
+  }
+
   private fun aggregateCounts(
     observations: List<BenchmarkObservation>,
     select: (FixedSpanEvaluation) -> EventDetectionCounts,
@@ -156,13 +200,14 @@ class AnnotationReviewBenchmarkTest {
   private fun transcribe(
     reviewNumber: Int,
     cleanupMode: TranscriptionCleanupMode,
+    lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.KNOWN_LENGTH,
   ): AudioTranscription =
     AudioFileTranscriber(JvmAudioFileReader()).transcribe(
       filePath = "annotation-audio://annotation-review-${reviewNumber.toString().padStart(2, '0')}.wav",
       preferredLength = ShakuhachiLength.L_1_8,
       bpmOverride = GENERATED_BPM,
       cleanupMode = cleanupMode,
-      lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      lengthSelectionMode = lengthSelectionMode,
     )
 
   private fun transcriptionEvents(transcription: AudioTranscription): List<ReviewedEvent> {
