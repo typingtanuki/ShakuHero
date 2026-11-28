@@ -21,7 +21,6 @@ fun NotationEditorScreen(
   uiState: SongPlaybackUiState,
   notationText: String,
   errorMessage: String?,
-  reviewNoteNumbers: List<Int>,
   transcriptionLengthWarning: String?,
   onNotationTextChanged: (String) -> Unit,
   onBack: () -> Unit,
@@ -41,15 +40,6 @@ fun NotationEditorScreen(
     if (transcriptionLengthWarning != null) {
       Text(
         transcriptionLengthWarning,
-        color = MaterialTheme.colors.error,
-        style = MaterialTheme.typography.caption,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-      )
-    }
-
-    if (reviewNoteNumbers.isNotEmpty()) {
-      Text(
-        "Imported audio had low-confidence pitch events at original notes ${reviewNoteNumbers.joinToString(", ")}.",
         color = MaterialTheme.colors.error,
         style = MaterialTheme.typography.caption,
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),

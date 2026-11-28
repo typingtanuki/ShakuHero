@@ -16,6 +16,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftStorage
+import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
@@ -51,6 +52,7 @@ data class AnnotationNoteEvent(
   val endMs: Long,
   val note: ShakuhachiNoteWithRegister?,
   val acousticPitchEstimate: AcousticPitchEstimate? = null,
+  val reviewDecision: AnnotationReviewDecision? = null,
 )
 
 enum class AnnotationPlaybackMode(
@@ -593,6 +595,21 @@ class AnnotationViewModel(
     _uiState.value = state.copy(selectedEventIndex = eventIndex)
   }
 
+  fun setReviewDecision(
+    eventIndex: Int,
+    decision: AnnotationReviewDecision?,
+  ): Boolean {
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch || state.isTranscriptionPreparing) return false
+    val event = state.notes.getOrNull(eventIndex) ?: return false
+    if (event.reviewDecision == decision) return false
+    val updatedNotes = state.notes.toMutableList()
+    updatedNotes[eventIndex] = event.copy(reviewDecision = decision)
+    _uiState.value = state.copy(notes = updatedNotes)
+    persistActiveDraft()
+    return true
+  }
+
   fun undo(): Boolean {
     val state = _uiState.value
     if (state.hasDraftDurationMismatch || undoHistory.isEmpty()) return false
@@ -697,10 +714,11 @@ class AnnotationViewModel(
   ): Boolean {
     val state = _uiState.value
     if (edited === state.notes) return false
+    val reviewedEdits = markChangedEventsCorrected(state.notes, edited)
     rememberUndo(state)
     _uiState.value =
       state.copy(
-        notes = edited,
+        notes = reviewedEdits,
         selectedEventIndex = selectedEventIndex,
         canUndo = undoHistory.isNotEmpty(),
         canRedo = false,
@@ -784,7 +802,8 @@ class AnnotationViewModel(
       }
   }
 
-  private fun AnnotationNoteEvent.toDraftEvent(): AnnotationDraftEvent = AnnotationDraftEvent(startMs, endMs, note, acousticPitchEstimate)
+  private fun AnnotationNoteEvent.toDraftEvent(): AnnotationDraftEvent =
+    AnnotationDraftEvent(startMs, endMs, note, acousticPitchEstimate, reviewDecision)
 
   private fun regenerateSoundModelSpectrogram() {
     val state = _uiState.value
@@ -999,7 +1018,7 @@ class AnnotationViewModel(
           val reviewDraft = if (durationChanged) importedDraft else reusableDraft
           val savedReview =
             reviewDraft?.reviewedEvents?.map { event ->
-              AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate)
+              AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate, event.reviewDecision)
             }
           val noteEvents = savedReview ?: generatedEvents
           val humanReferenceEvents =

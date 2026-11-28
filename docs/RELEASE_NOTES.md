@@ -257,3 +257,4 @@
 - Replace Kojo's unsynchronized full-song timing gate with human-labeled Review 15 event boundaries; merge same-pitch RE segments when onset evidence is unclear.
 
 - Record the available user-edited Review 01–03 and 11–15 annotations as a limited development reference; explicitly exclude blind-ground-truth and held-out accuracy claims.
+- Add a source-timed annotation review queue with replay, event navigation, corrections, confirm/defer decisions, and explicit separation of pYIN support, acoustic F0, and pitch-table alternatives; independent-label evaluation remains open.

@@ -77,6 +77,7 @@ import androidx.compose.ui.window.Dialog
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramData
+import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -99,12 +100,15 @@ import com.shaku.hero.viewmodel.AnnotationNoteEvent
 import com.shaku.hero.viewmodel.AnnotationPlaybackMode
 import com.shaku.hero.viewmodel.AnnotationPlaybackSpeed
 import com.shaku.hero.viewmodel.AnnotationReportFormatter
+import com.shaku.hero.viewmodel.AnnotationReviewFlag
+import com.shaku.hero.viewmodel.AnnotationReviewTriage
 import com.shaku.hero.viewmodel.AnnotationTextCodec
 import com.shaku.hero.viewmodel.AnnotationTimelineEditor
 import com.shaku.hero.viewmodel.AnnotationUiState
 import com.shaku.hero.viewmodel.AnnotationViewModel
 import com.shaku.hero.viewmodel.DifficultyFilters
 import com.shaku.hero.viewmodel.HeroUiState
+import com.shaku.hero.viewmodel.annotationReviewQueueEventIndices
 import kotlinx.coroutines.launch
 import org.koin.compose.viewmodel.koinViewModel
 import kotlin.math.ceil
@@ -193,11 +197,13 @@ fun AnnotationScreen(
   var showReport by remember { mutableStateOf(false) }
   var showPlaybackSettings by remember { mutableStateOf(false) }
   var showAnnotationTransfer by remember { mutableStateOf(false) }
+  var showReviewQueue by remember(state.selectedSong?.id) { mutableStateOf(false) }
   var controlsExpanded by rememberSaveable { mutableStateOf(true) }
   val controlsScrollState = rememberScrollState()
   val timelineListState = rememberLazyListState()
   val selectedEventIndex = (state.selectedEventIndex ?: 0).coerceIn(0, (state.notes.size - 1).coerceAtLeast(0))
   val selectedEvent = state.notes.getOrNull(selectedEventIndex)
+  val reviewFlags = remember(state.notes, state.pitchContour) { AnnotationReviewTriage.prioritize(state.notes, state.pitchContour) }
   val selectTimelineEvent = viewModel::selectEvent
   val clipboard = LocalClipboard.current
   val coroutineScope = rememberCoroutineScope()
@@ -374,6 +380,13 @@ fun AnnotationScreen(
                   },
               ) {
                 Text("Play span")
+              }
+              TextButton(
+                onClick = { showReviewQueue = true },
+                enabled = state.notes.isNotEmpty() && !state.isTranscriptionPreparing && !state.hasDraftDurationMismatch,
+              ) {
+                val pendingReviewCount = reviewFlags.count { flag -> state.notes[flag.eventIndex].reviewDecision == null }
+                Text("Review queue ($pendingReviewCount)")
               }
               TextButton(
                 onClick = {
@@ -567,6 +580,29 @@ fun AnnotationScreen(
     }
   }
 
+  if (showReviewQueue) {
+    AnnotationReviewQueueDialog(
+      notes = state.notes,
+      flags = reviewFlags,
+      canEdit = canEditTimeline,
+      canPlay = annotationPlaybackEnabled(state),
+      onDismiss = { showReviewQueue = false },
+      onOpenEvent = { index ->
+        selectTimelineEvent(index)
+        showReviewQueue = false
+      },
+      onPlaySpan = { index -> viewModel.playSelectedEventWithContext(index) },
+      onEditPitch = { index ->
+        showReviewQueue = false
+        editingNoteIndex = index
+      },
+      onEditTiming = { index ->
+        showReviewQueue = false
+        editingTimingIndex = index
+      },
+      onReviewDecision = { index, decision -> viewModel.setReviewDecision(index, decision) },
+    )
+  }
   if (showPlaybackSettings) {
     AnnotationPlaybackDialog(
       state = state,
@@ -1202,6 +1238,114 @@ private fun AnnotationReportDialog(
           ) {
             Text(if (copied) "Copied" else "Copy report")
           }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AnnotationReviewQueueDialog(
+  notes: List<AnnotationNoteEvent>,
+  flags: List<AnnotationReviewFlag>,
+  canEdit: Boolean,
+  canPlay: Boolean,
+  onDismiss: () -> Unit,
+  onOpenEvent: (Int) -> Unit,
+  onPlaySpan: (Int) -> Unit,
+  onEditPitch: (Int) -> Unit,
+  onEditTiming: (Int) -> Unit,
+  onReviewDecision: (Int, AnnotationReviewDecision?) -> Unit,
+) {
+  var showAllEvents by remember { mutableStateOf(false) }
+  val flagsByIndex = remember(flags) { flags.associateBy { flag -> flag.eventIndex } }
+  val visibleIndices = remember(notes, flags, showAllEvents) { annotationReviewQueueEventIndices(notes, flags, showAllEvents) }
+
+  Dialog(onDismissRequest = onDismiss) {
+    Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
+      Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text("Audio review queue", style = MaterialTheme.typography.h6)
+        Text(
+          "Ordered by heuristic evidence, not estimated accuracy. Unflagged events are not confirmed correct.",
+          style = MaterialTheme.typography.caption,
+        )
+        TextButton(onClick = { showAllEvents = !showAllEvents }) {
+          Text(if (showAllEvents) "Show flagged items only" else "Show every event")
+        }
+        Box(modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (visibleIndices.isEmpty()) {
+              Text("No pending flagged spans. Review every event to inspect unflagged spans.")
+            }
+            visibleIndices.forEach { eventIndex ->
+              val event = notes[eventIndex]
+              val flag = flagsByIndex[eventIndex]
+              val noteDescription = event.note?.let { note -> "${note.register.name} ${note.note.name}" } ?: "REST"
+              Column(
+                modifier = Modifier.fillMaxWidth().background(MaterialTheme.colors.background, RoundedCornerShape(6.dp)).padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Text("Event ${eventIndex + 1} · ${event.startMs}–${event.endMs} ms · $noteDescription")
+                if (flag == null) {
+                  Text(
+                    "No current heuristic flag; this span remains available for manual review.",
+                    style = MaterialTheme.typography.caption,
+                  )
+                } else {
+                  Text(
+                    flag.reasons.joinToString(" · ") { reason -> reason.title },
+                    style = MaterialTheme.typography.subtitle2,
+                  )
+                  flag.evidence.forEach { detail -> Text(detail, style = MaterialTheme.typography.caption) }
+                }
+                event.acousticPitchEstimate?.let { estimate ->
+                  Text("Selected acoustic F0 median: ${estimate.medianFrequencyHz} Hz", style = MaterialTheme.typography.caption)
+                  val alternatives = estimate.pitchTableAlternatives
+                  if (alternatives.size > 1) {
+                    val identities = alternatives.joinToString { alternative -> "${alternative.note.name} ${alternative.register.name}" }
+                    Text("Pitch-table identities within 5 cents: $identities", style = MaterialTheme.typography.caption)
+                    Text("These are notation-table matches, not separate acoustic F0 hypotheses.", style = MaterialTheme.typography.caption)
+                  }
+                }
+                Text(
+                  when (event.reviewDecision) {
+                    null -> "Pending review"
+                    AnnotationReviewDecision.CONFIRMED -> "Confirmed by reviewer"
+                    AnnotationReviewDecision.DEFERRED -> "Deferred"
+                    AnnotationReviewDecision.CORRECTED -> "Corrected by reviewer"
+                  },
+                  style = MaterialTheme.typography.caption,
+                )
+                FlowRow(
+                  horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                  TextButton(onClick = { onPlaySpan(eventIndex) }, enabled = canPlay) { Text("Play span") }
+                  TextButton(onClick = { onOpenEvent(eventIndex) }) { Text("Open event") }
+                  TextButton(onClick = { onEditPitch(eventIndex) }, enabled = canEdit) { Text("Edit pitch/rest") }
+                  TextButton(onClick = { onEditTiming(eventIndex) }, enabled = canEdit) { Text("Edit timing") }
+                  if (event.reviewDecision == null) {
+                    TextButton(onClick = { onReviewDecision(eventIndex, AnnotationReviewDecision.CONFIRMED) }, enabled = canEdit) {
+                      Text("Confirm")
+                    }
+                    TextButton(onClick = { onReviewDecision(eventIndex, AnnotationReviewDecision.DEFERRED) }, enabled = canEdit) {
+                      Text("Defer")
+                    }
+                  } else {
+                    TextButton(onClick = { onReviewDecision(eventIndex, null) }, enabled = canEdit) { Text("Reopen") }
+                  }
+                }
+              }
+            }
+          }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Spacer(Modifier.weight(1f))
+          TextButton(onClick = onDismiss) { Text("Close") }
         }
       }
     }

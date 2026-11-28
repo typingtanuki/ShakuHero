@@ -11,7 +11,6 @@ import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.playNoteWithExpressionCurve
-import com.shaku.hero.audio.uncertainTranscriptionNoteNumbers
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
@@ -141,7 +140,6 @@ data class HeroUiState(
   val showAnnotationWorkspace: Boolean = false,
   val showNotationEditor: Boolean = false,
   val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
-  val transcriptionReviewNoteNumbers: List<Int> = emptyList(),
   val notationEditorError: String? = null,
   val transcriptionLengthWarning: String? = null,
   val annotationDraftId: String? = null,
@@ -1670,7 +1668,6 @@ class HeroViewModel(
         showSongPlayback = false,
         showNotationEditor = true,
         selectedSong = song,
-        transcriptionReviewNoteNumbers = uncertainTranscriptionNoteNumbers(song.notes),
         songStringInput =
           SongNotationParser.toNotationString(
             song.notes,
@@ -1693,7 +1690,6 @@ class HeroViewModel(
         selectedSong = null,
         notationPreviewNotes = emptyList(),
         notationEditorError = null,
-        transcriptionReviewNoteNumbers = emptyList(),
         transcriptionLengthWarning = null,
       )
   }

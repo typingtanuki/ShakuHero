@@ -15,6 +15,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,10 +27,12 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AnnotationAudioPlayer
+import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftSource
 import com.shaku.hero.data.AnnotationDraftStorage
+import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
@@ -126,6 +129,16 @@ class AnnotationPlaybackReadinessTest {
         assertEquals("annotation-audio://${sample.recordingName}", player.preparedAudioPath)
         assertTrue(viewModel.uiState.value.isLocalAudioDraft)
         awaitAnalysis(viewModel)
+        assertTrue(viewModel.setReviewDecision(0, AnnotationReviewDecision.DEFERRED))
+        assertTrue(viewModel.flushDraft())
+        assertEquals(
+          AnnotationReviewDecision.DEFERRED,
+          storage
+            .load(sample.id)
+            ?.reviewedEvents
+            ?.single()
+            ?.reviewDecision,
+        )
 
         val correctedNote = ShakuhachiNote.RI
         viewModel.changeNote(0, correctedNote, originalNote.register)
@@ -137,6 +150,7 @@ class AnnotationPlaybackReadinessTest {
         val savedEvent = savedDraft.reviewedEvents.single()
         val savedReviewNote = savedEvent.note?.note
         assertEquals(correctedNote, savedReviewNote)
+        assertEquals(AnnotationReviewDecision.CORRECTED, savedEvent.reviewDecision)
 
         viewModel.onScreenExited()
         val resumedViewModel =
@@ -152,6 +166,7 @@ class AnnotationPlaybackReadinessTest {
           val resumedEvent = resumedState.notes.single()
           val resumedNote = resumedEvent.note?.note
           assertEquals(correctedNote, resumedNote)
+          assertEquals(AnnotationReviewDecision.CORRECTED, resumedEvent.reviewDecision)
         } finally {
           resumedViewModel.onScreenExited()
         }
@@ -779,10 +794,56 @@ class AnnotationPlaybackReadinessTest {
       onNode(hasText("Rest") and hasAnyAncestor(isPopup())).performClick()
       onNodeWithText("Note").assertDoesNotExist()
       onNodeWithText("Apply").performClick()
-      assertEquals(listOf(noteEvent(event).copy(note = null)), viewModel.uiState.value.notes)
+      assertEquals(
+        listOf(noteEvent(event).copy(note = null, reviewDecision = AnnotationReviewDecision.CORRECTED)),
+        viewModel.uiState.value.notes,
+      )
 
       onNodeWithText("Undo").performScrollTo().performClick()
       assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun reviewQueueExplainsFlagsAndKeepsUnflaggedEventsNavigable() =
+    runComposeUiTest {
+      val baseNote = checkNotNull(draftEvent().note)
+      val flaggedEvent =
+        AnnotationDraftEvent(
+          0L,
+          1_000L,
+          baseNote.copy(transcriptionConfidence = 0.2f),
+        )
+      val unflaggedEvent =
+        AnnotationDraftEvent(
+          1_000L,
+          2_000L,
+          baseNote.copy(transcriptionConfidence = 0.8f),
+        )
+      val events = listOf(flaggedEvent, unflaggedEvent)
+      val storedDraft =
+        importedDraft(2_000L, events, events).copy(
+          pitchContour =
+            listOf(
+              PitchContourPoint(1_025.0, 440f, 0.8f),
+              PitchContourPoint(1_050.0, 440f, 0.8f),
+              PitchContourPoint(1_075.0, 440f, 0.8f),
+            ),
+        )
+      val storage = InMemoryAnnotationDraftStorage(listOf(storedDraft))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, SilentAudioFileReader(2_000L))
+      setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = viewModel) } }
+      waitUntil(timeoutMillis = 15_000L) { viewModel.uiState.value.spectrogram != null }
+
+      onNodeWithText("Review queue (1)").performScrollTo().performClick()
+      onNodeWithText("Low detector support", substring = true).assertExists()
+      onNodeWithText("support is not an accuracy probability", substring = true).assertExists()
+      onNodeWithText("Confirm").performClick()
+      onNodeWithText("No pending flagged spans. Review every event to inspect unflagged spans.").assertExists()
+      onNodeWithText("Show every event").performClick()
+      onNodeWithText("Event 2 · 1000–2000 ms · OTSU RO").assertExists()
+      onAllNodesWithText("Open event")[1].performClick()
+      assertEquals(1, viewModel.uiState.value.selectedEventIndex)
     }
 
   @OptIn(ExperimentalTestApi::class)

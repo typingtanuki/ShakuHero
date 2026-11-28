@@ -36,6 +36,7 @@ class JvmAnnotationDraftStorageTest {
               pitchTableAlternatives =
                 listOf(PitchIdentityAlternative(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 440f, 0f)),
             ),
+          reviewDecision = AnnotationReviewDecision.DEFERRED,
         )
       val draft =
         AudioAnnotationDraft(

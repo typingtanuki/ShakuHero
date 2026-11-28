@@ -7,11 +7,19 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class AnnotationReviewDecision {
+  CONFIRMED,
+  DEFERRED,
+  CORRECTED,
+}
+
+@Serializable
 data class AnnotationDraftEvent(
   val startMs: Long,
   val endMs: Long,
   val note: ShakuhachiNoteWithRegister?,
   val acousticPitchEstimate: AcousticPitchEstimate? = null,
+  val reviewDecision: AnnotationReviewDecision? = null,
 )
 
 @Serializable
