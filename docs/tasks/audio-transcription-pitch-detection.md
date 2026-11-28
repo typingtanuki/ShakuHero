@@ -27,7 +27,27 @@ The annotation workspace prioritizes events with low detector support, ambiguous
 
 Selected acoustic F0 and pitch-table identities are presented separately. Pitch-table alternatives are nearby notation matches, not alternate acoustic hypotheses or fingering recommendations. pYIN periodicity and mean detector support are support evidence, never a percentage chance that the note is correct. An F0 gap and return can suggest a missed re-attack or brief rest but cannot distinguish those by itself.
 
-Event decisions are retained in local imported-audio drafts; edits to event content mark that span corrected. The current GOT review references were edited with generated suggestions visible, so they can serve only as a non-blind development pilot. The queue's error recall at a fixed listening budget and reviewer active time remain unmeasured; independent labels are required before evaluating those acceptance criteria.
+Event decisions are retained in local imported-audio drafts; edits to event content mark that span corrected. The review queue was evaluated as a non-blind pilot on generated-visible user annotations; the results below are a development comparison, not independent or held-out accuracy.
+
+### Non-blind review-queue pilot
+
+The desktop benchmark compares the top four event spans per manifest-backed excerpt in Reviews 11–15. A known-error target is a generated event paired within 200 ms of reference onset but with the wrong note/register or a release error over 200 ms, plus unmatched generated events; unmatched reference events are assigned to an overlapping generated event where possible. Targets are deduplicated by generated event span. No target was unrepresented. This measures candidate-span selection, not actual listening time or human review speed.
+
+| Selection policy | Known-error spans selected | Candidate spans selected | Recall |
+|---|---:|---:|---:|
+| Reason-based review queue, top four | 7/12 | 19 | 58.3% |
+| Existing low-support warnings (`<0.5`, source order, capped at four per clip) | 6/12 | 18 | 50.0% |
+| Support-only top four (lowest support first, then source time) | 4/12 | 20 | 33.3% |
+
+The five known targets missed by the reason-based queue:
+
+- Review 11, generated event 2 (0.812–3.703 s): release is 212 ms early.
+- Review 11, generated event 7 (11.133–14.000 s): unmatched `TSU_DM`; the user reference ends with `RO` then `RO_M`.
+- Review 13, generated event 8 (8.997–9.148 s): release is 2,322 ms early.
+- Review 13, generated event 14 (13.305–13.386 s): predicted `REST` where the reference has `RO`; release is 614 ms early.
+- Review 13, generated event 15 (13.386–14.000 s): unmatched generated `RO_M`.
+
+All 12 targets map to an event reachable through “Show every event”; this is navigation coverage, not an observed exhaustive human audit. Reviews 01–02 lack manifest source/hash rows and are excluded from this fixed-span score. Review 03 has an unresolved user-note versus acoustically favored F0 identity and is excluded. Suggestions were visible during every included annotation, and no active review-time data exists; do not interpret these figures as independent recall or a speedup.
 
 ## Multi-recording diagnostics
 
