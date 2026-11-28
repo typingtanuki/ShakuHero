@@ -2,7 +2,9 @@
 
 ## Recommendation
 
-For the original human-validation track, independently timed solo excerpts remain necessary before claiming precise real-shakuhachi timing accuracy; the diagnostic clock fix and persistent local review workspace are implemented. They are no longer prerequisites for all improvement experiments: [Transcription without hand-synchronized notation](weakly-supervised-transcription.md) describes a separate path using existing weak score/audio pairs, externally labeled public data, synthetic phrases, and acoustic teachers. Automatically aligned scores remain weak labels, not independent timing ground truth.
+For the original human-validation track, independently timed solo excerpts remain necessary before claiming precise real-shakuhachi timing accuracy; the diagnostic clock fix and persistent local review workspace are implemented. The project owner approved using the available Review 01–03 and 11–15 event reports as a small user-edited reference set. These labels were edited with generated transcription visible, so they are not blind or independent ground truth and cannot support unbiased accuracy or held-out claims. Boundary uncertainty, reviewer time, and disagreement were not recorded; the 200 ms regression tolerance is not an uncertainty estimate.
+
+These reviewed excerpts are no longer prerequisites for all improvement experiments: [Transcription without hand-synchronized notation](weakly-supervised-transcription.md) describes a separate path using existing weak score/audio pairs, externally labeled public data, synthetic phrases, and acoustic teachers. Automatically aligned scores remain weak labels, not independent timing ground truth.
 
 ## Current workflow
 
@@ -36,6 +38,7 @@ The recording-level mean candidate score, per-note detector support, and `?` for
 | **Timing has no independent real-recording baseline.** | The [GOT alignment investigation](got-audio-score-alignment.md#raw-audio-pyin-alignment-experiment) compares score excerpts with longer recordings containing repeats. A historical search directly on the raw-audio pYIN path matched only 2/23 Lament, 8/32 Shadows, and 13/52 Sun events under its pitch/onset rule. These are conditional alignment counts, not measured transcription recall. Lament also contains rain and thunder. Neither score-window searches, transcriber-derived scale timestamps, nor synthesized roundtrips establish real onset/release accuracy. |
 | **Pitch-only notation review still misses acoustic failure classes.** | [Import review](../../composeApp/src/commonMain/kotlin/com/shaku/hero/ui/screens/NotationEditorScreen.kt#L41) shows ambiguous length and low-support event numbers but cannot identify missed notes or timing errors from audio. MIDI and notation-string imports still hand off a song rather than source audio; WAV/MP3 imports now enter the annotation workspace with source timing and acoustic evidence. |
 | **The existing annotation workspace is now used for local audio review.** | The editor retains the source audio, generated events, pitch contour, and a separate reviewed timeline for WAV/MP3 imports. Drafts persist locally and the latest resumes; the source fingerprint and review state appear in the version-1 text export. A source-duration mismatch protects the saved review. Imported recordings have no independent score lane, and the workspace does not yet provide event-range looping or reason-based triage. |
+| **Human-edited labels are development references, not blind ground truth.** | The owner-approved Review 01–03 and 11–15 event reports were made with generated transcription visible. Review 11 has eight human-labeled events, while the transcriber emits seven and ends with `TSU_DM` instead of the reported `RO` then `RO_M`; its passing regression gates only the confirmed REST. This note-path mismatch is not a passing full-event baseline. Boundary uncertainty, reviewer time, and disagreement were not recorded. |
 
 ### Focused desktop check
 
@@ -65,7 +68,7 @@ Beads is the source of truth for status and dependencies; the existing accuracy 
 | Bead | Scope and ordering |
 |---|---|
 | `shaku-hero-0yj.15` | Completed: fix diagnostic source time and frame geometry. |
-| `shaku-hero-0yj.16` | Independently label a permission-cleared pilot; can start with existing tools when audio and reviewers are available. Contributes to the existing corpus issue `shaku-hero-0yj.6`, but does not replace it. |
+| `shaku-hero-0yj.16` | Completed as a limited user-edited reference pilot using available Review 01–03 and 11–15 event reports. Suggestions were visible during annotation; this is not blind/independent ground truth and does not replace corpus `.6` or support held-out claims. |
 | `shaku-hero-0yj.17` | Build the fixed-span benchmark after `.15` and `.16`. Use it to inform the existing timing issue `shaku-hero-bfp.2` and gap/short-note issue `shaku-hero-g67`. |
 | `shaku-hero-0yj.18` | Completed: route WAV/MP3 import to the existing annotation workspace with persistent, source-bound drafts. |
 | `shaku-hero-0yj.19` | Completed: focused audition, looping, playhead splits, and reversible exact-time edits accepted by the owner; formal usability measurements waived in favor of live feedback. |

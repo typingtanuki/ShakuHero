@@ -254,3 +254,5 @@
 - Correct REIROH sample labels and regressions so the voice/music intro is leading REST, not an unsupported RE_M pickup.
 
 - Replace Kojo's unsynchronized full-song timing gate with human-labeled Review 15 event boundaries; merge same-pitch RE segments when onset evidence is unclear.
+
+- Record the available user-edited Review 01–03 and 11–15 annotations as a limited development reference; explicitly exclude blind-ground-truth and held-out accuracy claims.

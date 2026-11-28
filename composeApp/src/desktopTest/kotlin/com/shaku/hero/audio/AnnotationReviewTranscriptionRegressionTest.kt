@@ -113,6 +113,17 @@ class AnnotationReviewTranscriptionRegressionTest {
 
   @Test
   fun review11ShadowsHasOneHumanLabeledRest() {
+    val expectedEvents =
+      listOf(
+        event(0L, 803L, ShakuhachiNote.RO),
+        event(803L, 3_915L, ShakuhachiNote.RO_M),
+        event(3_915L, 7_543L, ShakuhachiNote.REST),
+        event(7_543L, 9_950L, ShakuhachiNote.RO_M),
+        event(9_950L, 10_449L, ShakuhachiNote.RO),
+        event(10_449L, 10_698L, ShakuhachiNote.RO_M),
+        event(10_698L, 10_948L, ShakuhachiNote.RO),
+        event(10_948L, 14_000L, ShakuhachiNote.RO_M),
+      )
     val transcription =
       AudioFileTranscriber(JvmAudioFileReader()).transcribe(
         filePath = "annotation-audio://annotation-review-11.wav",
@@ -131,9 +142,16 @@ class AnnotationReviewTranscriptionRegressionTest {
       }
     }
 
-    assertEquals(1, restEvents.size, "Review 11 human-labeled REST; actual events: ${transcription.notes}")
-    assertTrue(abs(restEvents.single().startMs - 3_915L) <= 250L, "Review 11 REST start: $restEvents")
-    assertTrue(abs(restEvents.single().endMs - 7_543L) <= 250L, "Review 11 REST end: $restEvents")
+    val expectedRests = expectedEvents.filter { event -> event.note == ShakuhachiNote.REST }
+    assertEquals(expectedRests.size, restEvents.size, "Review 11 human-labeled REST; actual events: $restEvents")
+    assertTrue(
+      abs(restEvents.single().startMs - expectedRests.single().startMs) <= 250L,
+      "Review 11 REST start: $restEvents",
+    )
+    assertTrue(
+      abs(restEvents.single().endMs - expectedRests.single().endMs) <= 250L,
+      "Review 11 REST end: $restEvents",
+    )
   }
 
   @Test
