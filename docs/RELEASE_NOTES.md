@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Add fixed-span transcription benchmarking for user-edited Reviews 11–15 with manifest provenance, boundary, voicing/rest, and note-identity diagnostics; document non-blind-reference limits.
 - Restore an 8 ms repeated-note articulation in sound-model playback and annotation preview; remove passing review samples from the selector and add six focused excerpts for failing transcription gates.
 - Preserve short human-validated interior rests during aggressive audio-transcription cleanup, based on the Review 12 Sun's Warm Embrace excerpt.
 - Add regression baselines from three human-reviewed annotation clips with strict acoustic note-path, register, and full-duration checks; ambiguous same-pitch splits, short unsupported internal gaps, and boundaries remain diagnostic.
