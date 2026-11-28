@@ -45,6 +45,18 @@ class ShakuhachiSoundModelTranscriptionTest {
           note.measuredDurationMs?.toDouble() ?: note.noteDuration * 15_000.0 / bpm
         }
       }
+    val expectedNoteContext =
+      referenceNotes
+        .take(18)
+        .mapIndexed { index, note ->
+          "${index + 1}:${note.note}/${note.register}(${note.measuredDurationMs ?: note.noteDuration})"
+        }.joinToString()
+    val actualNoteContext =
+      detectedNotes
+        .take(18)
+        .mapIndexed { index, note ->
+          "${index + 1}:${note.note}/${note.register}(${note.measuredDurationMs ?: note.noteDuration})"
+        }.joinToString()
 
     val sourceWindows = pitchWindows(recording.samples, recording.sampleRate)
     val renderedWindows = pitchWindows(rendered, recording.sampleRate)
@@ -89,7 +101,11 @@ class ShakuhachiSoundModelTranscriptionTest {
     assertTrue(rendered.isNotEmpty(), "The sound model produced no audio")
     assertTrue(actualMapping.isNotEmpty(), "The sound-model audio produced no transcription")
     assertTrue(pitchErrorsCents.isNotEmpty(), "No paired pitched windows to compare")
-    assertTrue(mappingPercent >= 90f, "Tone mapping fell below 90%: $mappedCount/${expectedMapping.size}")
+    assertTrue(
+      mappingPercent >= 90f,
+      "Tone mapping fell below 90%: $mappedCount/${expectedMapping.size}; " +
+        "expected=$expectedNoteContext; actual=$actualNoteContext",
+    )
     assertTrue(pitchMatchPercent >= 85f, "Pitch matching fell below 85%: $matchedPitches/${pitchErrorsCents.size}")
     assertTrue(volumeMatchPercent >= 80f, "Volume matching fell below 80%: $matchedVolumes/${volumeErrorsDb.size}")
   }
