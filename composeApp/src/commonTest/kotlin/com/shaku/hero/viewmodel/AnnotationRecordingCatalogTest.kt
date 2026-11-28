@@ -39,6 +39,9 @@ class AnnotationRecordingCatalogTest {
         "bad-transcription-review-14",
         "bad-transcription-review-15",
         "bad-transcription-review-16",
+        "bad-transcription-review-17",
+        "bad-transcription-review-18",
+        "bad-transcription-review-19",
       ),
       songs.map { song -> song.id },
     )
@@ -50,7 +53,7 @@ class AnnotationRecordingCatalogTest {
 
   @Test
   fun reviewSamplesMatchCurrentSoloSourcePairsAndKeepTheirReviewWindows() {
-    assertEquals((4..16).toList(), annotationReviewSamples.map { sample -> sample.number })
+    assertEquals((4..19).toList(), annotationReviewSamples.map { sample -> sample.number })
     assertEquals(
       listOf(
         "bad/Shishi_4.txt",
@@ -66,6 +69,9 @@ class AnnotationRecordingCatalogTest {
         "Known-length lesson label: RO, TSU, RE, CHI, RI",
         "Kojo No Tsuki.mid",
         "Sound-model transcription regression",
+        "Bundled GOT score: Shadows in the Fog",
+        "Bundled GOT score: Shadows in the Fog",
+        "Bundled GOT score: Shadows in the Fog",
       ),
       annotationReviewSamples.map { sample -> sample.notationFile },
     )
@@ -94,15 +100,18 @@ class AnnotationRecordingCatalogTest {
         "media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav",
         "media/kojo_no_tsuki.mp3",
         "media/test_data/AzumaKomoriuta.wav",
+        "media/test_data/GOT-Shadows-In-The-Fog.wav",
+        "media/test_data/GOT-Shadows-In-The-Fog.wav",
+        "media/test_data/GOT-Shadows-In-The-Fog.wav",
       ),
       annotationReviewSamples.map { sample -> sample.sourceFile },
     )
     assertEquals(
-      List(7) { "shakuhachi solo" } + List(6) { "transcription regression fixture" },
+      List(7) { "shakuhachi solo" } + List(9) { "transcription regression fixture" },
       annotationReviewSamples.map { sample -> sample.sourceLabel },
     )
     assertEquals(
-      listOf(0.533f, 0.548f, 0.557f, 0.611f, 0.620f, 0.633f, 0.644f) + List<Float?>(6) { null },
+      listOf(0.533f, 0.548f, 0.557f, 0.611f, 0.620f, 0.633f, 0.644f) + List<Float?>(9) { null },
       annotationReviewSamples.map { sample -> sample.manifestConfidence },
     )
     assertEquals(
@@ -120,6 +129,9 @@ class AnnotationRecordingCatalogTest {
         0L to 6_400L,
         41_868L to 55_868L,
         678L to 14_678L,
+        87_500L to 101_500L,
+        101_000L to 115_000L,
+        109_134L to 123_134L,
       ),
       annotationReviewSamples.map { sample -> sample.startMs to sample.endMs },
     )
@@ -138,10 +150,13 @@ class AnnotationRecordingCatalogTest {
         0L to 2_275L,
         45_868L to 51_868L,
         4_678L to 10_678L,
+        91_500L to 97_500L,
+        105_000L to 111_000L,
+        113_134L to 119_134L,
       ),
       annotationReviewSamples.map { sample -> sample.focusStartMs to sample.focusEndMs },
     )
-    assertEquals(6, annotationReviewSamples.count { sample -> sample.reviewReason != null })
+    assertEquals(9, annotationReviewSamples.count { sample -> sample.reviewReason != null })
     assertTrue(annotationReviewSamples.all { sample -> sample.clipSha256.length == 64 })
   }
 }

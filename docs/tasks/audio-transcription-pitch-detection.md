@@ -91,6 +91,8 @@ All 12 targets map to an event reachable through “Show every event”; this is
 
 - The raw-audio pYIN candidate-mass alignment now selects GOT passage offsets without using generated event timestamps and estimates a separate global pitch shift per tune. It yields only 2/23, 8/32, and 13/52 relative-pitch event matches for Lament, Shadows, and Sun; conditional matched long-note end errors remain 9.23, 12.32, and 3.39 sixteenths. This is enough to reject a global boundary correction, not enough to claim accurate onset/release timing. The 4-/5-frame and frame-center experiments remain rejected; no production boundary change is justified.
 - Local pYIN transition-likelihood alignment orients 8/19 Lament, 17/30 Shadows, and 45/51 Sun score transitions, but matches only 2, 6, and 10 generated events. Conditional onset errors are 2.57/2.77/2.02 sixteenths; matched long-end errors are unavailable for Lament, 15.68 for Shadows (one note), and 4.68 for Sun (three notes). This did not beat direct candidate-mass alignment; no boundary correction is supported.
+- The duration-only Shadows gate currently reports extra REST candidates at 93.262–96.397 s, 106.730–109.761 s, and 116.134–117.643 s. Three source-timed review excerpts cover all four candidate rests; these are review targets, not confirmed false rests, until a human labels them.
+
 
 
 ### 2. Decouple note boundaries from the beat grid — partially implemented
