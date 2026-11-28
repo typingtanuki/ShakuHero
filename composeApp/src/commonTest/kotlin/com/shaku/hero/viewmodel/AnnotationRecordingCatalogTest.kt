@@ -74,6 +74,11 @@ class AnnotationRecordingCatalogTest {
       "REIROH scale — voice/music intro",
       annotationReviewSamples.first { sample -> sample.number == 14 }.title,
     )
+
+    assertEquals(
+      "Kojo no Tsuki — human timing review",
+      annotationReviewSamples.first { sample -> sample.number == 15 }.title,
+    )
     assertEquals(
       listOf(
         "Chikuho-ryū-Nezasa-ha-Kimpū-ryū-根笹派-錦風流-Shishi__youtube-peuSuCcRXPY.opus",

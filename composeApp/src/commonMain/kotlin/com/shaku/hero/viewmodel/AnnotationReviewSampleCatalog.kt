@@ -220,7 +220,7 @@ internal val annotationReviewSamples =
     ),
     AnnotationReviewSample(
       number = 15,
-      title = "Kojo no Tsuki — timing gate",
+      title = "Kojo no Tsuki — human timing review",
       school = "Min'yo",
       sourceFile = "media/kojo_no_tsuki.mp3",
       notationFile = "Kojo No Tsuki.mid",
@@ -231,7 +231,7 @@ internal val annotationReviewSamples =
       focusStartMs = 45_868L,
       focusEndMs = 51_868L,
       clipSha256 = "f9bf79fbf31f2eeaad63b3fb59ce82a4993aa476af10f3b7a8791e2abce172a3",
-      reviewReason = "The timing baseline finds nine events within 500 ms; 25 are required.",
+      reviewReason = "Review 15 provides human event timings; adjacent same-pitch segments may merge without clear onset evidence.",
     ),
     AnnotationReviewSample(
       number = 16,

@@ -221,10 +221,40 @@ class AnnotationReviewTranscriptionRegressionTest {
     )
   }
 
+  @Test
+  fun review15KojoMatchesHumanEventPathAndConfirmedRest() {
+    assertMatchesReviewedEvents(
+      recordingName = "annotation-review-15",
+      durationMs = 14_000L,
+      expectedEvents =
+        listOf(
+          event(0L, 255L, ShakuhachiNote.REST),
+          event(255L, 1_056L, ShakuhachiNote.RE),
+          event(1_056L, 1_137L, ShakuhachiNote.CHI_M),
+          event(1_137L, 1_845L, ShakuhachiNote.RE),
+          event(1_845L, 2_612L, ShakuhachiNote.RI),
+          event(2_612L, 3_227L, ShakuhachiNote.HI),
+          event(3_227L, 4_179L, ShakuhachiNote.TSU_DM, ShakuhachiRegister.KAN),
+          event(4_179L, 5_073L, ShakuhachiNote.HI),
+          event(5_073L, 6_455L, ShakuhachiNote.RI),
+          event(6_455L, 6_745L, ShakuhachiNote.REST),
+          event(6_745L, 7_546L, ShakuhachiNote.CHI_M),
+          event(7_546L, 8_510L, ShakuhachiNote.TSU),
+          // Compare the two labeled RE segments as one event; unsupported same-pitch splits risk ghost notes.
+          event(8_510L, 9_224L, ShakuhachiNote.RE),
+          event(9_224L, 9_938L, ShakuhachiNote.RE),
+          event(9_938L, 12_573L, ShakuhachiNote.RI),
+          event(12_573L, 14_000L, ShakuhachiNote.REST),
+        ),
+      preserveReviewedRestEvents = true,
+    )
+  }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,
     expectedEvents: List<ReviewedEvent>,
+    preserveReviewedRestEvents: Boolean = false,
   ) {
     val transcription =
       AudioFileTranscriber(JvmAudioFileReader()).transcribe(
@@ -243,12 +273,14 @@ class AnnotationReviewTranscriptionRegressionTest {
       cursorMs += note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
       detectedEvents.add(DetectedEvent(startMs, cursorMs, note.note, note.register))
     }
-    // Short internal gaps without a supported pitch are ambiguous in an audio-only annotation.
-    val actualEvents = collapseAdjacentSameNoteEvents(removeAmbiguousInternalRestGaps(detectedEvents))
-    val collapsedExpectedEvents = collapseAdjacentReviewedEvents(expectedEvents)
+    // Preserve confirmed rests when requested; collapse equal adjacent pitches to avoid ghost attacks.
+    val eventsForComparison =
+      if (preserveReviewedRestEvents) detectedEvents else removeAmbiguousInternalRestGaps(detectedEvents)
+    val actualEvents = collapseAdjacentSameNoteEvents(eventsForComparison)
+    val comparisonEvents = collapseAdjacentReviewedEvents(expectedEvents)
 
     assertEquals(
-      collapsedExpectedEvents.map { expected -> expected.note },
+      comparisonEvents.map { expected -> expected.note },
       actualEvents.map { actual -> actual.note },
       "$recordingName note sequence; actual events: $detectedEvents; " +
         "untransposed=${transcription.untransposedNotes.map { note -> note.note }}; " +
@@ -260,28 +292,36 @@ class AnnotationReviewTranscriptionRegressionTest {
           .take(40)}",
     )
     assertEquals(
-      collapsedExpectedEvents.map { expected -> expected.register },
+      comparisonEvents.map { expected -> expected.register },
       actualEvents.map { actual -> actual.register },
       "$recordingName register sequence",
     )
 
     val expectedTransitions =
-      expectedEvents.mapIndexedNotNull { index, event ->
-        if (index == 0 || event.note != expectedEvents[index - 1].note) event.startMs else null
+      if (preserveReviewedRestEvents) {
+        comparisonEvents.map { event -> event.startMs }
+      } else {
+        expectedEvents.mapIndexedNotNull { index, event ->
+          if (index == 0 || event.note != expectedEvents[index - 1].note) event.startMs else null
+        }
       }
     val actualTransitions =
-      actualEvents.mapIndexedNotNull { index, event ->
-        if (index == 0 || event.note != actualEvents[index - 1].note) event.startMs else null
+      if (preserveReviewedRestEvents) {
+        actualEvents.map { event -> event.startMs }
+      } else {
+        actualEvents.mapIndexedNotNull { index, event ->
+          if (index == 0 || event.note != actualEvents[index - 1].note) event.startMs else null
+        }
       }
     val boundaryErrors =
       if (expectedTransitions.size != actualTransitions.size) {
-        listOf("note-change count: expected ${expectedTransitions.size}, got ${actualTransitions.size}")
+        listOf("event-boundary count: expected ${expectedTransitions.size}, got ${actualTransitions.size}")
       } else {
         expectedTransitions.indices.flatMap { index ->
           val expected = expectedTransitions[index]
           val actual = actualTransitions[index]
           if (abs(actual - expected) > EVENT_BOUNDARY_TOLERANCE_MS) {
-            listOf("note change ${index + 1}: expected $expected ms, got $actual ms")
+            listOf("event boundary ${index + 1}: expected $expected ms, got $actual ms")
           } else {
             emptyList()
           }

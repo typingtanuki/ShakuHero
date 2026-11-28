@@ -252,3 +252,5 @@
 - Map brief three-pitch bend overshoots to the central written pitch and cover the Review 13 Shadows excerpt with a regression.
 
 - Correct REIROH sample labels and regressions so the voice/music intro is leading REST, not an unsupported RE_M pickup.
+
+- Replace Kojo's unsynchronized full-song timing gate with human-labeled Review 15 event boundaries; merge same-pitch RE segments when onset evidence is unclear.
