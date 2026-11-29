@@ -3,6 +3,7 @@ package com.shaku.hero.audio
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
+import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import org.junit.Assume.assumeTrue
 import java.io.File
@@ -35,7 +36,13 @@ class SunRecordingTranscriptionTest {
     val shift = interval(beforeVibrato.note) - 7
     assertTrue(shift in -6..6)
     assertEquals(9 + shift, interval(vibrato.single().note))
-    assertEquals(2 + shift, interval(afterVibrato.note))
+    assertEquals(
+      21,
+      events.indexOf(afterVibrato) + 1,
+      "The human-labeled RI_M/OTSU should be event 21 at ${afterVibrato.startMs}–${afterVibrato.endMs} ms",
+    )
+    assertEquals(ShakuhachiNote.RI_M, afterVibrato.note.note)
+    assertEquals(ShakuhachiRegister.OTSU, afterVibrato.note.register)
 
     val transition = events.filter { event -> event.startMs < 44_000L && event.endMs > 43_100L }
     assertEquals(
