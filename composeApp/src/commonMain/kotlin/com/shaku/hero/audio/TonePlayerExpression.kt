@@ -54,6 +54,13 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
     }
   val expressionCurve = (note.expressionCurve.drop(1) + generatedExpression).sortedBy { it.positionInSixteenths }
 
+  fun eventTimeMs(point: NoteExpressionPoint): Long =
+    if (point in generatedExpression && note.measuredDurationMs != null && note.noteDuration > 0) {
+      (durationMs * point.positionInSixteenths / note.noteDuration).toLong()
+    } else {
+      song.durationMsAt(noteStartInSixteenths, point.positionInSixteenths, bpm.toFloat())
+    }
+
   fun playSegment(segmentDurationMs: Long) {
     if (segmentDurationMs <= 0L) return
 
@@ -81,26 +88,37 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
     firstSegment = false
   }
 
-  for (point in expressionCurve) {
-    val eventTimeMs =
-      if (point in generatedExpression && note.measuredDurationMs != null && note.noteDuration > 0) {
-        (durationMs * point.positionInSixteenths / note.noteDuration).toLong()
-      } else {
-        song.durationMsAt(noteStartInSixteenths, point.positionInSixteenths, bpm.toFloat())
-      }
-    if (eventTimeMs <= elapsedMs) continue
-    val segmentDuration = (eventTimeMs - elapsedMs).coerceAtMost(durationMs - elapsedMs)
-    playSegment(segmentDuration)
-    delay((segmentDuration * waitScale).toLong())
-    elapsedMs += segmentDuration
-    point.pitchBend?.let { pitchBend = it }
-    point.vibrato?.let { vibrato = it }
-    point.tremoloAmplitude?.let { tremoloAmplitude = it }
-    point.decay?.let { decay = it }
-    point.expression?.let { expression = it }
-    point.brightness?.let { brightness = it }
-    point.aftertouch?.let { aftertouch = it }
-    point.portamento?.let { portamento = it }
+  var pointIndex = 0
+  while (pointIndex < expressionCurve.size) {
+    val pointTimeMs = eventTimeMs(expressionCurve[pointIndex])
+    if (pointTimeMs > elapsedMs) {
+      val segmentDurationMs =
+        (pointTimeMs - elapsedMs).coerceAtMost(
+          (durationMs - elapsedMs).coerceAtLeast(0L),
+        )
+      playSegment(segmentDurationMs)
+      delay((segmentDurationMs * waitScale).toLong())
+      elapsedMs += segmentDurationMs
+    }
+    var groupEnd = pointIndex + 1
+    while (
+      groupEnd < expressionCurve.size &&
+      eventTimeMs(expressionCurve[groupEnd]) == pointTimeMs
+    ) {
+      groupEnd++
+    }
+    while (pointIndex < groupEnd) {
+      val point = expressionCurve[pointIndex]
+      point.pitchBend?.let { pitchBend = it }
+      point.vibrato?.let { vibrato = it }
+      point.tremoloAmplitude?.let { tremoloAmplitude = it }
+      point.decay?.let { decay = it }
+      point.expression?.let { expression = it }
+      point.brightness?.let { brightness = it }
+      point.aftertouch?.let { aftertouch = it }
+      point.portamento?.let { portamento = it }
+      pointIndex++
+    }
   }
   val finalSegmentDurationMs = (durationMs - elapsedMs).coerceAtLeast(0L)
   playSegment(finalSegmentDurationMs)

@@ -8,6 +8,7 @@
 - Assign imported MIDI songs stable content, source-track, and channel identities so same-named files keep separate recordings.
 - Honor automatic flute-length detection during imported WAV/MP3 review, surface plausible alternatives, and retain explicit resolution when reopening drafts.
 - Limit decoded audio buffers to 64 MiB, band-limit high-rate analysis audio to 48 kHz, and keep desktop playback preparation off the UI thread and cancellable.
+- Apply MIDI expression controls at shared timestamps together and restore pitch, modulation, and volume state when note playback resumes.
 - Keep repeated same-pitch attacks when an energy dip indicates a new note; leave steady sustained notes unsplit.
 - Keep linear volume envelopes intact when annotation edits, reviewed-song timing, and multi-pass refinement create short note segments.
 - Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.

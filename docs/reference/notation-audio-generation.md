@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 10
+revision: 12
 trailingNewlines: 0
-description: "Describes guide-tone volume behavior and retained linear endpoints on short edited segments."
+description: "Describes generated sound controls, expression playback, and volume behavior."
 quadrant: reference
 ---
 
@@ -68,3 +68,5 @@ This player applies target pitch and pitch bend, volume/expression pressure, end
 ## Practical review checklist
 
 When evaluating a rendered result, check separately: target pitch and register; event start/end timing; amplitude ramp and expression points; same-note rearticulation; any extra interpretive gesture; and timbre. A correct notation parse does not prove the generator models a player's fingering, breath, Atari, or school-specific articulation accurately.
+
+For same-time control and resume behavior, see [Expression-curve timing and resume](notation-audio-generation/expression-curve-timing-and-resume.md).

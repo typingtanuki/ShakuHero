@@ -10,6 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 
@@ -302,6 +303,85 @@ class TonePlayerExpressionTest {
       )
 
       assertEquals(listOf(0.25f, 0.75f), player.calls.map { it.expression })
+    }
+
+  @Test
+  fun appliesBendAndModulationAtTheSameExpressionTime() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RO,
+          ShakuhachiRegister.OTSU,
+          noteDuration = 8,
+          expressionCurve =
+            listOf(
+              NoteExpressionPoint(0.0, pitchBend = 0f, vibrato = 0f),
+              NoteExpressionPoint(4.0, pitchBend = 0.5f),
+              NoteExpressionPoint(4.0, vibrato = 0.75f),
+            ),
+        )
+      val player = RecordingTonePlayer()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 120,
+        durationMs = 1000,
+        startProgress = 0f,
+        waitScale = 0f,
+      )
+
+      assertEquals(2, player.calls.size)
+      assertEquals(500L, player.calls[0].durationMs)
+      assertEquals(0.5f, player.calls[1].pitchBend)
+      assertEquals(0.75f, player.calls[1].vibrato)
+    }
+
+  @Test
+  fun restoresExpressionAndVolumeBeforeResumedPlayback() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RO,
+          ShakuhachiRegister.OTSU,
+          noteDuration = 8,
+          vibrato = 0f,
+          pitchBend = 0f,
+          expression = 0.25f,
+          repeatArticulation = true,
+          expressionCurve =
+            listOf(
+              NoteExpressionPoint(0.0, pitchBend = 0f, vibrato = 0f, expression = 0.25f),
+              NoteExpressionPoint(4.0, pitchBend = 0.5f),
+              NoteExpressionPoint(4.0, vibrato = 0.75f),
+              NoteExpressionPoint(4.0, expression = 0.75f),
+            ),
+          volume = 0.8f,
+          endVolume = 0.2f,
+        )
+      val player = RecordingTonePlayer()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 120,
+        durationMs = 1000,
+        startProgress = 0.5f,
+        waitScale = 0f,
+      )
+
+      val resumedCall = player.calls.single()
+      assertEquals(500L, resumedCall.durationMs)
+      assertEquals(0.5f, resumedCall.startVolume)
+      assertEquals(0.2f, resumedCall.endVolume, 0.0001f)
+      assertEquals(0.5f, resumedCall.pitchBend)
+      assertEquals(0.75f, resumedCall.vibrato)
+      assertEquals(0.75f, resumedCall.expression)
+      assertFalse(resumedCall.repeatArticulation)
     }
 
   @Test
