@@ -39,21 +39,24 @@ internal object AudioImportPreprocessor {
   fun processInPlace(
     samples: FloatArray,
     sampleRate: Int,
+    ensureActive: () -> Unit = {},
   ): AudioImportPreprocessingReport {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    ensureActive()
     if (samples.isEmpty()) return AudioImportPreprocessingReport(0L, 0L, 0f, 0f, 1f)
 
-    filterRumbleAndHiss(samples, sampleRate)
-
+    filterRumbleAndHiss(samples, sampleRate, ensureActive)
     val frameSize = (sampleRate.toLong() * FRAME_DURATION_MS / 1000L).toInt().coerceAtLeast(1)
     val frameCount = (samples.size + frameSize - 1) / frameSize
     val frameRms = FloatArray(frameCount)
     var peakFrameRms = 0f
     for (frameIndex in 0 until frameCount) {
+      if (frameIndex % 256 == 0) ensureActive()
       val start = frameIndex * frameSize
       val end = min(samples.size, start + frameSize)
       var squaredTotal = 0.0
       for (sampleIndex in start until end) {
+        if (sampleIndex % 4_096 == 0) ensureActive()
         val value = samples[sampleIndex].toDouble()
         squaredTotal += value * value
       }
@@ -96,6 +99,7 @@ internal object AudioImportPreprocessor {
     val releaseCoefficient = smoothingCoefficient(frameSize, sampleRate, RELEASE_MS)
     var gainEnvelope = 0f
     for (frameIndex in 0 until frameCount) {
+      if (frameIndex % 256 == 0) ensureActive()
       val frameStart = frameIndex * frameSize
       val frameEnd = min(samples.size, frameStart + frameSize)
       val targetGain =
@@ -115,6 +119,7 @@ internal object AudioImportPreprocessor {
       val currentGain = frameGains[frameIndex]
       val nextGain = if (frameIndex + 1 < frameCount) frameGains[frameIndex + 1] else currentGain
       for (sampleIndex in frameStart until frameEnd) {
+        if (sampleIndex % 4_096 == 0) ensureActive()
         if (sampleIndex < activeStartSample || sampleIndex >= activeEndSample) {
           samples[sampleIndex] = 0f
         } else {
@@ -126,7 +131,10 @@ internal object AudioImportPreprocessor {
     }
 
     var peak = 0f
-    for (sampleIndex in activeStartSample until activeEndSample) peak = max(peak, abs(samples[sampleIndex]))
+    for (sampleIndex in activeStartSample until activeEndSample) {
+      if (sampleIndex % 4_096 == 0) ensureActive()
+      peak = max(peak, abs(samples[sampleIndex]))
+    }
     val normalizationGain =
       if (peak <= 0f) {
         1f
@@ -134,6 +142,7 @@ internal object AudioImportPreprocessor {
         min(TARGET_PEAK / peak, MAX_NORMALIZATION_GAIN)
       }
     for (sampleIndex in samples.indices) {
+      if (sampleIndex % 4_096 == 0) ensureActive()
       samples[sampleIndex] = (samples[sampleIndex] * normalizationGain).coerceIn(-0.98f, 0.98f)
     }
 
@@ -149,6 +158,7 @@ internal object AudioImportPreprocessor {
   private fun filterRumbleAndHiss(
     samples: FloatArray,
     sampleRate: Int,
+    ensureActive: () -> Unit,
   ) {
     val dt = 1.0 / sampleRate
     val highPassCutoff = min(HIGH_PASS_CUTOFF_HZ, sampleRate * 0.45)
@@ -162,6 +172,7 @@ internal object AudioImportPreprocessor {
     var lowPass = 0f
 
     for (sampleIndex in samples.indices) {
+      if (sampleIndex % 4_096 == 0) ensureActive()
       val input = samples[sampleIndex].takeIf { sample -> sample.isFinite() } ?: 0f
       val highPass = highPassCoefficient * (previousHighPass + input - previousInput)
       lowPass += lowPassCoefficient * (highPass - lowPass)

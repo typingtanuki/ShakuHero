@@ -6,6 +6,7 @@ import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioFileTranscriber
 import com.shaku.hero.audio.AudioImportPreprocessor
+import com.shaku.hero.audio.AudioResampler
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchContourPoint
@@ -19,6 +20,8 @@ import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioSampleAccumulator
+import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -1079,13 +1082,17 @@ class AnnotationViewModel(
             }
           val audio = withContext(Dispatchers.IO) { loadAudio(audioPath) }
           if (generation != loadGeneration) return@launch
+          val analysisContext = currentCoroutineContext()
           val shouldPreprocessImportedAudio = importedDraft != null && !playerPath.startsWith("annotation-audio://")
           val rawSourceTempoEstimate =
             if (shouldPreprocessImportedAudio) {
               _uiState.update { it.copy(analysisStage = AnnotationAnalysisStage.PREPROCESSING) }
               withContext(Dispatchers.Default) {
-                val estimate = TempoDetector.detect(audio.samples, audio.sampleRate)
-                AudioImportPreprocessor.processInPlace(audio.samples, audio.sampleRate)
+                val estimate =
+                  TempoDetector.detect(audio.samples, audio.sampleRate) { analysisContext.ensureActive() }
+                AudioImportPreprocessor.processInPlace(audio.samples, audio.sampleRate) {
+                  analysisContext.ensureActive()
+                }
                 estimate
               }
             } else {
@@ -1106,21 +1113,27 @@ class AnnotationViewModel(
                     bpmOverride = ANNOTATION_BPM,
                     includeSourceTempoEstimate = !shouldPreprocessImportedAudio,
                     lengthSelectionMode = transcriptionLengthMode,
+                    ensureActive = { analysisContext.ensureActive() },
                   )
                 }
               val spectrogram =
                 async {
                   val data =
                     withContext(Dispatchers.Default) {
-                      SpectrogramAnalyzer.analyze(audio.samples, audio.sampleRate) { progress ->
-                        _uiState.update { state ->
-                          if (generation == loadGeneration) {
-                            state.copy(spectrogramGenerationProgress = progress.coerceIn(0f, 1f))
-                          } else {
-                            state
+                      SpectrogramAnalyzer.analyze(
+                        audio.samples,
+                        audio.sampleRate,
+                        onProgress = { progress ->
+                          _uiState.update { state ->
+                            if (generation == loadGeneration) {
+                              state.copy(spectrogramGenerationProgress = progress.coerceIn(0f, 1f))
+                            } else {
+                              state
+                            }
                           }
-                        }
-                      }
+                        },
+                        ensureActive = { analysisContext.ensureActive() },
+                      )
                     }
                   if (generation == loadGeneration) {
                     _uiState.update { it.copy(isSpectrogramPreparing = false) }
@@ -1315,33 +1328,31 @@ class AnnotationViewModel(
   }
 
   private suspend fun loadAudio(path: String): LoadedAnnotationAudio {
-    var sampleRate = 0
-    var durationMs: Long? = null
-    var sampleCount = 0
-    var samples = FloatArray(0)
-    audioFileReader.streamAudioFile(
+    val loadingContext = currentCoroutineContext()
+    var info: AudioStreamInfo? = null
+    var accumulator: AudioSampleAccumulator? = null
+    audioFileReader.streamAudioFileCancellable(
       path = path,
-      onInfo = { info ->
-        sampleRate = info.sampleRate
-        durationMs = info.durationMs
-        val expectedSamples = info.durationMs?.let { (it * info.sampleRate / 1000L).toInt() } ?: 0
-        if (expectedSamples > 0) samples = FloatArray(expectedSamples)
+      onInfo = { streamInfo ->
+        info = streamInfo
+        accumulator = AudioSampleAccumulator(streamInfo.expectedMonoSampleCount())
       },
       onSamples = { chunk ->
-        val required = sampleCount + chunk.size
-        if (required > samples.size) {
-          var capacity = samples.size.coerceAtLeast(4096)
-          while (capacity < required) capacity *= 2
-          samples = samples.copyOf(capacity)
-        }
-        chunk.copyInto(samples, sampleCount)
-        sampleCount = required
+        loadingContext.ensureActive()
+        checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
       },
+      ensureActive = { loadingContext.ensureActive() },
     )
-    require(sampleRate > 0) { "Failed to decode bundled annotation audio." }
-    val preciseSamples = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
-    val resolvedDuration = durationMs ?: preciseSamples.size * 1000L / sampleRate
-    return LoadedAnnotationAudio(preciseSamples, sampleRate, resolvedDuration)
+    loadingContext.ensureActive()
+    val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
+    require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
+    val decodedSamples = checkNotNull(accumulator).finish()
+    val resolvedDuration = streamInfo.durationMs ?: decodedSamples.size * 1000L / streamInfo.sampleRate
+    val preparedAudio =
+      withContext(Dispatchers.Default) {
+        AudioResampler.prepare(decodedSamples, streamInfo.sampleRate) { loadingContext.ensureActive() }
+      }
+    return LoadedAnnotationAudio(preparedAudio.samples, preparedAudio.sampleRate, resolvedDuration)
   }
 
   private fun startPositionUpdates() {

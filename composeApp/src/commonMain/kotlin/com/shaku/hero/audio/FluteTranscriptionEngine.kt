@@ -153,12 +153,14 @@ class FluteTranscriptionEngine(
     config: TranscriptionConfig,
     sampleRate: Int,
     totalDurationMs: Long? = null,
-  ): TranscriptionSession = TranscriptionSession(config, sampleRate, totalDurationMs)
+    ensureActive: () -> Unit = {},
+  ): TranscriptionSession = TranscriptionSession(config, sampleRate, totalDurationMs, ensureActive)
 
   inner class TranscriptionSession(
     private val config: TranscriptionConfig,
     private val sampleRate: Int,
     private val totalDurationMs: Long?,
+    private val ensureActive: () -> Unit = {},
   ) {
     private val safeFrameSize = scaleSamples(frameSize, sampleRate).coerceAtLeast(MIN_FRAME_SIZE)
     private val safeHopSize = scaleSamples(hopSize, sampleRate).coerceAtLeast(1).coerceAtMost(safeFrameSize)
@@ -193,7 +195,7 @@ class FluteTranscriptionEngine(
           maxCentsDeviation = maxCentsDeviation,
           preserveBriefPitchExcursions = true,
           enableVolumeDynamics = enableVolumeDynamics,
-        ).createSession(config.copy(multiPass = false), sampleRate, totalDurationMs)
+        ).createSession(config.copy(multiPass = false), sampleRate, totalDurationMs, ensureActive)
       } else {
         null
       }
@@ -215,6 +217,7 @@ class FluteTranscriptionEngine(
 
     fun addSamples(samples: FloatArray) {
       if (samples.isEmpty()) return
+      ensureActive()
       refinementSession?.addSamples(samples)
       totalSamples += samples.size
       ensureCapacity(count + samples.size)
@@ -223,6 +226,7 @@ class FluteTranscriptionEngine(
     }
 
     fun finish(): List<ShakuhachiNoteWithRegister> {
+      ensureActive()
       processFrames(includePartialTail = true)
       val fineNotes = refinementSession?.finish().orEmpty()
       if (observations.isEmpty()) return finalizeNotes(fineNotes)
@@ -241,6 +245,7 @@ class FluteTranscriptionEngine(
       val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
       val finalizedNotes = finalizeNotes(notes)
+      ensureActive()
       return if (includeTranscriptionConfidence) removeQuietPitchedIslandsBetweenRests(finalizedNotes) else finalizedNotes
     }
 
@@ -600,6 +605,7 @@ class FluteTranscriptionEngine(
 
     private fun processFrames(includePartialTail: Boolean = false) {
       while (count >= safeFrameSize || (includePartialTail && count > 0 && processedSamples < totalSamples)) {
+        ensureActive()
         val availableSamples = min(count, safeFrameSize)
         for (i in 0 until availableSamples) {
           frame[i] = buffer[(head + i) % buffer.size]

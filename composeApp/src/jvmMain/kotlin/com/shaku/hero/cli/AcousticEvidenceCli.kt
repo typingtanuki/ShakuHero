@@ -2,6 +2,9 @@ package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioTranscriptionAnalysisGeometry
 import com.shaku.hero.audio.PyinPitchDetector
+import com.shaku.hero.data.AudioResourceLimits
+import com.shaku.hero.data.AudioSampleAccumulator
+import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -12,6 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.security.MessageDigest
+import java.util.concurrent.CancellationException
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import kotlin.math.roundToInt
@@ -161,27 +165,33 @@ object AcousticEvidenceCli {
     if (file.extension.equals("wav", ignoreCase = true) || file.extension.equals("wave", ignoreCase = true)) {
       return decodeWave(file)
     }
+    val ensureActive = {
+      if (Thread.currentThread().isInterrupted) throw CancellationException("Audio evidence analysis was interrupted.")
+    }
     var sampleRate = 0
-    var samples = FloatArray(4096)
-    var count = 0
-    JvmAudioFileReader().streamAudioFile(
-      file.path,
-      onInfo = { info ->
-        require(info.sampleRate > 0 && (sampleRate == 0 || sampleRate == info.sampleRate)) { "Invalid or changing sample rate." }
-        sampleRate = info.sampleRate
+    var accumulator: AudioSampleAccumulator? = null
+    var info: AudioStreamInfo? = null
+    JvmAudioFileReader().streamAudioFileCancellable(
+      path = file.path,
+      onInfo = { streamInfo ->
+        require(streamInfo.sampleRate > 0 && (sampleRate == 0 || sampleRate == streamInfo.sampleRate)) {
+          "Invalid or changing sample rate."
+        }
+        info = streamInfo
+        sampleRate = streamInfo.sampleRate
+        accumulator = AudioSampleAccumulator(streamInfo.expectedMonoSampleCount())
       },
       onSamples = { chunk ->
-        val required = Math.addExact(count, chunk.size)
-        if (required > samples.size) {
-          val capacity = (samples.size.toLong() * 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-          samples = samples.copyOf(maxOf(required, capacity))
-        }
-        chunk.copyInto(samples, count)
-        count = required
+        ensureActive()
+        checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
       },
+      ensureActive = ensureActive,
     )
-    require(sampleRate > 0 && count > 0) { "No audio samples decoded from $file" }
-    return DecodedAudio(if (count == samples.size) samples else samples.copyOf(count), sampleRate)
+    ensureActive()
+    require(sampleRate > 0) { "No audio samples decoded from $file" }
+    val samples = checkNotNull(accumulator).finish()
+    require(samples.isNotEmpty()) { "No audio samples decoded from $file" }
+    return DecodedAudio(samples, checkNotNull(info).sampleRate)
   }
 
   private fun decodeWave(file: File): DecodedAudio =
@@ -191,18 +201,37 @@ object AcousticEvidenceCli {
       require(rate > 0 && source.format.sampleRate == rate.toFloat() && channels > 0) { "Invalid WAV sample format." }
       val format = AudioFormat(rate.toFloat(), 16, channels, true, false)
       AudioSystem.getAudioInputStream(format, source).use { decoded ->
-        val initialCapacity = source.frameLength.takeIf { it in 1L..Int.MAX_VALUE.toLong() }?.toInt() ?: 4096
+        val declaredFrames = source.frameLength
+        val initialCapacity =
+          if (declaredFrames == AudioSystem.NOT_SPECIFIED.toLong()) {
+            4_096
+          } else {
+            require(declaredFrames in 0L..AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT.toLong()) {
+              AudioResourceLimits.MAX_DECODED_AUDIO_ERROR
+            }
+            declaredFrames.toInt()
+          }
         var samples = FloatArray(initialCapacity)
         var count = 0
-        val buffer = ByteArray(4096 * format.frameSize)
+        val buffer = ByteArray(4_096 * format.frameSize)
         while (true) {
+          if (Thread.currentThread().isInterrupted) throw CancellationException("Audio evidence analysis was interrupted.")
           val bytes = decoded.read(buffer)
           if (bytes < 0) break
           val frames = bytes / format.frameSize
-          val required = Math.addExact(count, frames)
+          val required = count.toLong() + frames
+          require(required <= AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT) {
+            AudioResourceLimits.MAX_DECODED_AUDIO_ERROR
+          }
           if (required > samples.size) {
-            val capacity = (samples.size.toLong() * 2).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-            samples = samples.copyOf(maxOf(required, capacity))
+            var capacity = samples.size.coerceAtLeast(4_096)
+            while (capacity < required) {
+              capacity =
+                maxOf(capacity.toLong() * 2L, required)
+                  .coerceAtMost(AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT.toLong())
+                  .toInt()
+            }
+            samples = samples.copyOf(capacity)
           }
           for (frame in 0 until frames) {
             var sum = 0f
@@ -214,7 +243,8 @@ object AcousticEvidenceCli {
           }
         }
         require(count > 0) { "No audio samples decoded from $file" }
-        DecodedAudio(if (count == samples.size) samples else samples.copyOf(count), rate)
+        if (count != samples.size) samples = samples.copyOf(count)
+        DecodedAudio(samples, rate)
       }
     }
 

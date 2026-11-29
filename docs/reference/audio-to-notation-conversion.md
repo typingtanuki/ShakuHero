@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 32
+revision: 33
 trailingNewlines: 0
 description: "Documents offline WAV/MP3 transcription, bounded acoustic heuristics, review evidence, and known limits."
 quadrant: reference
@@ -14,11 +14,11 @@ This reference describes the current offline WAV/MP3 transcription path. The goa
 
 ## Input and analysis flow
 
-The decoder provides sample-rate metadata and sample chunks. The transcriber accumulates the decoded mono samples for full-file pitch analysis while a separate tempo session consumes the same chunks. The analysis then proceeds across the complete sample array, including a final partial frame. This is not memory-bounded streaming: PCM samples, frame candidates, and temporal-decoding state grow with recording duration.
+WAV input provides an exact decoded frame count; other formats may provide only a duration estimate. The transcriber stores mono samples for full-file analysis, validates the expected count before allocation, and grows the buffer only within a 64 MiB decoded-audio limit. Inputs outside 1–384 kHz are rejected. Inputs above 48 kHz are band-limited downsampled to 48 kHz before tempo, pitch, and spectrogram analysis; lower rates are retained, and frame times remain tied to source recording time. Decoder callbacks and the preparation, tempo, pYIN, spectral-correction, stabilization, grouping, and spectrogram loops check cancellation. This remains full-file rather than streaming inference; the decoded mono samples and their derived frame state are bounded by the input limit. On desktop, annotation playback decode, format conversion, and line opening run off the UI thread with a separate 64 MiB decoded-PCM limit. Replacing or stopping a preparation cancels it and discards stale output; Android playback uses platform MediaPlayer preparation.
 
 | Stage | Current behavior |
 |---|---|
-| Pitch frame | A 4096-sample frame and 512-sample hop at 44.1 kHz (about 93 ms and 11.6 ms); both scale with the recording sample rate. The default search range is 80–2500 Hz. |
+| Pitch frame | The frame and hop preserve the 4096/512-sample durations at 44.1 kHz. Inputs above 48 kHz are band-limited downsampled to 48 kHz before analysis; lower rates are retained. The default search range is 80–2500 Hz. |
 | Candidate generation | Compute a YIN difference function and cumulative-mean-normalized difference curve. Test 49 thresholds from 0.02 through 0.50, with Gaussian weights centered at 0.15 (standard deviation 0.08). Each accepted local minimum contributes probability mass; a small 1% prior is reserved for the global minimum. |
 | Per-frame output | Keep up to five voiced pitch candidates plus an unvoiced candidate. Probabilities are normalized within the frame. |
 | Temporal path | A Viterbi decoder selects a voiced/unvoiced candidate sequence. Same-state voiced/unvoiced transitions are favored over switching; voiced transitions are penalized by squared semitone distance, with a three-semitone transition-width parameter. |

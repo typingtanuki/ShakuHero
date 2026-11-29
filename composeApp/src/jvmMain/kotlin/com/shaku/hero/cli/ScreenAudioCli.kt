@@ -5,6 +5,7 @@ import com.shaku.hero.audio.AudioScreeningReport
 import com.shaku.hero.audio.ScreeningOutcome
 import com.shaku.hero.audio.SoloMixedScreeningModel
 import com.shaku.hero.audio.YamnetAudioEventClassifier
+import com.shaku.hero.data.AudioSampleAccumulator
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
 import kotlinx.serialization.encodeToString
@@ -153,15 +154,24 @@ object ScreenAudioCli {
   }
 
   private fun decode(path: String): DecodedAudio {
-    val samples = FloatArrayAccumulator()
+    val ensureActive = { check(!Thread.currentThread().isInterrupted) { "Audio screening was interrupted." } }
+    var accumulator: AudioSampleAccumulator? = null
     var info: AudioStreamInfo? = null
-    JvmAudioFileReader().streamAudioFile(
+    JvmAudioFileReader().streamAudioFileCancellable(
       path = path,
-      onInfo = { streamInfo -> info = streamInfo },
-      onSamples = samples::append,
+      onInfo = { streamInfo ->
+        info = streamInfo
+        accumulator = AudioSampleAccumulator(streamInfo.expectedMonoSampleCount())
+      },
+      onSamples = { chunk ->
+        ensureActive()
+        checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
+      },
+      ensureActive = ensureActive,
     )
-    val streamInfo = info ?: error("No audio stream information was decoded.")
-    return DecodedAudio(samples.toArray(), streamInfo)
+    ensureActive()
+    val streamInfo = checkNotNull(info) { "No audio stream information was decoded." }
+    return DecodedAudio(checkNotNull(accumulator).finish(), streamInfo)
   }
 
   private fun collectInputFiles(paths: List<String>): List<File> {
@@ -286,22 +296,4 @@ object ScreenAudioCli {
     val samples: FloatArray,
     val info: AudioStreamInfo,
   )
-
-  private class FloatArrayAccumulator {
-    private var buffer = FloatArray(32_768)
-    private var size = 0
-
-    fun append(samples: FloatArray) {
-      val requiredSize = size + samples.size
-      if (requiredSize > buffer.size) {
-        var capacity = buffer.size
-        while (capacity < requiredSize) capacity *= 2
-        buffer = buffer.copyOf(capacity)
-      }
-      samples.copyInto(buffer, size)
-      size = requiredSize
-    }
-
-    fun toArray(): FloatArray = buffer.copyOf(size)
-  }
 }

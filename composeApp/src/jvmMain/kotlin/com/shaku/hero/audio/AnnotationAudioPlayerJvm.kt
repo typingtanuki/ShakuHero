@@ -1,9 +1,13 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.AudioResourceLimits
 import java.awt.EventQueue
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.InputStream
+import java.util.concurrent.CancellationException
 import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
@@ -12,6 +16,7 @@ import kotlin.math.roundToInt
 class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
   private val lock = Object()
   private var active: Playback? = null
+  private var currentPreparation: Preparation? = null
   private var speed = 1f
 
   override fun prepare(
@@ -20,44 +25,132 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
     onCompleted: () -> Unit,
     onFailure: (String) -> Unit,
   ) {
-    stop()
-    try {
-      val input =
-        if (audioPath.startsWith("annotation-audio://")) {
-          val recordingName = audioPath.removePrefix("annotation-audio://")
-          javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
-            ?: error("Annotation recording $recordingName is not packaged")
-        } else {
-          File(audioPath).inputStream()
-        }
-      val playback =
-        BufferedInputStream(input).use { source ->
-          AudioSystem.getAudioInputStream(source).use { stream ->
-            val format = AudioFormat(stream.format.sampleRate, 16, stream.format.channels, true, false)
-            val pcm =
-              if (format.matches(stream.format)) {
-                stream.readAllBytes()
-              } else {
-                AudioSystem.getAudioInputStream(format, stream).use { it.readAllBytes() }
+    val preparation =
+      synchronized(lock) {
+        currentPreparation?.cancel()
+        active?.line?.close()
+        active = null
+        lock.notifyAll()
+        Preparation().also { currentPreparation = it }
+      }
+    val worker =
+      thread(name = "annotation-audio-prepare", isDaemon = true) {
+        var createdLine: SourceDataLine? = null
+        try {
+          preparation.checkCancelled()
+          val rawInput =
+            if (audioPath.startsWith("annotation-audio://")) {
+              val recordingName = audioPath.removePrefix("annotation-audio://")
+              javaClass.getResourceAsStream("/annotation-audio/$recordingName.wav")
+                ?: error("Annotation recording $recordingName is not packaged")
+            } else {
+              File(audioPath).inputStream()
+            }
+          val source = BufferedInputStream(rawInput)
+          preparation.installInput(source)
+          preparation.checkCancelled()
+          val playback =
+            source.use {
+              AudioSystem.getAudioInputStream(source).use { stream ->
+                preparation.checkCancelled()
+                val format = AudioFormat(stream.format.sampleRate, 16, stream.format.channels, true, false)
+                val pcm =
+                  if (format.matches(stream.format)) {
+                    readAnnotationPcm(stream) { preparation.cancelled }
+                  } else {
+                    AudioSystem.getAudioInputStream(format, stream).use { converted ->
+                      readAnnotationPcm(converted) { preparation.cancelled }
+                    }
+                  }
+                preparation.checkCancelled()
+                val line = AudioSystem.getSourceDataLine(format)
+                createdLine = line
+                line.open(format, (format.sampleRate.toInt() / 20) * format.frameSize)
+                preparation.checkCancelled()
+                Playback(line, pcm, synchronized(lock) { speed })
               }
-            val line = AudioSystem.getSourceDataLine(format)
-            try {
-              line.open(format, (format.sampleRate.toInt() / 20) * format.frameSize)
-              Playback(line, pcm, speed)
-            } catch (exception: Exception) {
-              line.close()
-              throw exception
+            }
+          val installed =
+            synchronized(lock) {
+              if (currentPreparation !== preparation || preparation.cancelled) {
+                false
+              } else {
+                active = playback
+                thread(name = "annotation-audio", isDaemon = true) { stream(playback, onCompleted, onFailure) }
+                true
+              }
+            }
+          if (installed) {
+            createdLine = null
+            EventQueue.invokeLater {
+              if (synchronized(lock) { currentPreparation === preparation && active === playback }) {
+                onPrepared(playback.durationMs)
+              }
+            }
+          } else {
+            playback.line.close()
+          }
+        } catch (exception: Exception) {
+          createdLine?.close()
+          if (!preparation.cancelled) {
+            EventQueue.invokeLater {
+              val shouldNotify =
+                synchronized(lock) {
+                  if (currentPreparation === preparation) {
+                    currentPreparation = null
+                    true
+                  } else {
+                    false
+                  }
+                }
+              if (shouldNotify) onFailure(exception.message ?: "Could not open annotation recording $audioPath")
             }
           }
+        } finally {
+          preparation.closeInput()
         }
-      synchronized(lock) {
-        active = playback
-        thread(name = "annotation-audio", isDaemon = true) { stream(playback, onCompleted, onFailure) }
       }
-      onPrepared(playback.durationMs)
-    } catch (exception: Exception) {
-      stop()
-      onFailure(exception.message ?: "Could not open annotation recording $audioPath")
+    preparation.installWorker(worker)
+  }
+
+  private class Preparation {
+    @Volatile
+    var cancelled = false
+      private set
+    private var input: InputStream? = null
+    private var worker: Thread? = null
+
+    @Synchronized
+    fun installWorker(worker: Thread) {
+      this.worker = worker
+      if (cancelled) worker.interrupt()
+    }
+
+    @Synchronized
+    fun installInput(source: InputStream) {
+      if (cancelled) {
+        runCatching { source.close() }
+      } else {
+        input = source
+      }
+    }
+
+    @Synchronized
+    fun cancel() {
+      cancelled = true
+      worker?.interrupt()
+      runCatching { input?.close() }
+      input = null
+    }
+
+    @Synchronized
+    fun closeInput() {
+      runCatching { input?.close() }
+      input = null
+    }
+
+    fun checkCancelled() {
+      if (cancelled) throw CancellationException()
     }
   }
 
@@ -111,9 +204,10 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
 
   override fun stop() {
     synchronized(lock) {
-      val playback = active ?: return
+      currentPreparation?.cancel()
+      currentPreparation = null
+      active?.line?.close()
       active = null
-      playback.line.close()
       lock.notifyAll()
     }
   }
@@ -187,6 +281,62 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
       if (bytes == 0) return false
       framesWritten += line.write(output, 0, bytes) / frameSize
       return true
+    }
+  }
+}
+
+internal fun readAnnotationPcm(
+  stream: AudioInputStream,
+  isCancelled: () -> Boolean = { false },
+): ByteArray {
+  val maxBytes = AudioResourceLimits.MAX_DECODED_AUDIO_BUFFER_BYTES.toInt()
+  val frameSize = stream.format.frameSize
+  require(frameSize in 1..8_192) { "Unsupported annotation audio frame size." }
+  val limit = maxBytes / frameSize * frameSize
+  val frameLength = stream.frameLength
+  val expectedBytes =
+    if (frameLength == AudioSystem.NOT_SPECIFIED.toLong()) {
+      null
+    } else {
+      require(frameLength >= 0L) { "Invalid annotation audio frame length." }
+      val bytes = Math.multiplyExact(frameLength, frameSize.toLong())
+      require(bytes <= limit) { AudioResourceLimits.MAX_DECODED_AUDIO_ERROR }
+      bytes.toInt()
+    }
+  if (expectedBytes == 0) return ByteArray(0)
+
+  val initialCapacity =
+    expectedBytes
+      ?: minOf(8_192 - 8_192 % frameSize, limit)
+  var pcm = ByteArray(initialCapacity)
+  var size = 0
+  val overflowFrame = if (expectedBytes == null) ByteArray(frameSize) else null
+  while (true) {
+    if (isCancelled()) throw CancellationException()
+    if (expectedBytes != null && size == expectedBytes) return pcm
+    if (size == limit) {
+      val extraRead = stream.read(overflowFrame!!, 0, frameSize)
+      if (extraRead < 0) return pcm
+      if (extraRead == 0) continue
+      throw IllegalArgumentException(AudioResourceLimits.MAX_DECODED_AUDIO_ERROR)
+    }
+    if (size == pcm.size) {
+      val requestedCapacity = maxOf(8_192, pcm.size * 2)
+      val grownCapacity = minOf(requestedCapacity - requestedCapacity % frameSize, limit)
+      check(grownCapacity > pcm.size) { AudioResourceLimits.MAX_DECODED_AUDIO_ERROR }
+      pcm = pcm.copyOf(grownCapacity)
+    }
+    val bytesAvailable = minOf(pcm.size - size, limit - size)
+    val readLength = bytesAvailable - bytesAvailable % frameSize
+    if (readLength == 0) continue
+    val read = stream.read(pcm, size, readLength)
+    when {
+      read < 0 -> return if (size == pcm.size) pcm else pcm.copyOf(size)
+      read == 0 -> continue
+      else -> {
+        check(read % frameSize == 0) { "Annotation audio stream ended mid-frame." }
+        size += read
+      }
     }
   }
 }

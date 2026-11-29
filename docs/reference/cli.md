@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 40
+revision: 41
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
@@ -96,7 +96,7 @@ Clean a local WAV, WAVE, or MP3 recording with the same preprocessing used for a
 
 Both Gradle properties are required. The command downmixes decoded audio to mono and writes 16-bit PCM WAV at the decoded source sample rate. It preserves sample count and source-time alignment by silencing low-level leading/trailing blanks with padding instead of deleting frames. Input and output paths must differ; the source is never modified. A separate existing output path is replaced only after the new file has been written successfully.
 
-The shared conditioning attenuates rumble below 80 Hz and hiss above 8 kHz, adaptively gates low-level noise, and normalizes toward a peak of 0.8 with a maximum gain of 24x. This conservative filter is not source separation and does not remove louder overlapping voices or music. Processing stays local.
+The shared conditioning attenuates rumble below 80 Hz and hiss above 8 kHz, adaptively gates low-level noise, and normalizes toward a peak of 0.8 with a maximum gain of 24x. This conservative filter is not source separation and does not remove louder overlapping voices or music. Processing stays local. Decoded mono float samples are capped at 64 MiB; oversized inputs are rejected.
 
 ## Developer build-time generator
 

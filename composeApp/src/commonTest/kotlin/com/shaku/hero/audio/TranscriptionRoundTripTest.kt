@@ -95,6 +95,7 @@ class TranscriptionRoundTripTest {
     val wavBytes = encodeWav16BitMono(source, 48000)
     val samples = ArrayList<Float>()
     var sampleRate = 0
+    var frameCount: Long? = null
     var offset = 0
     var chunkCount = 0
 
@@ -109,7 +110,10 @@ class TranscriptionRoundTripTest {
           count
         }
       },
-      onInfo = { sampleRate = it.sampleRate },
+      onInfo = { info ->
+        sampleRate = info.sampleRate
+        frameCount = info.frameCount
+      },
       onSamples = {
         samples.addAll(it.toList())
         chunkCount += 1
@@ -117,6 +121,7 @@ class TranscriptionRoundTripTest {
     )
 
     assertEquals(48000, sampleRate)
+    assertEquals(source.size.toLong(), frameCount)
     assertEquals(source.size, samples.size)
     assertTrue(chunkCount > 1)
     assertTrue(source.indices.all { abs(source[it] - samples[it]) < 0.0001f })

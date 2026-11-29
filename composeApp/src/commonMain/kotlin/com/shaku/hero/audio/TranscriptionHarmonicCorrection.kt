@@ -41,8 +41,10 @@ internal object TranscriptionHarmonicCorrection {
     sampleRate: Int,
     minimumRecoveryRms: Float,
     supportedPitches: List<ShakuhachiPitchWithRegister> = emptyList(),
+    ensureActive: () -> Unit = {},
   ) {
     if (frames.size < CONTEXT_FRAMES * 2 + 1 || samples.isEmpty() || sampleRate <= 0) return
+    ensureActive()
     val pitches = FloatArray(frames.size) { index -> frames[index].selected.pitchHz ?: 0f }
     val frameSize =
       (
@@ -64,6 +66,7 @@ internal object TranscriptionHarmonicCorrection {
       weighted,
       peakPower,
       peakHz,
+      ensureActive,
     )
     recoverSpectrallySupportedGaps(
       frames,
@@ -76,9 +79,11 @@ internal object TranscriptionHarmonicCorrection {
       weighted,
       peakPower,
       peakHz,
+      ensureActive,
     )
     var index = CONTEXT_FRAMES
     while (index < frames.size - CONTEXT_FRAMES) {
+      if (index % 128 == 0) ensureActive()
       val leftPitch = pitches[index - 1]
       val pitch = pitches[index]
       if (
@@ -164,7 +169,6 @@ internal object TranscriptionHarmonicCorrection {
             supported = candidate
           }
         }
-        // Spectral recovery has no calibrated pYIN probability. Keep it reviewable, not falsely certain.
         frame.selected = supported ?: PyinPitchDetector.Candidate(replacementHz, 0f, 0f)
       }
     }
@@ -181,6 +185,7 @@ internal object TranscriptionHarmonicCorrection {
     weighted: FloatArray,
     peakPower: DoubleArray,
     peakHz: DoubleArray,
+    ensureActive: () -> Unit,
   ) {
     if (supportedPitches.isEmpty()) return
     val maximumGapSamples = sampleRate.toLong() * MAX_SPECTRAL_GAP_MS / 1_000
@@ -190,6 +195,7 @@ internal object TranscriptionHarmonicCorrection {
     var unsupportedSamples = 0L
     var previousSample = -1
     frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
       val pitchHz = frame.selected.pitchHz
       if (pitchHz != null && frame.selected.periodicityEvidence >= 0.5f) {
         if (!isSupportedPitch(pitchHz, supportedPitches)) {
@@ -212,6 +218,7 @@ internal object TranscriptionHarmonicCorrection {
             weighted,
             peakPower,
             peakHz,
+            ensureActive,
           )
           anchorHz = pitchHz
           anchorSample = frame.startSample
@@ -257,6 +264,7 @@ internal object TranscriptionHarmonicCorrection {
               weighted,
               peakPower,
               peakHz,
+              ensureActive,
             )
             anchorHz = pitchHz
             anchorSample = frame.startSample
@@ -313,6 +321,7 @@ internal object TranscriptionHarmonicCorrection {
       weighted,
       peakPower,
       peakHz,
+      ensureActive,
     )
   }
 
@@ -326,10 +335,12 @@ internal object TranscriptionHarmonicCorrection {
     weighted: FloatArray,
     peakPower: DoubleArray,
     peakHz: DoubleArray,
+    ensureActive: () -> Unit,
   ) {
     var anchorIndex = -1
     var anchorHz = 0f
     for (index in frames.indices) {
+      if (index % 128 == 0) ensureActive()
       val frame = frames[index]
       val pitchHz = frame.selected.pitchHz
       if (
@@ -350,6 +361,7 @@ internal object TranscriptionHarmonicCorrection {
     var lastSupportedSample = anchorSample
     var lastSupportedRms = anchorRms
     for (index in anchorIndex + 1 until frames.size) {
+      if (index % 128 == 0) ensureActive()
       val frame = frames[index]
       val startSample = frame.startSample
       if (
@@ -407,9 +419,11 @@ internal object TranscriptionHarmonicCorrection {
     weighted: FloatArray,
     peakPower: DoubleArray,
     peakHz: DoubleArray,
+    ensureActive: () -> Unit,
   ) {
     val earliestSample = frames[anchorIndex].startSample - sampleRate * MAX_SPECTRAL_ONSET_LOOKBACK_MS / 1_000
     for (index in anchorIndex - 1 downTo 0) {
+      if (index % 32 == 0) ensureActive()
       val frame = frames[index]
       val selectedPitch = frame.selected.pitchHz
       if (
@@ -481,10 +495,12 @@ internal object TranscriptionHarmonicCorrection {
     weighted: FloatArray,
     peakPower: DoubleArray,
     peakHz: DoubleArray,
+    ensureActive: () -> Unit,
   ) {
     if (supportedPitches.isEmpty()) return
     var activeFrameCount = 0
-    frames.forEach { frame ->
+    frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
       if (frame.signalRms >= minimumRecoveryRms) {
         activeFrameCount++
         if (isSupportedPitch(frame.selected.pitchHz, supportedPitches)) return
@@ -497,6 +513,7 @@ internal object TranscriptionHarmonicCorrection {
     val targetCounts = IntArray(supportedPitches.size)
     val strongTargetCounts = IntArray(supportedPitches.size)
     frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
       if (frame.signalRms >= minimumRecoveryRms) {
         var bestCandidate =
           frame.selected.takeIf { candidate ->
@@ -555,6 +572,7 @@ internal object TranscriptionHarmonicCorrection {
     val targetFrequency = supportedPitches[bestTargetIndex].frequency
     var recoveryCandidate: PyinPitchDetector.Candidate? = null
     for (index in targetIndices.indices) {
+      if (index % 128 == 0) ensureActive()
       if (targetIndices[index] == bestTargetIndex) {
         recoveryCandidate = candidatesByFrame[index]
         break
@@ -565,6 +583,7 @@ internal object TranscriptionHarmonicCorrection {
     var checkIndex = 0
     var supportedChecks = 0
     frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
       val pitchHz = frame.selected.pitchHz
       if (
         targetIndices[index] == bestTargetIndex &&
@@ -596,6 +615,7 @@ internal object TranscriptionHarmonicCorrection {
     if (supportedChecks < minOf(MIN_SUSTAINED_ALIAS_SPECTRAL_CHECKS, checkCount)) return
 
     frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
       if (frame.signalRms < minimumRecoveryRms) return@forEachIndexed
       val selectedFrequency = frame.selected.pitchHz
       if (selectedFrequency != null && centsDistance(selectedFrequency * 2f, targetFrequency) > SUSTAINED_ALIAS_CENTS) {

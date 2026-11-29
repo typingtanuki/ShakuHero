@@ -2,6 +2,14 @@ package com.shaku.hero.data
 
 import kotlin.math.min
 
+internal object AudioResourceLimits {
+  const val MAX_DECODED_AUDIO_BUFFER_BYTES = 64L * 1024L * 1024L
+  const val MAX_DECODED_AUDIO_SAMPLE_COUNT = 16_777_216
+  const val MAX_DECODED_AUDIO_ERROR = "Decoded audio exceeds the 64 MiB analysis-memory limit."
+  const val ANALYSIS_SAMPLE_RATE = 48_000
+  const val MAX_SOURCE_SAMPLE_RATE = 384_000
+}
+
 data class AudioFileData(
   val samples: FloatArray,
   val sampleRate: Int,
@@ -12,7 +20,52 @@ data class AudioStreamInfo(
   val sampleRate: Int,
   val channels: Int,
   val durationMs: Long? = null,
-)
+  val frameCount: Long? = null,
+) {
+  fun expectedMonoSampleCount(): Long? =
+    frameCount
+      ?: durationMs?.let { duration -> (duration.toDouble() * sampleRate / 1_000.0).toLong() }
+}
+
+internal class AudioSampleAccumulator(
+  expectedSampleCount: Long?,
+) {
+  private var samples: FloatArray
+  var sampleCount = 0
+    private set
+
+  init {
+    val initialCapacity = expectedSampleCount ?: 0L
+    require(initialCapacity in 0L..AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT.toLong()) {
+      AudioResourceLimits.MAX_DECODED_AUDIO_ERROR
+    }
+    samples = FloatArray(initialCapacity.toInt())
+  }
+
+  fun append(chunk: FloatArray) {
+    val requiredSampleCount = sampleCount.toLong() + chunk.size
+    require(requiredSampleCount <= AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT) {
+      AudioResourceLimits.MAX_DECODED_AUDIO_ERROR
+    }
+    if (requiredSampleCount > samples.size) {
+      var capacity = samples.size.coerceAtLeast(4_096)
+      while (capacity < requiredSampleCount) {
+        capacity =
+          maxOf(capacity.toLong() * 2L, requiredSampleCount)
+            .coerceAtMost(AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT.toLong())
+            .toInt()
+      }
+      samples = samples.copyOf(capacity)
+    }
+    chunk.copyInto(samples, sampleCount)
+    sampleCount = requiredSampleCount.toInt()
+  }
+
+  fun finish(): FloatArray {
+    if (sampleCount != samples.size) samples = samples.copyOf(sampleCount)
+    return samples
+  }
+}
 
 interface AudioFileReader {
   fun streamAudioFile(
@@ -20,6 +73,27 @@ interface AudioFileReader {
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
   )
+
+  fun streamAudioFileCancellable(
+    path: String,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+    ensureActive: () -> Unit,
+  ) {
+    ensureActive()
+    streamAudioFile(
+      path,
+      onInfo = { info ->
+        ensureActive()
+        onInfo(info)
+      },
+      onSamples = { samples ->
+        ensureActive()
+        onSamples(samples)
+      },
+    )
+    ensureActive()
+  }
 }
 
 object WavFileParser {
@@ -27,22 +101,25 @@ object WavFileParser {
     read: (ByteArray, Int, Int) -> Int,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
+    ensureActive: () -> Unit = {},
   ) {
-    val riffHeader = readExactly(read, 12)
+    ensureActive()
+    val riffHeader = readExactly(read, 12, ensureActive)
     if (readString(riffHeader, 0, 4) != "RIFF" || readString(riffHeader, 8, 4) != "WAVE") {
       throw IllegalArgumentException("Invalid WAV file: missing RIFF/WAVE headers")
     }
 
     var fmt: FmtChunk? = null
     while (true) {
-      val chunkHeader = readExactly(read, 8)
+      ensureActive()
+      val chunkHeader = readExactly(read, 8, ensureActive)
       val chunkId = readString(chunkHeader, 0, 4)
       val chunkSize = readIntLE(chunkHeader, 4).toLong() and 0xFFFFFFFFL
 
       when (chunkId) {
         "fmt " -> {
           if (chunkSize < 16) throw IllegalArgumentException("Invalid WAV file: fmt chunk too short")
-          val format = readExactly(read, 16)
+          val format = readExactly(read, 16, ensureActive)
           fmt =
             FmtChunk(
               audioFormat = readShortLE(format, 0),
@@ -51,7 +128,7 @@ object WavFileParser {
               blockAlign = readShortLE(format, 12),
               bitsPerSample = readShortLE(format, 14),
             )
-          skipExactly(read, chunkSize - 16 + (chunkSize and 1L))
+          skipExactly(read, chunkSize - 16 + (chunkSize and 1L), ensureActive)
         }
 
         "data" -> {
@@ -60,13 +137,16 @@ object WavFileParser {
           val bytesPerFrame = format.blockAlign
           val bytesPerSample = format.bitsPerSample / 8
           val maxChunkBytes = maxOf(bytesPerFrame, 32_768 / bytesPerFrame * bytesPerFrame)
-          val durationMs = (chunkSize.toDouble() * 1000.0 / (bytesPerFrame * format.sampleRate)).toLong()
-          onInfo(AudioStreamInfo(format.sampleRate, format.channels, durationMs))
+          val frameCount = chunkSize / bytesPerFrame
+          val durationMs = (frameCount * 1000L / format.sampleRate).coerceAtLeast(0L)
+          ensureActive()
+          onInfo(AudioStreamInfo(format.sampleRate, format.channels, durationMs, frameCount))
 
           var remaining = chunkSize
           while (remaining > 0) {
+            ensureActive()
             val bytesToRead = min(remaining, maxChunkBytes.toLong()).toInt()
-            val chunk = readExactly(read, bytesToRead)
+            val chunk = readExactly(read, bytesToRead, ensureActive)
             val frames = bytesToRead / bytesPerFrame
             if (frames > 0) {
               val samples = FloatArray(frames)
@@ -86,7 +166,7 @@ object WavFileParser {
           return
         }
 
-        else -> skipExactly(read, chunkSize + (chunkSize and 1L))
+        else -> skipExactly(read, chunkSize + (chunkSize and 1L), ensureActive)
       }
     }
   }
@@ -209,10 +289,12 @@ object WavFileParser {
   private fun readExactly(
     read: (ByteArray, Int, Int) -> Int,
     size: Int,
+    ensureActive: () -> Unit,
   ): ByteArray {
     val bytes = ByteArray(size)
     var offset = 0
     while (offset < size) {
+      ensureActive()
       val count = read(bytes, offset, size - offset)
       if (count <= 0) throw IllegalArgumentException("Invalid WAV file: unexpected end of file")
       offset += count
@@ -223,10 +305,12 @@ object WavFileParser {
   private fun skipExactly(
     read: (ByteArray, Int, Int) -> Int,
     size: Long,
+    ensureActive: () -> Unit,
   ) {
     val scratch = ByteArray(4096)
     var remaining = size
     while (remaining > 0) {
+      ensureActive()
       val count = read(scratch, 0, min(remaining, scratch.size.toLong()).toInt())
       if (count <= 0) throw IllegalArgumentException("Invalid WAV file: unexpected end of file")
       remaining -= count

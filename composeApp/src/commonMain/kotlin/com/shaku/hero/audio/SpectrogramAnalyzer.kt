@@ -30,8 +30,10 @@ internal object SpectrogramAnalyzer {
     samples: FloatArray,
     sampleRate: Int,
     onProgress: ((Float) -> Unit)? = null,
+    ensureActive: () -> Unit = {},
   ): SpectrogramData {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    ensureActive()
     val frameCount = if (samples.isEmpty()) 0 else 1 + (samples.size - 1) / HOP_SIZE
     val output = ByteArray(frameCount * BAND_COUNT)
     if (frameCount == 0) {
@@ -67,6 +69,7 @@ internal object SpectrogramAnalyzer {
     val bandPeaks = DoubleArray(BAND_COUNT)
     var lastReportedPercent = 0
     for (frame in 0 until frameCount) {
+      if (frame % 8 == 0) ensureActive()
       val start = frame * HOP_SIZE
       for (i in 0 until FFT_SIZE) {
         val sampleIndex = start + i

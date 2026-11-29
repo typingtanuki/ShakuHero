@@ -19,17 +19,21 @@ object TempoDetector {
   private const val MIN_FASTER_SUBDIVISION_SCORE_RATIO = 0.75
   private const val ENVELOPE_HOP_MILLIS = 10
 
-  fun newSession(sampleRate: Int): Session {
+  fun newSession(
+    sampleRate: Int,
+    ensureActive: () -> Unit = {},
+  ): Session {
     require(sampleRate > 0)
-    return Session(sampleRate)
+    return Session(sampleRate, ensureActive)
   }
 
   fun detect(
     samples: FloatArray,
     sampleRate: Int,
+    ensureActive: () -> Unit = {},
   ): TempoEstimate? {
     if (samples.isEmpty() || sampleRate <= 0) return null
-    val session = newSession(sampleRate)
+    val session = newSession(sampleRate, ensureActive)
     session.addSamples(samples)
     return session.finish()
   }
@@ -38,6 +42,7 @@ object TempoDetector {
 
   class Session internal constructor(
     private val sampleRate: Int,
+    private val ensureActive: () -> Unit,
   ) {
     private val hopSamples = max(1, sampleRate / (1000 / ENVELOPE_HOP_MILLIS))
     private var onsetStrength = FloatArray(128)
@@ -51,8 +56,9 @@ object TempoDetector {
 
     fun addSamples(samples: FloatArray) {
       check(!finished) { "Cannot add samples after tempo detection is finished" }
-      for (sample in samples) {
-        val value = sample.toDouble()
+      for (index in samples.indices) {
+        if (index % 4_096 == 0) ensureActive()
+        val value = samples[index].toDouble()
         sumSquares += value * value
         frameSamples++
         if (frameSamples == hopSamples) {
@@ -63,6 +69,7 @@ object TempoDetector {
 
     fun finish(): TempoEstimate? {
       if (finished) return estimate
+      ensureActive()
       finished = true
       estimate = estimateTempo()
       return estimate
@@ -93,8 +100,10 @@ object TempoDetector {
       var bestLag = 0
       var bestScore = 0.0
       for (lag in minLag..maxLag) {
+        ensureActive()
         var correlation = 0.0
         for (index in lag until onsetCount) {
+          if (index % 4_096 == 0) ensureActive()
           correlation += onsetStrength[index] * onsetStrength[index - lag]
         }
         val score = correlation / totalOnsetEnergy

@@ -26,6 +26,7 @@ internal object TranscriptionPitchStabilizer {
     frames: List<PyinPitchDetector.FrameResult>,
     sampleRate: Int,
     minimumRecoveryRms: Float,
+    ensureActive: () -> Unit = {},
   ): BooleanArray {
     val sustainedModulation = BooleanArray(frames.size)
     if (frames.size < 3 || sampleRate <= 0) return sustainedModulation
@@ -37,6 +38,7 @@ internal object TranscriptionPitchStabilizer {
     // between nearby supported anchors, never across silence or an unsupported unvoiced interval.
     var left = -1
     for (index in frames.indices) {
+      if (index % 128 == 0) ensureActive()
       val frame = frames[index]
       val selected = frame.selected
       val pitch = selected.pitchHz
@@ -95,6 +97,7 @@ internal object TranscriptionPitchStabilizer {
     }
     // Low-evidence tails are usable as shape evidence, but never independently establish a sustain.
     for (index in frames.indices) {
+      if (index % 128 == 0) ensureActive()
       val frame = frames[index]
       val pitch = frame.selected.pitchHz
       if (cents[index].isNaN() && frame.signalRms >= minimumRecoveryRms && pitch != null && pitch > 0f) {
@@ -107,6 +110,7 @@ internal object TranscriptionPitchStabilizer {
     var minimum = Double.POSITIVE_INFINITY
     var maximum = Double.NEGATIVE_INFINITY
     for (index in frames.indices) {
+      if (index % 128 == 0) ensureActive()
       val value = cents[index]
       val previous = index - 1
       val deltaMs = if (index == 0) 0.0 else (frames[index].startSample - frames[previous].startSample) / samplesPerMs

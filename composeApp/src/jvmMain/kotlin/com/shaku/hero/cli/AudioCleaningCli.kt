@@ -1,6 +1,7 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioImportPreprocessor
+import com.shaku.hero.data.AudioSampleAccumulator
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
 import java.io.File
@@ -46,17 +47,26 @@ object AudioCleaningCli {
     }
 
     return try {
+      val ensureActive = { check(!Thread.currentThread().isInterrupted) { "Audio cleaning was interrupted." } }
       var audioInfo: AudioStreamInfo? = null
-      val sampleBuffer = FloatArrayBuffer()
-      JvmAudioFileReader().streamAudioFile(
-        inputFile.canonicalPath,
-        onInfo = { info -> audioInfo = info },
-        onSamples = sampleBuffer::append,
+      var accumulator: AudioSampleAccumulator? = null
+      JvmAudioFileReader().streamAudioFileCancellable(
+        path = inputFile.canonicalPath,
+        onInfo = { info ->
+          audioInfo = info
+          accumulator = AudioSampleAccumulator(info.expectedMonoSampleCount())
+        },
+        onSamples = { chunk ->
+          ensureActive()
+          checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
+        },
+        ensureActive = ensureActive,
       )
-      val info = audioInfo ?: error("No audio metadata was decoded.")
-      val samples = sampleBuffer.toFloatArray()
+      ensureActive()
+      val info = checkNotNull(audioInfo) { "No audio metadata was decoded." }
+      val samples = checkNotNull(accumulator).finish()
       require(samples.isNotEmpty()) { "No audio samples were decoded." }
-      val report = AudioImportPreprocessor.processInPlace(samples, info.sampleRate)
+      val report = AudioImportPreprocessor.processInPlace(samples, info.sampleRate, ensureActive)
       writeWaveAtomically(outputFile.toPath(), samples, info.sampleRate)
       println("Wrote cleaned mono WAV: ${outputFile.absolutePath}")
       println(
@@ -125,26 +135,5 @@ object AudioCleaningCli {
     System.err.println(message)
     System.err.println(USAGE)
     return 1
-  }
-
-  private class FloatArrayBuffer {
-    private var values = FloatArray(32_768)
-    private var size = 0
-
-    fun append(chunk: FloatArray) {
-      val requiredSize = size.toLong() + chunk.size
-      require(requiredSize <= Int.MAX_VALUE) { "Decoded audio is too large to process in memory." }
-      if (requiredSize > values.size) {
-        var newCapacity = values.size
-        while (newCapacity < requiredSize) {
-          newCapacity = (newCapacity.toLong() * 2L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-        }
-        values = values.copyOf(newCapacity)
-      }
-      chunk.copyInto(values, destinationOffset = size)
-      size = requiredSize.toInt()
-    }
-
-    fun toFloatArray(): FloatArray = values.copyOf(size)
   }
 }

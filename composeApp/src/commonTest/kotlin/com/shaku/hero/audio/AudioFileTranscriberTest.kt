@@ -412,7 +412,7 @@ class AudioFileTranscriberTest {
     val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
     val firstPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU }
     val secondPitch = pitches.first { pitch -> pitch.note == ShakuhachiNote.TSU && pitch.register == ShakuhachiRegister.OTSU }
-    for (sampleRate in listOf(8_000, 44_100, 48_000)) {
+    for (sampleRate in listOf(8_000, 44_100, 48_000, 96_000)) {
       val samples =
         vibratoSignal(firstPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0) +
           vibratoSignal(secondPitch.frequency, sampleRate, 600, 0.0, 5.0, 0, 0)

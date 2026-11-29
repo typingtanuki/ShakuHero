@@ -19,6 +19,33 @@ class AndroidAudioFileReader(
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
   ) {
+    streamAudioFile(path, onInfo, onSamples, {})
+  }
+
+  override fun streamAudioFileCancellable(
+    path: String,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+    ensureActive: () -> Unit,
+  ) {
+    streamAudioFile(path, onInfo, onSamples, ensureActive)
+  }
+
+  private fun streamAudioFile(
+    path: String,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+    ensureActive: () -> Unit,
+  ) {
+    ensureActive()
+    val cancellableOnInfo = { info: AudioStreamInfo ->
+      ensureActive()
+      onInfo(info)
+    }
+    val cancellableOnSamples = { samples: FloatArray ->
+      ensureActive()
+      onSamples(samples)
+    }
     val isBundledAnnotationAudio = path.startsWith("annotation-audio://")
     val annotationFileName = path.removePrefix("annotation-audio://")
     val uri = if (path.startsWith("content://")) Uri.parse(path) else null
@@ -33,11 +60,20 @@ class AndroidAudioFileReader(
               ?: throw IllegalArgumentException("Unable to read WAV content from URI.")
           else -> FileInputStream(File(path))
         }
-      input.use { WavFileParser.stream(it::read, onInfo, onSamples) }
+      input.use {
+        WavFileParser.stream(
+          read = it::read,
+          onInfo = cancellableOnInfo,
+          onSamples = cancellableOnSamples,
+          ensureActive = ensureActive,
+        )
+      }
+      ensureActive()
       return
     }
 
-    decodeWithMediaCodecStream(context, uri, path, onInfo, onSamples)
+    decodeWithMediaCodecStream(context, uri, path, cancellableOnInfo, cancellableOnSamples, ensureActive)
+    ensureActive()
   }
 }
 
@@ -47,11 +83,13 @@ private fun decodeWithMediaCodecStream(
   path: String,
   onInfo: (AudioStreamInfo) -> Unit,
   onSamples: (FloatArray) -> Unit,
+  ensureActive: () -> Unit,
 ) {
   val extractor = MediaExtractor()
   var decoder: MediaCodec? = null
 
   try {
+    ensureActive()
     if (uri != null) {
       extractor.setDataSource(context, uri, null)
     } else {
@@ -62,6 +100,7 @@ private fun decodeWithMediaCodecStream(
     var inputFormat: MediaFormat? = null
 
     for (i in 0 until extractor.trackCount) {
+      ensureActive()
       val format = extractor.getTrackFormat(i)
       val mime = format.getString(MediaFormat.KEY_MIME)
       if (mime != null && mime.startsWith("audio/")) {
@@ -85,6 +124,7 @@ private fun decodeWithMediaCodecStream(
     var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
     val durationMs = inputFormat.getLongOrNull(MediaFormat.KEY_DURATION)?.div(1000)
 
+    ensureActive()
     decoder = MediaCodec.createDecoderByType(mime)
     decoder.configure(inputFormat, null, null, 0)
     decoder.start()
@@ -95,12 +135,15 @@ private fun decodeWithMediaCodecStream(
     var infoSent = false
 
     while (!outputDone) {
+      ensureActive()
       if (!inputDone) {
         val inputIndex = decoder.dequeueInputBuffer(10_000)
+        ensureActive()
         if (inputIndex >= 0) {
           val inputBuffer = decoder.getInputBuffer(inputIndex)
           val sampleSize =
             if (inputBuffer != null) extractor.readSampleData(inputBuffer, 0) else -1
+          ensureActive()
 
           if (sampleSize < 0) {
             decoder.queueInputBuffer(
@@ -120,6 +163,7 @@ private fun decodeWithMediaCodecStream(
       }
 
       val outputIndex = decoder.dequeueOutputBuffer(bufferInfo, 10_000)
+      ensureActive()
       when {
         outputIndex >= 0 -> {
           val outputBuffer = decoder.getOutputBuffer(outputIndex)
@@ -128,14 +172,15 @@ private fun decodeWithMediaCodecStream(
             infoSent = true
           }
           if (bufferInfo.size > 0 && outputBuffer != null) {
-            outputBuffer.position(bufferInfo.offset)
-            outputBuffer.limit(bufferInfo.offset + bufferInfo.size)
-            val bytes = ByteArray(bufferInfo.size)
-            outputBuffer.get(bytes)
-            val samples = pcmBytesToMonoSamples(bytes, pcmEncoding, channelCount)
-            if (samples.isNotEmpty()) {
-              onSamples(samples)
-            }
+            streamPcmBufferToMonoSamples(
+              buffer = outputBuffer,
+              offset = bufferInfo.offset,
+              size = bufferInfo.size,
+              encoding = pcmEncoding,
+              channels = channelCount,
+              ensureActive = ensureActive,
+              onSamples = onSamples,
+            )
           }
           decoder.releaseOutputBuffer(outputIndex, false)
           if (bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
@@ -168,48 +213,50 @@ private fun decodeWithMediaCodecStream(
   }
 }
 
-private fun pcmBytesToMonoSamples(
-  bytes: ByteArray,
+private fun streamPcmBufferToMonoSamples(
+  buffer: ByteBuffer,
+  offset: Int,
+  size: Int,
   encoding: Int,
   channels: Int,
-): FloatArray {
-  if (channels <= 0) return FloatArray(0)
-
-  return when (encoding) {
-    AudioFormat.ENCODING_PCM_16BIT -> {
-      val shortBuffer =
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-      val frameCount = shortBuffer.remaining() / channels
-      val samples = FloatArray(frameCount)
-      for (frame in 0 until frameCount) {
-        var sum = 0.0f
-        for (ch in 0 until channels) {
-          val sample = shortBuffer.get().toInt()
-          sum += sample / 32768.0f
-        }
-        samples[frame] = sum / channels.toFloat()
+  ensureActive: () -> Unit,
+  onSamples: (FloatArray) -> Unit,
+) {
+  if (channels <= 0) return
+  val bytesPerSample =
+    when (encoding) {
+      AudioFormat.ENCODING_PCM_16BIT -> 2
+      AudioFormat.ENCODING_PCM_FLOAT -> 4
+      else -> throw IllegalArgumentException("Unsupported PCM encoding: $encoding")
+    }
+  val bytesPerFrame = Math.multiplyExact(bytesPerSample, channels)
+  val pcm =
+    buffer
+      .duplicate()
+      .order(ByteOrder.LITTLE_ENDIAN)
+      .apply {
+        position(offset)
+        limit(Math.addExact(offset, size))
       }
-      samples
-    }
-
-    AudioFormat.ENCODING_PCM_FLOAT -> {
-      val floatBuffer =
-        ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-      val frameCount = floatBuffer.remaining() / channels
-      val samples = FloatArray(frameCount)
-      for (frame in 0 until frameCount) {
-        var sum = 0.0f
-        for (ch in 0 until channels) {
-          sum += floatBuffer.get()
-        }
-        samples[frame] = sum / channels.toFloat()
+  var remainingFrames = pcm.remaining() / bytesPerFrame
+  while (remainingFrames > 0) {
+    ensureActive()
+    val chunkFrames = minOf(4_096, remainingFrames)
+    val samples = FloatArray(chunkFrames)
+    for (frame in 0 until chunkFrames) {
+      var sum = 0.0f
+      for (channel in 0 until channels) {
+        sum +=
+          when (encoding) {
+            AudioFormat.ENCODING_PCM_16BIT -> pcm.getShort().toFloat() / 32_768.0f
+            AudioFormat.ENCODING_PCM_FLOAT -> pcm.getFloat()
+            else -> error("Unsupported PCM encoding: $encoding")
+          }
       }
-      samples
+      samples[frame] = sum / channels.toFloat()
     }
-
-    else -> {
-      throw IllegalArgumentException("Unsupported PCM encoding: $encoding")
-    }
+    onSamples(samples)
+    remainingFrames -= chunkFrames
   }
 }
 

@@ -1,11 +1,49 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.AudioResourceLimits
+import java.io.ByteArrayInputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.sound.sampled.AudioFormat
+import javax.sound.sampled.AudioInputStream
+import javax.sound.sampled.AudioSystem
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class AnnotationPcmPlaybackTest {
+  @Test
+  fun boundedReaderUsesExactFrameLengthAndGrowsForUnknownLength() {
+    val format = AudioFormat(8_000f, 8, 1, false, false)
+    val bytes = ByteArray(12_345) { it.toByte() }
+    val exact =
+      AudioInputStream(ByteArrayInputStream(bytes), format, bytes.size.toLong()).use {
+        readAnnotationPcm(it)
+      }
+    val unknown =
+      AudioInputStream(ByteArrayInputStream(bytes), format, AudioSystem.NOT_SPECIFIED.toLong()).use {
+        readAnnotationPcm(it)
+      }
+
+    assertContentEquals(bytes, exact)
+    assertContentEquals(bytes, unknown)
+  }
+
+  @Test
+  fun boundedReaderRejectsDeclaredAudioOverBudgetBeforeReading() {
+    val format = AudioFormat(8_000f, 8, 1, false, false)
+    val stream =
+      AudioInputStream(
+        ByteArrayInputStream(byteArrayOf()),
+        format,
+        AudioResourceLimits.MAX_DECODED_AUDIO_BUFFER_BYTES + 1,
+      )
+    assertFailsWith<IllegalArgumentException> {
+      stream.use { readAnnotationPcm(it) }
+    }
+  }
+
   @Test
   fun resamplesStereoWithoutMixingChannelsOrReadingPastEnd() {
     val source = littleEndian(ByteArray(16))

@@ -38,9 +38,11 @@ class SpectrogramAnalyzerTest {
 
     val progress = mutableListOf<Float>()
     val result =
-      SpectrogramAnalyzer.analyze(samples, sampleRate) { value ->
-        progress.add(value)
-      }
+      SpectrogramAnalyzer.analyze(
+        samples,
+        sampleRate,
+        onProgress = { value -> progress.add(value) },
+      )
     val firstFrame = result.magnitudes.copyOfRange(0, result.frequencyBandCount)
     val peakBand = firstFrame.indices.maxByOrNull { firstFrame[it].toInt() and 0xff }!!
     val expectedBand =

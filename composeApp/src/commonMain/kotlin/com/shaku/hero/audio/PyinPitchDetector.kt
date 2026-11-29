@@ -59,6 +59,7 @@ class PyinPitchDetector(
     hopSizeSamples: Int,
     minFrequencyHz: Float = this.minFrequencyHz,
     maxFrequencyHz: Float = this.maxFrequencyHz,
+    ensureActive: () -> Unit = {},
   ): List<FrameResult> {
     require(hopSizeSamples > 0)
     require(sampleRate > 0)
@@ -67,13 +68,16 @@ class PyinPitchDetector(
 
     val frames = ArrayList<FrameResult>((samples.size + hopSizeSamples - 1) / hopSizeSamples)
     var start = 0
+    var frameIndex = 0
     while (start < samples.size) {
+      if (frameIndex % 16 == 0) ensureActive()
       val end = min(samples.size, start + frameSizeSamples)
-      frames.add(analyzeFrame(samples, start, end, sampleRate, minFrequencyHz, maxFrequencyHz))
+      frames.add(analyzeFrame(samples, start, end, sampleRate, minFrequencyHz, maxFrequencyHz, ensureActive))
       if (start > Int.MAX_VALUE - hopSizeSamples) break
       start += hopSizeSamples
+      frameIndex++
     }
-    decode(frames)
+    decode(frames, ensureActive)
     return frames
   }
 
@@ -105,11 +109,15 @@ class PyinPitchDetector(
     sampleRate: Int,
     minHz: Float,
     maxHz: Float,
+    ensureActive: () -> Unit = {},
   ): FrameResult {
     val length = end - start
     if (length < 128) return unvoiced(start)
     var power = 0.0
-    for (i in start until end) power += samples[i] * samples[i]
+    for (i in start until end) {
+      if ((i - start) % 4_096 == 0) ensureActive()
+      power += samples[i] * samples[i]
+    }
     val rms = kotlin.math.sqrt(power / length)
     if (rms < MIN_RMS) return unvoiced(start, rms.toFloat())
 
@@ -119,6 +127,7 @@ class PyinPitchDetector(
 
     val difference = FloatArray(maxLag + 1)
     for (lag in 1..maxLag) {
+      if (lag % 32 == 0) ensureActive()
       var sum = 0.0
       val limit = end - start - lag
       for (i in 0 until limit) {
@@ -221,7 +230,10 @@ class PyinPitchDetector(
     return FrameResult(start, listOf(unvoiced), unvoiced, signalRms)
   }
 
-  private fun decode(frames: List<FrameResult>) {
+  private fun decode(
+    frames: List<FrameResult>,
+    ensureActive: () -> Unit = {},
+  ) {
     if (frames.isEmpty()) return
     var previousScores = FloatArray(frames[0].candidates.size)
     for (state in previousScores.indices) {
@@ -230,6 +242,7 @@ class PyinPitchDetector(
     val backPointers = Array(frames.size) { IntArray(frames[it].candidates.size) }
 
     for (frameIndex in 1 until frames.size) {
+      if (frameIndex % 256 == 0) ensureActive()
       val previous = frames[frameIndex - 1].candidates
       val current = frames[frameIndex].candidates
       val scores = FloatArray(current.size)
@@ -253,6 +266,7 @@ class PyinPitchDetector(
     var state = 0
     for (candidate in 1 until previousScores.size) if (previousScores[candidate] > previousScores[state]) state = candidate
     for (frameIndex in frames.lastIndex downTo 0) {
+      if ((frames.lastIndex - frameIndex) % 256 == 0) ensureActive()
       val frame = frames[frameIndex]
       frame.selected = frame.candidates[state]
       if (frameIndex > 0) state = backPointers[frameIndex][state]

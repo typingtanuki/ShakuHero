@@ -1,6 +1,8 @@
 package com.shaku.hero.audio
 
 import com.shaku.hero.data.AudioFileReader
+import com.shaku.hero.data.AudioSampleAccumulator
+import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MeriLevel
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -131,14 +133,22 @@ private const val LENGTH_SELECTION_MATCH_SHARE_MARGIN = 0.01
 private const val LENGTH_SELECTION_ERROR_MARGIN_CENTS = 15.0
 private val LOW_RMS_UNVOICED_CANDIDATE = PyinPitchDetector.Candidate(null, 0f)
 
-internal fun estimateRecoveryRmsThreshold(frames: List<PyinPitchDetector.FrameResult>): Float {
+internal fun estimateRecoveryRmsThreshold(
+  frames: List<PyinPitchDetector.FrameResult>,
+  ensureActive: () -> Unit = {},
+): Float {
   var nonSilentFrameCount = 0
-  for (frame in frames) if (frame.signalRms > 0f) nonSilentFrameCount++
+  for (index in frames.indices) {
+    if (index % 128 == 0) ensureActive()
+    if (frames[index].signalRms > 0f) nonSilentFrameCount++
+  }
   if (nonSilentFrameCount == 0) return MIN_RECOVERY_RMS_FLOOR
 
   val sortedRms = FloatArray(nonSilentFrameCount)
   var rmsIndex = 0
-  for (frame in frames) {
+  for (index in frames.indices) {
+    if (index % 128 == 0) ensureActive()
+    val frame = frames[index]
     if (frame.signalRms > 0f) sortedRms[rmsIndex++] = frame.signalRms
   }
   sortedRms.sort()
@@ -157,33 +167,26 @@ class AudioFileTranscriber(
     disableVolumeDynamics: Boolean = false,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
     lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
+    ensureActive: () -> Unit = {},
   ): AudioTranscription {
-    var tempoSession: TempoDetector.Session? = null
-    var sampleRate = 0
-    var sampleCount = 0
-    var samples = FloatArray(0)
-    audioFileReader.streamAudioFile(
+    var info: AudioStreamInfo? = null
+    var accumulator: AudioSampleAccumulator? = null
+    audioFileReader.streamAudioFileCancellable(
       path = filePath,
-      onInfo = { info ->
-        sampleRate = info.sampleRate
-        tempoSession = TempoDetector.newSession(info.sampleRate)
-        val expectedSampleCount = info.durationMs?.let { duration -> (duration * info.sampleRate / 1000L).toInt() } ?: 0
-        if (expectedSampleCount > 0) samples = FloatArray(expectedSampleCount)
+      onInfo = { streamInfo ->
+        info = streamInfo
+        accumulator = AudioSampleAccumulator(streamInfo.expectedMonoSampleCount())
       },
       onSamples = { chunk ->
-        tempoSession?.addSamples(chunk)
-        val requiredSampleCount = sampleCount + chunk.size
-        if (requiredSampleCount > samples.size) {
-          var capacity = samples.size.coerceAtLeast(4096)
-          while (capacity < requiredSampleCount) capacity *= 2
-          samples = samples.copyOf(capacity)
-        }
-        chunk.copyInto(samples, sampleCount)
-        sampleCount = requiredSampleCount
+        ensureActive()
+        checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
       },
+      ensureActive = ensureActive,
     )
-    require(sampleRate > 0) { "Failed to initialize audio decoder." }
-    val sourceTempoEstimate = tempoSession?.finish()
+    val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
+    require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
+    val preparedAudio = AudioResampler.prepare(checkNotNull(accumulator).finish(), streamInfo.sampleRate, ensureActive)
+    val sourceTempoEstimate = TempoDetector.detect(preparedAudio.samples, preparedAudio.sampleRate, ensureActive)
     val bpm =
       bpmOverride?.also {
         require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
@@ -193,10 +196,9 @@ class AudioFileTranscriber(
           FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM,
           FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
         )
-    val audioSamples = if (sampleCount == samples.size) samples else samples.copyOf(sampleCount)
     return transcribeSamplesAtBpm(
-      audioSamples = audioSamples,
-      sampleRate = sampleRate,
+      audioSamples = preparedAudio.samples,
+      sampleRate = preparedAudio.sampleRate,
       preferredLength = preferredLength,
       bpm = bpm,
       multiPass = multiPass,
@@ -204,6 +206,7 @@ class AudioFileTranscriber(
       cleanupMode = cleanupMode,
       lengthSelectionMode = lengthSelectionMode,
       sourceTempoEstimate = sourceTempoEstimate,
+      ensureActive = ensureActive,
     )
   }
 
@@ -217,10 +220,16 @@ class AudioFileTranscriber(
     lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
     includeSourceTempoEstimate: Boolean = false,
+    ensureActive: () -> Unit = {},
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    val preparedAudio = AudioResampler.prepare(audioSamples, sampleRate, ensureActive)
     val sourceTempoEstimate =
-      if (includeSourceTempoEstimate || bpmOverride == null) TempoDetector.detect(audioSamples, sampleRate) else null
+      if (includeSourceTempoEstimate || bpmOverride == null) {
+        TempoDetector.detect(preparedAudio.samples, preparedAudio.sampleRate, ensureActive)
+      } else {
+        null
+      }
     val bpm =
       bpmOverride?.also {
         require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
@@ -231,8 +240,8 @@ class AudioFileTranscriber(
           FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM,
         )
     return transcribeSamplesAtBpm(
-      audioSamples = audioSamples,
-      sampleRate = sampleRate,
+      audioSamples = preparedAudio.samples,
+      sampleRate = preparedAudio.sampleRate,
       preferredLength = preferredLength,
       bpm = bpm,
       multiPass = multiPass,
@@ -240,6 +249,7 @@ class AudioFileTranscriber(
       lengthSelectionMode = lengthSelectionMode,
       cleanupMode = cleanupMode,
       sourceTempoEstimate = sourceTempoEstimate,
+      ensureActive = ensureActive,
     )
   }
 
@@ -253,17 +263,19 @@ class AudioFileTranscriber(
     disableVolumeDynamics: Boolean,
     lengthSelectionMode: TranscriptionLengthMode,
     cleanupMode: TranscriptionCleanupMode,
+    ensureActive: () -> Unit,
   ): AudioTranscription {
     val analysisFrameSize = scaleAnalysisSamples(ANALYSIS_FRAME_SIZE, sampleRate).coerceAtLeast(MIN_ANALYSIS_FRAME_SIZE)
     val analysisHopSize = scaleAnalysisSamples(ANALYSIS_HOP_SIZE, sampleRate).coerceAtLeast(1)
     val pyinDetector = PyinPitchDetector(frameSizeSamples = analysisFrameSize)
-    val candidateFrames = pyinDetector.analyze(audioSamples, sampleRate, analysisHopSize)
-    val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames)
+    val candidateFrames =
+      pyinDetector.analyze(audioSamples, sampleRate, analysisHopSize, ensureActive = ensureActive)
+    val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames, ensureActive)
     val lengthSelection =
       if (lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
-        evaluateKnownLength(candidateFrames, preferredLength, minimumRecoveryRms)
+        evaluateKnownLength(candidateFrames, preferredLength, minimumRecoveryRms, ensureActive)
       } else {
-        chooseLengthSelection(candidateFrames, preferredLength, minimumRecoveryRms)
+        chooseLengthSelection(candidateFrames, preferredLength, minimumRecoveryRms, ensureActive)
       }
     val selectedLength = lengthSelection.length
     val supportedPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(selectedLength)
@@ -271,7 +283,9 @@ class AudioFileTranscriber(
     var aboveThresholdFrameCount = 0
     var supportedPitchFrameCount = 0
     val pitchContour = ArrayList<PitchContourPoint>(candidateFrames.size)
-    candidateFrames.forEach { frame ->
+    for (frameIndex in candidateFrames.indices) {
+      if (frameIndex % 256 == 0) ensureActive()
+      val frame = candidateFrames[frameIndex]
       val frameSize = minOf(analysisFrameSize, audioSamples.size - frame.startSample)
       val frameCenterSample = frame.startSample + frameSize / 2
       val selectedCandidate = frame.selected
@@ -297,9 +311,11 @@ class AudioFileTranscriber(
       sampleRate,
       minimumRecoveryRms,
       supportedPitches,
+      ensureActive,
     )
-    restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate)
-    val modulatedSustainFrames = TranscriptionPitchStabilizer.stabilize(candidateFrames, sampleRate, minimumRecoveryRms)
+    restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate, ensureActive)
+    val modulatedSustainFrames =
+      TranscriptionPitchStabilizer.stabilize(candidateFrames, sampleRate, minimumRecoveryRms, ensureActive)
     // pYIN has its own voiced/unvoiced decoding; its posterior is not calibrated to the live YIN threshold.
     val aggressiveCleanup = cleanupMode == TranscriptionCleanupMode.AGGRESSIVE
     val session =
@@ -322,6 +338,7 @@ class AudioFileTranscriber(
         FluteTranscriptionEngine.TranscriptionConfig(length = selectedLength, bpm = bpm, multiPass = multiPass),
         sampleRate,
         audioSamples.size * 1000L / sampleRate,
+        ensureActive,
       )
     session.addSamples(audioSamples)
     val sourceNotes =
@@ -1101,8 +1118,10 @@ class AudioFileTranscriber(
     supportedPitches: List<ShakuhachiPitchWithRegister>,
     minimumRecoveryRms: Float,
     sampleRate: Int,
+    ensureActive: () -> Unit = {},
   ) {
     frames.forEachIndexed { frameIndex, frame ->
+      if (frameIndex % 128 == 0) ensureActive()
       if (frame.signalRms < minimumRecoveryRms) {
         frame.selected = LOW_RMS_UNVOICED_CANDIDATE
       } else if (!isSupportedCandidate(frame.selected, supportedPitches)) {
@@ -1121,6 +1140,7 @@ class AudioFileTranscriber(
     val decodedPath = frames.map { frame -> frame.selected }
     var index = 0
     while (index < frames.size) {
+      if (index % 128 == 0) ensureActive()
       if (isSupportedCandidate(decodedPath[index], supportedPitches)) {
         index++
         continue
@@ -1162,6 +1182,7 @@ class AudioFileTranscriber(
       var inferredLeft: PyinPitchDetector.Candidate? = null
       var inferredRight: PyinPitchDetector.Candidate? = null
       for (frameIndex in gapStart until index) {
+        if ((frameIndex - gapStart) % 128 == 0) ensureActive()
         val frame = frames[frameIndex]
         var recovered: PyinPitchDetector.Candidate? = null
         for (candidate in frame.candidates) {
@@ -1257,19 +1278,21 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     length: ShakuhachiLength,
     minimumRecoveryRms: Float = MIN_RECOVERY_RMS_FLOOR,
+    ensureActive: () -> Unit = {},
   ): RecordingTuningEstimate? {
     val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
     val nonMeriPitches = pitches.filter { pitch -> pitch.note.meriLevel == MeriLevel.NONE }
     val offsetsByPitch = mutableMapOf<Int, MutableList<Double>>()
-    frames.forEach { frame ->
-      if (frame.signalRms < minimumRecoveryRms) return@forEach
-      val candidate = bestSupportedCandidate(frame.candidates, nonMeriPitches) ?: return@forEach
-      val detectedHz = candidate.pitchHz ?: return@forEach
-      val nearestPitch = nearestPitch(detectedHz, pitches) ?: return@forEach
-      if (nearestPitch.note.meriLevel != MeriLevel.NONE) return@forEach
+    frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
+      if (frame.signalRms < minimumRecoveryRms) return@forEachIndexed
+      val candidate = bestSupportedCandidate(frame.candidates, nonMeriPitches) ?: return@forEachIndexed
+      val detectedHz = candidate.pitchHz ?: return@forEachIndexed
+      val nearestPitch = nearestPitch(detectedHz, pitches) ?: return@forEachIndexed
+      if (nearestPitch.note.meriLevel != MeriLevel.NONE) return@forEachIndexed
 
       val offsetCents = signedCentsDifference(detectedHz, nearestPitch.frequency)
-      if (abs(offsetCents) > MAX_RECORDING_TUNING_CENTS) return@forEach
+      if (abs(offsetCents) > MAX_RECORDING_TUNING_CENTS) return@forEachIndexed
       val pitchKeyCents =
         (1_200.0 * ln(nearestPitch.frequency.toDouble()) / LN_TWO).roundToInt()
       offsetsByPitch.getOrPut(pitchKeyCents) { mutableListOf() }.add(offsetCents)
@@ -1293,8 +1316,13 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     preferredLength: ShakuhachiLength,
     minimumRecoveryRms: Float,
+    ensureActive: () -> Unit = {},
   ): LengthSelection {
-    val fits = ShakuhachiLength.allLengths.map { length -> evaluateLengthFit(frames, length, minimumRecoveryRms) }
+    val fits =
+      ShakuhachiLength.allLengths.mapIndexed { index, length ->
+        if (index % 4 == 0) ensureActive()
+        evaluateLengthFit(frames, length, minimumRecoveryRms, ensureActive)
+      }
     val rankedFits =
       fits.sortedWith(
         compareByDescending<LengthFit> { fit -> fit.matchedFrameCount }
@@ -1331,8 +1359,9 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     length: ShakuhachiLength,
     minimumRecoveryRms: Float,
+    ensureActive: () -> Unit,
   ): LengthSelection {
-    val fit = evaluateLengthFit(frames, length, minimumRecoveryRms)
+    val fit = evaluateLengthFit(frames, length, minimumRecoveryRms, ensureActive)
     return LengthSelection(length, listOf(fit.toCandidate()), false, fit.tuningEstimate)
   }
 
@@ -1340,18 +1369,19 @@ class AudioFileTranscriber(
     frames: List<PyinPitchDetector.FrameResult>,
     length: ShakuhachiLength,
     minimumRecoveryRms: Float,
+    ensureActive: () -> Unit = {},
   ): LengthFit {
     val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
-    val tuningEstimate = estimateRecordingTuning(frames, length, minimumRecoveryRms)
-    // Per-length tuning fits increased GOT event counts; retain the estimate as diagnostics only.
+    val tuningEstimate = estimateRecordingTuning(frames, length, minimumRecoveryRms, ensureActive)
     val tuningOffsetCents = 0.0
     var matchedFrameCount = 0
     var totalVoicedFrameCount = 0
     var totalAbsolutePitchErrorCents = 0.0
-    frames.forEach { frame ->
-      if (frame.signalRms < minimumRecoveryRms) return@forEach
+    frames.forEachIndexed { index, frame ->
+      if (index % 128 == 0) ensureActive()
+      if (frame.signalRms < minimumRecoveryRms) return@forEachIndexed
       totalVoicedFrameCount++
-      val match = bestTunedSupportedCandidate(frame.candidates, pitches, tuningOffsetCents) ?: return@forEach
+      val match = bestTunedSupportedCandidate(frame.candidates, pitches, tuningOffsetCents) ?: return@forEachIndexed
       matchedFrameCount++
       totalAbsolutePitchErrorCents += match.absoluteErrorCents
     }
