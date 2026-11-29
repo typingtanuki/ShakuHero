@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.
 - Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
 - Record the human-confirmed Sun full-transcription event 21 (27.155–27.306 s) as RI_M/OTSU in the regression despite the score note differing.
 - Keep recording-tuning estimates diagnostic: synthetic ±35-cent shifts remain measurable, while tuning-aware length scoring produced no note-identity gain on Reviews 11–15 and previously regressed GOT event count.
