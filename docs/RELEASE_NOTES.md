@@ -264,3 +264,4 @@
 - Record the available user-edited Review 01–03 and 11–15 annotations as a limited development reference; explicitly exclude blind-ground-truth and held-out accuracy claims.
 - Add a source-timed annotation review queue with replay, event navigation, corrections, confirm/defer decisions, and explicit separation of pYIN support, acoustic F0, and pitch-table alternatives; independent-label evaluation remains open.
 - Add three source-timed Shadows annotation excerpts covering four unresolved extra-REST candidates; labels remain pending human review.
+- Add deterministic audio-to-notation roundtrip diagnostics for both tone generators across flute lengths, registers, meri, repeats, rests, and varied durations.
