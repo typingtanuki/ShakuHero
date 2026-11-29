@@ -28,9 +28,11 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
+import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftSource
 import com.shaku.hero.data.AnnotationDraftStorage
@@ -38,6 +40,9 @@ import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
+import com.shaku.hero.data.InMemoryAppPreferences
+import com.shaku.hero.data.InMemorySavedSongStorage
+import com.shaku.hero.data.InMemorySongShareService
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
@@ -1204,6 +1209,152 @@ class AnnotationPlaybackReadinessTest {
       assertEquals(AnnotationPlaybackMode.GENERATED, viewModel.uiState.value.playbackMode)
     }
 
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun importedAudioLengthModeControlsAnalysisAndResolutionSurvivesResume() =
+    runComposeUiTest {
+      val draftStorage = InMemoryAnnotationDraftStorage()
+      val resourceReader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") {
+              "[]".encodeToByteArray()
+            } else {
+              ByteArray(0)
+            }
+        }
+      val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(resourceReader)))
+      val importViewModel =
+        HeroViewModel(
+          audioCapture = FakeAudioCapture(),
+          expectedNoteDetector = GoertzelNoteDetector(),
+          preferences = InMemoryAppPreferences(),
+          songDatabase = songDatabase,
+          savedSongStorage = InMemorySavedSongStorage(),
+          songShareService = InMemorySongShareService(),
+          tonePlayer = FakeTonePlayer(),
+          playbackWaitScale = 0f,
+          annotationDraftStorage = draftStorage,
+        )
+      val annotationViewModels = mutableListOf<AnnotationViewModel>()
+
+      fun newAnnotationViewModel(): AnnotationViewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          draftStorage,
+          SilentAudioFileReader(),
+          openInitialRecording = false,
+        ).also { viewModel -> annotationViewModels.add(viewModel) }
+
+      fun closeAnnotationViewModel(viewModel: AnnotationViewModel) {
+        viewModel.onScreenExited()
+        annotationViewModels.remove(viewModel)
+      }
+
+      fun awaitImportedReview(viewModel: AnnotationViewModel) {
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = viewModel.uiState.value
+          state.spectrogram != null || (state.analysisStage == null && state.status != null)
+        }
+        val state = viewModel.uiState.value
+        assertTrue(state.spectrogram != null, state.status ?: "Audio annotation did not produce a spectrogram.")
+      }
+      try {
+        val preferredLength = ShakuhachiLength.L_1_6
+        importViewModel.setLength(preferredLength)
+        withTimeout(1_000) {
+          while (importViewModel.uiState.value.selectedLength != preferredLength) delay(5)
+        }
+        importViewModel.setLengthSelectionMode(TranscriptionLengthMode.AUTOMATIC)
+        importViewModel.importFile("automatic.wav", "automatic.wav")
+        withTimeout(1_000) {
+          while (importViewModel.uiState.value.annotationDraftId == null) delay(5)
+        }
+        val automaticDraftId = checkNotNull(importViewModel.uiState.value.annotationDraftId)
+        val importedAutomaticDraft = checkNotNull(draftStorage.load(automaticDraftId))
+        assertEquals(preferredLength, importedAutomaticDraft.preferredLength)
+        assertEquals(TranscriptionLengthMode.AUTOMATIC, importedAutomaticDraft.lengthSelectionMode)
+        assertNull(importedAutomaticDraft.resolvedLength)
+
+        val automaticViewModel = newAnnotationViewModel()
+        setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = automaticViewModel) } }
+        automaticViewModel.openImportedDraft(automaticDraftId)
+        awaitImportedReview(automaticViewModel)
+        val automaticState = automaticViewModel.uiState.value
+        assertEquals(TranscriptionLengthMode.AUTOMATIC, automaticState.lengthSelectionMode)
+        assertEquals(preferredLength, automaticState.shakuhachiLength)
+        assertTrue(automaticState.lengthIsAmbiguous)
+        assertEquals(ShakuhachiLength.allLengths.toSet(), automaticState.lengthCandidates.toSet())
+
+        val resolvedLength = ShakuhachiLength.L_2_4
+        automaticViewModel.setShakuhachiLength(resolvedLength)
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = automaticViewModel.uiState.value
+          !state.isTranscriptionPreparing && state.pendingShakuhachiLength == null
+        }
+        assertTrue(automaticViewModel.flushDraft())
+        val resolvedAutomaticDraft = checkNotNull(draftStorage.load(automaticDraftId))
+        assertEquals(preferredLength, resolvedAutomaticDraft.preferredLength)
+        assertEquals(TranscriptionLengthMode.AUTOMATIC, resolvedAutomaticDraft.lengthSelectionMode)
+        assertEquals(resolvedLength, resolvedAutomaticDraft.resolvedLength)
+        assertTrue(resolvedAutomaticDraft.lengthIsAmbiguous)
+        assertEquals(automaticState.lengthCandidates.toSet(), resolvedAutomaticDraft.lengthCandidates.toSet())
+
+        waitForIdle()
+        val displayedCandidates =
+          automaticViewModel.uiState.value.lengthCandidates
+            .joinToString(", ") { length -> "${length.value} shaku" }
+        val ambiguityNotice =
+          "The analysis could not distinguish these flute lengths: $displayedCandidates. " +
+            "Current selection: ${resolvedLength.value} shaku."
+        onNodeWithText(ambiguityNotice).assertExists()
+        closeAnnotationViewModel(automaticViewModel)
+
+        val resumedViewModel = newAnnotationViewModel()
+        resumedViewModel.openImportedDraft(automaticDraftId)
+        awaitImportedReview(resumedViewModel)
+        assertEquals(TranscriptionLengthMode.AUTOMATIC, resumedViewModel.uiState.value.lengthSelectionMode)
+        assertEquals(resolvedLength, resumedViewModel.uiState.value.shakuhachiLength)
+        assertTrue(resumedViewModel.uiState.value.lengthIsAmbiguous)
+        assertEquals(
+          automaticState.lengthCandidates.toSet(),
+          resumedViewModel.uiState.value.lengthCandidates
+            .toSet(),
+        )
+        closeAnnotationViewModel(resumedViewModel)
+
+        val knownLength = ShakuhachiLength.L_2_4
+        importViewModel.setLength(knownLength)
+        withTimeout(1_000) {
+          while (importViewModel.uiState.value.selectedLength != knownLength) delay(5)
+        }
+        importViewModel.setLengthSelectionMode(TranscriptionLengthMode.KNOWN_LENGTH)
+        importViewModel.importFile("known.wav", "known.wav")
+        withTimeout(1_000) {
+          while (importViewModel.uiState.value.annotationDraftId == automaticDraftId) delay(5)
+        }
+        val knownDraftId = checkNotNull(importViewModel.uiState.value.annotationDraftId)
+        val importedKnownDraft = checkNotNull(draftStorage.load(knownDraftId))
+        assertEquals(knownLength, importedKnownDraft.preferredLength)
+        assertEquals(TranscriptionLengthMode.KNOWN_LENGTH, importedKnownDraft.lengthSelectionMode)
+        assertEquals(knownLength, importedKnownDraft.resolvedLength)
+
+        val knownViewModel = newAnnotationViewModel()
+        knownViewModel.openImportedDraft(knownDraftId)
+        awaitImportedReview(knownViewModel)
+        val knownState = knownViewModel.uiState.value
+        assertEquals(TranscriptionLengthMode.KNOWN_LENGTH, knownState.lengthSelectionMode)
+        assertEquals(knownLength, knownState.shakuhachiLength)
+        assertEquals(listOf(knownLength), knownState.lengthCandidates)
+        assertFalse(knownState.lengthIsAmbiguous)
+      } finally {
+        annotationViewModels.forEach { viewModel -> viewModel.onScreenExited() }
+        importViewModel.cleanup()
+      }
+    }
+
   private fun createViewModel(
     audioPlayer: FakeAnnotationAudioPlayer,
     draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),
@@ -1338,7 +1489,16 @@ private class InMemoryAnnotationDraftStorage(
   override fun copyRecording(
     sourcePath: String,
     displayName: String,
-  ): AnnotationDraftSource = error("No source copying needed in this test.")
+  ): AnnotationDraftSource {
+    val id = "draft_import_${++nextSourceId}"
+    return AnnotationDraftSource(
+      id = id,
+      title = displayName,
+      audioPath = "/private/$id.wav",
+      sourceFingerprint = "a".repeat(64),
+      sourceAudioPath = sourcePath,
+    )
+  }
 
   override fun load(id: String): AudioAnnotationDraft? = drafts[id]
 
@@ -1349,6 +1509,8 @@ private class InMemoryAnnotationDraftStorage(
   override fun save(draft: AudioAnnotationDraft) {
     drafts[draft.id] = draft
   }
+
+  private var nextSourceId = 0
 }
 
 private class SilentAudioFileReader(

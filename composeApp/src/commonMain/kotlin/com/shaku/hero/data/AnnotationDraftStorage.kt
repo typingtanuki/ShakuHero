@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -40,6 +41,11 @@ data class AudioAnnotationDraft(
   val sourceAudioPath: String = audioPath,
   val sourceAudioBpm: Int? = null,
   val sourceTempoConfidence: Float? = null,
+  val preferredLength: ShakuhachiLength = length,
+  val lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.KNOWN_LENGTH,
+  val resolvedLength: ShakuhachiLength? = null,
+  val lengthCandidates: List<ShakuhachiLength> = emptyList(),
+  val lengthIsAmbiguous: Boolean = false,
 )
 
 data class AnnotationDraftSource(

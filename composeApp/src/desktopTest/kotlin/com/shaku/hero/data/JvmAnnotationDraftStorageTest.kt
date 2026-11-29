@@ -3,6 +3,7 @@ package com.shaku.hero.data
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
+import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.io.File
 import java.nio.file.Files
@@ -54,6 +55,11 @@ class JvmAnnotationDraftStorageTest {
           updatedAtEpochMs = 0L,
           sourceAudioBpm = 180,
           sourceTempoConfidence = 0.21f,
+          preferredLength = ShakuhachiLength.L_1_6,
+          lengthSelectionMode = TranscriptionLengthMode.AUTOMATIC,
+          resolvedLength = ShakuhachiLength.L_2_4,
+          lengthCandidates = listOf(ShakuhachiLength.L_1_6, ShakuhachiLength.L_1_8),
+          lengthIsAmbiguous = true,
         )
 
       storage.save(draft)
@@ -71,6 +77,11 @@ class JvmAnnotationDraftStorageTest {
       assertEquals(draft.reviewedEvents, restored.reviewedEvents)
       assertEquals(draft.pitchContour, restored.pitchContour)
       assertTrue(restored.updatedAtEpochMs > 0L)
+      assertEquals(draft.preferredLength, restored.preferredLength)
+      assertEquals(draft.lengthSelectionMode, restored.lengthSelectionMode)
+      assertEquals(draft.resolvedLength, restored.resolvedLength)
+      assertEquals(draft.lengthCandidates, restored.lengthCandidates)
+      assertEquals(draft.lengthIsAmbiguous, restored.lengthIsAmbiguous)
       assertEquals(restored, restartedStorage.loadLatest())
     } finally {
       root.deleteRecursively()

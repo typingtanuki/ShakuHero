@@ -332,6 +332,15 @@ fun AnnotationScreen(
     if (preparationStatus != null) {
       Text(preparationStatus, style = MaterialTheme.typography.caption)
     }
+
+    if (state.lengthIsAmbiguous && state.lengthCandidates.isNotEmpty()) {
+      val candidateLengths = state.lengthCandidates.joinToString(", ") { length -> "${length.value} shaku" }
+      Text(
+        "The analysis could not distinguish these flute lengths: $candidateLengths. " +
+          "Current selection: ${state.shakuhachiLength.value} shaku.",
+        style = MaterialTheme.typography.caption,
+      )
+    }
     if (state.isSpectrogramPreparing) {
       Text(
         "Generating audio spectrogram · ${(state.spectrogramGenerationProgress * 100f).roundToInt()}%",

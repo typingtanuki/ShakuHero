@@ -84,6 +84,7 @@ data class TranscriptionLengthCandidate(
   val recordingTuning: RecordingTuningEstimate?,
 )
 
+@Serializable
 enum class TranscriptionLengthMode {
   AUTOMATIC,
   KNOWN_LENGTH,

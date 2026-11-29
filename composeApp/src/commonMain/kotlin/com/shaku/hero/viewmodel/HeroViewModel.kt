@@ -1780,6 +1780,14 @@ class HeroViewModel(
                       leadingSilenceMs = 0L,
                       generatedSongBpm = 80,
                       length = state.selectedLength,
+                      preferredLength = state.selectedLength,
+                      lengthSelectionMode = state.lengthSelectionMode,
+                      resolvedLength =
+                        if (state.lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
+                          state.selectedLength
+                        } else {
+                          null
+                        },
                       generatedEvents = emptyList(),
                       reviewedEvents = emptyList(),
                       pitchContour = emptyList(),

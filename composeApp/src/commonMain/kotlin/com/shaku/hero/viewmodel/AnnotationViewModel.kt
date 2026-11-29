@@ -112,6 +112,9 @@ data class AnnotationUiState(
   val soundModelGenerationProgress: Float = 0f,
   val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
+  val lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
+  val lengthCandidates: List<ShakuhachiLength> = emptyList(),
+  val lengthIsAmbiguous: Boolean = false,
   val sourceAudioBpm: Int? = null,
   val sourceTempoConfidence: Float? = null,
   val generatedSongBpm: Int = ANNOTATION_BPM,
@@ -319,6 +322,11 @@ class AnnotationViewModel(
               sourceAudioBpm = transcription.sourceTempoEstimate?.bpm ?: state.sourceAudioBpm,
               sourceTempoConfidence = transcription.sourceTempoEstimate?.confidence ?: state.sourceTempoConfidence,
               shakuhachiLength = transcription.length,
+              lengthCandidates =
+                state.lengthCandidates.ifEmpty {
+                  transcription.lengthCandidates.map { candidate -> candidate.length }
+                },
+              lengthIsAmbiguous = state.lengthIsAmbiguous,
               isTranscriptionPreparing = false,
               pendingShakuhachiLength = null,
               status =
@@ -334,6 +342,9 @@ class AnnotationViewModel(
             activeDraft =
               draft.copy(
                 length = transcription.length,
+                resolvedLength = transcription.length,
+                lengthCandidates = updatedState.lengthCandidates,
+                lengthIsAmbiguous = updatedState.lengthIsAmbiguous,
                 generatedEvents = events,
                 reviewedEvents = events,
                 pitchContour = transcription.pitchContour,
@@ -624,6 +635,7 @@ class AnnotationViewModel(
         leadingSilenceMs = backup.leadingSilenceMs,
         generatedSongBpm = backup.generatedSongBpm,
         length = backup.length,
+        resolvedLength = backup.length,
         generatedEvents = backup.generatedEvents,
         reviewedEvents = backup.reviewedEvents,
         pitchContour = backup.pitchContour,
@@ -1004,6 +1016,28 @@ class AnnotationViewModel(
       } else {
         emptyList()
       }
+    val requestedLengthMode =
+      importedDraft?.lengthSelectionMode
+        ?: if (manuallySelectedLength == null) {
+          TranscriptionLengthMode.AUTOMATIC
+        } else {
+          TranscriptionLengthMode.KNOWN_LENGTH
+        }
+    val preferredLength =
+      importedDraft?.preferredLength
+        ?: importedDraft?.length
+        ?: manuallySelectedLength
+        ?: ShakuhachiLength.L_1_8
+    val resolvedLength =
+      importedDraft?.resolvedLength
+        ?: if (importedDraft == null) {
+          manuallySelectedLength
+        } else {
+          importedDraft.takeIf { draft -> draft.lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH }?.length
+        }
+    val transcriptionLengthMode =
+      if (resolvedLength == null) requestedLengthMode else TranscriptionLengthMode.KNOWN_LENGTH
+
     _uiState.value =
       AnnotationUiState(
         songs = availableSongs,
@@ -1018,14 +1052,16 @@ class AnnotationViewModel(
         playbackSpeed = _uiState.value.playbackSpeed,
         isPreparing = true,
         analysisStage = AnnotationAnalysisStage.DECODING,
-        shakuhachiLength = importedDraft?.length ?: manuallySelectedLength ?: ShakuhachiLength.L_1_8,
+        shakuhachiLength = resolvedLength ?: preferredLength,
+        lengthSelectionMode = requestedLengthMode,
+        lengthCandidates = importedDraft?.lengthCandidates.orEmpty(),
+        lengthIsAmbiguous = importedDraft?.lengthIsAmbiguous ?: false,
         generatedSongBpm = importedDraft?.generatedSongBpm ?: ANNOTATION_BPM,
         sourceAudioBpm = importedDraft?.sourceAudioBpm,
         sourceTempoConfidence = importedDraft?.sourceTempoConfidence,
         isLocalAudioDraft = importedDraft != null,
         draftSourceFingerprint = importedDraft?.sourceFingerprint,
       )
-    val forcedLength = importedDraft?.length ?: manuallySelectedLength
     val recordingName = importedDraft?.audioPath ?: annotationRecordingNamesBySongId[song.id] ?: return
     val playerPath = if (importedDraft == null) "annotation-audio://$recordingName" else recordingName
     preparePlayer(generation, playerPath)
@@ -1064,15 +1100,10 @@ class AnnotationViewModel(
                   AudioFileTranscriber(audioFileReader).transcribeSamples(
                     audioSamples = audio.samples,
                     sampleRate = audio.sampleRate,
-                    preferredLength = forcedLength ?: ShakuhachiLength.L_1_8,
+                    preferredLength = preferredLength,
                     bpmOverride = ANNOTATION_BPM,
                     includeSourceTempoEstimate = !shouldPreprocessImportedAudio,
-                    lengthSelectionMode =
-                      if (forcedLength == null) {
-                        TranscriptionLengthMode.AUTOMATIC
-                      } else {
-                        TranscriptionLengthMode.KNOWN_LENGTH
-                      },
+                    lengthSelectionMode = transcriptionLengthMode,
                   )
                 }
               val spectrogram =
@@ -1140,7 +1171,18 @@ class AnnotationViewModel(
             } else {
               emptyList()
             }
-          val effectiveLength = reusableDraft?.length ?: transcription.length
+          val effectiveLength =
+            reusableDraft?.resolvedLength
+              ?: reusableDraft
+                ?.takeIf { draft -> draft.lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH }
+                ?.length
+              ?: transcription.length
+          val effectiveLengthCandidates =
+            reusableDraft?.lengthCandidates?.takeIf { lengths -> lengths.isNotEmpty() }
+              ?: transcription.lengthCandidates.map { candidate -> candidate.length }
+          val effectiveLengthIsAmbiguous =
+            reusableDraft?.takeIf { draft -> draft.lengthCandidates.isNotEmpty() }?.lengthIsAmbiguous
+              ?: transcription.lengthIsAmbiguous
           val evidenceDraft = if (durationChanged) importedDraft else reusableDraft
           val evidenceContour =
             evidenceDraft?.pitchContour?.takeIf { contour -> contour.isNotEmpty() } ?: transcription.pitchContour
@@ -1157,6 +1199,9 @@ class AnnotationViewModel(
               isSpectrogramPreparing = false,
               spectrogramGenerationProgress = 1f,
               shakuhachiLength = effectiveLength,
+              lengthSelectionMode = requestedLengthMode,
+              lengthCandidates = effectiveLengthCandidates,
+              lengthIsAmbiguous = effectiveLengthIsAmbiguous,
               generatedSongBpm = importedDraft?.generatedSongBpm ?: ANNOTATION_BPM,
               sourceAudioBpm = importedDraft?.sourceAudioBpm ?: transcription.sourceTempoEstimate?.bpm,
               sourceTempoConfidence =
@@ -1185,6 +1230,9 @@ class AnnotationViewModel(
                 sourceTempoConfidence =
                   reusableDraft?.sourceTempoConfidence ?: transcription.sourceTempoEstimate?.confidence,
                 length = effectiveLength,
+                resolvedLength = effectiveLength,
+                lengthCandidates = effectiveLengthCandidates,
+                lengthIsAmbiguous = effectiveLengthIsAmbiguous,
                 generatedEvents = generated,
                 reviewedEvents = reviewed,
                 pitchContour = reusableDraft?.pitchContour ?: transcription.pitchContour,
