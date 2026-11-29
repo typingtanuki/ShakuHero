@@ -19,7 +19,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -78,6 +80,7 @@ import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.data.AnnotationReviewDecision
+import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -137,6 +140,26 @@ private data class AnnotationNotePopup(
   val positionMs: Long,
 )
 
+private fun formatDraftUpdatedDate(timestampMs: Long): String {
+  // Convert Unix days to a UTC date without a platform-specific time API.
+  val truncatedUnixDays = timestampMs / 86_400_000L
+  val unixDays = if (timestampMs < 0L && timestampMs % 86_400_000L != 0L) truncatedUnixDays - 1L else truncatedUnixDays
+  val shiftedDays = unixDays + 719_468L
+  val era = if (shiftedDays >= 0) shiftedDays / 146_097L else (shiftedDays - 146_096L) / 146_097L
+  val dayOfEra = shiftedDays - era * 146_097L
+  val yearOfEra = (dayOfEra - dayOfEra / 1_460L + dayOfEra / 36_524L - dayOfEra / 146_096L) / 365L
+  var year = yearOfEra + era * 400L
+  val dayOfYear = dayOfEra - (365L * yearOfEra + yearOfEra / 4L - yearOfEra / 100L)
+  val monthPart = (5L * dayOfYear + 2L) / 153L
+  val day = dayOfYear - (153L * monthPart + 2L) / 5L + 1L
+  val month = monthPart + if (monthPart < 10L) 3L else -9L
+  if (month <= 2L) year += 1L
+  return "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+}
+
+private fun draftReviewSummary(draft: AudioAnnotationDraft): String =
+  "${draft.reviewedEvents.count { event -> event.reviewDecision != null }} of ${draft.reviewedEvents.size} events reviewed"
+
 @Composable
 internal fun AnnotationSongSelectionScreen(
   onBack: () -> Unit,
@@ -145,7 +168,7 @@ internal fun AnnotationSongSelectionScreen(
   viewModel: AnnotationViewModel = koinViewModel(),
 ) {
   val state by viewModel.uiState.collectAsState()
-  val latestDraft = remember(viewModel) { viewModel.latestDraft() }
+  val savedDrafts = remember(viewModel) { viewModel.savedDrafts() }
   var difficulty by remember { mutableStateOf(DifficultyFilters()) }
   var searchQuery by rememberSaveable { mutableStateOf("") }
   val visibleSongs =
@@ -161,19 +184,35 @@ internal fun AnnotationSongSelectionScreen(
     }
   Column(modifier = Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
     PageHeader(title = "Select a song to annotate", onBack = onBack, backDescription = "Back to Tools")
-    if (latestDraft != null) {
-      Button(onClick = { onResumeDraft(latestDraft.id) }, modifier = Modifier.fillMaxWidth()) {
-        Text("Resume draft: ${latestDraft.title}")
+    if (savedDrafts.isNotEmpty()) {
+      Text("Saved audio drafts", style = MaterialTheme.typography.subtitle1)
+      LazyColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        items(savedDrafts, key = { draft -> draft.id }) { draft ->
+          Button(onClick = { onResumeDraft(draft.id) }, modifier = Modifier.fillMaxWidth()) {
+            Column {
+              Text(draft.title, maxLines = 1)
+              Text(
+                "Updated ${formatDraftUpdatedDate(draft.updatedAtEpochMs)} · ${draftReviewSummary(draft)}",
+                style = MaterialTheme.typography.caption,
+              )
+            }
+          }
+        }
       }
     }
-    songSelectionSection(
-      uiState = HeroUiState(availableSongs = visibleSongs, filters = difficulty, searchQuery = searchQuery),
-      onSongSelected = onSelectSong,
-      onDeleteSavedSong = {},
-      onFiltersChanged = { difficulty = it },
-      onSearchQueryChanged = { searchQuery = it },
-      onClearError = {},
-    )
+    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+      songSelectionSection(
+        uiState = HeroUiState(availableSongs = visibleSongs, filters = difficulty, searchQuery = searchQuery),
+        onSongSelected = onSelectSong,
+        onDeleteSavedSong = {},
+        onFiltersChanged = { difficulty = it },
+        onSearchQueryChanged = { searchQuery = it },
+        onClearError = {},
+      )
+    }
   }
 }
 

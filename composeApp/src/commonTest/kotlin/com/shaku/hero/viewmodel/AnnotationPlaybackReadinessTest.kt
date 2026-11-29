@@ -849,6 +849,65 @@ class AnnotationPlaybackReadinessTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
+  fun annotationPickerCanResumeAnOlderReviewedDraftAfterANewerImport() =
+    runComposeUiTest {
+      val reviewedEdit =
+        draftEvent().copy(
+          startMs = 150L,
+          endMs = 430L,
+          reviewDecision = AnnotationReviewDecision.CORRECTED,
+        )
+      val olderDraft =
+        importedDraft(
+          durationMs = 1_000L,
+          generated = listOf(draftEvent()),
+          reviewed = listOf(reviewedEdit),
+        ).copy(id = "draft_old", title = "Review 04", updatedAtEpochMs = -1L)
+      val newerDraft =
+        importedDraft(
+          durationMs = 1_000L,
+          generated = listOf(draftEvent()),
+          reviewed = listOf(draftEvent()),
+        ).copy(id = "draft_new", title = "Recent recording.wav", updatedAtEpochMs = 200L)
+      val draftStorage = InMemoryAnnotationDraftStorage(listOf(olderDraft, newerDraft))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), draftStorage, openInitialRecording = false)
+      var resumedDraftId: String? = null
+
+      try {
+        setContent {
+          MaterialTheme {
+            AnnotationSongSelectionScreen(
+              onBack = {},
+              onSelectSong = {},
+              onResumeDraft = { draftId ->
+                resumedDraftId = draftId
+                viewModel.openImportedDraft(draftId)
+              },
+              viewModel = viewModel,
+            )
+          }
+        }
+
+        onNodeWithText("Recent recording.wav", substring = true).assertExists()
+        onNodeWithText("Review 04", substring = true).assertExists()
+        onNodeWithText("Updated 1969-12-31 · 1 of 1 events reviewed", substring = true).assertExists()
+        onNodeWithText("Review 04", substring = true).performClick()
+        assertEquals("draft_old", resumedDraftId)
+        awaitAnalysis(viewModel)
+
+        val restoredState = viewModel.uiState.value
+        assertEquals("draft_old", restoredState.selectedSong?.id)
+        assertTrue(restoredState.isLocalAudioDraft)
+        assertEquals(150L, restoredState.notes.single().startMs)
+        assertEquals(430L, restoredState.notes.single().endMs)
+        assertEquals(AnnotationReviewDecision.CORRECTED, restoredState.notes.single().reviewDecision)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
   fun playbackPickerOffersSeparateHumanAndGeneratedTracks() =
     runComposeUiTest {
       val viewModel = createViewModel(FakeAnnotationAudioPlayer())
@@ -1012,6 +1071,8 @@ private class InMemoryAnnotationDraftStorage(
   ): AnnotationDraftSource = error("No source copying needed in this test.")
 
   override fun load(id: String): AudioAnnotationDraft? = drafts[id]
+
+  override fun loadAll(): List<AudioAnnotationDraft> = drafts.values.sortedByDescending { draft -> draft.updatedAtEpochMs }
 
   override fun loadLatest(): AudioAnnotationDraft? = drafts.values.maxByOrNull { draft -> draft.updatedAtEpochMs }
 

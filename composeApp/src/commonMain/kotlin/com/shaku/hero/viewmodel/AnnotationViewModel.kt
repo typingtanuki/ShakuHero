@@ -173,7 +173,7 @@ class AnnotationViewModel(
   private val redoHistory = mutableListOf<TimelineSnapshot>()
   private var playbackSpan: PlaybackSpan? = null
 
-  internal fun latestDraft(): AudioAnnotationDraft? = draftStorage.loadLatest()
+  internal fun savedDrafts(): List<AudioAnnotationDraft> = draftStorage.loadAll()
 
   fun openImportedDraft(draftId: String) {
     if (activeDraft?.id == draftId && _uiState.value.selectedSong?.id == draftId) return

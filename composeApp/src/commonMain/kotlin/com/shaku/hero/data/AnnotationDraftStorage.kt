@@ -58,6 +58,8 @@ interface AnnotationDraftStorage {
 
   fun load(id: String): AudioAnnotationDraft?
 
+  fun loadAll(): List<AudioAnnotationDraft>
+
   fun loadLatest(): AudioAnnotationDraft?
 
   fun save(draft: AudioAnnotationDraft)

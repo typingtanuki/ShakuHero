@@ -66,6 +66,13 @@ class JvmAnnotationDraftStorage(
     return if (file.isFile) runCatching { json.decodeFromString<AudioAnnotationDraft>(file.readText()) }.getOrNull() else null
   }
 
+  override fun loadAll(): List<AudioAnnotationDraft> =
+    directory
+      .listFiles { file -> file.isFile && file.extension == "json" }
+      .orEmpty()
+      .mapNotNull { file -> runCatching { json.decodeFromString<AudioAnnotationDraft>(file.readText()) }.getOrNull() }
+      .sortedByDescending { draft -> draft.updatedAtEpochMs }
+
   override fun loadLatest(): AudioAnnotationDraft? =
     directory
       .listFiles { file -> file.isFile && file.extension == "json" }

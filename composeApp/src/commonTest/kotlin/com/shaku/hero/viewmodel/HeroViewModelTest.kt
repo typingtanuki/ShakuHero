@@ -1248,6 +1248,8 @@ private class FakeAnnotationDraftStorage : AnnotationDraftStorage {
 
   override fun load(id: String): AudioAnnotationDraft? = drafts[id]
 
+  override fun loadAll(): List<AudioAnnotationDraft> = drafts.values.sortedByDescending { draft -> draft.updatedAtEpochMs }
+
   override fun loadLatest(): AudioAnnotationDraft? = drafts.values.maxByOrNull { draft -> draft.updatedAtEpochMs }
 
   override fun save(draft: AudioAnnotationDraft) {
