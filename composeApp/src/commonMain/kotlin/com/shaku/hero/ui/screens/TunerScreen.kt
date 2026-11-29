@@ -198,7 +198,7 @@ fun tunerScreen(
   // Clean up when screen is disposed (e.g., navigating away)
   DisposableEffect(Unit) {
     onDispose {
-      viewModel.cleanup()
+      viewModel.stopTuning()
     }
   }
 
