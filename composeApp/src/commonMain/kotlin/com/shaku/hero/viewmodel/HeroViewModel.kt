@@ -1234,8 +1234,17 @@ class HeroViewModel(
       scoreDurationMs += noteDurationMs
       if (index == firstIndex) firstNoteDurationMs = noteDurationMs.toDouble()
       val noteEnd = start + duration
-      val nextStart = timedSong.noteStartInSixteenths(index + 1)
-      if (nextStart > noteEnd) scoreDurationMs += timedSong.durationMsAt(noteEnd, nextStart - noteEnd, bpm.toFloat())
+      if (index < timedSong.notes.lastIndex) {
+        val nextStart = timedSong.noteStartInSixteenths(index + 1)
+        if (nextStart > noteEnd) {
+          scoreDurationMs +=
+            timedSong.durationMsAt(
+              noteEnd,
+              nextStart - noteEnd,
+              bpm.toFloat(),
+            )
+        }
+      }
     }
     scoreDurationMs -= firstNoteDurationMs * take.startNoteProgress
     return if (scoreDurationMs <= 0.0) 1f else (take.durationMs / scoreDurationMs).toFloat()

@@ -1189,6 +1189,88 @@ class HeroViewModelTest {
     }
 
   @Test
+  fun sourceTimedMidiTakeReplayHandlesStartAndMidNoteWithInteriorGaps() =
+    runBlocking {
+      val noteTimings =
+        listOf(
+          KinkoNoteTiming(onsetInSixteenths = 0, durationInSixteenths = 4),
+          KinkoNoteTiming(onsetInSixteenths = 4, durationInSixteenths = 4),
+          KinkoNoteTiming(onsetInSixteenths = 12, durationInSixteenths = 4),
+        )
+      val scoreTiming = KinkoScoreTiming(noteTimings = noteTimings, beatPoints = emptyList())
+      for (startNoteIndex in 0..1) {
+        val startProgress = if (startNoteIndex == 0) 0f else 0.5f
+        val song =
+          ShakuhachiSong(
+            id = "source-timed-midi-$startNoteIndex",
+            title = "Source-timed MIDI",
+            notes =
+              listOf(
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 4),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, noteDuration = 4),
+                ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, noteDuration = 4),
+              ),
+            kinkoScoreTiming = scoreTiming,
+          )
+        val performanceTake =
+          PerformanceTake(
+            songId = song.id,
+            sampleRate = 44100,
+            startNoteIndex = startNoteIndex,
+            startNoteProgress = startProgress,
+            samples = ShortArray(66_150),
+          )
+        val storage = FakePerformanceTakeStorage().apply { take = performanceTake }
+        val player = FakeTonePlayer()
+        val takeViewModel =
+          createViewModel(
+            audioCapture = FakeAudioCapture(),
+            tonePlayer = player,
+            playbackWaitScale = 0f,
+            performanceTakeStorage = storage,
+          )
+
+        try {
+          takeViewModel.setBpm(80)
+          takeViewModel.selectSong(song)
+          withTimeout(1000) {
+            while (
+              takeViewModel.uiState.value.selectedSong
+                ?.id != song.id
+            ) {
+              delay(5)
+            }
+          }
+          takeViewModel.replayPerformanceTake()
+          withTimeout(1000) {
+            while (player.startedTake == null || player.playDurations.isEmpty()) delay(5)
+          }
+
+          val firstTiming = noteTimings[startNoteIndex]
+          val lastTiming = noteTimings.last()
+          val startInSixteenths = firstTiming.onsetInSixteenths.toDouble()
+          val scoreEndInSixteenths = (lastTiming.onsetInSixteenths + lastTiming.durationInSixteenths).toDouble()
+          val firstNoteDurationMs =
+            song.durationMsAt(startInSixteenths, firstTiming.durationInSixteenths.toDouble(), 80f).toDouble()
+          val remainingScoreDurationMs =
+            song.durationMsAt(
+              startInSixteenths,
+              scoreEndInSixteenths - startInSixteenths,
+              80f,
+            ) - firstNoteDurationMs * startProgress
+          val expectedPlaybackScale = (performanceTake.durationMs / remainingScoreDurationMs).toFloat()
+          val expectedNoteDurationMs = (firstNoteDurationMs.toFloat() * expectedPlaybackScale).toLong()
+          val expectedFirstToneDurationMs =
+            expectedNoteDurationMs - (expectedNoteDurationMs * startProgress).toLong()
+          assertEquals(performanceTake, player.startedTake)
+          assertEquals(expectedFirstToneDurationMs, player.playDurations.first())
+        } finally {
+          takeViewModel.cleanup()
+        }
+      }
+    }
+
+  @Test
   fun captureInterruptionFinalizesAndPersistsTheTake() =
     runBlocking {
       val capture = FakeAudioCapture()
