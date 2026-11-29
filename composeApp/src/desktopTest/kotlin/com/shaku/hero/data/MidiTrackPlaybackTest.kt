@@ -2,6 +2,7 @@ package com.shaku.hero.data
 
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.GoertzelNoteDetector
+import com.shaku.hero.audio.ToneGeneratorTestRenderer
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.notation.NotationPreset
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -9,8 +10,14 @@ import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import java.io.ByteArrayInputStream
+import javax.sound.midi.MidiSystem
+import javax.sound.midi.ShortMessage
+import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class MidiTrackPlaybackTest {
@@ -30,6 +37,110 @@ class MidiTrackPlaybackTest {
     fileNames.forEach { fileName ->
       assertTrue(parser.parseMidiFile(fileName, rejectUnsupportedFeatures = true).tracks.isNotEmpty(), fileName)
     }
+  }
+
+  @Test
+  fun importedPitchBendIsAppliedOnceInGuideAudioAndMidiExport() {
+    val tempoBpm = 120f
+    val midiPitch = 61
+    val unbentMidiLine =
+      (0..9).map { index ->
+        val startInSixteenths = if (index == 0) 0.0 else 16.0 + (index - 1) * 4.0
+        val durationInSixteenths = if (index == 0) 16.0 else 4.0
+        MidiNote(
+          midiNumber = midiPitch + index,
+          startTimeMs = (startInSixteenths * 125).toLong(),
+          durationMs = (durationInSixteenths * 125).toInt(),
+          startTimeInSixteenths = startInSixteenths,
+          durationInSixteenths = durationInSixteenths,
+        )
+      }
+    val pitchBendCurve =
+      listOf(
+        NoteExpressionPoint(positionInSixteenths = 0.0, pitchBend = 1f),
+        NoteExpressionPoint(positionInSixteenths = 8.0, pitchBend = 0.5f),
+      )
+    val bentMidiLine =
+      unbentMidiLine.mapIndexed { index, note ->
+        if (index == 0) note.copy(pitchBend = 1f, expressionCurve = pitchBendCurve) else note
+      }
+    val converter = MidiShakuConverter(MidiParser(JvmMidiResourceReader()))
+    val unbentResult = converter.convertMidiToShakuhachiNotes(unbentMidiLine, tempoBpm)
+    val bentResult = converter.convertMidiToShakuhachiNotes(bentMidiLine, tempoBpm)
+    assertNull(unbentResult.error)
+    assertNull(bentResult.error)
+    assertEquals(unbentMidiLine.size, unbentResult.notes.size)
+    assertEquals(unbentMidiLine.size, bentResult.notes.size)
+
+    val unbentNote = unbentResult.notes.first()
+    val bentNote = bentResult.notes.first()
+
+    assertEquals(unbentNote.note, bentNote.note)
+    assertEquals(unbentNote.register, bentNote.register)
+    assertEquals(1f, bentNote.pitchBend)
+    assertTrue(
+      bentNote.expressionCurve.any { point ->
+        point.positionInSixteenths == 8.0 && point.pitchBend == 0.5f
+      },
+    )
+
+    val basePitch =
+      ShakuhachiPitchDatabase
+        .getPitches(ShakuhachiLength.L_1_8, unbentNote.register)
+        .first { pitch -> pitch.note == unbentNote.note }
+    val expectedBaseMidiPitch =
+      ShakuhachiLengthToMidiConverter.lengthToRoMidiNote(shakuToCm(ShakuhachiLength.L_1_8.value)) +
+        unbentNote.note.intervalFromRo + unbentNote.register.registerShift
+    assertEquals(midiPitch, expectedBaseMidiPitch)
+
+    val sampleRate = 22_050
+    val guideAudio =
+      ToneGeneratorTestRenderer.renderNotes(
+        bentResult.notes,
+        ShakuhachiLength.L_1_8,
+        tempoBpm.toInt(),
+        sampleRate,
+      )
+    val expectedAttackFrequency = basePitch.frequency * 2.0.pow(1.0 / 12.0).toFloat()
+    val expectedInNoteFrequency = basePitch.frequency * 2.0.pow(0.5 / 12.0).toFloat()
+    val attackFrequency = estimateFrequency(guideAudio, sampleRate, 200, 800)
+    val inNoteFrequency = estimateFrequency(guideAudio, sampleRate, 1_200, 1_800)
+    assertTrue(abs(attackFrequency - expectedAttackFrequency) < 3f, "Unexpected attack frequency: $attackFrequency")
+    assertTrue(abs(inNoteFrequency - expectedInNoteFrequency) < 3f, "Unexpected in-note frequency: $inNoteFrequency")
+
+    val song =
+      ShakuhachiSong(
+        id = "pitch-bend-export",
+        title = "Pitch bend export",
+        notes = bentResult.notes,
+        recommendedLength = ShakuhachiLength.L_1_8,
+        initialTempoBpm = tempoBpm,
+      )
+    val sequence = MidiSystem.getSequence(ByteArrayInputStream(MidiFileExporter.encode(song, tempoBpm)))
+    val events =
+      sequence.tracks.single().let { track ->
+        (0 until track.size()).map { index -> track.get(index) }
+      }
+    val noteOns =
+      events.filter { event ->
+        val message = event.message as? ShortMessage
+        message?.command == ShortMessage.NOTE_ON && message.data2 > 0
+      }
+    assertEquals(unbentMidiLine.size, noteOns.size)
+    assertEquals(expectedBaseMidiPitch, (noteOns.first().message as ShortMessage).data1)
+
+    val pitchBends =
+      events.mapNotNull { event ->
+        val message = event.message as? ShortMessage
+        if (message?.command == ShortMessage.PITCH_BEND) {
+          event.tick to (message.data1 or (message.data2 shl 7))
+        } else {
+          null
+        }
+      }
+    assertTrue(pitchBends.any { event -> event.first == 0L && event.second == 12_288 })
+    assertTrue(pitchBends.any { event -> event.first == 960L && event.second == 10_240 })
+    assertTrue(pitchBends.any { event -> event.first == 1_920L && event.second == 8_192 })
   }
 
   @Test
@@ -135,6 +246,21 @@ class MidiTrackPlaybackTest {
       assertEquals(entry.first.durationMs, entry.second.durationMs)
     }
     viewModel.cleanup()
+  }
+
+  private fun estimateFrequency(
+    samples: FloatArray,
+    sampleRate: Int,
+    startMs: Int,
+    endMs: Int,
+  ): Float {
+    val startSample = startMs * sampleRate / 1_000
+    val endSample = endMs * sampleRate / 1_000
+    var risingCrossings = 0
+    for (sampleIndex in startSample + 1 until endSample) {
+      if (samples[sampleIndex - 1] <= 0f && samples[sampleIndex] > 0f) risingCrossings++
+    }
+    return risingCrossings * sampleRate.toFloat() / (endSample - startSample)
   }
 
   private suspend fun waitUntil(

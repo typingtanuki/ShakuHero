@@ -16,13 +16,13 @@ Track and channel note groups are converted independently. A track with no notes
 
 The import path parses each MIDI track and channel as a separate candidate. A track is skipped when its instrument is explicitly recognized as percussion, sound effects, bass, or another unsupported family, or when no valid shakuhachi mapping can be built. Unnamed or otherwise eligible instruments may still be considered.
 
-For each eligible track, ShakuHero evaluates every supported shakuhachi length. The 1.8-shaku length is evaluated first and wins an exact score tie. Each length uses its standard RO MIDI pitch as an anchor; a mapped note's expected MIDI pitch is the RO anchor plus the app note's semitone interval and the register offset. The source MIDI pitch bend is included in the pitch comparison. This is equal-tempered matching; the converter does not estimate the physical flute's calibration or infer a school-specific note table.
+For each eligible track, ShakuHero evaluates every supported shakuhachi length. The 1.8-shaku length is evaluated first and wins an exact score tie. Each length uses its standard RO MIDI pitch as an anchor; a mapped note's expected MIDI pitch is the RO anchor plus the app note's semitone interval and the register offset. Nominal pitch matching uses the unbent MIDI note number; pitch bend remains an expression value for guide playback and MIDI export. This is equal-tempered matching; the converter does not estimate the physical flute's calibration or infer a school-specific note table.
 
 The note sequence is mapped by dynamic programming over candidate note/register pairs. This keeps the pitch contour while assigning playable app fingerings. Its internal cost has distinct terms:
 
 | Cost term | Current rule |
 |---|---|
-| Absolute pitch error | `100 × absolute MIDI-semitone error` for each note; pitch bend contributes to the observed MIDI pitch. |
+| Absolute pitch error | `100 × absolute MIDI-semitone error` for each note, measured against the unbent MIDI note number; pitch bend remains a playback/export expression. |
 | Note/register fingering cost | Otsu 0, Kan 6, Dai-kan 40; add 4 for meri or 12 for dai-meri. |
 | Transition cost | Add 2 per changed hole state, 1 for each partially closed state in the adjacent fingerings, and 6 for a register change. |
 | Sequence complexity | Average per-note penalty: Kan register changes 5, Dai-kan 100, meri 3, dai-meri 15; rounded to an integer. |

@@ -200,7 +200,7 @@ class MidiShakuConverter(
   ): Int {
     val shakuhachiMidiPosition =
       roMidi + candidate.first.intervalFromRo + candidate.second.registerShift
-    val midiPosition = midiNote.midiNumber.toDouble() + midiNote.pitchBend
+    val midiPosition = midiNote.midiNumber.toDouble()
     return ShakuhachiSequencePitchMapper.pitchFitCost(midiPosition, shakuhachiMidiPosition.toDouble())
   }
 
