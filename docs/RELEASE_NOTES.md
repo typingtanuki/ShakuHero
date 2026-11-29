@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
 - Keep recording-tuning estimates diagnostic: synthetic ±35-cent shifts remain measurable, while tuning-aware length scoring produced no note-identity gain on Reviews 11–15 and previously regressed GOT event count.
 - Add an end-to-end synthetic multi-note test for octave tracking with a dominant second harmonic; reject a vibrato-merge change that regressed sustained-vibrato behavior.
 - Add fixed-span transcription benchmarking for user-edited Reviews 11–15 with manifest provenance, boundary, voicing/rest, and note-identity diagnostics; document non-blind-reference limits.

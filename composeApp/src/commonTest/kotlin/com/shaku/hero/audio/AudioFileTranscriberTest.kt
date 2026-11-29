@@ -186,6 +186,31 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun suppressesVeryQuietShortPitchBetweenRestsButRetainsTheClearPitch() {
+    val events =
+      listOf(
+        note(ShakuhachiNote.RO, duration = 4, measuredDurationMs = 1_000L),
+        note(ShakuhachiNote.REST, duration = 1, measuredDurationMs = 200L),
+        note(ShakuhachiNote.RI_DM, duration = 1, measuredDurationMs = 291L),
+        note(ShakuhachiNote.REST, duration = 1, measuredDurationMs = 200L),
+        note(ShakuhachiNote.RO, duration = 4, measuredDurationMs = 1_000L),
+      )
+    val quietPitchRms = floatArrayOf(0.2f, 0f, 0.001f, 0f, 0.2f)
+    val clearPitchRms = floatArrayOf(0.2f, 0f, 0.05f, 0f, 0.2f)
+
+    val quietResult = removeQuietPitchedIslandsBetweenRests(events, quietPitchRms, msPer16th = 250.0)
+    val clearResult = removeQuietPitchedIslandsBetweenRests(events, clearPitchRms, msPer16th = 250.0)
+
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.REST, ShakuhachiNote.RO),
+      quietResult.map { event -> event.note },
+    )
+    assertEquals(3, quietResult[1].noteDuration)
+    assertEquals(691L, quietResult[1].measuredDurationMs)
+    assertEquals(events, clearResult)
+  }
+
+  @Test
   fun retainsPitchedNoteWithAttackAndExponentialDecay() {
     val sampleRate = 8_000
     val length = ShakuhachiLength.L_1_8

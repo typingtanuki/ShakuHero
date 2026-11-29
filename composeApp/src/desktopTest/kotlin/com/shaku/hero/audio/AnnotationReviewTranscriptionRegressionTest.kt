@@ -215,6 +215,94 @@ class AnnotationReviewTranscriptionRegressionTest {
     )
   }
 
+  @Test
+  fun review17TreatsTheInhaleBetweenRestsAsPartOfOneRest() {
+    val transcription = transcribeReview("annotation-review-17")
+    val events = transcriptionEvents(transcription)
+    val inhaleStartMs = 8_189L
+    val inhaleEndMs = 8_502L
+    val inhalePitchEvents =
+      events.filter { event ->
+        event.note != ShakuhachiNote.REST &&
+          event.startMs < inhaleEndMs &&
+          event.endMs > inhaleStartMs
+      }
+    assertTrue(
+      inhalePitchEvents.isEmpty(),
+      "Review 17 inhale became a pitched event: events=$events, pitchEvidence=${review17PitchEvidence(transcription)}; " +
+        "noteConfidence=${transcription.notes.map { note -> note.transcriptionConfidence }}",
+    )
+
+    val continuousRestEvents =
+      events.filter { event ->
+        event.note == ShakuhachiNote.REST &&
+          event.startMs < 8_897L &&
+          event.endMs > 5_762L
+      }
+    assertEquals(
+      1,
+      continuousRestEvents.size,
+      "The inhale split the reviewed rest: $events",
+    )
+    val continuousRest = continuousRestEvents.single()
+    assertTrue(abs(continuousRest.startMs - 5_762L) <= EVENT_BOUNDARY_TOLERANCE_MS)
+    assertTrue(abs(continuousRest.endMs - 8_897L) <= EVENT_BOUNDARY_TOLERANCE_MS)
+  }
+
+  @Test
+  fun review18And19KeepTheAcceptedFadingTailRests() {
+    assertReviewRest(
+      recordingName = "annotation-review-18",
+      expectedStartMs = 5_730L,
+      expectedEndMs = 8_761L,
+    )
+    assertReviewRest(
+      recordingName = "annotation-review-19",
+      expectedStartMs = 7_000L,
+      expectedEndMs = 8_509L,
+    )
+  }
+
+  private fun transcribeReview(recordingName: String): AudioTranscription =
+    AudioFileTranscriber(JvmAudioFileReader()).transcribe(
+      filePath = "annotation-audio://$recordingName.wav",
+      preferredLength = ShakuhachiLength.L_1_8,
+      bpmOverride = GENERATED_BPM,
+      lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+    )
+
+  private fun transcriptionEvents(transcription: AudioTranscription): List<DetectedEvent> {
+    var cursorMs = transcription.leadingSilenceMs
+    return transcription.notes.map { note ->
+      val startMs = cursorMs
+      cursorMs += note.measuredDurationMs ?: note.noteDuration * 15_000L / GENERATED_BPM
+      DetectedEvent(startMs, cursorMs, note.note, note.register)
+    }
+  }
+
+  private fun assertReviewRest(
+    recordingName: String,
+    expectedStartMs: Long,
+    expectedEndMs: Long,
+  ) {
+    val rests =
+      transcriptionEvents(transcribeReview(recordingName))
+        .filter { event -> event.note == ShakuhachiNote.REST }
+    assertTrue(
+      rests.any { rest ->
+        rest.startMs <= expectedStartMs + EVENT_BOUNDARY_TOLERANCE_MS &&
+          rest.endMs >= expectedEndMs - EVENT_BOUNDARY_TOLERANCE_MS &&
+          rest.endMs > expectedStartMs
+      },
+      "$recordingName accepted rest should remain explicit: $rests",
+    )
+  }
+
+  private fun review17PitchEvidence(transcription: AudioTranscription): List<String> =
+    transcription.pitchContour
+      .filter { point -> point.timeMs in 7_900.0..8_800.0 }
+      .map { point -> "${point.timeMs}:${point.frequencyHz}/${point.periodicityEvidence}" }
+
   private fun assertMatchesReviewedEvents(
     recordingName: String,
     durationMs: Long,

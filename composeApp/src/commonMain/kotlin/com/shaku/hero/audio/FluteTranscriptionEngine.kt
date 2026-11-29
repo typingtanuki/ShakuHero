@@ -16,6 +16,86 @@ import kotlin.math.roundToLong
 
 private const val NON_MERI_PREFERENCE_CENTS = 5.0
 private const val MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS = 140.0
+private const val MAX_QUIET_ISOLATED_PITCH_DURATION_MS = 350.0
+private const val QUIET_ISOLATED_PITCH_MAX_NEIGHBOR_RMS_RATIO = 0.1f
+
+private fun isTranscribablePitch(note: ShakuhachiNoteWithRegister): Boolean =
+  note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+
+internal fun removeQuietPitchedIslandsBetweenRests(
+  notes: List<ShakuhachiNoteWithRegister>,
+  meanRmsByEvent: FloatArray,
+  msPer16th: Double,
+): List<ShakuhachiNoteWithRegister> {
+  if (notes.size < 3) return notes
+
+  val previousPitchRms = FloatArray(notes.size)
+  var nearestPreviousPitchRms = 0f
+  for (index in notes.indices) {
+    previousPitchRms[index] = nearestPreviousPitchRms
+    if (isTranscribablePitch(notes[index]) && meanRmsByEvent[index] > 0f) {
+      nearestPreviousPitchRms = meanRmsByEvent[index]
+    }
+  }
+  val nextPitchRms = FloatArray(notes.size)
+  var nearestNextPitchRms = 0f
+  for (index in notes.lastIndex downTo 0) {
+    nextPitchRms[index] = nearestNextPitchRms
+    if (isTranscribablePitch(notes[index]) && meanRmsByEvent[index] > 0f) {
+      nearestNextPitchRms = meanRmsByEvent[index]
+    }
+  }
+
+  var filtered: ArrayList<ShakuhachiNoteWithRegister>? = null
+  for (index in notes.indices) {
+    val note = notes[index]
+    val previous = notes.getOrNull(index - 1)
+    val next = notes.getOrNull(index + 1)
+    val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th
+    // A short, quiet resonance bracketed by rests can be an inhale rather than a played note.
+    val neighboringRms = minOf(previousPitchRms[index], nextPitchRms[index])
+    val isQuietPitchedIsland =
+      isTranscribablePitch(note) &&
+        previous?.note == ShakuhachiNote.REST &&
+        next?.note == ShakuhachiNote.REST &&
+        durationMs <= MAX_QUIET_ISOLATED_PITCH_DURATION_MS &&
+        neighboringRms > 0f &&
+        meanRmsByEvent[index] <= neighboringRms * QUIET_ISOLATED_PITCH_MAX_NEIGHBOR_RMS_RATIO
+    if (isQuietPitchedIsland && filtered == null) {
+      filtered = ArrayList(notes.size)
+      for (previousIndex in 0 until index) filtered.add(notes[previousIndex])
+    }
+    val output =
+      if (isQuietPitchedIsland) {
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.REST,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = note.noteDuration,
+          measuredDurationMs = note.measuredDurationMs,
+        )
+      } else {
+        note
+      }
+    filtered?.let { result ->
+      val previousOutput = result.lastOrNull()
+      if (previousOutput?.note == ShakuhachiNote.REST && output.note == ShakuhachiNote.REST) {
+        result[result.lastIndex] =
+          previousOutput.copy(
+            noteDuration = previousOutput.noteDuration + output.noteDuration,
+            measuredDurationMs =
+              if (previousOutput.measuredDurationMs != null && output.measuredDurationMs != null) {
+                previousOutput.measuredDurationMs + output.measuredDurationMs
+              } else {
+                null
+              },
+          )
+      } else {
+        result.add(output)
+      }
+    }
+  }
+  return filtered ?: notes
+}
 
 // Deep meri can fall more than one semitone below the equal-tempered pitch-table target.
 private const val MAX_DOWNWARD_MERI_DEVIATION_CENTS = 160.0
@@ -160,7 +240,8 @@ class FluteTranscriptionEngine(
       val trimmed = trimRests(filtered)
       val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
       val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
-      return finalizeNotes(notes)
+      val finalizedNotes = finalizeNotes(notes)
+      return if (includeTranscriptionConfidence) removeQuietPitchedIslandsBetweenRests(finalizedNotes) else finalizedNotes
     }
 
     private fun mergeUnarticulatedSamePitchExcursions(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
@@ -230,8 +311,32 @@ class FluteTranscriptionEngine(
       return filtered
     }
 
-    private fun isTranscribablePitch(note: ShakuhachiNoteWithRegister): Boolean =
-      note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+    private fun removeQuietPitchedIslandsBetweenRests(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
+      if (notes.size < 3) return notes
+
+      val meanRmsByEvent = FloatArray(notes.size)
+      var observationIndex = 0
+      var cursorMs = leadingSilenceDurationMs.toDouble()
+      for (index in notes.indices) {
+        val note = notes[index]
+        val endMs = cursorMs + (note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th)
+        while (observationIndex < observations.size && observations[observationIndex].timeMs < cursorMs) {
+          observationIndex++
+        }
+        var rmsTotal = 0.0
+        var eventObservationCount = 0
+        while (observationIndex < observations.size && observations[observationIndex].timeMs < endMs) {
+          rmsTotal += observations[observationIndex].rms
+          eventObservationCount++
+          observationIndex++
+        }
+        if (eventObservationCount > 0) {
+          meanRmsByEvent[index] = (rmsTotal / eventObservationCount).toFloat()
+        }
+        cursorMs = endMs
+      }
+      return removeQuietPitchedIslandsBetweenRests(notes, meanRmsByEvent, msPer16th)
+    }
 
     private fun finalizeNotes(notes: List<ShakuhachiNoteWithRegister>): List<ShakuhachiNoteWithRegister> {
       val atariFiltered = if (filterPlayerArticulations) mergeBriefPitchExcursions(notes, msPer16th) else notes

@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 28
+revision: 30
 trailingNewlines: 0
-description: "Documents offline transcription, bounded recovery, lossless CLI provenance and timing, review flags, and playability limits."
+description: "Documents offline WAV/MP3 transcription, bounded acoustic heuristics, review evidence, and known limits."
 quadrant: reference
 ---
 
@@ -108,3 +108,5 @@ Desktop notation playback uses embedded measured note/rest durations and leading
 For pitch identity ambiguity and manual review, see [Acoustic pitch and notation identity](audio-to-notation-conversion/pitch-identity-ambiguity.md).
 
 For short three-pitch bends, see [Short pitch-bend crossings](audio-to-notation-conversion/pitch-bend-crossings.md).
+
+For the Review 17 inhale heuristic and its limits, see [Quiet pitched inhale artifacts](audio-to-notation-conversion/quiet-pitched-inhale-artifacts.md).
