@@ -568,6 +568,60 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun changingLengthForBundledGotRecordingPreservesCorrectedTimelinePerLength() =
+    runBlocking {
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          audioFileReader = SilentAudioFileReader(120_000L),
+          openInitialRecording = false,
+        )
+      try {
+        val songs = viewModel.uiState.value.songs
+        val song = songs.first { candidate -> candidate.id == "sun-warm-embrace" }
+        viewModel.selectSong(song)
+        awaitReviewReady(viewModel)
+        val state = viewModel.uiState.value
+        val originalLength = state.shakuhachiLength
+        val annotatedEvent =
+          AnnotationNoteEvent(
+            1_000L,
+            2_000L,
+            ShakuhachiNoteWithRegister(
+              note = ShakuhachiNote.RO,
+              register = ShakuhachiRegister.KAN,
+              noteDuration = 4,
+              measuredDurationMs = 1_000L,
+            ),
+          )
+        val text = AnnotationTextCodec.format(song.id, originalLength, state.durationMs, listOf(annotatedEvent))
+
+        assertNull(viewModel.loadAnnotations(text))
+        viewModel.changeNote(0, ShakuhachiNote.CHI, ShakuhachiRegister.OTSU)
+        val correctedTimeline = viewModel.uiState.value.notes
+        val availableLengths = ShakuhachiPitchDatabase.getAllLengths()
+        val otherLength = availableLengths.first { candidate -> candidate != originalLength }
+
+        viewModel.setShakuhachiLength(otherLength)
+        awaitReviewReady(viewModel)
+
+        assertEquals(otherLength, viewModel.uiState.value.shakuhachiLength)
+        val lengthChangeStatus = viewModel.uiState.value.status
+        assertTrue(lengthChangeStatus != null && lengthChangeStatus.contains("saved; select that length"))
+
+        viewModel.setShakuhachiLength(originalLength)
+
+        assertEquals(correctedTimeline, viewModel.uiState.value.notes)
+        assertEquals(
+          "Restored your saved ${originalLength.value}-shaku timeline.",
+          viewModel.uiState.value.status,
+        )
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun changingBothTrackSpeedReplaysTheRemainingToneAtTheCurrentSourcePosition() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()

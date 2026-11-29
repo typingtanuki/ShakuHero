@@ -171,6 +171,7 @@ class AnnotationViewModel(
   private val draftSaveMutex = Mutex()
   private val undoHistory = mutableListOf<TimelineSnapshot>()
   private val redoHistory = mutableListOf<TimelineSnapshot>()
+  private val bundledLengthReviews = mutableMapOf<Pair<String, ShakuhachiLength>, BundledLengthReview>()
   private var playbackSpan: PlaybackSpan? = null
 
   internal fun savedDrafts(): List<AudioAnnotationDraft> = draftStorage.loadAll()
@@ -233,6 +234,44 @@ class AnnotationViewModel(
       _uiState.value = state.copy(shakuhachiLength = length)
       return
     }
+    val bundledSongId = state.selectedSong?.id?.takeIf { draft == null }
+    if (bundledSongId != null) {
+      bundledLengthReviews[bundledSongId to state.shakuhachiLength] =
+        BundledLengthReview(
+          notes = state.notes.toList(),
+          selectedEventIndex = state.selectedEventIndex?.takeIf { index -> index in state.notes.indices },
+          pitchContour = state.pitchContour.toList(),
+          sourceAudioBpm = state.sourceAudioBpm,
+          sourceTempoConfidence = state.sourceTempoConfidence,
+        )
+      val cachedReview = bundledLengthReviews[bundledSongId to length]
+      if (cachedReview != null) {
+        currentToneEvent = -1
+        tonePlayer.stopTone()
+        selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+        manuallySelectedLength = length
+        undoHistory.clear()
+        redoHistory.clear()
+        val restoredState =
+          state.copy(
+            notes = cachedReview.notes,
+            selectedEventIndex = cachedReview.selectedEventIndex,
+            canUndo = false,
+            canRedo = false,
+            pitchContour = cachedReview.pitchContour,
+            sourceAudioBpm = cachedReview.sourceAudioBpm,
+            sourceTempoConfidence = cachedReview.sourceTempoConfidence,
+            shakuhachiLength = length,
+            isTranscriptionPreparing = false,
+            pendingShakuhachiLength = null,
+            status = "Restored your saved ${length.value}-shaku timeline.",
+          )
+        _uiState.value = restoredState
+        regenerateSoundModelSpectrogram()
+        if (restoredState.isPlaying && restoredState.playbackMode.includesTone) playToneAt(restoredState.playbackPositionMs)
+        return
+      }
+    }
 
     currentToneEvent = -1
     tonePlayer.stopTone()
@@ -267,6 +306,7 @@ class AnnotationViewModel(
             )
           selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(transcription.length)
           manuallySelectedLength = transcription.length
+          val hasPreviousBundledEdits = draft == null && state.selectedSong != null && undoHistory.isNotEmpty()
           undoHistory.clear()
           redoHistory.clear()
           val updatedState =
@@ -281,6 +321,12 @@ class AnnotationViewModel(
               shakuhachiLength = transcription.length,
               isTranscriptionPreparing = false,
               pendingShakuhachiLength = null,
+              status =
+                if (hasPreviousBundledEdits) {
+                  "Your ${state.shakuhachiLength.value}-shaku review is saved; select that length again to restore it."
+                } else {
+                  null
+                },
             )
           _uiState.value = updatedState
           activeDraft?.let { draft ->
@@ -1333,6 +1379,14 @@ class AnnotationViewModel(
   private data class TimelineSnapshot(
     val notes: List<AnnotationNoteEvent>,
     val selectedEventIndex: Int?,
+  )
+
+  private data class BundledLengthReview(
+    val notes: List<AnnotationNoteEvent>,
+    val selectedEventIndex: Int?,
+    val pitchContour: List<PitchContourPoint>,
+    val sourceAudioBpm: Int?,
+    val sourceTempoConfidence: Float?,
   )
 
   private data class LoadedAnnotationAudio(

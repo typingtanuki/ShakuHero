@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 50
+revision: 51
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference
@@ -22,7 +22,7 @@ The sound-model spectrogram is synthesized from the current note timeline at 22,
 
 ## Playback
 
-The header next to **Save / Load** contains a **Play / Pause** icon, a **Stop** icon, and a **Playback settings** gear. They stay visible when the edit controls are collapsed. Open the gear to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. After analysis, the gear also offers **Shakuhachi length**. Changing length reruns transcription and updates the generated notes and sound-model comparison. A local draft with reviewed edits cannot change length without reimporting the source. Loading and error messages remain visible; routine playback and ready messages are hidden.
+The header next to **Save / Load** contains a **Play / Pause** icon, a **Stop** icon, and a **Playback settings** gear. They stay visible when the edit controls are collapsed. Open the gear to see **Source audio BPM** and adjust **Generated song BPM**, **Playback tracks**, and **Playback speed**. After analysis, the gear also offers **Shakuhachi length**. Changing length reruns transcription and updates the generated notes and sound-model comparison. For bundled GOT recordings, the timeline is retained per selected length; returning to a previously used length restores its notes and shows a status message. A local draft with reviewed edits cannot change length without reimporting the source. Loading and error messages remain visible; routine playback and ready messages are hidden.
 
 The controls panel stays above the spectrogram timeline while the band scrolls horizontally. Select **Hide controls** to give the timeline more room, or **Show controls** to reopen the panel. Collapsing it does not stop playback or clear the selection. If the expanded controls do not fit, scroll inside the panel to reach the remaining controls.
 
