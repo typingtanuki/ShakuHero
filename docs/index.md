@@ -22,6 +22,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 ## Reference
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
+- [Saving songs and audio drafts](reference/ui-reference/saving-songs-and-audio-drafts.md) — save notation to the local library independently of audio drafts.
 - [Import and lesson navigation](reference/ui-reference/navigation-history.md) — return to the originating route and restore song payloads after activity recreation.
 - [Custom preset and shared notation appearance](reference/ui-reference/notation-settings-scope.md) — separate Custom notation styles from font and size shared across presets.
 - [Notation entry and preview](reference/ui-reference/notation-entry-preview.md) — shared text entry and non-interactive previews in import and review.

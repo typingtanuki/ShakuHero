@@ -167,6 +167,7 @@ fun ChallengeScreen(
               }
             },
             onShareSong = viewModel::shareSelectedSong,
+            onSaveSong = viewModel::saveSelectedSong,
             onExportMidi = {
               uiState.selectedSong?.let { selectedSong ->
                 scope.launch {

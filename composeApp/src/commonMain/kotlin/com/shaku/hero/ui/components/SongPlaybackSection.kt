@@ -18,6 +18,7 @@ import androidx.compose.material.Icon
 import androidx.compose.material.IconButton
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.runtime.Composable
@@ -69,6 +71,7 @@ fun SongPlaybackSection(
   showPerformanceTakeControls: Boolean = true,
   onCopySong: () -> Unit,
   onShareSong: () -> Unit,
+  onSaveSong: (String) -> Unit,
   onExportMidi: () -> Unit = {},
   onExportNotationImage: (() -> Unit)? = null,
   onClearError: () -> Unit,
@@ -85,6 +88,10 @@ fun SongPlaybackSection(
   showMicrophoneControl: Boolean = true,
 ) {
   var showDeleteTakeDialog by remember { mutableStateOf(false) }
+  var showSaveSongDialog by remember(uiState.selectedSong?.id) { mutableStateOf(false) }
+  var saveSongTitle by remember(uiState.selectedSong?.id) {
+    mutableStateOf(uiState.selectedSong?.title.orEmpty())
+  }
   var loopMenuNoteIndex by remember { mutableStateOf<Int?>(null) }
   var showSongActionsMenu by remember(uiState.selectedSong?.id) { mutableStateOf(false) }
   LaunchedEffect(showLoopControls) {
@@ -120,6 +127,17 @@ fun SongPlaybackSection(
               Spacer(modifier = Modifier.width(8.dp))
               Text("Copy notation")
             }
+            DropdownMenuItem(
+              onClick = {
+                showSongActionsMenu = false
+                showSaveSongDialog = true
+              },
+            ) {
+              Icon(Icons.Default.Save, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Save song to library")
+            }
+
             DropdownMenuItem(
               onClick = {
                 showSongActionsMenu = false
@@ -340,6 +358,39 @@ fun SongPlaybackSection(
         )
       }
     }
+  }
+
+  if (showSaveSongDialog) {
+    AlertDialog(
+      onDismissRequest = { showSaveSongDialog = false },
+      title = { Text("Save song to library") },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text("This saves the notation to your song library.")
+          Text("It does not save the original audio or its separate audio-annotation draft.")
+          OutlinedTextField(
+            value = saveSongTitle,
+            onValueChange = { title -> saveSongTitle = title },
+            label = { Text("Song title") },
+            singleLine = true,
+          )
+        }
+      },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            showSaveSongDialog = false
+            onSaveSong(saveSongTitle)
+          },
+          enabled = saveSongTitle.isNotBlank(),
+        ) { Text("Save song") }
+      },
+      dismissButton = {
+        TextButton(onClick = { showSaveSongDialog = false }) {
+          Text("Cancel")
+        }
+      },
+    )
   }
 
   if (uiState.errorTitle != null && uiState.errorMessage != null) {

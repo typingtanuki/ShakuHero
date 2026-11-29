@@ -67,6 +67,12 @@ class HeroViewModelSavedSongTest {
         assertEquals(importedSong.notes, savedSong.notes)
         assertEquals(savedSong, viewModel.uiState.value.selectedSong)
 
+        viewModel.backToSelection()
+        viewModel.selectSong(savedSong)
+        val reopenedState = withTimeout(3000) { viewModel.uiState.first { it.showSongPlayback } }
+        assertEquals(savedSong.id, reopenedState.selectedSong?.id)
+        assertEquals(importedSong.notes, reopenedState.songNotes)
+
         viewModel.shareSelectedSong()
         assertEquals(savedSong.title, shareService.sharedTitle)
         val sharedText = assertNotNull(shareService.sharedText)
