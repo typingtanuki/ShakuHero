@@ -14,6 +14,7 @@ class ShakuhachiSoundModel(
   private var currentFrequency = 440f
   private var envelope = 0f
   private var repeatArticulationRemainingSamples = 0
+  private var hasStartedSoundingNote = false
 
   internal val renderedFrequencyHz: Float
     get() = currentFrequency
@@ -26,15 +27,24 @@ class ShakuhachiSoundModel(
     val currentFrequency: Float,
     val envelope: Float,
     val repeatArticulationRemainingSamples: Int,
+    val hasStartedSoundingNote: Boolean,
   )
 
-  internal fun snapshot(): State = State(phase, currentFrequency, envelope, repeatArticulationRemainingSamples)
+  internal fun snapshot(): State =
+    State(
+      phase,
+      currentFrequency,
+      envelope,
+      repeatArticulationRemainingSamples,
+      hasStartedSoundingNote,
+    )
 
   internal fun restore(state: State) {
     phase = state.phase
     currentFrequency = state.currentFrequency
     envelope = state.envelope
     repeatArticulationRemainingSamples = state.repeatArticulationRemainingSamples
+    hasStartedSoundingNote = state.hasStartedSoundingNote
   }
 
   fun triggerRepeatArticulation() {
@@ -51,8 +61,13 @@ class ShakuhachiSoundModel(
     fingeringOpenness: Float,
   ): Float {
     val targetFrequency = frequency.coerceIn(50f, (sampleRate * 0.12f).coerceAtLeast(50f))
-    currentFrequency += (targetFrequency - currentFrequency) * transitionStep
     val pressure = breathPressure.coerceIn(0f, 1f)
+    if (!hasStartedSoundingNote && pressure > 0f) {
+      currentFrequency = targetFrequency
+      hasStartedSoundingNote = true
+    } else {
+      currentFrequency += (targetFrequency - currentFrequency) * transitionStep
+    }
     val envelopeStep = if (pressure > envelope) attackStep else releaseStep
     envelope += (pressure - envelope).coerceIn(-envelopeStep, envelopeStep)
 

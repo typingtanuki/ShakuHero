@@ -29,6 +29,20 @@ class ShakuhachiSoundModelTest {
   }
 
   @Test
+  fun firstSoundingNoteStartsAtItsTargetPitchAfterSilence() {
+    val model = ShakuhachiSoundModel(44_100f)
+    repeat(64) { model.nextSample(440f, 0f, 0.5f) }
+
+    val targetFrequency = 220f
+    model.nextSample(targetFrequency, 0.8f, 0.5f)
+
+    assertTrue(
+      kotlin.math.abs(model.renderedFrequencyHz - targetFrequency) < 0.01f,
+      "The first sounding pitch should not glide from the silent-state frequency",
+    )
+  }
+
+  @Test
   fun repeatArticulationHasABriefAmplitudeDipAndRecovers() {
     val sampleRate = 8_000f
     val frequency = 220f

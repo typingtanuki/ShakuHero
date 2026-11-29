@@ -226,6 +226,12 @@ class ShakuhachiSoundModelTranscriptionTest {
               silentNotes.joinToString { check -> "${check.note.note}/${check.note.register}" },
           )
         }
+        if (!testCase.sequenceIsDiagnostic && extraPitchEvents > 0) {
+          failures.add(
+            "${testCase.name}/${testCase.length}/${generator.name} emitted " +
+              "$extraPitchEvents unexpected pitched events: ${describeTimeline(transcription, ROUND_TRIP_BPM)}",
+          )
+        }
         if (!testCase.sequenceIsDiagnostic && matchPercent < MIN_NOTE_SEQUENCE_MATCH_PERCENT) {
           failures.add(
             "${testCase.name}/${testCase.length}/${generator.name} detected only " +
