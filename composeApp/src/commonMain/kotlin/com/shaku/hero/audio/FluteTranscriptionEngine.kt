@@ -736,7 +736,7 @@ class FluteTranscriptionEngine(
         if (
           current.note != ShakuhachiNote.REST &&
           candidate.note != ShakuhachiNote.REST &&
-          observations[index].onsetTimeMs == null &&
+          !runHasOnset &&
           !runMeanPitch.isNaN() &&
           previousPitch > 0f &&
           abs(1200.0 * log2(runMeanPitch / previousPitch)) <= 25.0
@@ -799,8 +799,10 @@ class FluteTranscriptionEngine(
           current = candidate
           segmentStartMs = boundaryMs
           segmentStartObservationIndex = index
+          index++
+        } else {
+          index = runEnd
         }
-        index = runEnd
       }
 
       merged.add(toNote(current, totalDurationMs - segmentStartMs, meanConfidence(segmentStartObservationIndex, observations.size)))

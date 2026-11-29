@@ -99,6 +99,40 @@ class TranscriptionWindowTest {
   }
 
   @Test
+  fun samePitchAttackInsideChangedPitchRunSplitsAtSourceClockOnset() {
+    val firstPitch = pitchFor(ShakuhachiNote.RO)
+    val secondPitch = pitchFor(ShakuhachiNote.TSU)
+
+    fun transcribeWithDip(hasDip: Boolean) =
+      FluteTranscriptionEngine(
+        pitchDetector =
+          ScriptedPitchDetector(
+            pitchAtFrame = { frame -> if (frame < 10) firstPitch else secondPitch },
+            confidenceAtFrame = { 0.9f },
+          ),
+        enableVolumeDynamics = false,
+      ).transcribe(
+        FloatArray(FRAME_SIZE + HOP_SIZE * 31) { sampleIndex ->
+          val frame = sampleIndex / HOP_SIZE
+          if (hasDip && frame in 18..19) 0.001f else 0.08f
+        },
+        SAMPLE_RATE,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 120),
+      )
+
+    val repeatedAttackNotes = transcribeWithDip(hasDip = true)
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.TSU),
+      repeatedAttackNotes.map { note -> note.note },
+    )
+    assertEquals(listOf(128L, 85L, 160L), repeatedAttackNotes.map { note -> note.measuredDurationMs })
+
+    val steadyNotes = transcribeWithDip(hasDip = false)
+    assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU), steadyNotes.map { note -> note.note })
+    assertEquals(listOf(128L, 245L), steadyNotes.map { note -> note.measuredDurationMs })
+  }
+
+  @Test
   fun prefersNonMeriPitchWhenBothCandidatesAreWithinPitchTolerance() {
     val ambiguousPitch = sqrt(pitchFor(ShakuhachiNote.RO) * pitchFor(ShakuhachiNote.RO_M))
 
