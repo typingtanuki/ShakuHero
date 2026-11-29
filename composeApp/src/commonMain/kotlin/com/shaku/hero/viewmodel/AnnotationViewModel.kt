@@ -484,7 +484,13 @@ class AnnotationViewModel(
     val state = _uiState.value
     if (state.hasDraftDurationMismatch) return "Source duration changed; this draft is protected from replacement."
     val song = state.selectedSong ?: return "Select a recording before loading annotations."
-    if (document.songId != song.id) return "These annotations are for a different recording."
+    if (document.sourceFingerprint != null) {
+      if (document.sourceFingerprint != state.draftSourceFingerprint) {
+        return "These annotations are for a different recording."
+      }
+    } else if (document.songId != song.id) {
+      return "These annotations are for a different recording."
+    }
     if (document.durationMs != state.durationMs) return "The annotation duration does not match this recording."
     if (state.isTranscriptionPreparing) return "Wait for transcription to finish before loading annotations."
     if (state.isPlaying) pausePlayback()
@@ -500,6 +506,96 @@ class AnnotationViewModel(
         canRedo = false,
         shakuhachiLength = document.shakuhachiLength,
         pendingShakuhachiLength = null,
+      )
+    persistActiveDraft()
+    currentToneEvent = -1
+    regenerateSoundModelSpectrogram()
+    return null
+  }
+
+  fun exportReviewBackup(): String? {
+    val state = _uiState.value
+    val draft = activeDraft ?: return null
+    if (
+      !state.isLocalAudioDraft ||
+      state.hasDraftDurationMismatch ||
+      state.isTranscriptionPreparing ||
+      state.durationMs <= 0L ||
+      draft.durationMs != state.durationMs ||
+      state.draftSourceFingerprint != draft.sourceFingerprint
+    ) {
+      return null
+    }
+    return AnnotationReviewBackupCodec.format(
+      AnnotationReviewBackup(
+        version = 1,
+        sourceFingerprint = draft.sourceFingerprint,
+        durationMs = state.durationMs,
+        leadingSilenceMs = draft.leadingSilenceMs,
+        generatedSongBpm = state.generatedSongBpm,
+        length = state.shakuhachiLength,
+        generatedEvents = draft.generatedEvents,
+        reviewedEvents = state.notes.map { event -> event.toDraftEvent() },
+        pitchContour = state.pitchContour,
+        sourceAudioBpm = state.sourceAudioBpm,
+        sourceTempoConfidence = state.sourceTempoConfidence,
+      ),
+    )
+  }
+
+  fun loadReviewBackup(text: String): String? {
+    val backup =
+      try {
+        AnnotationReviewBackupCodec.parse(text)
+      } catch (exception: IllegalArgumentException) {
+        return exception.message ?: "Review backup is invalid."
+      } catch (exception: IllegalStateException) {
+        return exception.message ?: "Review backup is invalid."
+      }
+    val state = _uiState.value
+    if (state.hasDraftDurationMismatch) return "Source duration changed; this draft is protected from replacement."
+    if (state.isTranscriptionPreparing) return "Wait for transcription to finish before restoring a review backup."
+    val draft = activeDraft ?: return "Import the original audio before restoring a review backup."
+    if (!state.isLocalAudioDraft || state.draftSourceFingerprint != draft.sourceFingerprint) {
+      return "Import the original audio before restoring a review backup."
+    }
+    if (backup.sourceFingerprint != draft.sourceFingerprint) return "This review backup belongs to a different audio file."
+    if (backup.durationMs != state.durationMs || backup.durationMs != draft.durationMs) {
+      return "The review backup duration does not match this recording."
+    }
+    if (state.isPlaying) pausePlayback()
+    manuallySelectedLength = backup.length
+    selectedPitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(backup.length)
+    val currentState = _uiState.value
+    val reviewedEvents =
+      backup.reviewedEvents.map { event ->
+        AnnotationNoteEvent(event.startMs, event.endMs, event.note, event.acousticPitchEstimate, event.reviewDecision)
+      }
+    rememberUndo(currentState)
+    activeDraft =
+      draft.copy(
+        durationMs = backup.durationMs,
+        leadingSilenceMs = backup.leadingSilenceMs,
+        generatedSongBpm = backup.generatedSongBpm,
+        length = backup.length,
+        generatedEvents = backup.generatedEvents,
+        reviewedEvents = backup.reviewedEvents,
+        pitchContour = backup.pitchContour,
+        sourceAudioBpm = backup.sourceAudioBpm,
+        sourceTempoConfidence = backup.sourceTempoConfidence,
+      )
+    _uiState.value =
+      currentState.copy(
+        notes = reviewedEvents,
+        selectedEventIndex = reviewedEvents.indices.firstOrNull(),
+        canUndo = undoHistory.isNotEmpty(),
+        canRedo = false,
+        shakuhachiLength = backup.length,
+        pendingShakuhachiLength = null,
+        generatedSongBpm = backup.generatedSongBpm,
+        sourceAudioBpm = backup.sourceAudioBpm,
+        sourceTempoConfidence = backup.sourceTempoConfidence,
+        pitchContour = backup.pitchContour,
       )
     persistActiveDraft()
     currentToneEvent = -1

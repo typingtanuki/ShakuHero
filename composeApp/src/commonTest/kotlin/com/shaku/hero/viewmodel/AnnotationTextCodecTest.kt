@@ -26,13 +26,22 @@ class AnnotationTextCodecTest {
         ),
       )
 
-    val text = AnnotationTextCodec.format("test-song", ShakuhachiLength.L_1_8, 10_001L, events)
+    val sourceFingerprint = "a".repeat(64)
+    val text =
+      AnnotationTextCodec.format(
+        "test-song",
+        ShakuhachiLength.L_1_8,
+        10_001L,
+        events,
+        "local-audio;sha256=$sourceFingerprint;review=unverified",
+      )
     val restored = AnnotationTextCodec.parse(text)
 
     assertEquals("test-song", restored.songId)
     assertEquals(ShakuhachiLength.L_1_8, restored.shakuhachiLength)
     assertEquals(10_001L, restored.durationMs)
     assertEquals(events, restored.events)
+    assertEquals(sourceFingerprint, restored.sourceFingerprint)
   }
 
   @Test

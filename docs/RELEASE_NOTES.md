@@ -1,7 +1,6 @@
 # Release notes
 
 ## Unreleased
-- List every saved audio-annotation draft separately from bundled recordings, with its last-updated date and review progress, so older reviews can be resumed.
 - Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.
 - Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
 - Record the human-confirmed Sun full-transcription event 21 (27.155–27.306 s) as RI_M/OTSU in the regression despite the score note differing.
@@ -268,3 +267,6 @@
 - Add deterministic audio-to-notation roundtrip diagnostics for both tone generators across flute lengths, registers, meri, repeats, rests, and varied durations.
 - Start the sound model's first audible note at its target pitch to eliminate a short leading pitch transient while preserving later smooth transitions.
 - Keep only the three GOT recordings in the annotation picker; move transcription-review sample metadata into test fixtures.
+
+- List every saved audio-annotation draft separately from bundled recordings, with its last-updated date and review progress, so older reviews can be resumed.
+- Separate timeline-only notation text from versioned full-review backups; restore review data only when the source audio fingerprint matches, including across identical-file reimports.

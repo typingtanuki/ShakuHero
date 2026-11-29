@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 47
+revision: 50
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference
@@ -44,11 +44,13 @@ The controls panel stays above the spectrogram timeline while the band scrolls h
 
 ## Sharing timing and note data
 
-The **Save / Load** dialog copies or restores a versioned tab-separated text representation of the current timeline. Each event stores its exact integer-millisecond start and end, pitch/register or REST, and written sixteenth-note duration. The text also identifies the recording, shakuhachi length, and recording duration. Copy the text to a safe location to save work; paste it back into the dialog to restore it. Loading rejects unsupported versions, malformed or overlapping events, out-of-range timing, a different recording, or a different recording duration. Loaded edits remain in memory and are not written to bundled data or user songs.
+The **Save / Load** dialog offers two formats. **Timeline only** copies or restores the version-1 tab-separated timeline: exact millisecond event bounds, pitch/register or REST, written sixteenth-note duration, recording id, shakuhachi length, and duration. It omits the generated event baseline, review decisions, note dynamics, and acoustic evidence. Local-audio exports carry a SHA-256 fingerprint; the editor uses it to accept an identical-file reimport even when its draft id changes, and rejects a different source or duration. Older text without a fingerprint still requires the same recording id.
+
+**Review backup** uses the `SHAKU_REVIEW_BACKUP\t1` format and preserves generated and reviewed events, review decisions, note dynamics, acoustic evidence, pitch contour, tempo/length settings, and the source fingerprint. Restore it only after importing the original audio; the source fingerprint and duration must match. A different file with the same duration is rejected without changing the current draft. Neither format contains audio bytes. Loaded timeline edits and restored reviews update the current local draft, but never bundled recordings or user songs.
 
 Tap **Text report** to open a selectable, scrollable human-readable report. It includes the song title, shakuhachi length, tempo, event count, and one row per event with its index, start and end times in seconds, duration in milliseconds, note/register or REST, and written sixteenth-note duration where applicable. **Copy report** places the complete report on the clipboard; the report can then be pasted into feedback or another app.
 
-Edits are held in memory only. They are not saved to user songs or written to bundled recording or notation assets.
+Edits to bundled recordings remain in memory only. Imported-audio edits and restored review backups persist in a private local draft; they are not saved to user songs or written to bundled recording or notation assets.
 
 For pitch identity ambiguity and manual review, see [Reviewing acoustic pitch identity](got-audio-annotation/pitch-identity-review.md).
 

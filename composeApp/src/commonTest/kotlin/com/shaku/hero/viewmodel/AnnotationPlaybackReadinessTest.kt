@@ -26,8 +26,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.PitchContourPoint
+import com.shaku.hero.audio.PitchIdentityAlternative
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftSource
@@ -39,6 +41,7 @@ import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiResourceReader
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.NoteExpressionPoint
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -906,6 +909,210 @@ class AnnotationPlaybackReadinessTest {
       }
     }
 
+  @Test
+  fun reviewBackupRestoresSameAudioReimportAndProtectsDifferentAudioOfSameDuration() =
+    runBlocking {
+      val acousticEvidence =
+        AcousticPitchEstimate(
+          medianFrequencyHz = 293.66f,
+          pitchTableAlternatives =
+            listOf(
+              PitchIdentityAlternative(
+                note = ShakuhachiNote.RO,
+                register = ShakuhachiRegister.KAN,
+                referenceFrequencyHz = 293.66f,
+                centsFromMedian = 1.2f,
+              ),
+            ),
+        )
+      val generatedNote =
+        checkNotNull(draftEvent().note).copy(
+          volume = 0.55f,
+          volumeFadeCount = 1,
+          expressionCurve = listOf(NoteExpressionPoint(positionInSixteenths = 0.25, vibrato = 0.2f)),
+        )
+      val reviewedNote =
+        generatedNote.copy(
+          volume = 0.8f,
+          volumeFadeCount = 0,
+          volumeCrescendoCount = 2,
+          dynamicSwell = true,
+        )
+      val generatedEvent = AnnotationDraftEvent(120L, 400L, generatedNote, acousticEvidence)
+      val reviewedEvent =
+        AnnotationDraftEvent(
+          140L,
+          420L,
+          reviewedNote,
+          acousticEvidence,
+          AnnotationReviewDecision.CORRECTED,
+        )
+      val sourceDraft =
+        importedDraft(1_000L, listOf(generatedEvent), listOf(reviewedEvent)).copy(
+          leadingSilenceMs = 80L,
+          generatedSongBpm = 96,
+          length = ShakuhachiLength.L_1_6,
+          pitchContour = listOf(PitchContourPoint(120.0, 293.66f, 0.88f)),
+          sourceAudioBpm = 92,
+          sourceTempoConfidence = 0.72f,
+        )
+      val sourceStorage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val sourceViewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          sourceStorage,
+          SilentAudioFileReader(1_000L),
+          openInitialRecording = false,
+        )
+      val backup =
+        try {
+          sourceViewModel.openImportedDraft(sourceDraft.id)
+          awaitReviewReady(sourceViewModel)
+          checkNotNull(sourceViewModel.exportReviewBackup())
+        } finally {
+          sourceViewModel.onScreenExited()
+        }
+
+      val reimportedDraft =
+        sourceDraft.copy(
+          id = "draft_reimported",
+          title = "Same audio reimport.wav",
+          generatedEvents = listOf(draftEvent()),
+          reviewedEvents = listOf(draftEvent()),
+        )
+      val reimportStorage = InMemoryAnnotationDraftStorage(listOf(reimportedDraft))
+      val reimportViewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          reimportStorage,
+          SilentAudioFileReader(1_000L),
+          openInitialRecording = false,
+        )
+      try {
+        reimportViewModel.openImportedDraft(reimportedDraft.id)
+        awaitReviewReady(reimportViewModel)
+        val timelineEvent =
+          AnnotationNoteEvent(
+            startMs = 100L,
+            endMs = 350L,
+            note =
+              ShakuhachiNoteWithRegister(
+                note = ShakuhachiNote.CHI,
+                register = ShakuhachiRegister.OTSU,
+                noteDuration = 2,
+                measuredDurationMs = 250L,
+              ),
+          )
+        val timelineText =
+          AnnotationTextCodec.format(
+            sourceDraft.id,
+            ShakuhachiLength.L_1_8,
+            1_000L,
+            listOf(timelineEvent),
+            "local-audio;sha256=${sourceDraft.sourceFingerprint};review=unverified",
+          )
+
+        assertNull(reimportViewModel.loadAnnotations(timelineText))
+        assertEquals(listOf(timelineEvent), reimportViewModel.uiState.value.notes)
+        assertNull(reimportViewModel.loadReviewBackup(backup))
+        assertTrue(reimportViewModel.flushDraft())
+        val restoredDraft = checkNotNull(reimportStorage.load(reimportedDraft.id))
+        assertEquals(sourceDraft.generatedEvents, restoredDraft.generatedEvents)
+        assertEquals(sourceDraft.reviewedEvents, restoredDraft.reviewedEvents)
+        assertEquals(sourceDraft.sourceFingerprint, restoredDraft.sourceFingerprint)
+        assertEquals(sourceDraft.leadingSilenceMs, restoredDraft.leadingSilenceMs)
+        assertEquals(sourceDraft.generatedSongBpm, restoredDraft.generatedSongBpm)
+        assertEquals(sourceDraft.length, restoredDraft.length)
+        assertEquals(sourceDraft.pitchContour, restoredDraft.pitchContour)
+        assertEquals(sourceDraft.sourceAudioBpm, restoredDraft.sourceAudioBpm)
+        assertEquals(sourceDraft.sourceTempoConfidence, restoredDraft.sourceTempoConfidence)
+      } finally {
+        reimportViewModel.onScreenExited()
+      }
+
+      val differentDraft =
+        reimportedDraft.copy(
+          id = sourceDraft.id,
+          sourceFingerprint = "b".repeat(64),
+        )
+      val differentStorage = InMemoryAnnotationDraftStorage(listOf(differentDraft))
+      val differentViewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          differentStorage,
+          SilentAudioFileReader(1_000L),
+          openInitialRecording = false,
+        )
+      try {
+        differentViewModel.openImportedDraft(differentDraft.id)
+        awaitReviewReady(differentViewModel)
+        assertTrue(differentViewModel.flushDraft())
+        val beforeRestore = checkNotNull(differentStorage.load(differentDraft.id))
+        val notesBeforeRestore = differentViewModel.uiState.value.notes
+        val mismatchedTimeline =
+          AnnotationTextCodec.format(
+            sourceDraft.id,
+            ShakuhachiLength.L_1_8,
+            1_000L,
+            listOf(
+              AnnotationNoteEvent(
+                100L,
+                350L,
+                ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 2),
+              ),
+            ),
+            "local-audio;sha256=${sourceDraft.sourceFingerprint};review=unverified",
+          )
+        assertEquals(
+          "These annotations are for a different recording.",
+          differentViewModel.loadAnnotations(mismatchedTimeline),
+        )
+
+        val error = differentViewModel.loadReviewBackup(backup)
+
+        assertEquals("This review backup belongs to a different audio file.", error)
+        assertEquals(notesBeforeRestore, differentViewModel.uiState.value.notes)
+        assertTrue(differentViewModel.flushDraft())
+        assertEquals(beforeRestore, differentStorage.load(differentDraft.id))
+      } finally {
+        differentViewModel.onScreenExited()
+      }
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun annotationTransferClearlySeparatesTimelineTextFromReviewBackup() =
+    runComposeUiTest {
+      val event = draftEvent()
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(event), listOf(event))))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+      try {
+        setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = viewModel) } }
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = viewModel.uiState.value
+          state.spectrogram != null && state.analysisStage == null && !state.isTranscriptionPreparing
+        }
+        onNodeWithText("Save / Load").performClick()
+
+        onNodeWithText("Timeline only").assertExists()
+        onNodeWithText("Timeline-only text").assertExists()
+        onNodeWithText("Does not include generated events", substring = true).assertExists()
+        onNodeWithText("Timeline-only text").performTextInput("timeline input")
+        onNodeWithText("Review backup").performClick()
+        onNodeWithText("Review backup text").performTextInput("backup input")
+        onNodeWithText("Timeline only").performClick()
+        onNodeWithText("timeline input", substring = true).assertExists()
+        onNodeWithText("Review backup").performClick()
+        onNodeWithText("backup input", substring = true).assertExists()
+        onNodeWithText("Full review backup", substring = true).assertExists()
+        onNodeWithText("source fingerprint", substring = true).assertExists()
+        onNodeWithText("Review backup text").assertExists()
+        onNodeWithText("Restore backup").assertExists()
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
   @OptIn(ExperimentalTestApi::class)
   @Test
   fun playbackPickerOffersSeparateHumanAndGeneratedTracks() =
@@ -1006,6 +1213,15 @@ class AnnotationPlaybackReadinessTest {
   private suspend fun awaitAnalysis(viewModel: AnnotationViewModel) {
     withTimeout(15_000) {
       while (viewModel.uiState.value.spectrogram == null) {
+        delay(10)
+      }
+    }
+  }
+
+  private suspend fun awaitReviewReady(viewModel: AnnotationViewModel) {
+    awaitAnalysis(viewModel)
+    withTimeout(15_000) {
+      while (viewModel.uiState.value.analysisStage != null || viewModel.uiState.value.isTranscriptionPreparing) {
         delay(10)
       }
     }

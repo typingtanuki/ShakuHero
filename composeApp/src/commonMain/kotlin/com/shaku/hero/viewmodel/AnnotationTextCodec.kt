@@ -10,6 +10,7 @@ internal data class AnnotationTextDocument(
   val shakuhachiLength: ShakuhachiLength,
   val durationMs: Long,
   val events: List<AnnotationNoteEvent>,
+  val sourceFingerprint: String? = null,
 )
 
 internal object AnnotationTextCodec {
@@ -41,6 +42,25 @@ internal object AnnotationTextCodec {
     }
 
   fun parse(text: String): AnnotationTextDocument {
+    val provenanceLines =
+      text
+        .lineSequence()
+        .map { rawLine -> rawLine.trimEnd() }
+        .filter { line -> line.startsWith("# provenance\t") }
+        .toList()
+    require(provenanceLines.size <= 1) { "Annotation text contains multiple provenance values." }
+    val sourceFingerprint =
+      provenanceLines
+        .singleOrNull()
+        ?.substringAfter('\t')
+        ?.split(';')
+        ?.firstOrNull { field -> field.startsWith("sha256=") }
+        ?.substringAfter('=')
+        ?.also { fingerprint ->
+          require(fingerprint.length == 64 && fingerprint.all { character -> character in '0'..'9' || character in 'a'..'f' }) {
+            "Annotation text has an invalid source fingerprint."
+          }
+        }
     val lines = ArrayList<String>()
     text.lineSequence().forEach { rawLine ->
       val line = rawLine.trimEnd()
@@ -106,6 +126,6 @@ internal object AnnotationTextCodec {
     require(events.zipWithNext().all { pair -> pair.first.endMs <= pair.second.startMs }) {
       "Annotation events must be ordered and must not overlap."
     }
-    return AnnotationTextDocument(songFields[1], length, durationMs, events)
+    return AnnotationTextDocument(songFields[1], length, durationMs, events, sourceFingerprint)
   }
 }

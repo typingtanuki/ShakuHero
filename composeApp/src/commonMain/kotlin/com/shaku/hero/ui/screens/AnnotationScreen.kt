@@ -38,6 +38,8 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Slider
 import androidx.compose.material.Surface
+import androidx.compose.material.Tab
+import androidx.compose.material.TabRow
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.icons.Icons
@@ -715,7 +717,7 @@ fun AnnotationScreen(
   }
   if (showAnnotationTransfer) {
     val song = state.selectedSong
-    val exportText =
+    val timelineText =
       remember(song?.id, state.shakuhachiLength, state.durationMs, state.notes, state.draftSourceFingerprint) {
         song?.let { selectedSong ->
           val provenance =
@@ -731,12 +733,33 @@ fun AnnotationScreen(
           )
         } ?: ""
       }
+    val reviewBackupText =
+      remember(
+        song?.id,
+        state.durationMs,
+        state.notes,
+        state.draftSourceFingerprint,
+        state.isLocalAudioDraft,
+        state.hasDraftDurationMismatch,
+        state.isTranscriptionPreparing,
+        state.shakuhachiLength,
+        state.generatedSongBpm,
+        state.sourceAudioBpm,
+        state.sourceTempoConfidence,
+        state.pitchContour,
+      ) { viewModel.exportReviewBackup().orEmpty() }
     AnnotationTransferDialog(
-      initialText = exportText,
+      initialTimelineText = timelineText,
+      initialReviewBackupText = reviewBackupText,
       onDismiss = { showAnnotationTransfer = false },
       onCopy = { text -> coroutineScope.launch { clipboard.setClipEntry(text.toClipEntry()) } },
-      onLoad = { text ->
+      onLoadTimeline = { text ->
         val error = viewModel.loadAnnotations(text)
+        if (error == null) showAnnotationTransfer = false
+        error
+      },
+      onLoadReviewBackup = { text ->
+        val error = viewModel.loadReviewBackup(text)
         if (error == null) showAnnotationTransfer = false
         error
       },
@@ -924,14 +947,20 @@ private enum class AnnotationNotePopupPage {
 
 @Composable
 private fun AnnotationTransferDialog(
-  initialText: String,
+  initialTimelineText: String,
+  initialReviewBackupText: String,
   onDismiss: () -> Unit,
   onCopy: (String) -> Unit,
-  onLoad: (String) -> String?,
+  onLoadTimeline: (String) -> String?,
+  onLoadReviewBackup: (String) -> String?,
 ) {
-  var text by remember(initialText) { mutableStateOf(initialText) }
-  var copied by remember(initialText) { mutableStateOf(false) }
-  var errorMessage by remember(initialText) { mutableStateOf<String?>(null) }
+  var isReviewBackup by remember { mutableStateOf(false) }
+  var timelineText by remember(initialTimelineText) { mutableStateOf(initialTimelineText) }
+  var reviewBackupText by remember(initialReviewBackupText) { mutableStateOf(initialReviewBackupText) }
+  val text = if (isReviewBackup) reviewBackupText else timelineText
+  var copied by remember { mutableStateOf(false) }
+  var errorMessage by remember { mutableStateOf<String?>(null) }
+  val reviewBackupAvailable = initialReviewBackupText.isNotBlank()
 
   Dialog(onDismissRequest = onDismiss) {
     Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colors.surface) {
@@ -939,20 +968,49 @@ private fun AnnotationTransferDialog(
         modifier = Modifier.fillMaxWidth().heightIn(max = 600.dp).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("Save / Load annotations", style = MaterialTheme.typography.h6)
+        Text("Annotation transfer", style = MaterialTheme.typography.h6)
+        TabRow(selectedTabIndex = if (isReviewBackup) 1 else 0) {
+          Tab(
+            selected = !isReviewBackup,
+            onClick = {
+              isReviewBackup = false
+              copied = false
+              errorMessage = null
+            },
+            text = { Text("Timeline only") },
+          )
+          Tab(
+            selected = isReviewBackup,
+            onClick = {
+              isReviewBackup = true
+              copied = false
+              errorMessage = null
+            },
+            enabled = reviewBackupAvailable,
+            text = { Text("Review backup") },
+          )
+        }
         Text(
-          "Copy this text somewhere safe to save your work. Paste saved text here to restore it. Event start and end times are stored in milliseconds.",
+          if (isReviewBackup) {
+            "Full review backup: generated and reviewed events, decisions, dynamics, acoustic evidence, and source fingerprint. Restore only with the same audio file."
+          } else {
+            "Timeline only: note and rest timing and pitches. Does not include generated events, review decisions, dynamics, or acoustic evidence."
+          },
           style = MaterialTheme.typography.body2,
         )
         OutlinedTextField(
           value = text,
-          onValueChange = {
-            text = it
+          onValueChange = { updatedText ->
+            if (isReviewBackup) {
+              reviewBackupText = updatedText
+            } else {
+              timelineText = updatedText
+            }
             copied = false
             errorMessage = null
           },
-          label = { Text("Annotation text") },
-          modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 360.dp),
+          label = { Text(if (isReviewBackup) "Review backup text" else "Timeline-only text") },
+          modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 280.dp),
           minLines = 8,
         )
         errorMessage?.let { message -> Text(message, color = MaterialTheme.colors.error) }
@@ -967,9 +1025,25 @@ private fun AnnotationTransferDialog(
               onCopy(text)
               copied = true
             },
-          ) { Text(if (copied) "Copied" else "Copy text") }
-          Button(onClick = { errorMessage = onLoad(text) }, enabled = text.isNotBlank()) {
-            Text("Load pasted text")
+            enabled = text.isNotBlank(),
+          ) {
+            Text(
+              if (copied) {
+                "Copied"
+              } else if (isReviewBackup) {
+                "Copy backup"
+              } else {
+                "Copy timeline"
+              },
+            )
+          }
+          Button(
+            onClick = {
+              errorMessage = if (isReviewBackup) onLoadReviewBackup(text) else onLoadTimeline(text)
+            },
+            enabled = text.isNotBlank(),
+          ) {
+            Text(if (isReviewBackup) "Restore backup" else "Load timeline")
           }
         }
       }
