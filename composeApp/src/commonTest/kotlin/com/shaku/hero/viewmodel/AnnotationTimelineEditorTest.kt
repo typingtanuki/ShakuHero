@@ -133,6 +133,38 @@ class AnnotationTimelineEditorTest {
   }
 
   @Test
+  fun splittingAFullNoteRampRetainsEachMeasuredVolumeSegment() {
+    val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4)
+    val rampedSource = source.copy(note = source.note?.copy(volumeFadeCount = 2))
+
+    val split = AnnotationTimelineEditor.split(listOf(rampedSource), 450L)
+
+    assertEquals(listOf(450L, 550L), split.map { note -> note.endMs - note.startMs })
+    assertEquals(listOf(2, 2), split.map { note -> note.note?.noteDuration })
+    assertEquals(1f, split[0].note?.volume)
+    assertEquals(0.775f, split[0].note?.endVolume!!, 0.001f)
+    assertEquals(0.775f, split[1].note?.volume!!, 0.001f)
+    assertEquals(0.5f, split[1].note?.endVolume!!, 0.001f)
+    assertTrue(split.all { event -> event.note?.volumeFadeCount == 0 })
+
+    val merged = AnnotationTimelineEditor.mergeAtBoundary(split, 1)
+    assertEquals(1f, merged.single().note?.volume)
+    assertEquals(0.5f, merged.single().note?.endVolume)
+  }
+
+  @Test
+  fun movingARampBoundaryPreventsMergeWhenOneLinearEnvelopeCannotPreserveBothSegments() {
+    val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4)
+    val rampedSource = source.copy(note = source.note?.copy(volumeFadeCount = 2))
+    val split = AnnotationTimelineEditor.split(listOf(rampedSource), 500L)
+    val shifted = AnnotationTimelineEditor.shiftStart(split, 1, -1)
+
+    assertEquals(0.75f, shifted[0].note?.endVolume)
+    assertEquals(0.75f, shifted[1].note?.volume)
+    assertEquals(shifted, AnnotationTimelineEditor.mergeAtBoundary(shifted, 1))
+  }
+
+  @Test
   fun splitRejectsBoundaryTooCloseToEitherEdge() {
     val events = listOf(event(0L, 500L, ShakuhachiNote.RE))
 

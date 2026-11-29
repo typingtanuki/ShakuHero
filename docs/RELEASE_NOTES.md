@@ -8,6 +8,7 @@
 - Assign imported MIDI songs stable content, source-track, and channel identities so same-named files keep separate recordings.
 - Honor automatic flute-length detection during imported WAV/MP3 review, surface plausible alternatives, and retain explicit resolution when reopening drafts.
 - Keep repeated same-pitch attacks when an energy dip indicates a new note; leave steady sustained notes unsplit.
+- Keep linear volume envelopes intact when annotation edits, reviewed-song timing, and multi-pass refinement create short note segments.
 - Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.
 - Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
 - Record the human-confirmed Sun full-transcription event 21 (27.155–27.306 s) as RI_M/OTSU in the regression despite the score note differing.

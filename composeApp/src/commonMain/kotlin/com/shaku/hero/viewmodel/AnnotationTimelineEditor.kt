@@ -5,6 +5,7 @@ import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -114,9 +115,10 @@ internal object AnnotationTimelineEditor {
     val index = events.indexOfFirst { event -> positionMs > event.startMs && positionMs < event.endMs }
     if (index < 0 || !canSplitAt(events, index, positionMs)) return events
     val event = events[index]
+    val splitProgress = (positionMs - event.startMs).toDouble() / (event.endMs - event.startMs)
     return events.toMutableList().apply {
-      this[index] = eventWithDuration(event, event.startMs, positionMs)
-      add(index + 1, eventWithDuration(event, positionMs, event.endMs))
+      this[index] = eventWithDuration(event, event.startMs, positionMs, 0.0, splitProgress)
+      add(index + 1, eventWithDuration(event, positionMs, event.endMs, splitProgress, 1.0))
     }
   }
 
@@ -148,9 +150,54 @@ internal object AnnotationTimelineEditor {
     if (boundaryIndex <= 0 || boundaryIndex >= events.size) return events
     val left = events[boundaryIndex - 1]
     val right = events[boundaryIndex]
+    val leftNote = left.note
+    val rightNote = right.note
+    val leftHasRamp = leftNote?.hasVolumeRamp() == true
+    val rightHasRamp = rightNote?.hasVolumeRamp() == true
+    if (leftHasRamp || rightHasRamp) {
+      if (
+        leftNote == null ||
+        rightNote == null ||
+        !leftHasRamp ||
+        !rightHasRamp ||
+        left.endMs != right.startMs ||
+        leftNote.note != rightNote.note ||
+        leftNote.register != rightNote.register
+      ) {
+        return events
+      }
+    }
+
+    val mergedVolumeNote =
+      if (leftHasRamp && rightHasRamp) {
+        val leftRampNote = checkNotNull(leftNote)
+        val rightRampNote = checkNotNull(rightNote)
+        val leftDurationMs = (left.endMs - left.startMs).coerceAtLeast(1L).toDouble()
+        val rightDurationMs = (right.endMs - right.startMs).coerceAtLeast(1L).toDouble()
+        val startVolume = leftRampNote.volumeAtProgress(0.0)
+        val leftEndVolume = leftRampNote.volumeAtProgress(1.0)
+        val rightStartVolume = rightRampNote.volumeAtProgress(0.0)
+        val endVolume = rightRampNote.volumeAtProgress(1.0)
+        val leftSlope = (leftEndVolume - startVolume).toDouble() / leftDurationMs
+        val rightSlope = (endVolume - rightStartVolume).toDouble() / rightDurationMs
+        if (
+          abs(leftEndVolume - rightStartVolume) > 0.0001f ||
+          abs(leftSlope - rightSlope) > 0.000001
+        ) {
+          return events
+        }
+        leftRampNote.copy(
+          volume = startVolume,
+          endVolume = endVolume,
+          volumeFadeCount = 0,
+          volumeCrescendoCount = 0,
+        )
+      } else {
+        leftNote
+      }
     val mergedNote =
-      left.note?.copy(
-        noteDuration = left.note.noteDuration + (right.note?.noteDuration ?: 0),
+      mergedVolumeNote?.copy(
+        noteDuration = (leftNote?.noteDuration ?: 0) + (rightNote?.noteDuration ?: 0),
         measuredDurationMs = right.endMs - left.startMs,
       )
     return events.toMutableList().apply {
@@ -215,10 +262,12 @@ internal object AnnotationTimelineEditor {
     val mergedEndMs = deleted.endMs
     val mergedDurationMs = mergedEndMs - previous.startMs
     val mergedNote =
-      previous.note?.copy(
-        noteDuration = (mergedDurationMs * bpm / 15_000.0).roundToInt().coerceAtLeast(1),
-        measuredDurationMs = mergedDurationMs,
-      )
+      previous.note
+        ?.volumeSegment(0.0, 1.0)
+        ?.copy(
+          noteDuration = (mergedDurationMs * bpm / 15_000.0).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = mergedDurationMs,
+        )
     return events.toMutableList().apply {
       this[eventIndex - 1] = previous.copy(endMs = mergedEndMs, note = mergedNote)
       removeAt(eventIndex)
@@ -283,16 +332,20 @@ internal object AnnotationTimelineEditor {
     event: AnnotationNoteEvent,
     startMs: Long,
     endMs: Long,
+    startProgressInNote: Double = 0.0,
+    endProgressInNote: Double = 1.0,
   ): AnnotationNoteEvent {
     val durationRatio = (endMs - startMs).toFloat() / (event.endMs - event.startMs).coerceAtLeast(1L)
     return event.copy(
       startMs = startMs,
       endMs = endMs,
       note =
-        event.note?.copy(
-          noteDuration = (event.note.noteDuration * durationRatio).roundToInt().coerceAtLeast(1),
-          measuredDurationMs = endMs - startMs,
-        ),
+        event.note
+          ?.volumeSegment(startProgressInNote, endProgressInNote)
+          ?.copy(
+            noteDuration = (event.note.noteDuration * durationRatio).roundToInt().coerceAtLeast(1),
+            measuredDurationMs = endMs - startMs,
+          ),
     )
   }
 

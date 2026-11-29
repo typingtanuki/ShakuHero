@@ -524,10 +524,12 @@ class ChallengeViewModel(
                   tonePlayer.playNoteWithExpressionCurve(
                     frequency = pitch.frequency,
                     note =
-                      noteWithRegister.copy(
-                        noteDuration = song.noteDurationInSixteenths(noteIndex).toInt(),
-                        measuredDurationMs = noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
-                      ),
+                      noteWithRegister
+                        .volumeSegment(0.0, 1.0)
+                        .copy(
+                          noteDuration = song.noteDurationInSixteenths(noteIndex).toInt(),
+                          measuredDurationMs = noteWithRegister.measuredDurationMs.takeIf { song.kinkoScoreTiming == null },
+                        ),
                     song = song,
                     noteStartInSixteenths = noteStartPositions[noteIndex],
                     bpm = _uiState.value.bpm,

@@ -70,6 +70,45 @@ class SongNotationParserTest {
   }
 
   @Test
+  fun explicitVolumeEndpointsUseNotationMarkersOnlyWhenDurationAllows() {
+    val ramp =
+      ShakuhachiNoteWithRegister(
+        note = ShakuhachiNote.RO,
+        register = ShakuhachiRegister.OTSU,
+        noteDuration = 4,
+        endVolume = 0.5f,
+      )
+
+    val fullNote =
+      SongNotationParser
+        .parseNotation(
+          SongNotationParser.toNotationString(listOf(ramp), null),
+        ).second
+        .single()
+    assertEquals(2, fullNote.volumeFadeCount)
+    val quietRamp = ramp.copy(volume = 0.5f, endVolume = 0.25f)
+    val parsedQuietRamp =
+      SongNotationParser
+        .parseNotation(
+          SongNotationParser.toNotationString(listOf(quietRamp), null),
+        ).second
+        .single()
+    assertEquals(0.5f, parsedQuietRamp.volume)
+    assertEquals(2, parsedQuietRamp.volumeFadeCount)
+
+    val shortRamp = ramp.volumeSegment(0.0, 0.5).copy(noteDuration = 2)
+
+    val shortNote =
+      SongNotationParser
+        .parseNotation(
+          SongNotationParser.toNotationString(listOf(shortRamp), null),
+        ).second
+        .single()
+    assertEquals(2, shortNote.noteDuration)
+    assertEquals(0, shortNote.volumeFadeCount)
+  }
+
+  @Test
   fun numericVolumePrefixesAndCrescendosRoundTrip() {
     val notation = "乙ロ1ロ2ロ3ロ4ロ5ロ6ロ7ロ8ロ9ロロ"
     val notes = SongNotationParser.parseNotation(notation).second

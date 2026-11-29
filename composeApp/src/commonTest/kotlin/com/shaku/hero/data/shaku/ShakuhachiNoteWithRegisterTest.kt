@@ -38,6 +38,29 @@ class ShakuhachiNoteWithRegisterTest {
   }
 
   @Test
+  fun volumeSegmentsPreserveTheLinearEnvelopeWhenSplittingAFullNoteRamp() {
+    val source =
+      ShakuhachiNoteWithRegister(
+        ShakuhachiNote.RO,
+        ShakuhachiRegister.OTSU,
+        noteDuration = 4,
+        volumeFadeCount = 2,
+        measuredDurationMs = 1_000L,
+      )
+
+    val firstHalf = source.volumeSegment(0.0, 0.5).copy(noteDuration = 2, measuredDurationMs = 500L)
+    val secondHalf = source.volumeSegment(0.5, 1.0).copy(noteDuration = 2, measuredDurationMs = 500L)
+
+    assertEquals(1f, firstHalf.volume)
+    assertEquals(0.75f, firstHalf.endVolume)
+    assertEquals(0.75f, secondHalf.volume)
+    assertEquals(0.5f, secondHalf.endVolume)
+    assertEquals(0, firstHalf.volumeFadeCount)
+    assertEquals(0, secondHalf.volumeFadeCount)
+    assertEquals(0.75f, source.volumeAtProgress(0.5))
+  }
+
+  @Test
   fun doesNotRestoreMeasuredDurationsAfterNotationChanges() {
     val source = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1, measuredDurationMs = 125L))
     val edited = listOf(source.single().copy(noteDuration = 2, measuredDurationMs = null))

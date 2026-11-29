@@ -133,6 +133,44 @@ class TranscriptionWindowTest {
   }
 
   @Test
+  fun multiPassShortRampFragmentsKeepTheirEnvelopeAndMeasuredBounds() {
+    val firstPitch = pitchFor(ShakuhachiNote.RO)
+    val passingPitch = pitchFor(ShakuhachiNote.TSU)
+    val durationMs = 850
+    val sampleCount = SAMPLE_RATE * durationMs / 1_000
+    val samples =
+      FloatArray(sampleCount) { sampleIndex ->
+        val elapsedMs = sampleIndex * 1_000.0 / SAMPLE_RATE
+        val frequency =
+          when {
+            elapsedMs < 350.0 -> firstPitch
+            elapsedMs < 500.0 -> passingPitch
+            else -> firstPitch
+          }
+        val amplitude = 0.5 * (1.0 - 0.6 * sampleIndex / sampleCount)
+        (amplitude * sin(2.0 * PI * frequency * sampleIndex / SAMPLE_RATE)).toFloat()
+      }
+    val notes =
+      FluteTranscriptionEngine(
+        pitchDetector =
+          ScriptedPitchDetector(
+            pitchAtFrame = { firstPitch },
+            confidenceAtFrame = { 0.9f },
+          ),
+      ).transcribe(
+        samples,
+        SAMPLE_RATE,
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 120, multiPass = true),
+      )
+
+    assertEquals(listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RO), notes.map { note -> note.note })
+    assertTrue(notes.first().noteDuration < 4 && notes.last().noteDuration < 4)
+    assertTrue(notes.first().endVolume != null && notes.last().endVolume != null)
+    assertTrue(notes.all { note -> note.volumeFadeCount == 0 && note.volumeCrescendoCount == 0 })
+    assertTrue(kotlin.math.abs(notes.sumOf { note -> note.measuredDurationMs ?: 0L } - durationMs) <= 3L)
+  }
+
+  @Test
   fun prefersNonMeriPitchWhenBothCandidatesAreWithinPitchTolerance() {
     val ambiguousPitch = sqrt(pitchFor(ShakuhachiNote.RO) * pitchFor(ShakuhachiNote.RO_M))
 

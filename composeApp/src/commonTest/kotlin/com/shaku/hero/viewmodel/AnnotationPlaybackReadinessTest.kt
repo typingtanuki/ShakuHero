@@ -539,6 +539,43 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
+  fun reviewedRampKeepsItsMeasuredDurationWhenFortyBpmRequiresShortNotation() =
+    runBlocking {
+      val rampedEvent =
+        AnnotationDraftEvent(
+          startMs = 120L,
+          endMs = 870L,
+          note =
+            ShakuhachiNoteWithRegister(
+              ShakuhachiNote.RO,
+              ShakuhachiRegister.OTSU,
+              noteDuration = 4,
+              volumeFadeCount = 2,
+            ),
+        )
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(rampedEvent), listOf(rampedEvent))))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage)
+
+      try {
+        awaitAnalysis(viewModel)
+        assertTrue(viewModel.setGeneratedSongBpm(40))
+
+        val reviewedNote =
+          checkNotNull(viewModel.useReviewedResult())
+            .notes
+            .single { note -> note.note == ShakuhachiNote.RO }
+
+        assertEquals(2, reviewedNote.noteDuration)
+        assertEquals(750L, reviewedNote.measuredDurationMs)
+        assertEquals(1f, reviewedNote.volume)
+        assertEquals(0.5f, reviewedNote.endVolume)
+        assertEquals(0, reviewedNote.volumeFadeCount)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
   fun sourceDurationMismatchProtectsExistingReviewFromEdits() =
     runBlocking {
       val event = draftEvent()

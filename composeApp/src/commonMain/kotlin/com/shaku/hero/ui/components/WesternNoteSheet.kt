@@ -121,8 +121,26 @@ private fun WesternNoteSheetContent(
           } else {
             tiedNoteSegments[i] ?: listOf(MeasureCalculator.TiedNoteSegment(i, note.noteDuration, true, true))
           }
+        var segmentStart = 0
         segments.forEach { segment ->
-          val segmentNote = note.copy(noteDuration = segment.noteDuration)
+          val segmentEnd = segmentStart + segment.noteDuration
+          val segmentStartProgress =
+            if (note.noteDuration > 0) {
+              segmentStart.toDouble() / note.noteDuration
+            } else {
+              0.0
+            }
+          val segmentEndProgress =
+            if (note.noteDuration > 0) {
+              segmentEnd.toDouble() / note.noteDuration
+            } else {
+              1.0
+            }
+          val segmentNote =
+            note
+              .volumeSegment(segmentStartProgress, segmentEndProgress)
+              .copy(noteDuration = segment.noteDuration)
+          segmentStart = segmentEnd
           cumulativeDuration += segment.noteDuration
           val isPhraseEnd = note.note == ShakuhachiNote.PHRASE_END
           val width =

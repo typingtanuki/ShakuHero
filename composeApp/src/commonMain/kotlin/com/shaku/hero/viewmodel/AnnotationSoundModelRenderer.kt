@@ -33,16 +33,8 @@ internal object AnnotationSoundModelRenderer {
             pitches.firstOrNull { candidate -> candidate.note == target.note && candidate.register == target.register }
               ?: error("Missing pitch for ${target.note}/${target.register}")
           }
-        val startPressure = note?.let { target -> (target.volume * target.expression).coerceIn(0f, 1f) } ?: 0f
-        val endVolume =
-          note?.let { target ->
-            if (target.volumeFadeCount > 0) {
-              target.volume * (1f - target.volumeFadeCount * 0.25f)
-            } else {
-              target.volume + target.volumeCrescendoCount * 0.25f
-            }
-          } ?: 0f
-        val endPressure = note?.let { target -> (endVolume * target.expression).coerceIn(0f, 1f) } ?: 0f
+        val startPressure = note?.let { target -> (target.volumeAtProgress(0.0) * target.expression).coerceIn(0f, 1f) } ?: 0f
+        val endPressure = note?.let { target -> (target.volumeAtProgress(1.0) * target.expression).coerceIn(0f, 1f) } ?: 0f
         SynthEvent(
           startSample = startSample,
           endSample = endSample,

@@ -436,7 +436,16 @@ class FluteTranscriptionEngine(
         var split = false
         matchingCandidates.forEach { candidate ->
           if (candidate.event.startMs >= cursorMs) {
-            result.add(withDuration(coarseNote, candidate.event.startMs - cursorMs))
+            if (candidate.event.startMs > cursorMs) {
+              result.add(
+                withDuration(
+                  coarseNote,
+                  candidate.event.startMs - cursorMs,
+                  ((cursorMs - coarseStartMs) / coarseDurationMs.coerceAtLeast(1.0)).coerceIn(0.0, 1.0),
+                  ((candidate.event.startMs - coarseStartMs) / coarseDurationMs.coerceAtLeast(1.0)).coerceIn(0.0, 1.0),
+                ),
+              )
+            }
             result.add(withDuration(candidate.event.note, candidate.event.endMs - candidate.event.startMs))
             cursorMs = candidate.event.endMs
             split = true
@@ -445,7 +454,14 @@ class FluteTranscriptionEngine(
         if (!split) {
           result.add(coarseNote)
         } else if (coarseEndMs > cursorMs) {
-          result.add(withDuration(coarseNote, coarseEndMs - cursorMs))
+          result.add(
+            withDuration(
+              coarseNote,
+              coarseEndMs - cursorMs,
+              ((cursorMs - coarseStartMs) / coarseDurationMs.coerceAtLeast(1.0)).coerceIn(0.0, 1.0),
+              1.0,
+            ),
+          )
         }
         coarseStartMs = coarseEndMs
       }
@@ -455,11 +471,15 @@ class FluteTranscriptionEngine(
     private fun withDuration(
       note: ShakuhachiNoteWithRegister,
       durationMs: Double,
+      startProgress: Double = 0.0,
+      endProgress: Double = 1.0,
     ): ShakuhachiNoteWithRegister =
-      note.copy(
-        noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
-        measuredDurationMs = durationMs.roundToLong().coerceAtLeast(1L),
-      )
+      note
+        .volumeSegment(startProgress, endProgress)
+        .copy(
+          noteDuration = (durationMs / msPer16th).roundToInt().coerceAtLeast(1),
+          measuredDurationMs = durationMs.roundToLong().coerceAtLeast(1L),
+        )
 
     private fun applyAudioVolumeDynamics(
       sourceNotes: List<ShakuhachiNoteWithRegister>,

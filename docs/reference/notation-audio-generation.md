@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 9
+revision: 10
 trailingNewlines: 0
-description: "Describes guide-tone synthesis, de-clicked level transitions, expression and repeated-note articulation, and optional desktop sound-model limits."
+description: "Describes guide-tone volume behavior and retained linear endpoints on short edited segments."
 quadrant: reference
 ---
 
@@ -53,7 +53,7 @@ This is the app's synthesized rearticulation cue. It is not an acoustic simulati
 
 ## Volume, tremolo, and breath from notation
 
-Text volume prefixes `1` through `9` set the starting level to 10–90%; no prefix means full level. A note can append one through four `v` markers for a linear fade, or one through four `^` markers for a linear crescendo. Each marker changes the endpoint by 25 percentage points, and these ramps require at least four sixteenth units. They affect amplitude, not pitch. MIDI velocity and supported expression events also feed note volume/curves; arbitrary source curves cannot all be represented by the compact text markers.
+Text volume prefixes `1` through `9` set the starting level to 10–90%; no prefix means full level. A note can append one through four `v` markers for a linear fade, or one through four `^` markers for a linear crescendo. Each marker changes the endpoint by 25 percentage points, and these text ramps require at least four sixteenth units. A split or requantized short segment can retain its explicit final amplitude in the song model, but text notation has no marker form for an endpoint on notes shorter than four units. These changes affect amplitude, not pitch. MIDI velocity and supported expression events also feed note volume/curves; arbitrary source curves cannot all be represented by the compact text markers.
 
 The notation tremolo suffix `~` adds four sixteenth units of duration and enables a nonzero tremolo value calculated once from note and register. Its default amplitude is higher for lower notes: Otsu ranges from 0.8 to 0.5 across the modelled note range, Kan from 1.0 to 0.75, and Dai-kan is 1.0. Additional `~` suffixes add further duration but do not linearly increase the tremolo depth. The generator then applies its 4 Hz amplitude modulation.
 

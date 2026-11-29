@@ -48,12 +48,24 @@ data class ShakuhachiNoteWithRegister(
   val measuredDurationMs: Long? = null,
   /** Mean pitch-detector support for imported audio; this is a review hint, not a probability. */
   val transcriptionConfidence: Float? = null,
+  /** Explicit final volume for linear ramps that cannot use duration-limited notation markers. */
+  val endVolume: Float? = null,
 ) {
   init {
     require(volume.isFinite() && volume in 0f..1f) { "Volume must be between 0 and 1" }
     require(volumeFadeCount in 0..4) { "Volume fade count must be between 0 and 4" }
     require(volumeCrescendoCount in 0..4) { "Volume crescendo count must be between 0 and 4" }
     require(volumeFadeCount == 0 || volumeCrescendoCount == 0) { "A note cannot mix v and ^ volume markers" }
+    require(endVolume == null || (endVolume.isFinite() && endVolume in 0f..1f)) { "End volume must be between 0 and 1" }
+    require(
+      endVolume == null ||
+        (
+          volumeFadeCount == 0 &&
+            volumeCrescendoCount == 0 &&
+            note != ShakuhachiNote.REST &&
+            note != ShakuhachiNote.PHRASE_END
+        ),
+    ) { "Explicit volume ramps require a pitched note and cannot mix with notation markers" }
     require(
       transcriptionConfidence == null ||
         (transcriptionConfidence.isFinite() && transcriptionConfidence in 0f..1f),
@@ -62,6 +74,39 @@ data class ShakuhachiNoteWithRegister(
       (volumeFadeCount == 0 && volumeCrescendoCount == 0) ||
         (note != ShakuhachiNote.REST && note != ShakuhachiNote.PHRASE_END && noteDuration >= 4),
     ) { "Volume changes require a full note (four sixteenths) or longer" }
+  }
+
+  fun hasVolumeRamp(): Boolean = endVolume != null || volumeFadeCount > 0 || volumeCrescendoCount > 0
+
+  fun volumeAtProgress(progress: Double): Float {
+    require(progress.isFinite()) { "Volume progress must be finite" }
+    val targetVolume =
+      endVolume
+        ?: when {
+          volumeFadeCount > 0 -> volume * (1f - volumeFadeCount * 0.25f)
+          volumeCrescendoCount > 0 -> volume + volumeCrescendoCount * 0.25f
+          else -> volume
+        }
+    val normalizedProgress = progress.coerceIn(0.0, 1.0).toFloat()
+    return (volume + (targetVolume - volume) * normalizedProgress).coerceIn(0f, 1f)
+  }
+
+  fun volumeSegment(
+    startProgress: Double,
+    endProgress: Double,
+  ): ShakuhachiNoteWithRegister {
+    if (!hasVolumeRamp()) return this
+    require(startProgress.isFinite() && startProgress in 0.0..1.0)
+    require(endProgress.isFinite() && endProgress in 0.0..1.0 && endProgress > startProgress)
+
+    val segmentStartVolume = volumeAtProgress(startProgress)
+    val segmentEndVolume = volumeAtProgress(endProgress)
+    return copy(
+      volume = segmentStartVolume,
+      volumeFadeCount = 0,
+      volumeCrescendoCount = 0,
+      endVolume = segmentEndVolume,
+    )
   }
 
   fun expressionAt(positionInSixteenths: Double): Float {

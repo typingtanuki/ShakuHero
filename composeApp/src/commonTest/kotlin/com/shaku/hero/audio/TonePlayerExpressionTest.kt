@@ -147,6 +147,47 @@ class TonePlayerExpressionTest {
   }
 
   @Test
+  fun explicitVolumeEndpointsReachToneGeneratorForShortSegments() =
+    runBlocking {
+      val source =
+        ShakuhachiNoteWithRegister(
+          ShakuhachiNote.RO,
+          ShakuhachiRegister.OTSU,
+          noteDuration = 4,
+          volumeFadeCount = 2,
+        )
+      val firstHalf = source.volumeSegment(0.0, 0.5).copy(noteDuration = 2)
+      val secondHalf = source.volumeSegment(0.5, 1.0).copy(noteDuration = 2)
+      val firstPlayer = RecordingTonePlayer()
+      val secondPlayer = RecordingTonePlayer()
+
+      firstPlayer.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = firstHalf,
+        song = ShakuhachiSong(id = "first", title = "First", notes = listOf(firstHalf)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 500,
+        startProgress = 0f,
+        waitScale = 0f,
+      )
+      secondPlayer.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = secondHalf,
+        song = ShakuhachiSong(id = "second", title = "Second", notes = listOf(secondHalf)),
+        noteStartInSixteenths = 0.0,
+        bpm = 80,
+        durationMs = 500,
+        startProgress = 0f,
+        waitScale = 0f,
+      )
+
+      assertEquals(0.75f, firstPlayer.calls.single().endVolume)
+      assertEquals(0.75f, secondPlayer.calls.single().startVolume)
+      assertEquals(0.5f, secondPlayer.calls.single().endVolume)
+    }
+
+  @Test
   fun neutralAndInterpretiveSongRenderingAreDistinct() =
     runBlocking {
       val note =

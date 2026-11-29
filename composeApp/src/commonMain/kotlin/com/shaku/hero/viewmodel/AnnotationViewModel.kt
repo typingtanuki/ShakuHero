@@ -675,12 +675,14 @@ class AnnotationViewModel(
       }
       val eventDurationMs = event.endMs - event.startMs
       val durationUnits = (eventDurationMs * state.generatedSongBpm + 7_500L) / 15_000L
-      songNotes.add(
-        event.note?.copy(
-          noteDuration = durationUnits.coerceAtLeast(1L).toInt(),
-          measuredDurationMs = eventDurationMs,
-        ) ?: reviewedRest(eventDurationMs, state.generatedSongBpm),
-      )
+      val note =
+        event.note
+          ?.volumeSegment(0.0, 1.0)
+          ?.copy(
+            noteDuration = durationUnits.coerceAtLeast(1L).toInt(),
+            measuredDurationMs = eventDurationMs,
+          ) ?: reviewedRest(eventDurationMs, state.generatedSongBpm)
+      songNotes.add(note)
       cursorMs = event.endMs
     }
     if (cursorMs < state.durationMs) songNotes.add(reviewedRest(state.durationMs - cursorMs, state.generatedSongBpm))

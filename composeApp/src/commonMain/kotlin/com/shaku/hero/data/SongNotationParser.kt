@@ -765,6 +765,37 @@ object SongNotationParser {
       return VolumeSuffixCounts(note.volumeFadeCount, note.volumeCrescendoCount)
     }
     if (note.noteDuration < 4) return VolumeSuffixCounts()
+    if (note.endVolume != null) {
+      val explicitExpressionPoints = note.expressionCurve.filter { it.expression != null }
+      val startingExpression =
+        explicitExpressionPoints.firstOrNull { point -> point.positionInSixteenths == 0.0 }?.expression ?: note.expression
+      if (
+        explicitExpressionPoints.any { point ->
+          abs((point.expression ?: startingExpression) - startingExpression) > 0.03f
+        }
+      ) {
+        return VolumeSuffixCounts()
+      }
+
+      val startingAmplitude = notationStartingAmplitude(note)
+      val serializedStartingAmplitude = (startingAmplitude * 10f).roundToInt().coerceIn(1, 10) / 10f
+      val endingAmplitude = (note.endVolume * startingExpression).coerceIn(0f, 1f)
+      val amplitudeChange = endingAmplitude - serializedStartingAmplitude
+      if (amplitudeChange == 0f) return VolumeSuffixCounts()
+
+      if (amplitudeChange < 0f) {
+        val matchingCount =
+          (abs(amplitudeChange) / serializedStartingAmplitude / 0.25f).roundToInt().coerceIn(1, 4)
+        val expectedEndpoint = serializedStartingAmplitude * (1f - matchingCount * 0.25f)
+        if (abs(endingAmplitude - expectedEndpoint) > 0.01f) return VolumeSuffixCounts()
+        return VolumeSuffixCounts(fadeCount = matchingCount)
+      }
+
+      val matchingCount = (amplitudeChange / 0.25f).roundToInt().coerceIn(1, 4)
+      val expectedEndpoint = (serializedStartingAmplitude + matchingCount * 0.25f).coerceIn(0f, 1f)
+      if (abs(endingAmplitude - expectedEndpoint) > 0.01f) return VolumeSuffixCounts()
+      return VolumeSuffixCounts(crescendoCount = matchingCount)
+    }
 
     val expressionPoints = note.expressionCurve.filter { it.expression != null }
     if (expressionPoints.isEmpty()) return VolumeSuffixCounts()

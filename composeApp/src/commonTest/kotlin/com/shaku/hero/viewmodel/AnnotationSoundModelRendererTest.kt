@@ -44,6 +44,52 @@ class AnnotationSoundModelRendererTest {
   }
 
   @Test
+  fun rendersAnExplicitEndpointForShortNoteSegments() {
+    val pitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
+    val pitch = pitchTable.first { candidate -> candidate.note == ShakuhachiNote.RO && candidate.register == ShakuhachiRegister.OTSU }
+    val note =
+      ShakuhachiNoteWithRegister(
+        note = pitch.note,
+        register = pitch.register,
+        noteDuration = 2,
+        measuredDurationMs = 1_000L,
+        endVolume = 0.5f,
+      )
+    val rampedRows =
+      AnnotationSoundModelRenderer
+        .renderRows(
+          events = listOf(AnnotationNoteEvent(0L, 1_000L, note)),
+          pitches = pitchTable,
+          durationMs = 1_000L,
+          rowDurationMs = 1_000L,
+        )
+    val steadyNote = note.copy(endVolume = null)
+    val steadyRows =
+      AnnotationSoundModelRenderer
+        .renderRows(
+          events = listOf(AnnotationNoteEvent(0L, 1_000L, steadyNote)),
+          pitches = pitchTable,
+          durationMs = 1_000L,
+          rowDurationMs = 1_000L,
+        )
+    val rampedRow = rampedRows.single()
+    val steadyRow = steadyRows.single()
+    val comparisonFrameIndex = rampedRow.frameCount * 2 / 3
+    val rampedFrameStart = comparisonFrameIndex * rampedRow.frequencyBandCount
+    val rampedFrameEnergy =
+      (0 until rampedRow.frequencyBandCount).sumOf { band ->
+        rampedRow.magnitudes[rampedFrameStart + band].toInt() and 0xff
+      }
+    val steadyFrameStart = comparisonFrameIndex * steadyRow.frequencyBandCount
+    val steadyFrameEnergy =
+      (0 until steadyRow.frequencyBandCount).sumOf { band ->
+        steadyRow.magnitudes[steadyFrameStart + band].toInt() and 0xff
+      }
+
+    assertTrue(rampedFrameEnergy < steadyFrameEnergy, "ramped=$rampedFrameEnergy, steady=$steadyFrameEnergy")
+  }
+
+  @Test
   fun preservesTheSpectrumAcrossRenderedRowBoundaries() {
     val pitchTable = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
     val pitch = pitchTable.first { candidate -> candidate.note == ShakuhachiNote.RO && candidate.register == ShakuhachiRegister.OTSU }
