@@ -102,74 +102,21 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
-  fun selectingReviewSampleUsesItsBundledClipAndResumesSavedCorrections() =
+  fun selectingUnknownReviewSampleDoesNotOpenRecording() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()
-      val sample = annotationReviewSamples.first()
-      val originalNote =
-        ShakuhachiNoteWithRegister(
-          ShakuhachiNote.RO,
-          ShakuhachiRegister.OTSU,
-          4,
-          measuredDurationMs = 1_000L,
-        )
-      val savedEvent = AnnotationDraftEvent(0L, 1_000L, originalNote)
-      val initialDraft =
-        sample.newDraft().copy(
-          durationMs = 1_000L,
-          generatedEvents = listOf(savedEvent),
-          reviewedEvents = listOf(savedEvent),
-          updatedAtEpochMs = 1L,
-        )
-      val storage = InMemoryAnnotationDraftStorage(listOf(initialDraft))
-      val viewModel = createViewModel(player, storage, openInitialRecording = false)
+      val viewModel = createViewModel(player, openInitialRecording = false)
 
       try {
-        viewModel.selectSong(sample.song)
-        assertEquals("annotation-audio://${sample.recordingName}", player.preparedAudioPath)
-        assertTrue(viewModel.uiState.value.isLocalAudioDraft)
-        awaitAnalysis(viewModel)
-        assertTrue(viewModel.setReviewDecision(0, AnnotationReviewDecision.DEFERRED))
-        assertTrue(viewModel.flushDraft())
-        assertEquals(
-          AnnotationReviewDecision.DEFERRED,
-          storage
-            .load(sample.id)
-            ?.reviewedEvents
-            ?.single()
-            ?.reviewDecision,
+        viewModel.selectSong(
+          ShakuhachiSong(
+            id = "bad-transcription-review-04",
+            title = "Review 04",
+            notes = emptyList(),
+          ),
         )
-
-        val correctedNote = ShakuhachiNote.RI
-        viewModel.changeNote(0, correctedNote, originalNote.register)
-        assertTrue(viewModel.flushDraft())
-
-        val savedDraft = checkNotNull(storage.load(sample.id))
-        assertEquals(sample.clipSha256, savedDraft.sourceFingerprint)
-        assertEquals(viewModel.uiState.value.durationMs, savedDraft.durationMs)
-        val savedEvent = savedDraft.reviewedEvents.single()
-        val savedReviewNote = savedEvent.note?.note
-        assertEquals(correctedNote, savedReviewNote)
-        assertEquals(AnnotationReviewDecision.CORRECTED, savedEvent.reviewDecision)
-
-        viewModel.onScreenExited()
-        val resumedViewModel =
-          createViewModel(
-            FakeAnnotationAudioPlayer(),
-            storage,
-            openInitialRecording = false,
-          )
-        try {
-          resumedViewModel.openImportedDraft(sample.id)
-          awaitAnalysis(resumedViewModel)
-          val resumedState = resumedViewModel.uiState.value
-          val resumedEvent = resumedState.notes.single()
-          val resumedNote = resumedEvent.note?.note
-          assertEquals(correctedNote, resumedNote)
-          assertEquals(AnnotationReviewDecision.CORRECTED, resumedEvent.reviewDecision)
-        } finally {
-          resumedViewModel.onScreenExited()
-        }
+        assertNull(viewModel.uiState.value.selectedSong)
+        assertNull(player.preparedAudioPath)
       } finally {
         viewModel.onScreenExited()
       }
@@ -881,35 +828,23 @@ class AnnotationPlaybackReadinessTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  fun reviewSampleCanBeSelectedAndItsDraftAutosavesThroughThePicker() =
+  fun annotationPickerShowsOnlyThreeGotRecordings() =
     runComposeUiTest {
-      val player = FakeAnnotationAudioPlayer()
-      val storage = InMemoryAnnotationDraftStorage()
-      val viewModel = createViewModel(player, storage, openInitialRecording = false)
-      val sample = annotationReviewSamples.first()
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), openInitialRecording = false)
       setContent {
-        var song by remember { mutableStateOf<ShakuhachiSong?>(null) }
-        val selected = song
         MaterialTheme {
-          if (selected == null) {
-            AnnotationSongSelectionScreen(onBack = {}, onSelectSong = { song = it }, onResumeDraft = {}, viewModel = viewModel)
-          } else {
-            AnnotationScreen(onBack = { song = null }, initialSong = selected, viewModel = viewModel)
-          }
+          AnnotationSongSelectionScreen(onBack = {}, onSelectSong = {}, onResumeDraft = {}, viewModel = viewModel)
         }
       }
 
-      onNodeWithText("Search by title, artist, catalog, school, or century...").performTextInput("Review 04")
-      onNodeWithText(sample.song.title, substring = true).performClick()
-      waitUntil(timeoutMillis = 15_000) {
-        val selectedSong = viewModel.uiState.value.selectedSong
-        selectedSong?.id == sample.id
-      }
-      assertEquals("annotation-audio://${sample.recordingName}", player.preparedAudioPath)
-      waitUntil(timeoutMillis = 15_000) { viewModel.uiState.value.spectrogram != null }
-      assertTrue(viewModel.uiState.value.isLocalAudioDraft)
-      waitUntil(timeoutMillis = 5_000) { storage.load(sample.id) != null }
-      assertEquals(sample.id, storage.load(sample.id)?.id)
+      onNodeWithText("Select a song to annotate").assertExists()
+      onNodeWithText("Lament Of The Storm - GOT").assertExists()
+      onNodeWithText("Shadows In The Fog - GOT").assertExists()
+      onNodeWithText("The Sun's Warm Embrace - GOT").assertExists()
+      onNodeWithText("San-ya (Taizan-ha)").assertDoesNotExist()
+      onNodeWithText("Asuka Reibo (Taizan-ha)").assertDoesNotExist()
+      onNodeWithText("Taki Ochi (Taizan-ha)").assertDoesNotExist()
+      onNodeWithText("Review 04", substring = true).assertDoesNotExist()
     }
 
   @OptIn(ExperimentalTestApi::class)

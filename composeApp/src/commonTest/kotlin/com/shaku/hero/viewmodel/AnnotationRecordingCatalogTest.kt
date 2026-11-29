@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class AnnotationRecordingCatalogTest {
   @Test
-  fun exposesTaizanAndReviewRecordingsAlongsideTheGotCatalog() {
+  fun exposesOnlyTheThreeGotRecordings() {
     val songs =
       annotationSongsFor(
         listOf(
@@ -23,31 +23,8 @@ class AnnotationRecordingCatalogTest {
         "lament-of-the-storm",
         "shadows-in-the-fog",
         "sun-warm-embrace",
-        "taizan-ha-san-ya",
-        "taizan-ha-asuka-reibo",
-        "taizan-ha-taki-ochi",
-        "bad-transcription-review-04",
-        "bad-transcription-review-05",
-        "bad-transcription-review-06",
-        "bad-transcription-review-07",
-        "bad-transcription-review-08",
-        "bad-transcription-review-09",
-        "bad-transcription-review-10",
-        "bad-transcription-review-11",
-        "bad-transcription-review-12",
-        "bad-transcription-review-13",
-        "bad-transcription-review-14",
-        "bad-transcription-review-15",
-        "bad-transcription-review-16",
-        "bad-transcription-review-17",
-        "bad-transcription-review-18",
-        "bad-transcription-review-19",
       ),
       songs.map { song -> song.id },
-    )
-    assertEquals(
-      listOf("San-ya (Taizan-ha)", "Asuka Reibo (Taizan-ha)", "Taki Ochi (Taizan-ha)"),
-      songs.subList(3, 6).map { song -> song.title },
     )
   }
 

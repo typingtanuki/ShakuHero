@@ -126,40 +126,10 @@ private val annotationRecordingNamesBySongId =
     "lament-of-the-storm" to "GOT-Lament-of-the-Storm",
     "shadows-in-the-fog" to "GOT-Shadows-In-The-Fog",
     "sun-warm-embrace" to "GOT-The-Suns-Warm-Embrace",
-    "taizan-ha-san-ya" to "Taizan-ha-San-ya",
-    "taizan-ha-asuka-reibo" to "Taizan-ha-Asuka-Reibo",
-    "taizan-ha-taki-ochi" to "Taizan-ha-Taki-Ochi",
-  ) + annotationReviewSamples.associate { sample -> sample.id to sample.recordingName }
-
-private val taizanHaAnnotationSongs =
-  listOf(
-    ShakuhachiSong(
-      id = "taizan-ha-san-ya",
-      title = "San-ya (Taizan-ha)",
-      notes = emptyList(),
-      catalog = "Taizan-ha",
-      school = "Taizan-ha",
-    ),
-    ShakuhachiSong(
-      id = "taizan-ha-asuka-reibo",
-      title = "Asuka Reibo (Taizan-ha)",
-      notes = emptyList(),
-      catalog = "Taizan-ha",
-      school = "Taizan-ha",
-    ),
-    ShakuhachiSong(
-      id = "taizan-ha-taki-ochi",
-      title = "Taki Ochi (Taizan-ha)",
-      notes = emptyList(),
-      catalog = "Taizan-ha",
-      school = "Taizan-ha",
-    ),
   )
 
 internal fun annotationSongsFor(availableSongs: List<ShakuhachiSong>): List<ShakuhachiSong> =
-  availableSongs.filter { song -> song.id in annotationRecordingNamesBySongId } +
-    taizanHaAnnotationSongs +
-    annotationReviewSamples.map { sample -> sample.song }
+  availableSongs.filter { song -> song.id in annotationRecordingNamesBySongId }
 
 internal const val ANNOTATION_BPM = 80
 internal const val ANNOTATION_MIN_BPM = FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM
@@ -224,12 +194,7 @@ class AnnotationViewModel(
     if (song !in annotationSongs || song == _uiState.value.selectedSong) return
     stopPlayback()
     audioPlayer.stop()
-    val reviewSample = annotationReviewSamples.firstOrNull { sample -> sample.id == song.id }
-    val reviewDraft =
-      reviewSample?.let { sample ->
-        draftStorage.load(sample.id) ?: sample.newDraft()
-      }
-    loadSong(song, reviewDraft)
+    loadSong(song)
   }
 
   fun setShakuhachiLength(length: ShakuhachiLength) {

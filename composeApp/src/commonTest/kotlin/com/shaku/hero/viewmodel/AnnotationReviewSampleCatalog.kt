@@ -1,9 +1,5 @@
 package com.shaku.hero.viewmodel
 
-import com.shaku.hero.data.AudioAnnotationDraft
-import com.shaku.hero.data.ShakuhachiLength
-import com.shaku.hero.data.ShakuhachiSong
-
 internal data class AnnotationReviewSample(
   val number: Int,
   val title: String,
@@ -20,42 +16,7 @@ internal data class AnnotationReviewSample(
   val reviewReason: String? = null,
 ) {
   private val numberLabel = number.toString().padStart(2, '0')
-  val id = "bad-transcription-review-$numberLabel"
   val recordingName = "annotation-review-$numberLabel"
-  val titleWithRange = "Review $numberLabel — $title · ${timestamp(startMs)}–${timestamp(endMs)}"
-  val song =
-    ShakuhachiSong(
-      id = id,
-      title = titleWithRange,
-      notes = emptyList(),
-      school = school,
-      catalog = "Transcription review samples",
-      history =
-        "Source: $sourceFile ($sourceLabel); reference: $notationFile. " +
-          (manifestConfidence?.let { confidence -> "Manifest confidence $confidence is a ranking, not an accuracy score. " } ?: "") +
-          (reviewReason?.let { reason -> "$reason " } ?: "") +
-          "Review source $focusStartMs–$focusEndMs ms; this excerpt includes up to four seconds of context " +
-          "on either side. Detector support is a review hint, not calibrated accuracy.",
-    )
-
-  fun newDraft(): AudioAnnotationDraft {
-    val audioPath = "annotation-audio://$recordingName"
-    return AudioAnnotationDraft(
-      id = id,
-      title = titleWithRange,
-      audioPath = audioPath,
-      sourceFingerprint = clipSha256,
-      durationMs = 0L,
-      leadingSilenceMs = 0L,
-      generatedSongBpm = ANNOTATION_BPM,
-      length = ShakuhachiLength.L_1_8,
-      generatedEvents = emptyList(),
-      reviewedEvents = emptyList(),
-      pitchContour = emptyList(),
-      updatedAtEpochMs = 0L,
-      sourceAudioPath = audioPath,
-    )
-  }
 }
 
 internal val annotationReviewSamples =
@@ -294,8 +255,3 @@ internal val annotationReviewSamples =
       reviewReason = "The full-track duration gate reports a REST candidate at 116.134 s; it needs human review.",
     ),
   )
-
-private fun timestamp(milliseconds: Long): String {
-  val totalSeconds = milliseconds / 1000L
-  return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
-}

@@ -266,3 +266,4 @@
 - Add three source-timed Shadows annotation excerpts covering four unresolved extra-REST candidates; labels remain pending human review.
 - Add deterministic audio-to-notation roundtrip diagnostics for both tone generators across flute lengths, registers, meri, repeats, rests, and varied durations.
 - Start the sound model's first audible note at its target pitch to eliminate a short leading pitch transient while preserving later smooth transitions.
+- Keep only the three GOT recordings in the annotation picker; move transcription-review sample metadata into test fixtures.

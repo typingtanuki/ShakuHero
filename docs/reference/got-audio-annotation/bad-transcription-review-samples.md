@@ -2,14 +2,16 @@
 
 id: "bad-transcription-review-samples"
 title: "Reviewing low-confidence transcription excerpts"
-revision: 2
+revision: 3
 trailingNewlines: 0
 ---
 
 # Reviewing low-confidence transcription excerpts
 
-Search for `Review` in Tools → Annotation to open the ten short excerpts. The list ranks the ten lowest-confidence entries from the current bad-notation manifest after requiring an exact source-recording match and a current `shakuhachi solo` label in `audio-labels.csv`. All 43 current bad-notation entries have a matching recording and solo label; older review items that no longer meet the source/notation match were removed. Manifest confidence is a ranking value, not a transcription-accuracy score.
+The transcription-review excerpts are no longer selectable in Tools → Annotation; the picker now contains only the three GOT recordings. Their source-pair, review-window, and clip-hash metadata remain test fixtures in `composeApp/src/commonTest/kotlin/com/shaku/hero/viewmodel/AnnotationReviewSampleCatalog.kt`, with excerpts retained for regression and benchmark tests.
 
-For each selected recording, the app continuous-melody transcriber identifies a six-second region containing the greatest number of events with detector support below 0.5. The clip includes up to four seconds of source context on either side, shortened at recording edges. `media/annotation-review/manifest.csv` records source labels, exact notation/source filenames, source and clip hashes, clip and focus times, and event-support diagnostics. The full source recordings are not bundled.
+The original low-confidence sample set used the current bad-notation manifest and required an exact source-recording match plus a current `shakuhachi solo` label in `audio-labels.csv`. Manifest confidence is a ranking value, not a transcription-accuracy score.
 
-These are candidate passages for human review, not confirmed errors. Event detector support is a review hint, not a probability or correctness score. Compare the generated events against the audio and the named notation before drawing conclusions.
+For each excerpt, the continuous-melody transcriber identifies a six-second region with the most events whose detector support is below 0.5; clips include up to four seconds of context on each side when available. `media/annotation-review/manifest.csv` records source labels, source/notation filenames, hashes, clip/focus times, and support diagnostics. Full source recordings are not bundled.
+
+These are candidate passages for review, not confirmed errors. Detector support is a review hint, not a probability or correctness score.

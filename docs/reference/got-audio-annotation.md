@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 45
+revision: 47
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference
@@ -10,7 +10,7 @@ quadrant: reference
 
 # Audio annotation editor
 
-**Tools → Annotation** opens the shared song picker, limited to songs with an annotation recording. Use its usual search, filters, and alphabetical index to find a recording. Choose a song to open the editor, or use **Resume draft** when a local draft is available. Back from the editor returns to the list when opened this way. The list includes the three GOT songs Lament of the Storm, Shadows in the Fog, and The Sun Warm Embrace, plus the Taizan-ha solo shakuhachi recordings San-ya, Asuka Reibo, and Taki Ochi. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
+**Tools → Annotation** opens the shared song picker, limited to songs with an annotation recording. Use its usual search, filters, and alphabetical index to find a recording. Choose a song to open the editor, or use **Resume draft** when a local draft is available. Back from the editor returns to the list when opened this way. The list contains only three GOT recordings: Lament of the Storm, Shadows in the Fog, and The Sun's Warm Embrace. On Android the editor requests landscape orientation and restores the previous orientation when it closes.
 
 ## Analysis view
 
