@@ -1756,7 +1756,7 @@ class HeroViewModel(
         try {
           val extension = displayName.substringAfterLast('.', "").lowercase()
           if (extension == "mid" || extension == "midi") {
-            val tracks = songDatabase.getMidiShakuConverter().processFile(filePath)
+            val tracks = songDatabase.getMidiShakuConverter().processImportedFile(filePath)
             currentCoroutineContext().ensureActive()
             if (tracks.isEmpty()) {
               showError("Import Error", "No tracks could be imported from the MIDI file.")

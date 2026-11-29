@@ -225,7 +225,14 @@ class MidiShakuConverter(
       }
     }
 
-  fun processFile(filePath: String): List<ShakuhachiSong> {
+  fun processFile(filePath: String): List<ShakuhachiSong> = processFile(filePath, stableSourceIdentity = false)
+
+  fun processImportedFile(filePath: String): List<ShakuhachiSong> = processFile(filePath, stableSourceIdentity = true)
+
+  private fun processFile(
+    filePath: String,
+    stableSourceIdentity: Boolean,
+  ): List<ShakuhachiSong> {
     val songs = mutableListOf<ShakuhachiSong>()
     try {
       val midiData = midiParser.parseMidiFile(filePath)
@@ -362,7 +369,12 @@ class MidiShakuConverter(
 
         songs.add(
           ShakuhachiSong(
-            id = "midi_${fileName}_track${index + 1}",
+            id =
+              if (stableSourceIdentity) {
+                stableImportedSongId(midiData, trackInfo.track)
+              } else {
+                "midi_${fileName}_track${index + 1}"
+              },
             title = songName,
             notes = trackInfo.notes,
             versionLabel = versionLabel,
@@ -401,6 +413,25 @@ class MidiShakuConverter(
       println("Error parsing MIDI file $filePath: ${e.message}")
     }
     return songs
+  }
+
+  private fun stableImportedSongId(
+    midiData: MidiData,
+    track: MidiTrack,
+  ): String {
+    val fingerprint =
+      requireNotNull(midiData.contentFingerprint) {
+        "Imported MIDI file is missing its content fingerprint."
+      }
+    val sourceTrackIndex =
+      requireNotNull(track.sourceTrackIndex) {
+        "Imported MIDI track is missing its source track index."
+      }
+    val channel =
+      requireNotNull(track.channel) {
+        "Imported MIDI track is missing its source channel."
+      }
+    return "midi_${fingerprint}_track${sourceTrackIndex + 1}_channel$channel"
   }
 
   fun loadMidiSongs(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {

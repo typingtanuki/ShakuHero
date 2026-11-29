@@ -109,14 +109,16 @@ class MidiParser(
         val instrumentName = trackParseResult.instrumentNames[channel]
         tracks.add(
           MidiTrack(
-            trackParseResult.trackName,
-            notes,
-            instrumentName,
-            trackParseResult.tempoBPM ?: 120.0f,
-            trackParseResult.timeSignature,
-            trackParseResult.tempoChanges,
-            trackParseResult.timeSignatureChanges,
-            division,
+            name = trackParseResult.trackName,
+            notes = notes,
+            instrumentName = instrumentName,
+            tempoBPM = trackParseResult.tempoBPM ?: 120.0f,
+            timeSignature = trackParseResult.timeSignature,
+            tempoChanges = trackParseResult.tempoChanges,
+            timeSignatureChanges = trackParseResult.timeSignatureChanges,
+            ticksPerQuarterNote = division,
+            sourceTrackIndex = index,
+            channel = channel,
           ),
         )
       }
@@ -130,10 +132,18 @@ class MidiParser(
       filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
     val finalSongName = NameUtils.cleanName(fileName) ?: fileName
 
-    return MidiData(tracks, finalSongName)
+    return MidiData(tracks, finalSongName, midiBytes.contentFingerprint())
   }
 
   fun getMidiFilesFromResources(): List<String> = midiResourceReader.getMidiFilesFromResources()
 
   fun readResourceBytes(filePath: String): ByteArray = midiResourceReader.readFileAsBytes(filePath)
+}
+
+private fun ByteArray.contentFingerprint(): String {
+  var hash = -3_750_763_034_362_895_579L
+  for (byte in this) {
+    hash = (hash xor (byte.toLong() and 0xffL)) * 1_099_511_628_211L
+  }
+  return hash.toULong().toString(16).padStart(16, '0')
 }

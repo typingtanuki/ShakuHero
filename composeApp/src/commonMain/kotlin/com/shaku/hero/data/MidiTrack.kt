@@ -18,4 +18,6 @@ data class MidiTrack(
   val tempoChanges: List<TempoChange> = emptyList(),
   val timeSignatureChanges: List<MidiMeterChange> = emptyList(),
   val ticksPerQuarterNote: Int = 480,
+  val sourceTrackIndex: Int? = null,
+  val channel: Int? = null,
 )

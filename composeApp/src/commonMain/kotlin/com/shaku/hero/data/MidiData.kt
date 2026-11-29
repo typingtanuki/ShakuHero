@@ -6,6 +6,7 @@ package com.shaku.hero.data
 data class MidiData(
   val tracks: List<MidiTrack>,
   val songName: String? = null,
+  val contentFingerprint: String? = null,
 ) {
   /**
    * Get all notes from all tracks

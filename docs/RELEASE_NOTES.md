@@ -5,6 +5,7 @@
 - Keep tuner microphone capture restartable after leaving and returning to the Tuner screen.
 - Preserve MIDI source-grid gaps when matching take replay speed from the beginning or mid-note.
 - Preserve imported MIDI's nominal note mapping while applying pitch bend once in guide playback and MIDI export.
+- Assign imported MIDI songs stable content, source-track, and channel identities so same-named files keep separate recordings.
 - Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.
 - Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
 - Record the human-confirmed Sun full-transcription event 21 (27.155–27.306 s) as RI_M/OTSU in the regression despite the score note differing.

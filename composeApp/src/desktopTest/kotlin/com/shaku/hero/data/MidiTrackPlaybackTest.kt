@@ -10,8 +10,13 @@ import com.shaku.hero.viewmodel.HeroViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.nio.file.Files
+import javax.sound.midi.MidiEvent
 import javax.sound.midi.MidiSystem
+import javax.sound.midi.Sequence
 import javax.sound.midi.ShortMessage
 import kotlin.math.abs
 import kotlin.math.pow
@@ -144,6 +149,123 @@ class MidiTrackPlaybackTest {
   }
 
   @Test
+  fun importedMidiTakeIdsUseContentAndOriginalTrackChannel() =
+    runBlocking {
+      val firstMidi =
+        createTwoChannelMidiFile(
+          listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65),
+        )
+      val secondMidi =
+        createTwoChannelMidiFile(
+          listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 62),
+        )
+      val midiFiles =
+        mapOf(
+          "first/Practice.mid" to firstMidi,
+          "second/Practice.mid" to secondMidi,
+          "copy/Practice.mid" to firstMidi,
+        )
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources() = emptyList<String>()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            when (filePath) {
+              "bundled-songs.json", "imported-notation-index.json" -> "[]".encodeToByteArray()
+              else -> midiFiles[filePath] ?: error("Unexpected MIDI resource: $filePath")
+            }
+        }
+      val storageDirectory = Files.createTempDirectory("imported-midi-takes").toFile()
+      val storage = JvmPerformanceTakeStorage(storageDirectory)
+      val viewModel =
+        HeroViewModel(
+          audioCapture = SilentAudioCapture(),
+          expectedNoteDetector = GoertzelNoteDetector(),
+          preferences = InMemoryAppPreferences(),
+          songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          savedSongStorage = InMemorySavedSongStorage(),
+          songShareService = InMemorySongShareService(),
+          tonePlayer = RecordingTonePlayer(),
+          performanceTakeStorage = storage,
+          playbackWaitScale = 0f,
+        )
+
+      try {
+        viewModel.importFile("first/Practice.mid", "Practice.mid")
+        withTimeout(2_000) {
+          while (viewModel.uiState.value.importedMidiTracks.size != 2) delay(5)
+        }
+        val firstSongs = viewModel.uiState.value.importedMidiTracks
+        val firstIds = firstSongs.map { it.id }.toSet()
+        assertEquals(2, firstIds.size)
+        assertTrue(firstIds.any { id -> id.endsWith("_track2_channel0") })
+        assertTrue(firstIds.any { id -> id.endsWith("_track2_channel1") })
+
+        viewModel.importFile("second/Practice.mid", "Practice.mid")
+        withTimeout(2_000) {
+          while (viewModel.uiState.value.importedMidiTracks
+              .map { it.id }
+              .toSet() == firstIds
+          ) {
+            delay(5)
+          }
+        }
+        val secondSongs = viewModel.uiState.value.importedMidiTracks
+        val secondIds = secondSongs.map { it.id }.toSet()
+        assertEquals(2, secondIds.size)
+        assertTrue(firstIds.intersect(secondIds).isEmpty())
+
+        viewModel.importFile("copy/Practice.mid", "Practice.mid")
+        withTimeout(2_000) {
+          while (viewModel.uiState.value.importedMidiTracks
+              .map { it.id }
+              .toSet() != firstIds
+          ) {
+            delay(5)
+          }
+        }
+        assertEquals(
+          firstIds,
+          viewModel.uiState.value.importedMidiTracks
+            .map { it.id }
+            .toSet(),
+        )
+
+        val firstChannelSong = firstSongs.single { song -> song.id.endsWith("_track2_channel0") }
+        val secondChannelSong = secondSongs.single { song -> song.id.endsWith("_track2_channel0") }
+        val firstTake = PerformanceTake(firstChannelSong.id, 44_100, 0, 0f, ShortArray(4_410))
+        val secondTake = PerformanceTake(secondChannelSong.id, 44_100, 0, 0f, ShortArray(8_820))
+        storage.save(firstTake)
+        storage.save(secondTake)
+
+        viewModel.selectSong(firstChannelSong)
+        withTimeout(2_000) {
+          while (viewModel.uiState.value.selectedSong
+              ?.id != firstChannelSong.id
+          ) {
+            delay(5)
+          }
+        }
+        assertTrue(viewModel.uiState.value.hasPerformanceTake)
+        assertEquals(firstTake.durationMs, viewModel.uiState.value.performanceTakeDurationMs)
+
+        viewModel.selectSong(secondChannelSong)
+        withTimeout(2_000) {
+          while (viewModel.uiState.value.selectedSong
+              ?.id != secondChannelSong.id
+          ) {
+            delay(5)
+          }
+        }
+        assertTrue(viewModel.uiState.value.hasPerformanceTake)
+        assertEquals(secondTake.durationMs, viewModel.uiState.value.performanceTakeDurationMs)
+      } finally {
+        viewModel.cleanup()
+        storageDirectory.deleteRecursively()
+      }
+    }
+
+  @Test
   fun playsEntireZuizuiTrackAtMidiTempo() =
     runBlocking {
       assertTrackPlayback("Zuizui.mid")
@@ -154,6 +276,27 @@ class MidiTrackPlaybackTest {
     runBlocking {
       assertTrackPlayback("Asadoya Yunta.mid")
     }
+
+  private fun createTwoChannelMidiFile(notePitches: List<Int>): ByteArray {
+    val sequence = Sequence(Sequence.PPQ, 480)
+    sequence.createTrack()
+    val noteTrack = sequence.createTrack()
+    notePitches.forEachIndexed { index, pitch ->
+      val startTick = index * 480L
+      val endTick = startTick + 480L
+      for (channel in 0..1) {
+        val noteOn = ShortMessage()
+        noteOn.setMessage(ShortMessage.NOTE_ON, channel, pitch, 96)
+        noteTrack.add(MidiEvent(noteOn, startTick))
+        val noteOff = ShortMessage()
+        noteOff.setMessage(ShortMessage.NOTE_OFF, channel, pitch, 0)
+        noteTrack.add(MidiEvent(noteOff, endTick))
+      }
+    }
+    val output = ByteArrayOutputStream()
+    assertTrue(MidiSystem.write(sequence, 1, output) > 0)
+    return output.toByteArray()
+  }
 
   private suspend fun assertTrackPlayback(fileName: String) {
     val midiParser = MidiParser(JvmMidiResourceReader())
