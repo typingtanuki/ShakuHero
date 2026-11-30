@@ -2,7 +2,7 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 54
+revision: 55
 trailingNewlines: 0
 description: "Current ShakuHero screens, modes, tools, imports, and user-visible behavior across practice and settings."
 quadrant: reference
@@ -58,7 +58,7 @@ After importing WAV/MP3 audio from **Tools > Import**, the review screen places 
 - **Notation** offers Kinko, KSK, Chikuho, Tozan, Myōan, Myōan numbers, and Western display presets. KSK uses a distinct glyph/parser path for U and KSK-only calibrated targets; other presets do not accept or target KSK U. Notation selection otherwise does not change shared fallback pitch targets.
 - **Play/Pause** starts or suspends the timed guide; **Stop** resets playback and listening state.
 - **Save song** opens a title field for the selected song and stores it locally; saved songs appear under **Songs** and can be deleted there.
-- **Share song** exports the selected song as lossless notation text through the Android native share chooser. Desktop copies the same portable text to the system clipboard.
+- **Copy notation** copies human-readable notation text without the structured full-song data. **Share song** exports the same readable notation; Android opens the system share chooser, while desktop copies it to the system clipboard. **Copy lossless song** copies `@ShakuHeroSong/1` text, whose JSON preserves the song for re-import; the following notation is a readable preview, not authoritative.
 - Select a note in the notation, then set **Loop start** and **Loop end** to repeat that inclusive range. You can also long-press a note and choose **Loop start**, **Loop end**, or **Clear loop** from the popup. After both endpoints are set, their note cards use a distinct background; loop boundaries remain fixed when changing notation views. **Clear** returns to full-song playback. Guide playback and microphone matching repeat the selected range until stopped, and pausing resumes from the current note.
 - The microphone control enables or disables pitch matching independently of guide playback. **Takes: Off/On** in the playback toolbar toggles visibility of take-management controls. When shown, those controls record one local performance of up to five minutes for the selected song, replay and mix it with the guide tone, or delete it. Recording reuses the existing microphone capture; the app asks for microphone permission when needed. Takes remain in app storage until deleted or replaced; Android system backup may retain a copy. Pausing the guide temporarily excludes samples from an active take while leaving pitch matching on.
 - Note cards show the target note, register, timing marks, and fingering information. Selecting a note jumps to that location. **Show silent beat markers** in Song settings controls the display of inferred or source-timed silent Kinko beat points and is saved across sessions.

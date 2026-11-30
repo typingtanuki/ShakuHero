@@ -9,6 +9,7 @@ import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
+import com.shaku.hero.data.SongNotationParser
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import java.nio.file.Files
 import kotlin.test.Test
@@ -147,22 +148,102 @@ class TranscribeCliTest {
     }
   }
 
+  @Test
+  fun losslessMidiExportRoundTripsMapsLengthTimingAndExpression() {
+    val directory = Files.createTempDirectory("transcribe-midi-lossless").toFile()
+    try {
+      val input = directory.resolve("source.mid")
+      input.writeBytes(
+        buildMidiFile(
+          buildTempoAndMeterTrack(),
+          buildNoteTrack(0, 77, listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65), includePitchBend = true),
+        ),
+      )
+      val expectedSong =
+        MidiShakuConverter(MidiParser(JvmMidiResourceReader()))
+          .processFile(input.absolutePath)
+          .candidates
+          .first()
+          .song
+      assertEquals(2, expectedSong.tempoChanges.size)
+      assertEquals(1, expectedSong.timeSignatureChanges.size)
+      assertTrue(expectedSong.notes.any { note -> note.expressionCurve.any { point -> point.pitchBend != null } })
+
+      val output = directory.resolve("lossless.txt")
+      assertEquals(0, TranscribeCli.run(arrayOf(input.absolutePath, output.absolutePath, "--song", "Lossless export", "--lossless")))
+      val text = output.readText()
+      assertTrue(text.startsWith("@ShakuHeroSong/1\n"))
+      val reimported = SongNotationParser.parseSongText(text)
+
+      assertEquals(expectedSong.copy(title = "Lossless export"), reimported)
+    } finally {
+      directory.deleteRecursively()
+    }
+  }
+
+  private fun buildTempoAndMeterTrack(): ByteArray =
+    byteArrayOf(
+      0x00,
+      0xFF.toByte(),
+      0x58,
+      0x04,
+      0x03,
+      0x02,
+      0x18,
+      0x08,
+      0x00,
+      0xFF.toByte(),
+      0x51,
+      0x03,
+      0x07,
+      0xA1.toByte(),
+      0x20,
+      0x81.toByte(),
+      0x70,
+      0xFF.toByte(),
+      0x51,
+      0x03,
+      0x0F,
+      0x42,
+      0x40,
+      0x00,
+      0xFF.toByte(),
+      0x2F,
+      0x00,
+    )
+
+  @Test
+  fun losslessOutputFlagIsParsed() {
+    assertTrue(TranscribeCli.parseArgs(arrayOf("input.mid", "output.txt", "--lossless")).lossless)
+    assertFalse(TranscribeCli.parseArgs(arrayOf("input.mid", "output.txt")).lossless)
+  }
+
   private fun buildNoteTrack(
     channel: Int,
     program: Int,
     pitches: List<Int>,
+    includePitchBend: Boolean = false,
   ): ByteArray {
     val bytes = mutableListOf<Byte>()
     bytes.add(0x00)
     bytes.add((0xC0 or channel).toByte())
     bytes.add(program.toByte())
-    for (pitch in pitches) {
+    for (index in pitches.indices) {
+      val pitch = pitches[index]
       bytes.add(0x00)
       bytes.add((0x90 or channel).toByte())
       bytes.add(pitch.toByte())
       bytes.add(100)
-      bytes.add(0x81.toByte())
-      bytes.add(0x70)
+      if (includePitchBend && index == 0) {
+        bytes.add(0x78)
+        bytes.add((0xE0 or channel).toByte())
+        bytes.add(0x7F)
+        bytes.add(0x7F)
+        bytes.add(0x78)
+      } else {
+        bytes.add(0x81.toByte())
+        bytes.add(0x70)
+      }
       bytes.add((0x80 or channel).toByte())
       bytes.add(pitch.toByte())
       bytes.add(0x00)

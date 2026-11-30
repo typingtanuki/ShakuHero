@@ -54,6 +54,7 @@ object TranscribeCli {
         parsed.disableVolume,
         parsed.midiTrackIndex,
         parsed.listMidiTracks,
+        parsed.lossless,
       )
     }
     if (parsed.listMidiTracks || parsed.midiTrackIndex != null) {
@@ -126,6 +127,7 @@ object TranscribeCli {
     disableVolume: Boolean,
     midiTrackIndex: Int?,
     listMidiTracks: Boolean,
+    lossless: Boolean,
   ): Int {
     val result = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
     val failure = result.failure
@@ -151,11 +153,29 @@ object TranscribeCli {
         System.err.println("Missing notation output path.")
         return 1
       }
+
     val song = candidate.song
     val metadata =
       (metadataOverrides ?: SongNotationMetadata()).withFallback(SongNotationMetadata.fromSong(song))
-    val notation = notationForOutput(song.notes, song.title, metadata, disableVolume)
-    if (!writeNotation(target, notation)) return 1
+
+    val outputText =
+      if (lossless) {
+        val losslessSong =
+          song.copy(
+            title = metadata.englishTitle?.takeIf { title -> title.isNotBlank() } ?: song.title,
+            japaneseTitle = metadata.japaneseTitle,
+            school = metadata.school,
+            history = metadata.history,
+            catalog = metadata.catalog,
+            century = metadata.century,
+            artist = metadata.artist,
+            notes = notesForOutput(song.notes, disableVolume),
+          )
+        SongNotationParser.toSongText(losslessSong)
+      } else {
+        notationForOutput(song.notes, song.title, metadata, disableVolume)
+      }
+    if (!writeNotation(target, outputText)) return 1
 
     println("Selected MIDI track $selectedIndex: ${song.versionLabel ?: song.title}")
     println("Audio pitch metrics: N/A (MIDI conversion does not use pitch detection).")
@@ -251,6 +271,7 @@ object TranscribeCli {
     var century: String? = null
     var artist: String? = null
     var disableVolume = false
+    var lossless = false
     var multiPass = false
     var continuousMelody = false
     var listMidiTracks = false
@@ -293,6 +314,10 @@ object TranscribeCli {
         "--artist" -> {
           artist = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --artist")
           i += 2
+        }
+        "--lossless" -> {
+          lossless = true
+          i += 1
         }
         "--disable-volume" -> {
           disableVolume = true
@@ -373,6 +398,7 @@ object TranscribeCli {
       continuousMelody = continuousMelody,
       listMidiTracks = listMidiTracks,
       midiTrackIndex = midiTrackIndex,
+      lossless = lossless,
       metadata =
         if (
           school != null ||
@@ -406,7 +432,7 @@ object TranscribeCli {
     System.err.println(
       """
       Usage:
-        transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length]
+        transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length] [--lossless]
           [--school <value>] [--song <value>] [--song-japanese <value>]
           [--disable-volume] [--multi-pass] [--continuous-melody] [--track <number>]
         transcribe <input.mid> --list-tracks
@@ -429,7 +455,8 @@ object TranscribeCli {
         - --track selects a 1-based candidate from --list-tracks; the recommended first candidate is the default
         - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
-        - Audio output uses the existing @ShakuHeroSong/1 lossless format: JSON is authoritative; the following notation is a readable preview.
+        - Audio output uses @ShakuHeroSong/1 lossless format by default: JSON is authoritative; the following notation is a readable preview.
+        - MIDI output is readable notation by default; --lossless writes @ShakuHeroSong/1 with authoritative song JSON and a readable notation preview.
         - Audio exports retain source/generator SHA-256, options, timing, selected length, BPM, detector support and structural review flags. Generator hash is null when running unpackaged classes.
         - Metadata flags populate the notation header; explicit values override MIDI metadata
         - Multiline metadata values are JSON-quoted in the notation header
@@ -452,5 +479,6 @@ object TranscribeCli {
     val listMidiTracks: Boolean,
     val midiTrackIndex: Int?,
     val metadata: SongNotationMetadata?,
+    val lossless: Boolean,
   )
 }

@@ -44,6 +44,7 @@ class SongPlaybackActionStateTest {
           source = SongSource.IMPORTED,
         )
       var savedTitle: String? = null
+      var losslessCopyRequested = false
       setContent {
         MaterialTheme {
           SongPlaybackSection(
@@ -59,6 +60,7 @@ class SongPlaybackActionStateTest {
             showLoopControls = false,
             showPerformanceTakeControls = false,
             onCopySong = {},
+            onCopyLosslessSong = { losslessCopyRequested = true },
             onShareSong = {},
             onSaveSong = { title -> savedTitle = title },
             onClearError = {},
@@ -67,6 +69,9 @@ class SongPlaybackActionStateTest {
         }
       }
 
+      onNodeWithContentDescription("Song actions").performClick()
+      onNodeWithText("Copy lossless song").performClick()
+      assertTrue(losslessCopyRequested)
       onNodeWithContentDescription("Song actions").performClick()
       onNodeWithText("Save song to library").performClick()
       onNodeWithText("does not save the original audio", substring = true).assertExists()

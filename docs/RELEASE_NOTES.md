@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Restore Save song to library in playback, keeping notation saves separate from audio annotation drafts.
+- Add lossless song copying in playback and a MIDI CLI export option while keeping readable notation exports distinct.
 - Keep tuner microphone capture restartable after leaving and returning to the Tuner screen.
 - Preserve MIDI source-grid gaps when matching take replay speed from the beginning or mid-note.
 - Preserve imported MIDI's nominal note mapping while applying pitch bend once in guide playback and MIDI export.

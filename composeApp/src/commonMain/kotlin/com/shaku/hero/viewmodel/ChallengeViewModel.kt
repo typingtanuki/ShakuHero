@@ -998,6 +998,12 @@ class ChallengeViewModel(
     return SongNotationParser.toNotationExportText(song, state.notation.noteGlyphSet)
   }
 
+  fun getSongLosslessText(): String {
+    val state = _uiState.value
+    val song = state.selectedSong ?: return ""
+    return SongNotationParser.toSongText(song, state.notation.noteGlyphSet)
+  }
+
   private fun calculateRmsInternal(samples: FloatArray): Float {
     if (samples.isEmpty()) return 0f
     var sum = 0f

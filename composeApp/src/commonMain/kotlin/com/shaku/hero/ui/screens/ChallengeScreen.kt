@@ -166,6 +166,12 @@ fun ChallengeScreen(
                 clipboard.setClipEntry(songString.toClipEntry())
               }
             },
+            onCopyLosslessSong = {
+              val songString = viewModel.getSongLosslessText()
+              scope.launch {
+                clipboard.setClipEntry(songString.toClipEntry())
+              }
+            },
             onShareSong = viewModel::shareSelectedSong,
             onSaveSong = viewModel::saveSelectedSong,
             onExportMidi = {

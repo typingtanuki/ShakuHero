@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class SongTextRoundTripTest {
   @Test
-  fun preservesMeterTempoAndNoteExpressionEvents() {
+  fun preservesTimingLengthMeasuredDurationAndExpressionEvents() {
     val song =
       ShakuhachiSong(
         id = "round-trip",
@@ -18,6 +18,8 @@ class SongTextRoundTripTest {
               note = ShakuhachiNote.RO,
               register = ShakuhachiRegister.OTSU,
               noteDuration = 8,
+              measuredDurationMs = 417L,
+              transcriptionConfidence = 0.91f,
               pitchBend = 0.25f,
               expressionCurve =
                 listOf(
@@ -28,9 +30,11 @@ class SongTextRoundTripTest {
             ),
           ),
         timeSignature = TimeSignature.COMMON_TIME,
+        recommendedLength = ShakuhachiLength.L_2_4,
         initialTempoBpm = 120f,
         tempoChanges = listOf(SongTempoChange(8.0, 72f)),
         timeSignatureChanges = listOf(SongTimeSignatureChange(16.0, TimeSignature.SIX_EIGHT)),
+        kinkoScoreTiming = KinkoScoreTiming(listOf(KinkoNoteTiming(0, 8)), emptyList()),
         japaneseTitle = "ラウンドトリップ",
         school = "Kinko-ryū",
         history = "First line\nSecond line",

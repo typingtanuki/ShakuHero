@@ -70,6 +70,7 @@ fun SongPlaybackSection(
   showLoopControls: Boolean = true,
   showPerformanceTakeControls: Boolean = true,
   onCopySong: () -> Unit,
+  onCopyLosslessSong: () -> Unit,
   onShareSong: () -> Unit,
   onSaveSong: (String) -> Unit,
   onExportMidi: () -> Unit = {},
@@ -157,6 +158,16 @@ fun SongPlaybackSection(
               Icon(Icons.Default.FileDownload, contentDescription = null)
               Spacer(modifier = Modifier.width(8.dp))
               Text("Export MIDI")
+            }
+            DropdownMenuItem(
+              onClick = {
+                showSongActionsMenu = false
+                onCopyLosslessSong()
+              },
+            ) {
+              Icon(Icons.Default.ContentCopy, contentDescription = null)
+              Spacer(modifier = Modifier.width(8.dp))
+              Text("Copy lossless song")
             }
           }
         }

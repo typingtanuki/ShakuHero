@@ -2036,6 +2036,12 @@ class HeroViewModel(
     return SongNotationParser.toNotationExportText(song, state.notation.noteGlyphSet)
   }
 
+  fun getSongLosslessText(): String {
+    val state = _uiState.value
+    val song = state.selectedSong ?: return ""
+    return SongNotationParser.toSongText(song, state.notation.noteGlyphSet)
+  }
+
   override fun onCleared() {
     super.onCleared()
     cleanup()

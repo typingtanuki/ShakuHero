@@ -218,6 +218,12 @@ fun HeroScreen(
                   clipboard.setClipEntry(songString.toClipEntry())
                 }
               },
+              onCopyLosslessSong = {
+                val songString = viewModel.getSongLosslessText()
+                scope.launch {
+                  clipboard.setClipEntry(songString.toClipEntry())
+                }
+              },
               onExportMidi = {
                 uiState.selectedSong?.let { selectedSong ->
                   scope.launch {
