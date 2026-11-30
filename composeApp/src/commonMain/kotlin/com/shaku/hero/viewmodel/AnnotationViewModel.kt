@@ -298,7 +298,7 @@ class AnnotationViewModel(
                 preferredLength = length,
                 bpmOverride = ANNOTATION_BPM,
                 lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
-                includeSourceTempoEstimate = true,
+                includeSourceTempoEstimate = false,
               )
             }
           if (generation != lengthTranscriptionGeneration) return@launch

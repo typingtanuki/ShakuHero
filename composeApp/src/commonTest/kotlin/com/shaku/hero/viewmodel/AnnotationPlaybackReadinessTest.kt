@@ -36,9 +36,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
+import com.shaku.hero.audio.AudioImportPreprocessor
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
+import com.shaku.hero.audio.TempoDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AnnotationDraftEvent
@@ -69,6 +71,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlin.math.PI
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -642,6 +646,84 @@ class AnnotationPlaybackReadinessTest {
             delay(5)
           }
         }
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun importedLengthReanalysisKeepsRawTempoAndGeneratedBpm() =
+    runBlocking {
+      val sampleRate = 16_000
+      val durationMs = 8_000L
+      val beatSamples = sampleRate / 2
+      val pulseSamples = sampleRate / 10
+      val rawSamples =
+        FloatArray(sampleRate * 8) { sampleIndex ->
+          val highPulse =
+            if (sampleIndex % beatSamples < pulseSamples) {
+              0.12 * sin(2.0 * PI * 440.0 * sampleIndex / sampleRate)
+            } else {
+              0.0
+            }
+          val lowPulse =
+            if (sampleIndex % sampleRate < pulseSamples) {
+              0.25 * sin(2.0 * PI * 10.0 * sampleIndex / sampleRate)
+            } else {
+              0.0
+            }
+          (highPulse + lowPulse).toFloat()
+        }
+      val rawTempoEstimate = checkNotNull(TempoDetector.detect(rawSamples, sampleRate))
+      val conditionedSamples = rawSamples.copyOf()
+      AudioImportPreprocessor.processInPlace(conditionedSamples, sampleRate)
+      val conditionedTempoEstimate = checkNotNull(TempoDetector.detect(conditionedSamples, sampleRate))
+      assertTrue(
+        rawTempoEstimate.bpm != conditionedTempoEstimate.bpm,
+        "Raw and conditioned inputs must produce different tempo estimates.",
+      )
+
+      val audioFileReader =
+        object : AudioFileReader {
+          override fun streamAudioFile(
+            path: String,
+            onInfo: (AudioStreamInfo) -> Unit,
+            onSamples: (FloatArray) -> Unit,
+          ) {
+            onInfo(AudioStreamInfo(sampleRate = sampleRate, channels = 1, durationMs = durationMs))
+            onSamples(rawSamples.copyOf())
+          }
+        }
+      val importedDraft =
+        importedDraft(
+          durationMs = durationMs,
+          generated = emptyList(),
+          reviewed = emptyList(),
+        ).copy(sourceAudioBpm = null, sourceTempoConfidence = null)
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft))
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, audioFileReader)
+
+      try {
+        awaitReviewReady(viewModel)
+        assertEquals(rawTempoEstimate.bpm, viewModel.uiState.value.sourceAudioBpm)
+        assertEquals(rawTempoEstimate.confidence, viewModel.uiState.value.sourceTempoConfidence)
+        assertTrue(viewModel.setGeneratedSongBpm(100))
+
+        val currentLength = viewModel.uiState.value.shakuhachiLength
+        val nextLength = ShakuhachiPitchDatabase.getAllLengths().first { length -> length != currentLength }
+        viewModel.setShakuhachiLength(nextLength)
+        awaitReviewReady(viewModel)
+
+        val updatedState = viewModel.uiState.value
+        assertEquals(nextLength, updatedState.shakuhachiLength)
+        assertEquals(rawTempoEstimate.bpm, updatedState.sourceAudioBpm)
+        assertEquals(rawTempoEstimate.confidence, updatedState.sourceTempoConfidence)
+        assertEquals(100, updatedState.generatedSongBpm)
+        assertTrue(viewModel.flushDraft())
+        val savedDraft = checkNotNull(storage.load("draft_resume"))
+        assertEquals(rawTempoEstimate.bpm, savedDraft.sourceAudioBpm)
+        assertEquals(rawTempoEstimate.confidence, savedDraft.sourceTempoConfidence)
+        assertEquals(100, savedDraft.generatedSongBpm)
       } finally {
         viewModel.onScreenExited()
       }
