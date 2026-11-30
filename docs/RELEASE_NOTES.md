@@ -286,3 +286,4 @@
 - Distinguish MIDI tracks with source-file, track, instrument, and channel labels; show import progress and clear stale results on failure.
 - Retain original MIDI ticks through conversion, keep short notes from masking subsequent notes, and clip/rebase controller curves on resumed notes.
 - Scale imported MIDI tempo maps with the selected practice BPM while preserving relative tempo changes.*** End Patch
+- Skip ancillary MIDI chunks while locating declared tracks, classify instruments at note onsets, and exclude GM percussion from pitched imports.

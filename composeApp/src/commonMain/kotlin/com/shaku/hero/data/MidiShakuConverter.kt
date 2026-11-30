@@ -342,8 +342,8 @@ class MidiShakuConverter(
           val impossibleInstruments =
             MidiXylo + MidiEffects + MidiPercussive + MidiSfx + MidiBass
           val instrumentMatch =
-            track.instrumentName == null || track.instrumentName !in impossibleInstruments
-
+            track.channel != GENERAL_MIDI_PERCUSSION_CHANNEL &&
+              (track.instrumentName == null || track.instrumentName !in impossibleInstruments)
           val candidateLengths = listOf(ShakuhachiLength.L_1_8) + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }
           val bestFit =
             candidateLengths

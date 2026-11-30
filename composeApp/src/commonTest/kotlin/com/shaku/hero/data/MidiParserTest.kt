@@ -435,6 +435,62 @@ class MidiParserTest {
     }
   }
 
+  @Test
+  fun skipsAncillaryChunkBeforeDeclaredMidiTrack() {
+    val noteTrack =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        100,
+        0x83.toByte(),
+        0x60,
+        0x80.toByte(),
+        60,
+        0,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0,
+      )
+    val bytes = buildMidi(noteTrack).toMutableList()
+    bytes.addAll(14, "JUNK".encodeToByteArray().toList() + byteArrayOf(0, 0, 0, 0).toList())
+
+    val track = midiParser(bytes.toByteArray()).parseMidiFile("ancillary.mid").tracks.single()
+
+    assertEquals(60, track.notes.single().midiNumber)
+  }
+
+  @Test
+  fun programChangeAfterLastNoteDoesNotReplaceOnsetInstrument() {
+    val noteTrack =
+      byteArrayOf(
+        0x00,
+        0xC0.toByte(),
+        73,
+        0x00,
+        0x90.toByte(),
+        60,
+        100,
+        0x83.toByte(),
+        0x60,
+        0x80.toByte(),
+        60,
+        0,
+        0x00,
+        0xC0.toByte(),
+        32,
+        0x00,
+        0xFF.toByte(),
+        0x2F,
+        0,
+      )
+
+    val track = parseMidi(noteTrack).tracks.single()
+
+    assertEquals("Flute", track.instrumentName)
+  }
+
   private fun parseMidi(vararg trackData: ByteArray): MidiData = midiParser(buildMidi(*trackData)).parseMidiFile("tempo.mid")
 
   private fun buildMidi(vararg trackData: ByteArray): ByteArray {

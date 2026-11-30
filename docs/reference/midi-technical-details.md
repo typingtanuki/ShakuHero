@@ -6,6 +6,8 @@ This page describes the current MIDI file path. The app imports Standard MIDI fi
 
 `MidiParser` reads MIDI header and track chunks, then `MidiTrackParser` parses supported events. The parser recognizes note-on/note-off (including velocity-zero note-on as note-off), track/instrument names, program changes, tempo metadata (`0x51`), time-signature metadata (`0x58`), pitch bend, channel/polyphonic pressure, and selected controller values. It applies channel volume (CC7), expression (CC11), breath pressure (CC2), sustain (CC64), modulation (CC1), and portamento (CC65); RPN 0,0 sets pitch-bend sensitivity and RPN 0,1 adjusts fine tuning. During user import, unsupported performance controls and unrecognized SysEx/system events are skipped while supported notes continue through conversion. Known bank, mix, and timbre controls that do not map to the app's monophonic note data are also ignored. Bundled-song generation validates the same feature classification in strict mode and fails with the file and unsupported feature when it encounters an unsupported event. This is not a general-purpose MIDI event editor.
 
+The chunk scanner skips non-`MTrk` chunks while locating the number of tracks declared in the header and validates every chunk length before advancing.
+
 Each note stores its start and duration in milliseconds and, for PPQ timing, in sixteenth-note units. Tempo events are collected across tracks and used to convert tick positions to elapsed time, including tempo changes during a note. Files using SMPTE time division are rejected with an unsupported-format error; only PPQ timing is currently accepted.
 
 Rounded note durations outside the nonnegative `Int` millisecond range are rejected during parsing rather than narrowed to invalid timing.
@@ -14,7 +16,7 @@ Track and channel note groups are converted independently. A track with no notes
 
 ## Track selection, instrument length, and pitch mapping
 
-The import path parses each MIDI track and channel as a separate candidate. A track is skipped when its instrument is explicitly recognized as percussion, sound effects, bass, or another unsupported family, or when no valid shakuhachi mapping can be built. Unnamed or otherwise eligible instruments may still be considered.
+The import path parses each MIDI track and channel as a separate candidate. General MIDI channel 10 (zero-based channel 9) is always excluded from pitched candidates. For other channels, the instrument label reflects the program active at the latest note onset; a later program change with no following note does not relabel earlier notes. Tracks with explicitly unsupported instrument families or no valid shakuhachi mapping are also skipped. Unnamed or otherwise eligible instruments may still be considered.
 
 For each eligible track, ShakuHero evaluates every supported shakuhachi length. The 1.8-shaku length is evaluated first and wins an exact score tie. Each length uses its standard RO MIDI pitch as an anchor; a mapped note's expected MIDI pitch is the RO anchor plus the app note's semitone interval and the register offset. Nominal pitch matching uses the unbent MIDI note number; pitch bend remains an expression value for guide playback and MIDI export. This is equal-tempered matching; the converter does not estimate the physical flute's calibration or infer a school-specific note table.
 

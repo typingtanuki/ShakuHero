@@ -40,6 +40,8 @@ class MidiTrackParser(
     val notesByChannel = mutableMapOf<Int, MutableList<MidiNote>>()
     var trackName = ""
     val instrumentNames = mutableMapOf<Int, String?>()
+    val currentProgramByChannel = mutableMapOf<Int, Int>()
+
     var tempoBPM: Float? = null
     var timeSignature: TimeSignature = TimeSignature.COMMON_TIME
     var absoluteTime = 0L
@@ -210,6 +212,13 @@ class MidiTrackParser(
               }
             }
           } else {
+            instrumentNames[channel] =
+              if (channel == GENERAL_MIDI_PERCUSSION_CHANNEL) {
+                "Percussion"
+              } else {
+                MidiInstruments.getOrNull(currentProgramByChannel[channel] ?: 0)
+              }
+
             val newActive =
               ActiveNote(
                 noteNumber = noteNumber,
@@ -339,8 +348,7 @@ class MidiTrackParser(
         }
 
         0xC0 -> {
-          val programNumber = reader.readByte()
-          instrumentNames[channel] = MidiInstruments.getOrNull(programNumber)
+          currentProgramByChannel[channel] = reader.readByte()
         }
 
         0xB0 -> {

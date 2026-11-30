@@ -55,9 +55,9 @@ class MidiParser(
     val division = rawDivision
 
     val trackChunks = mutableListOf<MidiTrackChunk>()
-    for (i in 0 until trackCount) {
+    while (trackChunks.size < trackCount) {
       if (reader.size - reader.pos < 8) {
-        throw Exception("Invalid MIDI file: incomplete chunk header at track $i")
+        throw Exception("Invalid MIDI file: incomplete chunk header at track ${trackChunks.size}")
       }
 
       val chunkHeaderPos = reader.pos
@@ -72,9 +72,6 @@ class MidiParser(
         trackChunks.add(MidiTrackChunk(chunkDataPos, chunkSize.toInt()))
       }
       reader.setPosition((chunkDataPos + chunkSize).toInt())
-    }
-    if (trackChunks.size != trackCount) {
-      throw IllegalArgumentException("Invalid MIDI file: expected $trackCount track chunks, found ${trackChunks.size}")
     }
 
     val trackParser = MidiTrackParser(reader, division)

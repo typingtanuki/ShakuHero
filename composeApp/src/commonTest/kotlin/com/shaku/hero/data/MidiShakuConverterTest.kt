@@ -7,6 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MidiShakuConverterTest {
   private lateinit var converter: MidiShakuConverter
@@ -405,6 +406,33 @@ class MidiShakuConverterTest {
     assertEquals(true, errorMsg.contains("too few notes"))
   }
 
+  @Test
+  fun generalMidiPercussionChannelIsNotImportedAsPitchedMelody() {
+    val midiBytes =
+      buildMidiFile(
+        buildNoteTrack(
+          GENERAL_MIDI_PERCUSSION_CHANNEL,
+          listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65),
+        ),
+      )
+    val parser =
+      MidiParser(
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray = midiBytes
+        },
+      )
+    val track = parser.parseMidiFile("drums.mid").tracks.single()
+
+    assertEquals(GENERAL_MIDI_PERCUSSION_CHANNEL, track.channel)
+    assertEquals("Percussion", track.instrumentName)
+    assertEquals(10, track.notes.size)
+    val midiConverter = MidiShakuConverter(parser)
+    assertNull(midiConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM).error)
+    assertTrue(midiConverter.processFile("drums.mid").isEmpty())
+  }
+
   private fun sourceMidiNote(
     midiNumber: Int,
     startTick: Long,
@@ -429,5 +457,42 @@ class MidiShakuConverterTest {
       startTick = startTick,
       endTick = endTick,
     )
+  }
+
+  private fun buildNoteTrack(
+    channel: Int,
+    pitches: List<Int>,
+  ): ByteArray {
+    val bytes = mutableListOf<Byte>()
+    for (pitch in pitches) {
+      bytes.add(0x00)
+      bytes.add((0x90 or channel).toByte())
+      bytes.add(pitch.toByte())
+      bytes.add(100)
+      bytes.add(0x81.toByte())
+      bytes.add(0x70)
+      bytes.add((0x80 or channel).toByte())
+      bytes.add(pitch.toByte())
+      bytes.add(0x00)
+    }
+    bytes.addAll(byteArrayOf(0x00, 0xFF.toByte(), 0x2F, 0x00).toList())
+    return bytes.toByteArray()
+  }
+
+  private fun buildMidiFile(trackData: ByteArray): ByteArray {
+    val bytes = mutableListOf<Byte>()
+    bytes.addAll("MThd".encodeToByteArray().toList())
+    bytes.addAll(byteArrayOf(0, 0, 0, 6, 0, 1, 0, 1, 1, 0xE0.toByte()).toList())
+    bytes.addAll("MTrk".encodeToByteArray().toList())
+    bytes.addAll(
+      byteArrayOf(
+        (trackData.size shr 24).toByte(),
+        (trackData.size shr 16).toByte(),
+        (trackData.size shr 8).toByte(),
+        trackData.size.toByte(),
+      ).toList(),
+    )
+    bytes.addAll(trackData.toList())
+    return bytes.toByteArray()
   }
 }
