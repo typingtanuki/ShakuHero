@@ -6,6 +6,7 @@
 - Report unavailable audio-output initialization in practice and stop the notation-playback CLI with a nonzero status instead of silently succeeding.
 - Fade upper harmonic partials before Nyquist to prevent high-register aliasing at 22.05 and 44.1 kHz.
 - Label annotation comparison tracks, align source/model frequency bins, and reuse unchanged tiles after local edits.
+- Publish annotation render progress with atomic, generation-checked updates so rapid edits preserve review and playback state.
 - Support PCM24 and WAVE_FORMAT_EXTENSIBLE audio, with mix/left/right analysis-channel selection and source-preserving stereo review.
 - Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms and record preparation provenance across the app and CLI.
 - Preserve acoustically supported passing pitches after rests while retaining supported bends as sustained events.

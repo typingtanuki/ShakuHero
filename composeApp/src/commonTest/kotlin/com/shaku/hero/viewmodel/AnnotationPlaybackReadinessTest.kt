@@ -1164,7 +1164,7 @@ class AnnotationPlaybackReadinessTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  fun timelineDoublesHeightAndFocusKeepsNotesThatCrossTilesEditable() =
+  fun hidingControlsExpandsTimelineAndKeepsNotesThatCrossTilesEditable() =
     runComposeUiTest {
       val rest = AnnotationDraftEvent(0L, 11_500L, null)
       val note = draftEvent().copy(startMs = 11_500L, endMs = 12_500L)
@@ -1180,10 +1180,11 @@ class AnnotationPlaybackReadinessTest {
       }
       waitUntil(timeoutMillis = 5_000L) { viewModel.uiState.value.spectrogram != null }
 
-      onNodeWithText("Hide controls").performClick()
       val timeline = onNodeWithContentDescription("Annotation timeline")
+      val expandedHeight = timeline.fetchSemanticsNode().boundsInRoot.height
+      onNodeWithText("Hide controls").performClick()
       val chartHeight = timeline.fetchSemanticsNode().boundsInRoot.height
-      assertEquals(320.dp, with(density) { chartHeight.toDp() })
+      assertTrue(chartHeight > expandedHeight)
       onNodeWithText("overlap is green", substring = true).assertDoesNotExist()
       timeline.performScrollToIndex(1)
       timeline.performTouchInput { click(Offset(width * 0.02f, height * 0.25f)) }

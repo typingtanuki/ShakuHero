@@ -132,6 +132,7 @@ data class AnnotationUiState(
   val soundModelSpectrograms: List<SpectrogramData>? = null,
   val isSoundModelPreparing: Boolean = false,
   val soundModelGenerationProgress: Float = 0f,
+  internal val soundModelRenderGeneration: Long = 0L,
   val soundModelError: String? = null,
   val shakuhachiLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
   val lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
@@ -145,6 +146,20 @@ data class AnnotationUiState(
   val hasDraftDurationMismatch: Boolean = false,
   val status: String? = null,
 )
+
+internal fun MutableStateFlow<AnnotationUiState>.publishSoundModelProgress(
+  generation: Long,
+  progress: Float,
+) {
+  val boundedProgress = progress.coerceIn(0f, 1f)
+  update { state ->
+    if (state.soundModelRenderGeneration != generation) {
+      state
+    } else {
+      state.copy(soundModelGenerationProgress = boundedProgress)
+    }
+  }
+}
 
 private val annotationRecordingNamesBySongId =
   mapOf(
@@ -1257,12 +1272,14 @@ class AnnotationViewModel(
     val pitches = selectedPitchTable
     val durationMs = state.durationMs
     val previous = soundModelRenderCache
-    _uiState.value =
-      state.copy(
+    _uiState.update { current ->
+      current.copy(
         isSoundModelPreparing = true,
         soundModelGenerationProgress = 0f,
+        soundModelRenderGeneration = generation,
         soundModelError = null,
       )
+    }
     soundModelJob =
       viewModelScope.launch {
         val context = currentCoroutineContext()
@@ -1277,12 +1294,7 @@ class AnnotationViewModel(
                 previous = previous,
                 ensureActive = { context.ensureActive() },
                 onProgress = { progress ->
-                  if (generation == soundModelGeneration) {
-                    _uiState.value =
-                      _uiState.value.copy(
-                        soundModelGenerationProgress = progress.coerceIn(0f, 1f),
-                      )
-                  }
+                  _uiState.publishSoundModelProgress(generation, progress)
                 },
               )
             }
