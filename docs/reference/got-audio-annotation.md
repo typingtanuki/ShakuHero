@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 52
+revision: 54
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference
@@ -33,6 +33,7 @@ The controls panel stays above the spectrogram timeline while the band scrolls h
 - **Playback tracks** offers **Audio only**, **Generated only**, **Human notation only**, **Audio + generated**, and **Audio + human**. The two human choices appear only when a human reference is provided. Generated playback always uses the editable transcription lane; human playback uses the read-only reference lane. Neither silently substitutes for the other.
 - For the three built-in GOT songs with a reference, playback defaults to **Audio + human**. Source audio plays unchanged. The reference lane and human tones use the same two recording-specific spans, uniformly stretching the written score within each pass. The second pass starts at the recorded opening, not after a fixed rest. Approximate spans in seconds: Lament 2.7–51.8 and 55.3–95.0; Shadows 2.4–63.2 and 66.4–124.9; Sun 1.5–58.7 and 61.1–115.0. These pitch landmarks are not independently verified note boundaries; individual notes may drift and later material is not scored. Choose **Generated only** or **Audio + generated** to hear the transcription instead.
 - The time slider seeks through the selected tracks. Any mode containing audio uses source-player position as the shared clock; generated-only and human-only modes use a monotonic timeline clock and do not require an available source player. Tone playback waits for analysis readiness. Switching tracks preserves the current source position and replaces the active tone with the selected notation source.
+- The **Audio review queue** offers **Play source**, **Play reviewed**, and **Compare** for each event. Each action selects the corresponding playback mode, which the queue displays; it does not inherit a human-reference mix. Source and comparison actions require prepared audio. Reviewed-note playback and timeline seeking remain available in tone-only mode after analysis is ready.
 
 ## Editing
 

@@ -3,12 +3,16 @@ package com.shaku.hero.viewmodel
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.click
@@ -19,12 +23,16 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
@@ -158,12 +166,88 @@ class AnnotationPlaybackReadinessTest {
         assertNull(viewModel.loadAnnotations(text))
         assertEquals(events, viewModel.uiState.value.notes)
         viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.seekTo(333L)
+        assertEquals(333L, viewModel.uiState.value.playbackPositionMs)
+        assertEquals(0L, player.seekPositionMs)
         viewModel.startPlayback()
         delay(80L)
 
         assertTrue(viewModel.uiState.value.isPlaying)
         assertTrue(viewModel.uiState.value.playbackPositionMs > 0L)
         assertEquals(0, player.playCount)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun reviewQueueOffersAccessiblePlaybackModesAndToneOnlySeeking() =
+    runComposeUiTest {
+      val events = listOf(draftEvent(), draftEvent().copy(startMs = 500L, endMs = 800L))
+      val player = FakeAnnotationAudioPlayer()
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = events, reviewed = events)),
+        )
+      val viewModel = createViewModel(player, storage, SilentAudioFileReader(1_000L))
+      val largeTextDensity = Density(density.density, 1.5f)
+
+      try {
+        setContent {
+          CompositionLocalProvider(LocalDensity provides largeTextDensity) {
+            MaterialTheme {
+              Box(Modifier.size(720.dp, 520.dp)) {
+                AnnotationScreen(onBack = {}, viewModel = viewModel)
+              }
+            }
+          }
+        }
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = viewModel.uiState.value
+          state.spectrogram != null && state.analysisStage == null && !state.isTranscriptionPreparing
+        }
+        assertFalse(viewModel.uiState.value.isAudioAvailable)
+        val state = viewModel.uiState.value
+        val song = checkNotNull(state.selectedSong)
+        val timelineText =
+          AnnotationTextCodec.format(
+            song.id,
+            state.shakuhachiLength,
+            state.durationMs,
+            events.map(::noteEvent),
+          )
+        assertNull(viewModel.loadAnnotations(timelineText))
+
+        onNodeWithText("Hide controls").performClick()
+        onNodeWithText("Show controls").performClick()
+        val nextButton = onNodeWithContentDescription("Next event after", substring = true)
+        nextButton.performScrollTo()
+        nextButton.performSemanticsAction(SemanticsActions.RequestFocus) { requestFocus ->
+          assertTrue(requestFocus())
+        }
+        nextButton.performKeyInput { pressKey(Key.Enter) }
+        assertEquals(1, viewModel.uiState.value.selectedEventIndex)
+
+        onNodeWithText("Review queue", substring = true).performScrollTo().performClick()
+        onNodeWithText("Playback mode: Audio only").assertExists()
+        onNodeWithText("Show every event").performClick()
+        onNodeWithContentDescription("Play source audio for event 1").assertExists()
+        onNodeWithContentDescription("Compare source audio and reviewed notes for event 1").assertExists()
+        onNodeWithContentDescription("Play reviewed notes for event 1").performScrollTo().performClick()
+        assertEquals(AnnotationPlaybackMode.GENERATED, viewModel.uiState.value.playbackMode)
+        assertTrue(viewModel.uiState.value.isPlaying)
+        onNodeWithText("Playback mode: Generated only").assertExists()
+
+        onNodeWithText("Close").performClick()
+        runOnIdle { viewModel.pausePlayback() }
+        onNodeWithContentDescription("Seek annotation position")
+          .performScrollTo()
+          .performSemanticsAction(SemanticsActions.SetProgress) { setProgress ->
+            assertTrue(setProgress(700f))
+          }
+        assertEquals(700L, viewModel.uiState.value.playbackPositionMs)
+        assertEquals(0L, player.seekPositionMs)
       } finally {
         viewModel.onScreenExited()
       }
@@ -373,7 +457,8 @@ class AnnotationPlaybackReadinessTest {
         viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
 
         assertTrue(viewModel.playSelectedEventWithContext(0, contextMs = 50L))
-        assertEquals(70L, player.seekPositionMs)
+        assertEquals(70L, viewModel.uiState.value.playbackPositionMs)
+        assertEquals(0L, player.seekPositionMs)
         withTimeout(1_500) {
           while (viewModel.uiState.value.isPlaying) delay(10L)
         }

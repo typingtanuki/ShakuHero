@@ -469,7 +469,7 @@ class AnnotationViewModel(
 
   fun stopPlayback() {
     pausePlayback()
-    audioPlayer.seekTo(0L)
+    if (_uiState.value.isAudioAvailable && playerReady) audioPlayer.seekTo(0L)
     _uiState.value = _uiState.value.copy(playbackPositionMs = 0L)
   }
 
@@ -482,7 +482,7 @@ class AnnotationViewModel(
   private fun movePlayhead(positionMs: Long) {
     val state = _uiState.value
     val position = positionMs.coerceIn(0L, state.durationMs)
-    audioPlayer.seekTo(position)
+    if (state.isAudioAvailable && playerReady) audioPlayer.seekTo(position)
     playbackStartPositionMs = position
     playbackStartTimeMs = MonotonicTime.nowMs()
     currentToneEvent = -1

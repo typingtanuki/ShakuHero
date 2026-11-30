@@ -526,8 +526,11 @@ fun AnnotationScreen(
                 value = state.playbackPositionMs.toFloat().coerceIn(0f, state.durationMs.toFloat()),
                 onValueChange = { viewModel.seekTo(it.toLong()) },
                 valueRange = 0f..state.durationMs.toFloat(),
-                enabled = state.isAudioAvailable && !state.isPreparing,
-                modifier = Modifier.weight(1f),
+                enabled = annotationSeekingEnabled(state),
+                modifier =
+                  Modifier.weight(1f).semantics {
+                    contentDescription = "Seek annotation position"
+                  },
               )
               Text(formatTime(state.durationMs))
             }
@@ -635,13 +638,17 @@ fun AnnotationScreen(
       notes = state.notes,
       flags = reviewFlags,
       canEdit = canEditTimeline,
-      canPlay = annotationPlaybackEnabled(state),
+      canPlay = { mode -> annotationPlaybackEnabled(state.copy(playbackMode = mode)) },
+      playbackMode = state.playbackMode,
       onDismiss = { showReviewQueue = false },
       onOpenEvent = { index ->
         selectTimelineEvent(index)
         showReviewQueue = false
       },
-      onPlaySpan = { index -> viewModel.playSelectedEventWithContext(index) },
+      onPlaySpan = { index, mode ->
+        viewModel.setPlaybackMode(mode)
+        viewModel.playSelectedEventWithContext(index)
+      },
       onEditPitch = { index ->
         showReviewQueue = false
         editingNoteIndex = index
@@ -854,15 +861,7 @@ private fun AnnotationPlaybackDialog(
           options = playbackModes,
           selected = state.playbackMode,
           onSelected = onPlaybackModeChanged,
-          optionToText = { mode ->
-            when (mode) {
-              AnnotationPlaybackMode.AUDIO -> "Audio only"
-              AnnotationPlaybackMode.GENERATED -> "Generated only"
-              AnnotationPlaybackMode.HUMAN -> "Human notation only"
-              AnnotationPlaybackMode.AUDIO_GENERATED -> "Audio + generated"
-              AnnotationPlaybackMode.AUDIO_HUMAN -> "Audio + human"
-            }
-          },
+          optionToText = { mode -> annotationPlaybackModeLabel(mode) },
         )
         HeroDropdown(
           label = "Playback speed",
@@ -947,6 +946,23 @@ internal fun annotationPlaybackEnabled(state: AnnotationUiState): Boolean {
   val events = if (state.playbackMode.includesHumanNotation) state.humanReferenceEvents else state.notes
   return !state.playbackMode.includesTone || events.isNotEmpty()
 }
+
+internal fun annotationSeekingEnabled(state: AnnotationUiState): Boolean {
+  if (state.durationMs <= 0L || state.selectedSong == null) return false
+  if (state.playbackMode.includesAudio) return state.isAudioAvailable && !state.isPreparing
+  if (state.isTranscriptionPreparing || state.analysisStage != null) return false
+  val events = if (state.playbackMode.includesHumanNotation) state.humanReferenceEvents else state.notes
+  return state.playbackMode.includesTone && events.isNotEmpty()
+}
+
+private fun annotationPlaybackModeLabel(mode: AnnotationPlaybackMode): String =
+  when (mode) {
+    AnnotationPlaybackMode.AUDIO -> "Audio only"
+    AnnotationPlaybackMode.GENERATED -> "Generated only"
+    AnnotationPlaybackMode.HUMAN -> "Human notation only"
+    AnnotationPlaybackMode.AUDIO_GENERATED -> "Audio + generated"
+    AnnotationPlaybackMode.AUDIO_HUMAN -> "Audio + human"
+  }
 
 private enum class AnnotationNotePopupPage {
   ACTIONS,
@@ -1372,10 +1388,11 @@ private fun AnnotationReviewQueueDialog(
   notes: List<AnnotationNoteEvent>,
   flags: List<AnnotationReviewFlag>,
   canEdit: Boolean,
-  canPlay: Boolean,
+  canPlay: (AnnotationPlaybackMode) -> Boolean,
+  playbackMode: AnnotationPlaybackMode,
   onDismiss: () -> Unit,
   onOpenEvent: (Int) -> Unit,
-  onPlaySpan: (Int) -> Unit,
+  onPlaySpan: (Int, AnnotationPlaybackMode) -> Unit,
   onEditPitch: (Int) -> Unit,
   onEditTiming: (Int) -> Unit,
   onReviewDecision: (Int, AnnotationReviewDecision?) -> Unit,
@@ -1395,6 +1412,7 @@ private fun AnnotationReviewQueueDialog(
           "Ordered by heuristic evidence, not estimated accuracy. Unflagged events are not confirmed correct.",
           style = MaterialTheme.typography.caption,
         )
+        Text("Playback mode: ${annotationPlaybackModeLabel(playbackMode)}", style = MaterialTheme.typography.caption)
         TextButton(onClick = { showAllEvents = !showAllEvents }) {
           Text(if (showAllEvents) "Show flagged items only" else "Show every event")
         }
@@ -1446,7 +1464,36 @@ private fun AnnotationReviewQueueDialog(
                   horizontalArrangement = Arrangement.spacedBy(4.dp),
                   verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                  TextButton(onClick = { onPlaySpan(eventIndex) }, enabled = canPlay) { Text("Play span") }
+                  TextButton(
+                    onClick = { onPlaySpan(eventIndex, AnnotationPlaybackMode.AUDIO) },
+                    enabled = canPlay(AnnotationPlaybackMode.AUDIO),
+                    modifier =
+                      Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = "Play source audio for event ${eventIndex + 1}"
+                      },
+                  ) {
+                    Text("Play source")
+                  }
+                  TextButton(
+                    onClick = { onPlaySpan(eventIndex, AnnotationPlaybackMode.GENERATED) },
+                    enabled = canPlay(AnnotationPlaybackMode.GENERATED),
+                    modifier =
+                      Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = "Play reviewed notes for event ${eventIndex + 1}"
+                      },
+                  ) {
+                    Text("Play reviewed")
+                  }
+                  TextButton(
+                    onClick = { onPlaySpan(eventIndex, AnnotationPlaybackMode.AUDIO_GENERATED) },
+                    enabled = canPlay(AnnotationPlaybackMode.AUDIO_GENERATED),
+                    modifier =
+                      Modifier.semantics(mergeDescendants = true) {
+                        contentDescription = "Compare source audio and reviewed notes for event ${eventIndex + 1}"
+                      },
+                  ) {
+                    Text("Compare")
+                  }
                   TextButton(onClick = { onOpenEvent(eventIndex) }) { Text("Open event") }
                   TextButton(onClick = { onEditPitch(eventIndex) }, enabled = canEdit) { Text("Edit pitch/rest") }
                   TextButton(onClick = { onEditTiming(eventIndex) }, enabled = canEdit) { Text("Edit timing") }
