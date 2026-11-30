@@ -4,6 +4,7 @@ import com.shaku.hero.audio.SpectrogramData
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SpectrogramTimelineAlignmentTest {
   @Test
@@ -34,6 +35,16 @@ class SpectrogramTimelineAlignmentTest {
         originMs = 12_000.0,
       ),
     )
+  }
+
+  @Test
+  fun comparisonBandsAlignByFrequencyWhenSampleRatesDiffer() {
+    val source = spectrogram(sampleRate = 11_025, frameCount = 1)
+    val generated = spectrogram(sampleRate = 22_050, frameCount = 1)
+    val sameRate = spectrogram(sampleRate = 22_050, frameCount = 1)
+
+    assertEquals(64, comparisonBandIndices(sameRate, generated)[64])
+    assertTrue(comparisonBandIndices(source, generated)[64] < 64)
   }
 
   private fun spectrogram(

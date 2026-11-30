@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 64
+revision: 65
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference
@@ -18,7 +18,7 @@ The editor analyzes each bundled recording with the offline pYIN transcription p
 
 The transcription pipeline trims leading silence from the note sequence, so the editor restores the detected lead-in as a REST timeline event. This keeps detected note boundaries and generated-note playback aligned with the recording and spectrogram without treating the silence as a pitched note.
 
-The sound-model spectrogram is synthesized from the current note timeline at 22,050 Hz and compared with source-audio energy in the same chart. It shares the recording timeline and playback head, and regenerates after note, length, or boundary edits. It is a sound-model output, not a validated physical shakuhachi simulation.
+The harmonic-model spectrogram is synthesized from the current note timeline at 22,050 Hz and compared with source-audio energy in the same chart: red marks recording-only energy, blue harmonic-model-only energy, and green energy present in both. Window-center times and frequency bins are aligned between the source and model. A local edit reuses only tiles whose event context and preceding pitch state are unchanged; changed tiles include samples needed by overlapping FFT windows. The model applies note pitch bend, volume ramps, and repeated-note amplitude dips, but it is a visual reference only; annotation playback uses the separate guide-tone generator. It is not a validated physical shakuhachi simulation.
 
 An energy dip that signals a new attack keeps neighboring notes at the same pitch as separate events; a steady pitched run without a detected attack remains one event.
 

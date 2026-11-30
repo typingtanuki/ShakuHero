@@ -627,7 +627,7 @@ fun AnnotationScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text("Generating sound-model spectrograms", style = MaterialTheme.typography.caption)
+                  Text("Generating harmonic-model spectrograms", style = MaterialTheme.typography.caption)
                   Text("${(state.soundModelGenerationProgress * 100f).roundToInt()}%", style = MaterialTheme.typography.caption)
                 }
                 LinearProgressIndicator(
@@ -636,7 +636,7 @@ fun AnnotationScreen(
                 )
               }
             }
-            state.soundModelError?.let { error -> Text("Sound-model spectrogram unavailable: $error") }
+            state.soundModelError?.let { error -> Text("Harmonic-model spectrogram unavailable: $error") }
           }
         }
       }
@@ -650,6 +650,10 @@ fun AnnotationScreen(
       val lastTile = ((windowEndMs - 1) / ANNOTATION_TIMELINE_ROW_DURATION_MS).toInt()
       val viewportDurationMs =
         if (focusedNote != null) windowEndMs - windowStartMs else min(windowEndMs, ANNOTATION_TIMELINE_ROW_DURATION_MS)
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text("Red: recording only · blue: harmonic model only · green: both", style = MaterialTheme.typography.caption)
+        Text("Visual reference only; generated playback uses a separate guide-tone generator.", style = MaterialTheme.typography.caption)
+      }
       BoxWithConstraints(
         modifier = Modifier.weight(1f, fill = false).fillMaxWidth().height(annotationSpectrogramHeight),
       ) {
@@ -1195,10 +1199,24 @@ private fun AnnotationSpectrogramTile(
         point.timeMs >= rowStartMs.toDouble() - 25.0 && point.timeMs <= rowEndMs.toDouble() + 25.0
       }
     }
-  val drawComparisonSpectrogram: DrawScope.() -> Unit =
-    remember(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs) {
-      { drawComparisonSpectrogramRows(spectrogram, soundModelSpectrogram, rowStartMs, rowEndMs, soundModelStartMs) }
+  val generatedBandIndices =
+    remember(spectrogram, soundModelSpectrogram) {
+      soundModelSpectrogram?.let { generated -> comparisonBandIndices(spectrogram, generated) }
     }
+  val drawComparisonSpectrogram: DrawScope.() -> Unit =
+    remember(spectrogram, soundModelSpectrogram, generatedBandIndices, rowStartMs, rowEndMs) {
+      {
+        drawComparisonSpectrogramRows(
+          spectrogram,
+          soundModelSpectrogram,
+          generatedBandIndices,
+          rowStartMs,
+          rowEndMs,
+          soundModelStartMs,
+        )
+      }
+    }
+
   val pitchContourColor = MaterialTheme.colors.secondary
 
   val selectNote by rememberUpdatedState(onSelectNote)
@@ -1779,9 +1797,41 @@ internal fun spectrogramFrameIndexAtTimeMs(
   return frameIndex.takeIf { index -> index in 0 until spectrogram.frameCount }
 }
 
+internal fun comparisonBandIndices(
+  source: SpectrogramData,
+  generated: SpectrogramData,
+): IntArray {
+  if (generated.frequencyBandCount == 0) return IntArray(source.frequencyBandCount) { -1 }
+  val sourceMaximumFrequency = min(8_000.0, source.sampleRate / 2.0)
+  val sourceMinimumFrequency = min(80.0, sourceMaximumFrequency)
+  val generatedMaximumFrequency = min(8_000.0, generated.sampleRate / 2.0)
+  val generatedMinimumFrequency = min(80.0, generatedMaximumFrequency)
+  val sourceLogRange = ln(sourceMaximumFrequency / sourceMinimumFrequency)
+  val generatedLogRange = ln(generatedMaximumFrequency / generatedMinimumFrequency)
+  return IntArray(source.frequencyBandCount) { sourceBand ->
+    val sourceBandFraction = (sourceBand + 0.5) / source.frequencyBandCount
+    val frequencyHz =
+      if (sourceLogRange > 0.0) {
+        sourceMinimumFrequency * kotlin.math.exp(sourceLogRange * sourceBandFraction)
+      } else {
+        sourceMaximumFrequency
+      }
+    if (frequencyHz < generatedMinimumFrequency || frequencyHz > generatedMaximumFrequency) {
+      -1
+    } else if (generatedLogRange <= 0.0) {
+      generated.frequencyBandCount / 2
+    } else {
+      (ln(frequencyHz / generatedMinimumFrequency) / generatedLogRange * generated.frequencyBandCount)
+        .toInt()
+        .coerceIn(0, generated.frequencyBandCount - 1)
+    }
+  }
+}
+
 private fun DrawScope.drawComparisonSpectrogramRows(
   audio: SpectrogramData,
   generated: SpectrogramData?,
+  generatedBandIndices: IntArray?,
   rowStartMs: Long,
   rowEndMs: Long,
   generatedStartMs: Long,
@@ -1816,14 +1866,9 @@ private fun DrawScope.drawComparisonSpectrogramRows(
       }
     for (band in 0 until audio.frequencyBandCount) {
       val audioLevel = (audio.magnitudes[audioOffset + band].toInt() and 0xff) / 255f
-      val generatedBand =
-        if (generatedSpectrogram != null) {
-          band * generatedSpectrogram.frequencyBandCount / audio.frequencyBandCount
-        } else {
-          0
-        }
+      val generatedBand = generatedBandIndices?.getOrNull(band) ?: -1
       val generatedLevel =
-        if (generatedSpectrogram != null && generatedFrame >= 0) {
+        if (generatedSpectrogram != null && generatedFrame >= 0 && generatedBand >= 0) {
           (generatedSpectrogram.magnitudes[generatedOffset + generatedBand].toInt() and 0xff) / 255f
         } else {
           0f

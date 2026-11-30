@@ -179,6 +179,7 @@ class AnnotationViewModel(
   private var spectrogramJob: Job? = null
   private var loadGeneration = 0L
   private var soundModelGeneration = 0L
+  private var soundModelRenderCache: AnnotationSoundModelRenderer.RenderCache? = null
   private var spectrogramGeneration = 0L
   private var playerReady = false
   private var playerRequestActive = false
@@ -1255,6 +1256,7 @@ class AnnotationViewModel(
     val events = state.notes
     val pitches = selectedPitchTable
     val durationMs = state.durationMs
+    val previous = soundModelRenderCache
     _uiState.value =
       state.copy(
         isSoundModelPreparing = true,
@@ -1265,13 +1267,14 @@ class AnnotationViewModel(
       viewModelScope.launch {
         val context = currentCoroutineContext()
         try {
-          val rows =
+          val rendered =
             withContext(Dispatchers.Default) {
-              AnnotationSoundModelRenderer.renderRows(
+              AnnotationSoundModelRenderer.renderRowsCached(
                 events = events,
                 pitches = pitches,
                 durationMs = durationMs,
                 rowDurationMs = ANNOTATION_TIMELINE_ROW_DURATION_MS,
+                previous = previous,
                 ensureActive = { context.ensureActive() },
                 onProgress = { progress ->
                   if (generation == soundModelGeneration) {
@@ -1284,9 +1287,10 @@ class AnnotationViewModel(
               )
             }
           if (generation == soundModelGeneration) {
+            soundModelRenderCache = rendered
             _uiState.value =
               _uiState.value.copy(
-                soundModelSpectrograms = rows,
+                soundModelSpectrograms = rendered.rows,
                 isSoundModelPreparing = false,
                 soundModelGenerationProgress = 1f,
                 soundModelError = null,
@@ -1300,7 +1304,7 @@ class AnnotationViewModel(
               _uiState.value.copy(
                 soundModelSpectrograms = null,
                 isSoundModelPreparing = false,
-                soundModelError = exception.message ?: "Could not render sound-model spectrogram.",
+                soundModelError = exception.message ?: "Could not render harmonic-model spectrogram.",
               )
           }
         }
