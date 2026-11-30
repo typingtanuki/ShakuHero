@@ -4,7 +4,7 @@ Hero and Challenge share song selection, tempo, instrument-length selection, and
 
 ## Change tempo and instrument length
 
-On a song's playback screen, use **BPM** to select a tempo (20, 30, 40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. Tempo changes take effect on the next playback; they do not retime a song already in progress. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
+On a song's playback screen, use **BPM** to select a tempo (20, 30, 40, 50, 60, 72, 80, 90, 100, or 120 BPM). This controls timed guide playback and the timing model used by audio transcription. For imported MIDI, it sets the base practice tempo and scales source tempo changes proportionally. Tempo changes take effect on the next playback; they do not retime a song already in progress. Choose the matching shakuhachi length so note labels, pitch matching, or transcription use the appropriate theoretical pitches.
 
 ## Compare song rendering styles
 

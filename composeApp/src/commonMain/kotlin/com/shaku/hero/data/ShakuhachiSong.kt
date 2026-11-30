@@ -122,17 +122,18 @@ data class ShakuhachiSong(
     fallbackBpm: Float,
     measuredDurationMs: Long? = null,
   ): Long {
+    val sourceTempoBpm = initialTempoBpm ?: fallbackBpm
     if (measuredDurationMs != null && tempoChanges.isEmpty()) {
-      val sourceBpm = initialTempoBpm ?: fallbackBpm
-      return (measuredDurationMs * sourceBpm.toDouble() / fallbackBpm.toDouble()).toLong()
+      return (measuredDurationMs * sourceTempoBpm.toDouble() / fallbackBpm.toDouble()).toLong()
     }
+    val practiceTempoScale = fallbackBpm.toDouble() / sourceTempoBpm.toDouble()
     val end = startInSixteenths + durationInSixteenths
     var position = startInSixteenths
     var elapsedMs = 0.0
     while (position < end) {
-      val bpm =
-        tempoChanges.lastOrNull { it.positionInSixteenths <= position }?.beatsPerMinute
-          ?: initialTempoBpm ?: fallbackBpm
+      val sourceBpm =
+        tempoChanges.lastOrNull { it.positionInSixteenths <= position }?.beatsPerMinute ?: sourceTempoBpm
+      val bpm = sourceBpm.toDouble() * practiceTempoScale
       val nextChange = tempoChanges.firstOrNull { it.positionInSixteenths > position }?.positionInSixteenths ?: end
       val segmentEnd = minOf(end, nextChange)
       elapsedMs += (segmentEnd - position) * 15_000.0 / bpm

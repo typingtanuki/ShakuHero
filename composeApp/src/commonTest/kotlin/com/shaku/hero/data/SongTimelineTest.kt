@@ -14,6 +14,29 @@ class SongTimelineTest {
   }
 
   @Test
+  fun practiceTempoControlsMidiWithoutTempoEvents() {
+    val song = ShakuhachiSong(id = "midi", title = "MIDI", notes = emptyList(), initialTempoBpm = 120f)
+
+    assertEquals(1000L, song.durationMsAt(0.0, 4.0, 60f))
+    assertEquals(500L, song.durationMsAt(0.0, 4.0, 120f))
+  }
+
+  @Test
+  fun practiceTempoScalesMidiTempoMapAndPreservesRelativeChanges() {
+    val song =
+      ShakuhachiSong(
+        id = "midi",
+        title = "MIDI",
+        notes = emptyList(),
+        initialTempoBpm = 120f,
+        tempoChanges = listOf(SongTempoChange(positionInSixteenths = 4.0, beatsPerMinute = 60f)),
+      )
+
+    assertEquals(3000L, song.durationMsAt(0.0, 8.0, 60f))
+    assertEquals(1500L, song.durationMsAt(0.0, 8.0, 120f))
+  }
+
+  @Test
   fun testCreateSongTimeline() {
     // Create a simple sequence of notes with separate rests
     val notes =
