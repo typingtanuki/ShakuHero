@@ -288,3 +288,4 @@
 - Scale imported MIDI tempo maps with the selected practice BPM while preserving relative tempo changes.
 - Skip ancillary MIDI chunks while locating declared tracks, classify instruments at note onsets, and exclude GM percussion from pitched imports.
 - Rank all suitable MIDI tracks for import and CLI selection, with track audition and distinct conversion failure reasons.
+- Preserve short MIDI melodies and repeated-pitch attacks by default; make repeat simplification and flute-length fit explicit, previewable import choices.

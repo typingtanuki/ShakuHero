@@ -24,6 +24,7 @@ import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -340,6 +341,110 @@ class MidiTrackPlaybackTest {
         viewModel.stopMidiPreview()
         assertEquals(null, viewModel.uiState.value.previewingMidiTrackId)
         assertTrue(tonePlayer.stopCount > 0)
+      } finally {
+        viewModel.cleanup()
+      }
+    }
+
+  @Test
+  fun midiImportOptionsReprocessCandidatesWithoutChangingFaithfulSourceTiming() =
+    runBlocking {
+      val midiBytes = createTwoChannelMidiFile(listOf(62, 62, 62))
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources() = emptyList<String>()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            when (filePath) {
+              "bundled-songs.json", "imported-notation-index.json" -> "[]".encodeToByteArray()
+              "repeated.mid" -> midiBytes
+              else -> error("Unexpected MIDI resource: $filePath")
+            }
+        }
+      val viewModel =
+        HeroViewModel(
+          audioCapture = SilentAudioCapture(),
+          expectedNoteDetector = GoertzelNoteDetector(),
+          preferences = InMemoryAppPreferences(),
+          songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          savedSongStorage = InMemorySavedSongStorage(),
+          songShareService = InMemorySongShareService(),
+          performanceTakeStorage = null,
+        )
+
+      try {
+        viewModel.importFile("repeated.mid", "repeated.mid")
+        withTimeout(2_000) {
+          while (
+            viewModel.uiState.value.isImportingFile ||
+            viewModel.uiState.value.importedMidiTracks.size != 2
+          ) {
+            delay(5)
+          }
+        }
+        val faithfulSong =
+          viewModel
+            .uiState
+            .value
+            .importedMidiTracks
+            .first()
+            .song
+        assertEquals(3, faithfulSong.notes.size)
+        assertEquals(3, faithfulSong.kinkoScoreTiming?.noteTimings?.size)
+
+        viewModel.setMidiNoteSimplificationMode(MidiNoteSimplificationMode.MERGE_TOUCHING_REATTACKS)
+        withTimeout(2_000) {
+          while (
+            viewModel.uiState.value.isImportingFile ||
+            viewModel
+              .uiState
+              .value
+              .importedMidiTracks
+              .firstOrNull()
+              ?.song
+              ?.notes
+              ?.size != 1
+          ) {
+            delay(5)
+          }
+        }
+        val simplifiedSong =
+          viewModel
+            .uiState
+            .value
+            .importedMidiTracks
+            .first()
+            .song
+        assertEquals(1, simplifiedSong.notes.size)
+        assertEquals(1, simplifiedSong.kinkoScoreTiming?.noteTimings?.size)
+        assertNotEquals(faithfulSong.id, simplifiedSong.id)
+
+        viewModel.setLength(ShakuhachiLength.L_1_6)
+        viewModel.setMidiPitchFitMode(MidiPitchFitMode.SELECTED_LENGTH)
+        withTimeout(2_000) {
+          while (
+            viewModel.uiState.value.isImportingFile ||
+            viewModel
+              .uiState
+              .value
+              .importedMidiTracks
+              .firstOrNull()
+              ?.song
+              ?.recommendedLength != ShakuhachiLength.L_1_6
+          ) {
+            delay(5)
+          }
+        }
+        assertEquals(
+          ShakuhachiLength.L_1_6,
+          viewModel
+            .uiState
+            .value
+            .importedMidiTracks
+            .first()
+            .song
+            .recommendedLength,
+        )
       } finally {
         viewModel.cleanup()
       }

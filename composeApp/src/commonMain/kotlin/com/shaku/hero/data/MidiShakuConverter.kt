@@ -307,13 +307,35 @@ class MidiShakuConverter(
     nextRegister: ShakuhachiRegister,
   ): Int = ShakuhachiSequencePitchMapper.transitionCost(prevNote, prevRegister, nextNote, nextRegister)
 
-  fun processFile(filePath: String): MidiFileImportResult = processFile(filePath, stableSourceIdentity = false)
+  fun processFile(filePath: String): MidiFileImportResult =
+    processFile(
+      filePath,
+      stableSourceIdentity = false,
+      simplificationMode = MidiNoteSimplificationMode.PRESERVE_ATTACKS,
+      pitchFitMode = MidiPitchFitMode.BEST_FIT,
+      selectedLength = length,
+    )
 
-  fun processImportedFile(filePath: String): MidiFileImportResult = processFile(filePath, stableSourceIdentity = true)
+  fun processImportedFile(
+    filePath: String,
+    simplificationMode: MidiNoteSimplificationMode = MidiNoteSimplificationMode.PRESERVE_ATTACKS,
+    pitchFitMode: MidiPitchFitMode = MidiPitchFitMode.BEST_FIT,
+    selectedLength: ShakuhachiLength = length,
+  ): MidiFileImportResult =
+    processFile(
+      filePath,
+      true,
+      simplificationMode,
+      pitchFitMode,
+      selectedLength,
+    )
 
   private fun processFile(
     filePath: String,
     stableSourceIdentity: Boolean,
+    simplificationMode: MidiNoteSimplificationMode,
+    pitchFitMode: MidiPitchFitMode,
+    selectedLength: ShakuhachiLength,
   ): MidiFileImportResult {
     val fileName =
       filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
@@ -344,7 +366,12 @@ class MidiShakuConverter(
     val impossibleInstruments =
       MidiXylo + MidiEffects + MidiPercussive + MidiSfx + MidiBass
     val candidateLengths =
-      listOf(ShakuhachiLength.L_1_8) + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }
+      when (pitchFitMode) {
+        MidiPitchFitMode.BEST_FIT ->
+          listOf(ShakuhachiLength.L_1_8) +
+            ShakuhachiLength.allLengths.filter { candidateLength -> candidateLength != ShakuhachiLength.L_1_8 }
+        MidiPitchFitMode.SELECTED_LENGTH -> listOf(selectedLength)
+      }
     val lengthConverters =
       candidateLengths.map { candidateLength ->
         candidateLength to MidiShakuConverter(midiParser, candidateLength, transcribeVolumeDynamics)
@@ -373,7 +400,8 @@ class MidiShakuConverter(
 
       val fitResults =
         lengthConverters.map { conversion ->
-          conversion.first to conversion.second.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
+          conversion.first to
+            conversion.second.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM, simplificationMode)
         }
       val chosenFit =
         fitResults
@@ -490,7 +518,7 @@ class MidiShakuConverter(
           ShakuhachiSong(
             id =
               if (stableSourceIdentity) {
-                stableImportedSongId(midiData, trackInfo.track)
+                stableImportedSongId(midiData, trackInfo.track, simplificationMode, trackInfo.recommendedLength)
               } else {
                 "midi_${fileName}_track${index + 1}"
               },
@@ -563,6 +591,8 @@ class MidiShakuConverter(
   private fun stableImportedSongId(
     midiData: MidiData,
     track: MidiTrack,
+    simplificationMode: MidiNoteSimplificationMode,
+    selectedLength: ShakuhachiLength,
   ): String {
     val fingerprint =
       requireNotNull(midiData.contentFingerprint) {
@@ -576,7 +606,8 @@ class MidiShakuConverter(
       requireNotNull(track.channel) {
         "Imported MIDI track is missing its source channel."
       }
-    return "midi_${fingerprint}_track${sourceTrackIndex + 1}_channel$channel"
+    return "midi_${fingerprint}_${simplificationMode.name.lowercase()}_" +
+      "${selectedLength.name.lowercase()}_track${sourceTrackIndex + 1}_channel$channel"
   }
 
   fun loadMidiSongs(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
@@ -644,6 +675,7 @@ class MidiShakuConverter(
   fun convertMidiToShakuhachiNotes(
     midiNotes: List<MidiNote>,
     tempoBPM: Float,
+    simplificationMode: MidiNoteSimplificationMode = MidiNoteSimplificationMode.PRESERVE_ATTACKS,
   ): MidiToShakuConversionResult {
     if (midiNotes.isEmpty()) return MidiToShakuConversionResult("No notes in midi", emptyList())
 
@@ -666,31 +698,8 @@ class MidiShakuConverter(
     val msPer16th = (60000.0 / tempoBPM / 4.0)
     val sortedInput = normalizedNotes.sortedBy { it.startTimeMs }
     val monophonicNotes = extractMonophonicLine(sortedInput)
-
-    if (monophonicNotes.size < 10) {
-      return MidiToShakuConversionResult(
-        "Track has too few notes (${monophonicNotes.size})",
-        emptyList(),
-      )
-    }
-
-    var first: Int? = null
-    var allSame = true
-    for (note in monophonicNotes) {
-      if (first == null) {
-        first = note.midiNumber
-        continue
-      }
-      if (first != note.midiNumber) {
-        allSame = false
-        break
-      }
-    }
-    if (allSame) {
-      return MidiToShakuConversionResult(
-        "Track has only one note $first repeated ${monophonicNotes.size} times",
-        emptyList(),
-      )
+    if (monophonicNotes.isEmpty()) {
+      return MidiToShakuConversionResult("No convertible note segments in midi", emptyList())
     }
 
     val preProcessedNotes = mutableListOf<MidiNote>()
@@ -707,7 +716,13 @@ class MidiShakuConverter(
         } else {
           next.startTimeMs - (current.startTimeMs + current.durationMs)
         }
-      if (next.midiNumber == current.midiNumber && gap <= 0) {
+      if (
+        next.midiNumber == current.midiNumber &&
+        (
+          gap < 0 ||
+            (gap == 0L && simplificationMode == MidiNoteSimplificationMode.MERGE_TOUCHING_REATTACKS)
+        )
+      ) {
         val nextEndTick = next.endTick
         val mergedEndTick =
           if (currentEndTick != null && nextEndTick != null) {

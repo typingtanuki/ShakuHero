@@ -47,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.MidiNoteSimplificationMode
+import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiTrackCandidate
 import com.shaku.hero.data.MidiTrackRejection
 import com.shaku.hero.data.SavedSongLoadIssueType
@@ -460,6 +462,8 @@ fun songImportSection(
   onImportFile: (String, String) -> Unit,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
+  onMidiNoteSimplificationModeChanged: (MidiNoteSimplificationMode) -> Unit,
+  onMidiPitchFitModeChanged: (MidiPitchFitMode) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
   onClearError: () -> Unit,
 ) {
@@ -507,6 +511,10 @@ fun songImportSection(
           onLengthChanged = onLengthChanged,
           lengthSelectionMode = uiState.lengthSelectionMode,
           onLengthModeChanged = onLengthModeChanged,
+          midiNoteSimplificationMode = uiState.midiNoteSimplificationMode,
+          onMidiNoteSimplificationModeChanged = onMidiNoteSimplificationModeChanged,
+          midiPitchFitMode = uiState.midiPitchFitMode,
+          onMidiPitchFitModeChanged = onMidiPitchFitModeChanged,
           onUseCustomRange = onUseCustomRange,
           hasCustomRange = uiState.customPitchRange != null,
           useCustomRange = uiState.useCustomRange,
@@ -580,6 +588,10 @@ private fun importFileTab(
   onLengthChanged: (ShakuhachiLength) -> Unit,
   lengthSelectionMode: TranscriptionLengthMode,
   onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
+  midiNoteSimplificationMode: MidiNoteSimplificationMode,
+  onMidiNoteSimplificationModeChanged: (MidiNoteSimplificationMode) -> Unit,
+  midiPitchFitMode: MidiPitchFitMode,
+  onMidiPitchFitModeChanged: (MidiPitchFitMode) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
   hasCustomRange: Boolean,
   useCustomRange: Boolean,
@@ -603,7 +615,7 @@ private fun importFileTab(
     }
 
     HeroDropdown(
-      label = "Length selection",
+      label = "Audio length selection",
       options = TranscriptionLengthMode.entries,
       selected = lengthSelectionMode,
       onSelected = onLengthModeChanged,
@@ -617,6 +629,37 @@ private fun importFileTab(
       selectedLength = selectedLength,
       onLengthSelected = onLengthChanged,
       modifier = Modifier.fillMaxWidth(),
+    )
+    HeroDropdown(
+      label = "MIDI note handling",
+      options = MidiNoteSimplificationMode.entries,
+      selected = midiNoteSimplificationMode,
+      onSelected = onMidiNoteSimplificationModeChanged,
+      modifier = Modifier.fillMaxWidth(),
+      optionToText = { mode ->
+        when (mode) {
+          MidiNoteSimplificationMode.PRESERVE_ATTACKS -> "Preserve repeated attacks"
+          MidiNoteSimplificationMode.MERGE_TOUCHING_REATTACKS -> "Merge touching repeated notes"
+        }
+      },
+    )
+
+    HeroDropdown(
+      label = "MIDI flute fit",
+      options = MidiPitchFitMode.entries,
+      selected = midiPitchFitMode,
+      onSelected = onMidiPitchFitModeChanged,
+      modifier = Modifier.fillMaxWidth(),
+      optionToText = { mode ->
+        when (mode) {
+          MidiPitchFitMode.BEST_FIT -> "Best fit across flute lengths"
+          MidiPitchFitMode.SELECTED_LENGTH -> "Use selected Shakuhachi Length"
+        }
+      },
+    )
+    Text(
+      "MIDI choices re-convert the current file. Preview a track before using it.",
+      style = MaterialTheme.typography.caption,
     )
 
     CustomPitchRangeToggle(
@@ -664,6 +707,9 @@ private fun importFileTab(
             Text("${index + 1}. ${song.title} — ${song.versionLabel ?: "Track"}", style = MaterialTheme.typography.subtitle2)
             Text(candidate.recommendationReason, style = MaterialTheme.typography.caption)
             Text("Pitch-fit score: ${candidate.fitScore}", style = MaterialTheme.typography.caption)
+            song.recommendedLength?.let { recommendedLength ->
+              Text("Flute length: ${recommendedLength.value} shaku", style = MaterialTheme.typography.caption)
+            }
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.End,

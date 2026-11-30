@@ -6,6 +6,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
+import com.shaku.hero.data.MidiNoteSimplificationMode
+import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiTrackCandidate
 import com.shaku.hero.data.ShakuhachiSong
 import com.shaku.hero.data.SongSource
@@ -41,6 +43,8 @@ class SongImportSectionTest {
         )
       val previewedCandidate = mutableStateOf<MidiTrackCandidate?>(null)
       val selectedSong = mutableStateOf<ShakuhachiSong?>(null)
+      val simplificationModes = mutableListOf<MidiNoteSimplificationMode>()
+      val pitchFitModes = mutableListOf<MidiPitchFitMode>()
 
       setContent {
         MaterialTheme {
@@ -68,6 +72,8 @@ class SongImportSectionTest {
             },
             onLengthChanged = {},
             onLengthModeChanged = {},
+            onMidiNoteSimplificationModeChanged = { mode -> simplificationModes.add(mode) },
+            onMidiPitchFitModeChanged = { mode -> pitchFitModes.add(mode) },
             onUseCustomRange = {},
             onClearError = {},
           )
@@ -76,6 +82,14 @@ class SongImportSectionTest {
 
       onNodeWithText("File").performClick()
       onNodeWithText("Importing duet.mid…").assertExists()
+      onNodeWithText("Preserve repeated attacks").performClick()
+      onNodeWithText("Merge touching repeated notes").performClick()
+      onNodeWithText("Best fit across flute lengths").performClick()
+      onNodeWithText("Use selected Shakuhachi Length").performClick()
+      runOnIdle {
+        assertEquals(listOf(MidiNoteSimplificationMode.MERGE_TOUCHING_REATTACKS), simplificationModes)
+        assertEquals(listOf(MidiPitchFitMode.SELECTED_LENGTH), pitchFitModes)
+      }
 
       runOnIdle {
         uiState.value =

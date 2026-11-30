@@ -3,6 +3,8 @@ package com.shaku.hero.ui.components
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.CustomPitchRange
+import com.shaku.hero.data.MidiNoteSimplificationMode
+import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiTrackCandidate
 import com.shaku.hero.data.MidiTrackRejection
 import com.shaku.hero.data.SavedSongLoadIssue
@@ -37,6 +39,8 @@ interface SongImportUiState {
   val importedFileName: String?
   val importedMidiTracks: List<MidiTrackCandidate>
   val importedMidiRejections: List<MidiTrackRejection>
+  val midiNoteSimplificationMode: MidiNoteSimplificationMode
+  val midiPitchFitMode: MidiPitchFitMode
   val previewingMidiTrackId: String?
 }
 

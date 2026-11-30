@@ -89,6 +89,8 @@ fun ImportScreen(
         onImportFile = viewModel::importFile,
         onLengthChanged = viewModel::setLength,
         onLengthModeChanged = viewModel::setLengthSelectionMode,
+        onMidiNoteSimplificationModeChanged = viewModel::setMidiNoteSimplificationMode,
+        onMidiPitchFitModeChanged = viewModel::setMidiPitchFitMode,
         onUseCustomRange = viewModel::useCustomRange,
         onClearError = viewModel::clearError,
       )

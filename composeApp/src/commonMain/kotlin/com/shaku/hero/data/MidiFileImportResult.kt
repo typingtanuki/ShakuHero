@@ -1,5 +1,15 @@
 package com.shaku.hero.data
 
+enum class MidiNoteSimplificationMode {
+  PRESERVE_ATTACKS,
+  MERGE_TOUCHING_REATTACKS,
+}
+
+enum class MidiPitchFitMode {
+  BEST_FIT,
+  SELECTED_LENGTH,
+}
+
 /** A MIDI melody track that was converted and ranked for import or CLI export. */
 data class MidiTrackCandidate(
   val song: ShakuhachiSong,

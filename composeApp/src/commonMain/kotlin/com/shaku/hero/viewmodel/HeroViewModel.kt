@@ -19,6 +19,8 @@ import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
 import com.shaku.hero.data.MidiImportFailureKind
+import com.shaku.hero.data.MidiNoteSimplificationMode
+import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiTrackCandidate
 import com.shaku.hero.data.MidiTrackRejection
 import com.shaku.hero.data.PerformanceTake
@@ -188,6 +190,8 @@ data class HeroUiState(
   override val songStringInput: String = "",
   override val importedMidiTracks: List<MidiTrackCandidate> = emptyList(),
   override val importedMidiRejections: List<MidiTrackRejection> = emptyList(),
+  override val midiNoteSimplificationMode: MidiNoteSimplificationMode = MidiNoteSimplificationMode.PRESERVE_ATTACKS,
+  override val midiPitchFitMode: MidiPitchFitMode = MidiPitchFitMode.BEST_FIT,
   override val previewingMidiTrackId: String? = null,
   override val isImportingFile: Boolean = false,
   override val importedFileName: String? = null,
@@ -245,6 +249,8 @@ class HeroViewModel(
   private var audioProcessingJob: Job? = null
   private var songSelectionJob: Job? = null
   private var fileImportJob: Job? = null
+  private var importedMidiFilePath: String? = null
+  private var importedMidiDisplayName: String? = null
   private var songSelectionGeneration = 0L
   private var midiPreviewJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
@@ -1001,10 +1007,27 @@ class HeroViewModel(
   }
 
   fun setLength(length: ShakuhachiLength) {
-    processingScope.launch {
-      preferences.setShakuhachiLength(length)
-      _uiState.update { it.copy(selectedLength = length) }
-    }
+    _uiState.update { it.copy(selectedLength = length) }
+    processingScope.launch { preferences.setShakuhachiLength(length) }
+    if (_uiState.value.midiPitchFitMode == MidiPitchFitMode.SELECTED_LENGTH) reprocessImportedMidiFile()
+  }
+
+  fun setMidiNoteSimplificationMode(mode: MidiNoteSimplificationMode) {
+    if (_uiState.value.midiNoteSimplificationMode == mode) return
+    _uiState.update { it.copy(midiNoteSimplificationMode = mode) }
+    reprocessImportedMidiFile()
+  }
+
+  fun setMidiPitchFitMode(mode: MidiPitchFitMode) {
+    if (_uiState.value.midiPitchFitMode == mode) return
+    _uiState.update { it.copy(midiPitchFitMode = mode) }
+    reprocessImportedMidiFile()
+  }
+
+  private fun reprocessImportedMidiFile() {
+    val filePath = importedMidiFilePath ?: return
+    val displayName = importedMidiDisplayName ?: return
+    importFile(filePath, displayName)
   }
 
   fun setLengthSelectionMode(mode: TranscriptionLengthMode) {
@@ -1849,6 +1872,14 @@ class HeroViewModel(
     filePath: String,
     displayName: String = filePath,
   ) {
+    val extension = displayName.substringAfterLast('.', "").lowercase()
+    if (extension == "mid" || extension == "midi") {
+      importedMidiFilePath = filePath
+      importedMidiDisplayName = displayName
+    } else {
+      importedMidiFilePath = null
+      importedMidiDisplayName = null
+    }
     stopMidiPreview()
     fileImportJob?.cancel()
     _uiState.update {
@@ -1865,9 +1896,17 @@ class HeroViewModel(
     fileImportJob =
       processingScope.launch {
         try {
-          val extension = displayName.substringAfterLast('.', "").lowercase()
           if (extension == "mid" || extension == "midi") {
-            val importResult = songDatabase.getMidiShakuConverter().processImportedFile(filePath)
+            val state = _uiState.value
+            val importResult =
+              songDatabase
+                .getMidiShakuConverter()
+                .processImportedFile(
+                  filePath = filePath,
+                  simplificationMode = state.midiNoteSimplificationMode,
+                  pitchFitMode = state.midiPitchFitMode,
+                  selectedLength = state.selectedLength,
+                )
             currentCoroutineContext().ensureActive()
             val failure = importResult.failure
             if (failure != null || importResult.candidates.isEmpty()) {
@@ -1965,6 +2004,8 @@ class HeroViewModel(
   fun cancelFileImport() {
     fileImportJob?.cancel()
     fileImportJob = null
+    importedMidiFilePath = null
+    importedMidiDisplayName = null
     _uiState.update { state ->
       if (state.isImportingFile) state.copy(isImportingFile = false) else state
     }

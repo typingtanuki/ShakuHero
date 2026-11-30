@@ -66,7 +66,6 @@ class MidiShakuConverterTest {
         MidiNote(69, 1500, 500),
         MidiNote(72, 2000, 500),
         MidiNote(74, 2500, 500),
-        // Need at least 10 notes for it not to be rejected by "too few notes"
         MidiNote(74, 3000, 500),
         MidiNote(72, 3500, 500),
         MidiNote(69, 4000, 500),
@@ -78,14 +77,15 @@ class MidiShakuConverterTest {
     assertNull(result.error)
     // MIDI Gaps are now separate REST notes if they are significant.
     // In this test there are no gaps.
-    assertEquals(9, result.notes.size)
+    assertEquals(10, result.notes.size)
     assertEquals(ShakuhachiNote.RO, result.notes[0].note)
     assertEquals(ShakuhachiNote.TSU, result.notes[1].note)
     assertEquals(ShakuhachiNote.RE, result.notes[2].note)
     assertEquals(ShakuhachiNote.CHI, result.notes[3].note)
     assertEquals(ShakuhachiNote.RI, result.notes[4].note)
     assertEquals(ShakuhachiNote.HI, result.notes[5].note)
-    assertEquals(KinkoNoteTiming(20, 8), result.noteTimings[5])
+    assertEquals(KinkoNoteTiming(20, 4), result.noteTimings[5])
+    assertEquals(KinkoNoteTiming(24, 4), result.noteTimings[6])
     assertEquals(result.notes.size, result.noteTimings.size)
     assertEquals(KinkoNoteTiming(0, 4), result.noteTimings.first())
 
@@ -279,7 +279,7 @@ class MidiShakuConverterTest {
     val notation = SongNotationParser.toNotationString(listOf(converted.notes.first()), null)
     val reparsedNote = SongNotationParser.parseNotation(notation).second.single()
 
-    assertEquals(2, reparsedNote.noteDuration)
+    assertEquals(4, reparsedNote.noteDuration)
     assertEquals(0, reparsedNote.volumeCrescendoCount)
   }
 
@@ -388,7 +388,7 @@ class MidiShakuConverterTest {
     assertNull(result.error)
     assertEquals(ShakuhachiNote.TSU_DM, result.notes[1].note)
     val standardPitches = ShakuhachiPitchDatabase.getPitchesWithRegister(ShakuhachiLength.L_1_8)
-    val mergedPitches = listOf(62, 63, 67, 69, 72, 74, 72, 69, 67)
+    val mergedPitches = listOf(62, 63, 67, 69, 72, 74, 74, 72, 69, 67)
     for (index in mergedPitches.indices) {
       val resultNote = result.notes[index]
       val pitch = standardPitches.first { it.note == resultNote.note && it.register == resultNote.register }
@@ -397,13 +397,59 @@ class MidiShakuConverterTest {
   }
 
   @Test
-  fun testConvertMidiToShakuhachiNotes_TooFewNotes() {
-    val midiNotes = listOf(MidiNote(60, 0, 500))
+  fun convertsShortMelodiesWithoutMinimumLengthGate() {
+    val midiNotes =
+      listOf(62, 65, 67).mapIndexed { index, pitch ->
+        sourceMidiNote(
+          midiNumber = pitch,
+          startTick = index * 1920L,
+          endTick = (index + 1) * 1920L,
+        )
+      }
+
     val result = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
-    assertNotNull(result.error)
-    val errorMsg = result.error
-    assertNotNull(errorMsg)
-    assertEquals(true, errorMsg.contains("too few notes"))
+
+    assertNull(result.error)
+    assertEquals(3, result.notes.size)
+    assertEquals(listOf(0, 4, 8), result.noteTimings.map { timing -> timing.onsetInSixteenths })
+  }
+
+  @Test
+  fun rejectsMidiWithNoPlayableNoteSegments() {
+    val result = converter.convertMidiToShakuhachiNotes(listOf(MidiNote(62, 0, 0)), 120f)
+
+    assertEquals("No convertible note segments in midi", result.error)
+    assertTrue(result.notes.isEmpty())
+  }
+
+  @Test
+  fun preservesSinglePitchReattacksAndOffersExplicitSimplification() {
+    val midiNotes =
+      (0..2).map { index ->
+        sourceMidiNote(
+          midiNumber = 62,
+          startTick = index * 1920L,
+          endTick = (index + 1) * 1920L,
+        )
+      }
+
+    val faithful = converter.convertMidiToShakuhachiNotes(midiNotes, 120f)
+    val simplified =
+      converter.convertMidiToShakuhachiNotes(
+        midiNotes,
+        120f,
+        MidiNoteSimplificationMode.MERGE_TOUCHING_REATTACKS,
+      )
+
+    assertNull(faithful.error)
+    assertEquals(3, faithful.notes.size)
+    assertEquals(
+      listOf(KinkoNoteTiming(0, 4), KinkoNoteTiming(4, 4), KinkoNoteTiming(8, 4)),
+      faithful.noteTimings,
+    )
+    assertNull(simplified.error)
+    assertEquals(1, simplified.notes.size)
+    assertEquals(listOf(KinkoNoteTiming(0, 12)), simplified.noteTimings)
   }
 
   @Test
