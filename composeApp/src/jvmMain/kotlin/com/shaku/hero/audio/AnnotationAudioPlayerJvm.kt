@@ -11,6 +11,7 @@ import javax.sound.sampled.AudioInputStream
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.SourceDataLine
 import kotlin.concurrent.thread
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
@@ -182,8 +183,9 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
       if (this.speed == speed) return
       this.speed = speed
       val playback = active ?: return
-      playback.rebase(playback.positionFrames())
+      val position = playback.positionFrames()
       playback.speed = speed
+      playback.rebase(position)
     }
   }
 
@@ -257,11 +259,19 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
     val frameCount = pcm.size / frameSize
     val durationMs = (frameCount * 1000.0 / sampleRate).toLong()
     private val output = ByteArray((sampleRate.toInt() / 100) * frameSize)
+    private val timeStretcher = PcmTimeStretcher(pcm, frameSize, sampleRate.toFloat())
     var playing = false
     var revision = 0L
     private var sourceOrigin = 0.0
     private var lineOrigin = line.longFramePosition
     private var framesWritten = 0L
+    private var outputFrameLimit = ceil(frameCount / speed.toDouble()).toLong()
+    private var pendingOutputOffset = 0
+    private var pendingOutputBytes = 0
+
+    init {
+      timeStretcher.reset(0.0, speed.toDouble())
+    }
 
     fun positionFrames(): Double =
       (sourceOrigin + (line.longFramePosition - lineOrigin).coerceIn(0L, framesWritten) * speed.toDouble())
@@ -269,18 +279,43 @@ class AnnotationAudioPlayerJvm : AnnotationAudioPlayer {
 
     fun rebase(sourceFrame: Double) {
       line.flush()
-      sourceOrigin = sourceFrame
+      sourceOrigin = sourceFrame.coerceIn(0.0, frameCount.toDouble())
       lineOrigin = line.longFramePosition
       framesWritten = 0L
+      outputFrameLimit = ceil((frameCount - sourceOrigin).coerceAtLeast(0.0) / speed.toDouble()).toLong()
+      pendingOutputOffset = 0
+      pendingOutputBytes = 0
+      timeStretcher.reset(sourceOrigin, speed.toDouble())
     }
 
     fun writeAvailable(): Boolean {
-      val limit = minOf(output.size, line.available()) / frameSize
-      val start = sourceOrigin + framesWritten * speed.toDouble()
-      val bytes = renderAnnotationPcm(pcm, output, frameSize, start, speed.toDouble(), limit)
-      if (bytes == 0) return false
-      framesWritten += line.write(output, 0, bytes) / frameSize
-      return true
+      val availableBytes = minOf(output.size, line.available())
+      val availableFrameBytes = availableBytes / frameSize * frameSize
+      if (pendingOutputBytes == 0) {
+        val remainingFrames = (outputFrameLimit - framesWritten).coerceAtLeast(0L)
+        val frameLimit =
+          minOf(
+            availableFrameBytes / frameSize,
+            remainingFrames.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+          )
+        if (frameLimit == 0) return false
+        val start = sourceOrigin + framesWritten * speed.toDouble()
+        pendingOutputBytes =
+          if (speed == 1f) {
+            renderAnnotationPcm(pcm, output, frameSize, start, frameLimit)
+          } else {
+            timeStretcher.render(output, frameLimit)
+          }
+        pendingOutputOffset = 0
+      }
+      val bytesToWrite = minOf(pendingOutputBytes, availableFrameBytes)
+      if (bytesToWrite < frameSize) return false
+      val bytesWritten = line.write(output, pendingOutputOffset, bytesToWrite)
+      pendingOutputOffset += bytesWritten
+      pendingOutputBytes -= bytesWritten
+      framesWritten += bytesWritten / frameSize
+      if (pendingOutputBytes == 0) pendingOutputOffset = 0
+      return bytesWritten > 0
     }
   }
 }
@@ -346,11 +381,10 @@ internal fun renderAnnotationPcm(
   output: ByteArray,
   frameSize: Int,
   startFrame: Double,
-  speed: Double,
   frameLimit: Int,
 ): Int {
   val frameCount = pcm.size / frameSize
-  if (speed == 1.0 && startFrame == startFrame.toInt().toDouble()) {
+  if (startFrame == startFrame.toInt().toDouble()) {
     val start = startFrame.toInt()
     val bytes = minOf(frameLimit, (frameCount - start).coerceAtLeast(0)) * frameSize
     if (bytes > 0) pcm.copyInto(output, startIndex = start * frameSize, endIndex = start * frameSize + bytes)
@@ -358,7 +392,7 @@ internal fun renderAnnotationPcm(
   }
   var writtenFrames = 0
   while (writtenFrames < frameLimit) {
-    val position = startFrame + writtenFrames * speed
+    val position = startFrame + writtenFrames
     val frame = position.toInt()
     if (frame >= frameCount) break
     val next = minOf(frame + 1, frameCount - 1)

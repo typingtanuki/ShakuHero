@@ -57,6 +57,7 @@
 - Add focused annotation-event playback, zoom, exact-millisecond boundary editing, explicit rests, and bounded undo/redo; keep the prior generated spectrogram visible during recomputation.
 - Verify the REIROH scale fixture by hash and separate ambiguous automatic length selection from the known-1.8 labeled-note regression.
 
+- Preserve source and generated-tone pitch while changing annotation playback speed.
 - Add explicit source, reviewed-note, and comparison audition to the annotation review queue; keep tone-only timeline seeking available without source audio.
 - Document the private local evaluation corpus's reuse limits and coverage gaps.
 - Correct source-time mapping and sample-rate-scaled frame geometry in pYIN event diagnostics; label raw detector evidence and provisional score alignment explicitly.

@@ -1411,7 +1411,7 @@ class AnnotationViewModel(
       selectedPitchTable.firstOrNull { candidate -> candidate.note == note.note && candidate.register == note.register }
         ?: return
     tonePlayer.playTone(
-      frequency = pitch.frequency * state.playbackSpeed.factor,
+      frequency = pitch.frequency,
       durationMs = ((event.endMs - positionMs) / state.playbackSpeed.factor.toDouble()).roundToLong().coerceAtLeast(1L),
       volume = 0.7f,
     )

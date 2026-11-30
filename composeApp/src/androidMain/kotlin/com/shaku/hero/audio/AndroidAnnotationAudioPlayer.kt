@@ -62,7 +62,7 @@ class AndroidAnnotationAudioPlayer(
     activePlayer?.let { player ->
       if (!player.isPlaying) {
         if (player.currentPosition >= player.duration) player.seekTo(0)
-        player.playbackParams = player.playbackParams.setSpeed(playbackSpeed).setPitch(playbackSpeed)
+        player.playbackParams = player.playbackParams.setSpeed(playbackSpeed).setPitch(1f)
         if (!player.isPlaying) player.start()
       }
     }
@@ -79,7 +79,7 @@ class AndroidAnnotationAudioPlayer(
     playbackSpeed = speed
     val player = activePlayer ?: return
     if (isPrepared && player.isPlaying) {
-      player.playbackParams = player.playbackParams.setSpeed(speed).setPitch(speed)
+      player.playbackParams = player.playbackParams.setSpeed(speed).setPitch(1f)
     }
   }
 

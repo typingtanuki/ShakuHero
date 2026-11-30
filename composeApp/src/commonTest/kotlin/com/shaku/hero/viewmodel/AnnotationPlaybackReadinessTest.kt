@@ -749,7 +749,7 @@ class AnnotationPlaybackReadinessTest {
     }
 
   @Test
-  fun changingBothTrackSpeedReplaysTheRemainingToneAtTheCurrentSourcePosition() =
+  fun changingBothTrackSpeedReplaysTheRemainingToneAtTheCurrentSourcePositionWithoutPitchShift() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()
       val event = draftEvent()
@@ -771,7 +771,7 @@ class AnnotationPlaybackReadinessTest {
         assertEquals(0.5f, player.speed)
         assertEquals(1, player.playCount)
         assertEquals(200L, viewModel.uiState.value.playbackPositionMs)
-        assertEquals(originalTone.first / 2f to 400L, tones.last())
+        assertEquals(originalTone.first to 400L, tones.last())
         assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
         assertEquals(80, viewModel.uiState.value.generatedSongBpm)
 
