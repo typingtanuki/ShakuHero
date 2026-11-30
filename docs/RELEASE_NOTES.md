@@ -303,3 +303,4 @@
 - Skip ancillary MIDI chunks while locating declared tracks, classify instruments at note onsets, and exclude GM percussion from pitched imports.
 - Rank all suitable MIDI tracks for import and CLI selection, with track audition and distinct conversion failure reasons.
 - Preserve short MIDI melodies and repeated-pitch attacks by default; make repeat simplification and flute-length fit explicit, previewable import choices.
+- Prevent delayed release tails from shifting note/rest boundaries or splitting same-pitch events in audio transcription.

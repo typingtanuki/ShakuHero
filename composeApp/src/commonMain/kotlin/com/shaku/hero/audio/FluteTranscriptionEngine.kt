@@ -18,6 +18,9 @@ private const val NON_MERI_PREFERENCE_CENTS = 5.0
 private const val MAX_UNARTICULATED_SAME_PITCH_EXCURSION_MS = 140.0
 private const val MAX_QUIET_ISOLATED_PITCH_DURATION_MS = 350.0
 private const val QUIET_ISOLATED_PITCH_MAX_NEIGHBOR_RMS_RATIO = 0.1f
+private const val RMS_ENVELOPE_DECAY_FACTOR = 0.98f
+private const val RELEASE_ENVELOPE_DROP_RATIO = 0.95f
+private const val RELEASE_ENVELOPE_CONFIRMATION_FRAMES = 3
 
 private fun isTranscribablePitch(note: ShakuhachiNoteWithRegister): Boolean =
   note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
@@ -178,6 +181,10 @@ class FluteTranscriptionEngine(
     private var recentPeakRms = 0f
     private var quietHopCount = 0
     private var onsetPending = false
+    private var releaseReferenceNote: BlockNote? = null
+    private var releaseReferenceRms = 0f
+    private var releaseStartSample = -1L
+    private var releaseDropFrameCount = 0
 
     private var buffer = FloatArray(safeFrameSize * 2)
     private val frame = FloatArray(safeFrameSize)
@@ -646,7 +653,7 @@ class FluteTranscriptionEngine(
           if (quietHopCount >= 2) onsetPending = true
           quietHopCount = 0
         }
-        recentPeakRms = maxOf(shortRms, recentPeakRms * 0.98f)
+        recentPeakRms = maxOf(shortRms, recentPeakRms * RMS_ENVELOPE_DECAY_FACTOR)
 
         val result =
           pitchDetector.detectPitch(
@@ -666,6 +673,14 @@ class FluteTranscriptionEngine(
           } else {
             confidentBlockNote
           }
+        val previousNote = observations.lastOrNull()?.note
+        val releaseBoundarySample = updateReleaseBoundarySample(blockNote, previousNote, shortRms)
+        val observationTimeMs =
+          if (releaseBoundarySample >= 0L) {
+            releaseBoundarySample * 1000.0 / sampleRate.toDouble()
+          } else {
+            timeMs
+          }
         if (blockNote.note != ShakuhachiNote.REST) {
           detectedPitchConfidenceTotal += result.confidence.coerceIn(0f, 1f).toDouble()
           detectedPitchFrameCount++
@@ -673,17 +688,18 @@ class FluteTranscriptionEngine(
         val onsetTimeMs =
           if (onsetPending && blockNote.note != ShakuhachiNote.REST) {
             onsetPending = false
+            val observedOnsetMs = observedPitchOnsetAfterRecentRest(blockNote)
             if (result.continuesModulatedSustain && blockNote == observations.lastOrNull()?.note) {
               null
             } else {
-              processedSamples * 1000.0 / sampleRate.toDouble()
+              observedOnsetMs ?: processedSamples * 1000.0 / sampleRate.toDouble()
             }
           } else {
             null
           }
         observations.add(
           Observation(
-            timeMs,
+            observationTimeMs,
             blockNote,
             onsetTimeMs,
             frameRms,
@@ -697,6 +713,61 @@ class FluteTranscriptionEngine(
         count -= consumedSamples
         processedSamples += safeHopSize.toLong()
       }
+    }
+
+    // A delayed RMS rise must use the first voiced observation after rest, not create a second attack.
+    private fun observedPitchOnsetAfterRecentRest(note: BlockNote): Double? {
+      var observedOnsetMs: Double? = null
+      val lookbackCount = (safeFrameSize / safeHopSize + 2).coerceAtMost(32)
+      val firstIndex = (observations.size - lookbackCount).coerceAtLeast(0)
+      for (index in observations.lastIndex downTo firstIndex) {
+        val observation = observations[index]
+        if (observation.note.note == ShakuhachiNote.REST) return observedOnsetMs
+        if (observation.note == note) observedOnsetMs = observation.timeMs
+      }
+      return null
+    }
+
+    // Backdate confirmed envelope releases to note-off, not the end of their audible tails.
+    private fun updateReleaseBoundarySample(
+      note: BlockNote,
+      previousNote: BlockNote?,
+      shortRms: Float,
+    ): Long {
+      val boundarySample =
+        if (
+          note.note == ShakuhachiNote.REST &&
+          previousNote != null &&
+          previousNote.note != ShakuhachiNote.REST &&
+          releaseReferenceNote == previousNote &&
+          releaseStartSample >= 0L &&
+          releaseDropFrameCount >= RELEASE_ENVELOPE_CONFIRMATION_FRAMES
+        ) {
+          releaseStartSample
+        } else {
+          -1L
+        }
+
+      if (note == previousNote && note.note != ShakuhachiNote.REST) {
+        if (releaseReferenceNote != note) {
+          releaseReferenceNote = note
+          releaseReferenceRms = shortRms
+        }
+        if (releaseReferenceRms > 0f && shortRms < releaseReferenceRms * RELEASE_ENVELOPE_DROP_RATIO) {
+          if (releaseStartSample < 0L) releaseStartSample = processedSamples
+          releaseDropFrameCount++
+        } else {
+          releaseStartSample = -1L
+          releaseDropFrameCount = 0
+        }
+        releaseReferenceRms = maxOf(shortRms, releaseReferenceRms * RMS_ENVELOPE_DECAY_FACTOR)
+      } else {
+        releaseReferenceNote = if (note.note == ShakuhachiNote.REST) null else note
+        releaseReferenceRms = if (note.note == ShakuhachiNote.REST) 0f else shortRms
+        releaseStartSample = -1L
+        releaseDropFrameCount = 0
+      }
+      return boundarySample
     }
 
     private fun meanObservedPitch(
