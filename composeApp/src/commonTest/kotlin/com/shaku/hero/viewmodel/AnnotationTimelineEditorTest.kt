@@ -133,6 +133,30 @@ class AnnotationTimelineEditorTest {
   }
 
   @Test
+  fun boundaryEditsInvalidatePitchEvidenceForChangedSpans() {
+    val estimate = AcousticPitchEstimate(medianFrequencyHz = 440f, pitchTableAlternatives = emptyList())
+    val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4).copy(acousticPitchEstimate = estimate)
+
+    val split = AnnotationTimelineEditor.split(listOf(source), 450L)
+    assertEquals(listOf(null, null), split.map { span -> span.acousticPitchEstimate })
+    assertEquals(estimate, source.acousticPitchEstimate)
+
+    val resized = AnnotationTimelineEditor.setBounds(listOf(source), 0, 100L, 900L, 1_000L)
+    assertEquals(null, resized.single().acousticPitchEstimate)
+
+    val mergeInput =
+      listOf(
+        source.copy(endMs = 450L),
+        source.copy(startMs = 450L),
+      )
+    val merged = AnnotationTimelineEditor.mergeAtBoundary(mergeInput, 1)
+    assertEquals(null, merged.single().acousticPitchEstimate)
+
+    val deleted = AnnotationTimelineEditor.deleteNote(mergeInput, 1, bpm = 80)
+    assertEquals(null, deleted.single().acousticPitchEstimate)
+  }
+
+  @Test
   fun splittingAFullNoteRampRetainsEachMeasuredVolumeSegment() {
     val source = event(0L, 1_000L, ShakuhachiNote.RO, noteDuration = 4)
     val rampedSource = source.copy(note = source.note?.copy(volumeFadeCount = 2))

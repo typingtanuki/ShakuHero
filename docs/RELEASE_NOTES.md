@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Invalidate per-event acoustic pitch summaries when annotation boundaries change, preserving the source contour and generated baseline.
 - Restore Save song to library in playback, keeping notation saves separate from audio annotation drafts.
 - Add lossless song copying in playback and a MIDI CLI export option while keeping readable notation exports distinct.
 - Align fine-pass recovered pitch events to source time when coarse and fine lead-in trims differ.

@@ -201,7 +201,12 @@ internal object AnnotationTimelineEditor {
         measuredDurationMs = right.endMs - left.startMs,
       )
     return events.toMutableList().apply {
-      this[boundaryIndex - 1] = left.copy(endMs = right.endMs, note = mergedNote)
+      this[boundaryIndex - 1] =
+        left.copy(
+          endMs = right.endMs,
+          note = mergedNote,
+          acousticPitchEstimate = null,
+        )
       removeAt(boundaryIndex)
     }
   }
@@ -269,7 +274,12 @@ internal object AnnotationTimelineEditor {
           measuredDurationMs = mergedDurationMs,
         )
     return events.toMutableList().apply {
-      this[eventIndex - 1] = previous.copy(endMs = mergedEndMs, note = mergedNote)
+      this[eventIndex - 1] =
+        previous.copy(
+          endMs = mergedEndMs,
+          note = mergedNote,
+          acousticPitchEstimate = null,
+        )
       removeAt(eventIndex)
     }
   }
@@ -339,6 +349,7 @@ internal object AnnotationTimelineEditor {
     return event.copy(
       startMs = startMs,
       endMs = endMs,
+      acousticPitchEstimate = null,
       note =
         event.note
           ?.volumeSegment(startProgressInNote, endProgressInNote)

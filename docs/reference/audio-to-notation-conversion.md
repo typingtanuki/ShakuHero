@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 33
+revision: 34
 trailingNewlines: 0
 description: "Documents offline WAV/MP3 transcription, bounded acoustic heuristics, review evidence, and known limits."
 quadrant: reference
@@ -65,7 +65,7 @@ The selected pYIN frames are fed to the shared note-grouping engine. Its shorter
 
 Each event stores `measuredDurationMs` from those boundaries. Its `noteDuration` is a separate approximate sixteenth-note value: round `durationMs / (15,000 / BPM)` and clamp to at least one unit. A quarter note is four units. Displayed notation may therefore be quantized even while playback retains measured milliseconds. Leading and trailing REST spans are trimmed; interior rests initially remain explicit.
 
-With `multiPass` enabled, a second, finer YIN pass uses a 1024-sample frame and 256-sample hop (at the default engine configuration) to recover some short supported events. This does not replace the full-file pYIN path; it is a refinement pass. Events recovered from the fine pass are aligned to the original source clock even when coarse and fine lead-in detection differs; recovering a short event does not stretch the coarse pass's measured duration. `--multi-pass` is documented by the desktop CLI. If continuous melody is known in advance, a separate continuous-melody post-process can merge interior REST spans into the preceding note; that is an explicit assumption and must not be used when the recording contains real rests.
+With `multiPass` enabled, a second, finer YIN pass uses a 1024-sample frame and 256-sample hop (at the default engine configuration) to recover some short supported events. This does not replace the full-file pYIN path; it is a refinement pass. `--multi-pass` is documented by the desktop CLI. When coarse and fine passes trim different lead-ins, fine events are mapped to the source clock without stretching coarse measured duration. If continuous melody is known in advance, a separate continuous-melody post-process can merge interior REST spans into the preceding note; that is an explicit assumption and must not be used when the recording contains real rests.
 
 ## Artifact and pause filters
 

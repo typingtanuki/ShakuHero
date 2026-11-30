@@ -364,10 +364,25 @@ class AnnotationPlaybackReadinessTest {
   fun resumesImportedDraftAndPersistsEditsWithoutReplacingGeneratedEvents() =
     runBlocking {
       val player = FakeAnnotationAudioPlayer()
-      val event = draftEvent()
+      val estimate =
+        AcousticPitchEstimate(
+          medianFrequencyHz = 440f,
+          pitchTableAlternatives =
+            listOf(
+              PitchIdentityAlternative(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 440f, 0f),
+            ),
+        )
+      val event = draftEvent().copy(acousticPitchEstimate = estimate)
+      val contour = listOf(PitchContourPoint(250.0, 440f, 0.9f))
       val storage =
         InMemoryAnnotationDraftStorage(
-          listOf(importedDraft(durationMs = 1_000L, generated = emptyList(), reviewed = listOf(event))),
+          listOf(
+            importedDraft(
+              durationMs = 1_000L,
+              generated = listOf(event),
+              reviewed = listOf(event),
+            ).copy(pitchContour = contour),
+          ),
         )
       val viewModel = createViewModel(player, storage)
 
@@ -378,22 +393,31 @@ class AnnotationPlaybackReadinessTest {
         assertFalse(viewModel.uiState.value.hasDraftDurationMismatch)
         assertEquals("/private/audio.wav", player.preparedAudioPath)
         assertEquals(listOf(noteEvent(event)), viewModel.uiState.value.notes)
+        assertEquals(contour, viewModel.uiState.value.pitchContour)
 
+        assertTrue(viewModel.setEventBounds(0, 130L, 390L))
+        val resizedNotes = viewModel.uiState.value.notes
+        assertEquals(1, resizedNotes.size)
+        assertEquals(null, resizedNotes[0].acousticPitchEstimate)
         viewModel.changeNote(0, ShakuhachiNote.CHI, ShakuhachiRegister.OTSU)
         withTimeout(1_000) {
           while (
             storage
               .load("draft_resume")
               ?.reviewedEvents
-              ?.single()
-              ?.note
-              ?.note != ShakuhachiNote.CHI
+              ?.singleOrNull()
+              ?.let { savedEvent ->
+                savedEvent.note?.note == ShakuhachiNote.CHI && savedEvent.acousticPitchEstimate == null
+              } != true
           ) {
             delay(5)
           }
         }
 
-        assertEquals(emptyList(), storage.load("draft_resume")?.generatedEvents)
+        val savedDraft = checkNotNull(storage.load("draft_resume"))
+        assertEquals(listOf(event), savedDraft.generatedEvents)
+        assertEquals(contour, savedDraft.pitchContour)
+        assertNull(savedDraft.reviewedEvents.single().acousticPitchEstimate)
       } finally {
         viewModel.onScreenExited()
       }
