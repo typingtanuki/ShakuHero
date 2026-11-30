@@ -64,17 +64,19 @@ internal object AudioImportPreprocessor {
     sourceSampleCount: Long = samples.size.toLong(),
     sourceSampleRate: Int = sampleRate,
     ensureActive: () -> Unit = {},
+    sampleCount: Int = samples.size,
   ): AudioImportPreprocessingReport {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    require(sampleCount in 0..samples.size) { "sampleCount must be between 0 and samples.size" }
     require(sourceSampleCount >= 0L) { "sourceSampleCount must not be negative" }
     require(sourceSampleRate > 0) { "sourceSampleRate must be positive" }
     ensureActive()
-    if (samples.isEmpty() || profile == AudioPreparationProfile.RAW) {
+    if (sampleCount == 0 || profile == AudioPreparationProfile.RAW) {
       return AudioImportPreprocessingReport(
         profile = profile,
         sourceSampleCount = sourceSampleCount,
         sourceSampleRate = sourceSampleRate,
-        analysisSampleCount = samples.size,
+        analysisSampleCount = sampleCount,
         analysisSampleRate = sampleRate,
         leadingBlankMs = 0L,
         trailingBlankMs = 0L,
@@ -84,15 +86,15 @@ internal object AudioImportPreprocessor {
       )
     }
 
-    filterRumbleAndHiss(samples, sampleRate, ensureActive)
+    filterRumbleAndHiss(samples, sampleCount, sampleRate, ensureActive)
     val frameSize = (sampleRate.toLong() * FRAME_DURATION_MS / 1000L).toInt().coerceAtLeast(1)
-    val frameCount = (samples.size + frameSize - 1) / frameSize
+    val frameCount = (sampleCount + frameSize - 1) / frameSize
     val frameRms = FloatArray(frameCount)
     var peakFrameRms = 0f
     for (frameIndex in 0 until frameCount) {
       if (frameIndex % 256 == 0) ensureActive()
       val start = frameIndex * frameSize
-      val end = min(samples.size, start + frameSize)
+      val end = min(sampleCount, start + frameSize)
       var squaredTotal = 0.0
       for (sampleIndex in start until end) {
         if (sampleIndex % 4_096 == 0) ensureActive()
@@ -105,12 +107,12 @@ internal object AudioImportPreprocessor {
     }
 
     if (peakFrameRms == 0f) {
-      samples.fill(0f)
+      samples.fill(0f, 0, sampleCount)
       return AudioImportPreprocessingReport(
         profile = profile,
         sourceSampleCount = sourceSampleCount,
         sourceSampleRate = sourceSampleRate,
-        analysisSampleCount = samples.size,
+        analysisSampleCount = sampleCount,
         analysisSampleRate = sampleRate,
         leadingBlankMs = 0L,
         trailingBlankMs = 0L,
@@ -133,14 +135,14 @@ internal object AudioImportPreprocessor {
     val firstActiveFrame = frameRms.indexOfFirst { rms -> rms >= edgeThreshold }
     val lastActiveFrame = frameRms.indexOfLast { rms -> rms >= edgeThreshold }
     if (firstActiveFrame < 0 || lastActiveFrame < firstActiveFrame) {
-      samples.fill(0f)
+      samples.fill(0f, 0, sampleCount)
       return AudioImportPreprocessingReport(
         profile = profile,
         sourceSampleCount = sourceSampleCount,
         sourceSampleRate = sourceSampleRate,
-        analysisSampleCount = samples.size,
+        analysisSampleCount = sampleCount,
         analysisSampleRate = sampleRate,
-        leadingBlankMs = (samples.size.toDouble() * 1000.0 / sampleRate).roundToLong(),
+        leadingBlankMs = (sampleCount.toDouble() * 1000.0 / sampleRate).roundToLong(),
         trailingBlankMs = 0L,
         estimatedNoiseFloorRms = estimatedNoiseFloor,
         noiseGateThresholdRms = gateThreshold,
@@ -150,7 +152,7 @@ internal object AudioImportPreprocessor {
 
     val edgePaddingSamples = (sampleRate.toLong() * EDGE_PADDING_MS / 1000L).toInt()
     val activeStartSample = (firstActiveFrame * frameSize - edgePaddingSamples).coerceAtLeast(0)
-    val activeEndSample = min(samples.size, (lastActiveFrame + 1) * frameSize + edgePaddingSamples)
+    val activeEndSample = min(sampleCount, (lastActiveFrame + 1) * frameSize + edgePaddingSamples)
     val frameGains = FloatArray(frameCount)
     val attackCoefficient = smoothingCoefficient(frameSize, sampleRate, ATTACK_MS)
     val releaseCoefficient = smoothingCoefficient(frameSize, sampleRate, RELEASE_MS)
@@ -158,7 +160,7 @@ internal object AudioImportPreprocessor {
     for (frameIndex in 0 until frameCount) {
       if (frameIndex % 256 == 0) ensureActive()
       val frameStart = frameIndex * frameSize
-      val frameEnd = min(samples.size, frameStart + frameSize)
+      val frameEnd = min(sampleCount, frameStart + frameSize)
       val targetGain =
         when {
           frameEnd <= activeStartSample || frameStart >= activeEndSample -> 0f
@@ -172,7 +174,7 @@ internal object AudioImportPreprocessor {
 
     for (frameIndex in 0 until frameCount) {
       val frameStart = frameIndex * frameSize
-      val frameEnd = min(samples.size, frameStart + frameSize)
+      val frameEnd = min(sampleCount, frameStart + frameSize)
       val currentGain = frameGains[frameIndex]
       val nextGain = if (frameIndex + 1 < frameCount) frameGains[frameIndex + 1] else currentGain
       for (sampleIndex in frameStart until frameEnd) {
@@ -198,7 +200,7 @@ internal object AudioImportPreprocessor {
       } else {
         min(TARGET_PEAK / peak, MAX_NORMALIZATION_GAIN)
       }
-    for (sampleIndex in samples.indices) {
+    for (sampleIndex in 0 until sampleCount) {
       if (sampleIndex % 4_096 == 0) ensureActive()
       samples[sampleIndex] = (samples[sampleIndex] * normalizationGain).coerceIn(-0.98f, 0.98f)
     }
@@ -207,10 +209,10 @@ internal object AudioImportPreprocessor {
       profile = profile,
       sourceSampleCount = sourceSampleCount,
       sourceSampleRate = sourceSampleRate,
-      analysisSampleCount = samples.size,
+      analysisSampleCount = sampleCount,
       analysisSampleRate = sampleRate,
       leadingBlankMs = (activeStartSample.toDouble() * 1000.0 / sampleRate).roundToLong(),
-      trailingBlankMs = ((samples.size - activeEndSample).toDouble() * 1000.0 / sampleRate).roundToLong(),
+      trailingBlankMs = ((sampleCount - activeEndSample).toDouble() * 1000.0 / sampleRate).roundToLong(),
       estimatedNoiseFloorRms = estimatedNoiseFloor,
       noiseGateThresholdRms = gateThreshold,
       normalizationGain = normalizationGain,
@@ -219,6 +221,7 @@ internal object AudioImportPreprocessor {
 
   private fun filterRumbleAndHiss(
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     ensureActive: () -> Unit,
   ) {
@@ -233,7 +236,7 @@ internal object AudioImportPreprocessor {
     var previousHighPass = 0f
     var lowPass = 0f
 
-    for (sampleIndex in samples.indices) {
+    for (sampleIndex in 0 until sampleCount) {
       if (sampleIndex % 4_096 == 0) ensureActive()
       val input = samples[sampleIndex].takeIf { sample -> sample.isFinite() } ?: 0f
       val highPass = highPassCoefficient * (previousHighPass + input - previousInput)

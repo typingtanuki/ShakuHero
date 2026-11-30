@@ -134,6 +134,7 @@ object ScreenAudioCli {
           contentSha256 = contentSha256,
           classifier = classifier,
           candidateThreshold = candidateThreshold,
+          sampleCount = decodedAudio.sampleCount,
         )
       } catch (exception: Exception) {
         AudioScreeningReport(
@@ -171,7 +172,8 @@ object ScreenAudioCli {
     )
     ensureActive()
     val streamInfo = checkNotNull(info) { "No audio stream information was decoded." }
-    return DecodedAudio(checkNotNull(accumulator).finish(), streamInfo)
+    val decoded = checkNotNull(accumulator).finish()
+    return DecodedAudio(decoded.samples, decoded.sampleCount, streamInfo)
   }
 
   private fun collectInputFiles(paths: List<String>): List<File> {
@@ -294,6 +296,7 @@ object ScreenAudioCli {
 
   private data class DecodedAudio(
     val samples: FloatArray,
+    val sampleCount: Int,
     val info: AudioStreamInfo,
   )
 }

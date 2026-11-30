@@ -22,8 +22,50 @@ class AudioAnalysisPreparationTest {
     val expected = FloatArray(45) { index -> index / 45f }
     accumulator.append(expected)
 
+    val decoded = accumulator.finish()
     assertEquals(45L, info.expectedMonoSampleCount())
-    assertContentEquals(expected, accumulator.finish())
+    assertEquals(45, decoded.sampleCount)
+    assertContentEquals(expected, decoded.samples)
+  }
+
+  @Test
+  fun unknownLengthAccumulatorRetainsValidCountWithoutCompacting() {
+    val expected = FloatArray(65_537) { index -> index.toFloat() }
+    val accumulator = AudioSampleAccumulator(expectedSampleCount = null)
+    accumulator.append(expected.copyOfRange(0, 40_000))
+    accumulator.append(expected.copyOfRange(40_000, expected.size))
+
+    val decoded = accumulator.finish()
+
+    assertEquals(expected.size, decoded.sampleCount)
+    assertTrue(decoded.samples.size > decoded.sampleCount)
+    assertContentEquals(expected, decoded.samples.copyOf(decoded.sampleCount))
+  }
+
+  @Test
+  fun truncatedAccumulatorRetainsOnlyDecodedSamplesWithoutCompacting() {
+    val expected = FloatArray(73) { index -> index / 73f }
+    val accumulator = AudioSampleAccumulator(expectedSampleCount = 512L)
+    accumulator.append(expected)
+
+    val decoded = accumulator.finish()
+
+    assertEquals(expected.size, decoded.sampleCount)
+    assertTrue(decoded.samples.size > decoded.sampleCount)
+    assertContentEquals(expected, decoded.samples.copyOf(decoded.sampleCount))
+  }
+
+  @Test
+  fun resamplerIgnoresSamplesPastValidCount() {
+    val expected = FloatArray(64) { index -> sin(2.0 * PI * 330.0 * index / 96_000).toFloat() }
+    val padded = FloatArray(128) { index -> if (index < expected.size) expected[index] else 0.75f }
+
+    val expectedPrepared = AudioResampler.prepare(expected, 96_000, ensureActive = {})
+    val paddedPrepared =
+      AudioResampler.prepare(padded, 96_000, sampleCount = expected.size, ensureActive = {})
+
+    assertEquals(expectedPrepared.sampleCount, paddedPrepared.sampleCount)
+    assertContentEquals(expectedPrepared.samples, paddedPrepared.samples)
   }
 
   @Test

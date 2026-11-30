@@ -76,18 +76,19 @@ object AudioCleaningCli {
       )
       ensureActive()
       val info = checkNotNull(audioInfo) { "No audio metadata was decoded." }
-      val samples = checkNotNull(accumulator).finish()
-      require(samples.isNotEmpty()) { "No audio samples were decoded." }
+      val decoded = checkNotNull(accumulator).finish()
+      require(decoded.sampleCount > 0) { "No audio samples were decoded." }
       val report =
         AudioImportPreprocessor.processInPlace(
-          samples = samples,
+          samples = decoded.samples,
           sampleRate = info.sampleRate,
           profile = AudioPreparationProfile.ANNOTATION_V1,
-          sourceSampleCount = samples.size.toLong(),
+          sourceSampleCount = decoded.sampleCount.toLong(),
           sourceSampleRate = info.sampleRate,
           ensureActive = ensureActive,
+          sampleCount = decoded.sampleCount,
         )
-      writeWaveAtomically(outputFile.toPath(), samples, info.sampleRate)
+      writeWaveAtomically(outputFile.toPath(), decoded.samples, info.sampleRate, decoded.sampleCount)
       println("Wrote cleaned mono WAV: ${outputFile.absolutePath}")
       println(
         "Audio preparation profile: ${report.profile.cliValue}; source ${report.sourceSampleCount} samples at " +
@@ -105,8 +106,10 @@ object AudioCleaningCli {
     output: Path,
     samples: FloatArray,
     sampleRate: Int,
+    sampleCount: Int,
   ) {
-    val dataSize = samples.size.toLong() * Short.SIZE_BYTES
+    require(sampleCount in 0..samples.size)
+    val dataSize = sampleCount.toLong() * Short.SIZE_BYTES
     require(dataSize <= Int.MAX_VALUE - 36L) { "Audio is too large for a standard WAV file." }
     val absoluteOutput = output.toAbsolutePath()
     val parent = absoluteOutput.parent ?: error("Output path has no parent directory.")
@@ -127,7 +130,8 @@ object AudioCleaningCli {
         buffer.putShort(16.toShort())
         buffer.put("data".toByteArray(Charsets.US_ASCII))
         buffer.putInt(dataSize.toInt())
-        for (sample in samples) {
+        for (index in 0 until sampleCount) {
+          val sample = samples[index]
           if (buffer.remaining() < Short.SIZE_BYTES) {
             stream.write(buffer.array(), 0, buffer.position())
             buffer.clear()

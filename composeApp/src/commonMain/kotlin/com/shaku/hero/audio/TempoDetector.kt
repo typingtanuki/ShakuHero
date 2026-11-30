@@ -30,11 +30,13 @@ object TempoDetector {
   fun detect(
     samples: FloatArray,
     sampleRate: Int,
+    sampleCount: Int = samples.size,
     ensureActive: () -> Unit = {},
   ): TempoEstimate? {
-    if (samples.isEmpty() || sampleRate <= 0) return null
+    if (sampleCount == 0 || sampleRate <= 0) return null
+    require(sampleCount in 0..samples.size)
     val session = newSession(sampleRate, ensureActive)
-    session.addSamples(samples)
+    session.addSamples(samples, sampleCount)
     return session.finish()
   }
 
@@ -54,9 +56,13 @@ object TempoDetector {
     private var finished = false
     private var estimate: TempoEstimate? = null
 
-    fun addSamples(samples: FloatArray) {
+    fun addSamples(
+      samples: FloatArray,
+      sampleCount: Int = samples.size,
+    ) {
       check(!finished) { "Cannot add samples after tempo detection is finished" }
-      for (index in samples.indices) {
+      require(sampleCount in 0..samples.size)
+      for (index in 0 until sampleCount) {
         if (index % 4_096 == 0) ensureActive()
         val value = samples[index].toDouble()
         sumSquares += value * value

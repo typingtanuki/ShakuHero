@@ -53,13 +53,13 @@ object AcousticEvidenceCli {
             val started = System.nanoTime()
             require(sha256(record.audio) == record.audioSha256.lowercase()) { "Audio SHA-256 mismatch for ${record.id}" }
             val decoded = decode(record.audio)
-            val frames = analyzeSamples(decoded.samples, decoded.sampleRate)
+            val frames = analyzeSamples(decoded.samples, decoded.sampleRate, decoded.sampleCount)
             val prediction =
               Prediction(
                 id = record.id,
                 audio_sha256 = record.audioSha256,
                 sample_rate = decoded.sampleRate,
-                duration_s = decoded.samples.size.toDouble() / decoded.sampleRate,
+                duration_s = decoded.sampleCount.toDouble() / decoded.sampleRate,
                 runtime_s = (System.nanoTime() - started) / 1_000_000_000.0,
                 frames = frames,
               )
@@ -103,7 +103,9 @@ object AcousticEvidenceCli {
   internal fun analyzeSamples(
     samples: FloatArray,
     sampleRate: Int,
+    sampleCount: Int = samples.size,
   ): List<Frame> {
+    require(sampleCount in 0..samples.size)
     require(sampleRate > 0) { "Sample rate must be positive." }
     val geometry = AudioTranscriptionAnalysisGeometry
     val frameSize =
@@ -114,14 +116,16 @@ object AcousticEvidenceCli {
       (geometry.HOP_SIZE_SAMPLES * sampleRate.toDouble() / geometry.REFERENCE_SAMPLE_RATE)
         .roundToInt()
         .coerceAtLeast(1)
-    return PyinPitchDetector(frameSizeSamples = frameSize).analyze(samples, sampleRate, hopSize).map { frame ->
-      val actualLength = minOf(frameSize, samples.size - frame.startSample)
-      Frame(
-        time_s = (frame.startSample + actualLength / 2.0) / sampleRate,
-        hz = frame.selected.pitchHz,
-        confidence = frame.selected.periodicityEvidence,
-      )
-    }
+    return PyinPitchDetector(frameSizeSamples = frameSize)
+      .analyze(samples, sampleRate, hopSize, sampleCount = sampleCount)
+      .map { frame ->
+        val actualLength = minOf(frameSize, sampleCount - frame.startSample)
+        Frame(
+          time_s = (frame.startSample + actualLength / 2.0) / sampleRate,
+          hz = frame.selected.pitchHz,
+          confidence = frame.selected.periodicityEvidence,
+        )
+      }
   }
 
   private data class Request(
@@ -156,9 +160,10 @@ object AcousticEvidenceCli {
     return records
   }
 
-  private data class DecodedAudio(
+  internal data class DecodedAudio(
     val samples: FloatArray,
     val sampleRate: Int,
+    val sampleCount: Int,
   )
 
   private fun decode(file: File): DecodedAudio {
@@ -189,12 +194,12 @@ object AcousticEvidenceCli {
     )
     ensureActive()
     require(sampleRate > 0) { "No audio samples decoded from $file" }
-    val samples = checkNotNull(accumulator).finish()
-    require(samples.isNotEmpty()) { "No audio samples decoded from $file" }
-    return DecodedAudio(samples, checkNotNull(info).sampleRate)
+    val decoded = checkNotNull(accumulator).finish()
+    require(decoded.sampleCount > 0) { "No audio samples decoded from $file" }
+    return DecodedAudio(decoded.samples, checkNotNull(info).sampleRate, decoded.sampleCount)
   }
 
-  private fun decodeWave(file: File): DecodedAudio =
+  internal fun decodeWave(file: File): DecodedAudio =
     AudioSystem.getAudioInputStream(file).use { source ->
       val rate = source.format.sampleRate.roundToInt()
       val channels = source.format.channels
@@ -243,8 +248,7 @@ object AcousticEvidenceCli {
           }
         }
         require(count > 0) { "No audio samples decoded from $file" }
-        if (count != samples.size) samples = samples.copyOf(count)
-        DecodedAudio(samples, rate)
+        DecodedAudio(samples, rate, count)
       }
     }
 

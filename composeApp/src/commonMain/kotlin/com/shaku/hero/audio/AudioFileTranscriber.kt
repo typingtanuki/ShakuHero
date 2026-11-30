@@ -192,16 +192,29 @@ class AudioFileTranscriber(
     val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
     require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
     val decodedSamples = checkNotNull(accumulator).finish()
-    val preparedAudio = AudioResampler.prepare(decodedSamples, streamInfo.sampleRate, ensureActive)
-    val sourceTempoEstimate = TempoDetector.detect(preparedAudio.samples, preparedAudio.sampleRate, ensureActive)
+    val preparedAudio =
+      AudioResampler.prepare(
+        decodedSamples.samples,
+        streamInfo.sampleRate,
+        sampleCount = decodedSamples.sampleCount,
+        ensureActive = ensureActive,
+      )
+    val sourceTempoEstimate =
+      TempoDetector.detect(
+        preparedAudio.samples,
+        preparedAudio.sampleRate,
+        sampleCount = preparedAudio.sampleCount,
+        ensureActive = ensureActive,
+      )
     val preparationReport =
       AudioImportPreprocessor.processInPlace(
         samples = preparedAudio.samples,
         sampleRate = preparedAudio.sampleRate,
         profile = audioPreparationProfile,
-        sourceSampleCount = decodedSamples.size.toLong(),
+        sourceSampleCount = decodedSamples.sampleCount.toLong(),
         sourceSampleRate = streamInfo.sampleRate,
         ensureActive = ensureActive,
+        sampleCount = preparedAudio.sampleCount,
       )
     val bpm =
       bpmOverride?.also {
@@ -214,6 +227,7 @@ class AudioFileTranscriber(
         )
     return transcribeSamplesAtBpm(
       audioSamples = preparedAudio.samples,
+      audioSampleCount = preparedAudio.sampleCount,
       sampleRate = preparedAudio.sampleRate,
       preferredLength = preferredLength,
       bpm = bpm,
@@ -239,13 +253,25 @@ class AudioFileTranscriber(
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
     includeSourceTempoEstimate: Boolean = false,
     audioChannelSelection: AudioChannelSelection = this.audioChannelSelection,
+    audioSampleCount: Int = audioSamples.size,
     ensureActive: () -> Unit = {},
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
-    val preparedAudio = AudioResampler.prepare(audioSamples, sampleRate, ensureActive)
+    val preparedAudio =
+      AudioResampler.prepare(
+        audioSamples,
+        sampleRate,
+        sampleCount = audioSampleCount,
+        ensureActive = ensureActive,
+      )
     val sourceTempoEstimate =
       if (includeSourceTempoEstimate || bpmOverride == null) {
-        TempoDetector.detect(preparedAudio.samples, preparedAudio.sampleRate, ensureActive)
+        TempoDetector.detect(
+          preparedAudio.samples,
+          preparedAudio.sampleRate,
+          sampleCount = preparedAudio.sampleCount,
+          ensureActive = ensureActive,
+        )
       } else {
         null
       }
@@ -260,6 +286,7 @@ class AudioFileTranscriber(
         )
     return transcribeSamplesAtBpm(
       audioSamples = preparedAudio.samples,
+      audioSampleCount = preparedAudio.sampleCount,
       sampleRate = preparedAudio.sampleRate,
       preferredLength = preferredLength,
       bpm = bpm,
@@ -276,6 +303,7 @@ class AudioFileTranscriber(
 
   private fun transcribeSamplesAtBpm(
     audioSamples: FloatArray,
+    audioSampleCount: Int,
     sampleRate: Int,
     preferredLength: ShakuhachiLength,
     bpm: Int,
@@ -292,7 +320,13 @@ class AudioFileTranscriber(
     val analysisHopSize = scaleAnalysisSamples(ANALYSIS_HOP_SIZE, sampleRate).coerceAtLeast(1)
     val pyinDetector = PyinPitchDetector(frameSizeSamples = analysisFrameSize)
     val candidateFrames =
-      pyinDetector.analyze(audioSamples, sampleRate, analysisHopSize, ensureActive = ensureActive)
+      pyinDetector.analyze(
+        audioSamples,
+        sampleRate,
+        analysisHopSize,
+        sampleCount = audioSampleCount,
+        ensureActive = ensureActive,
+      )
     val minimumRecoveryRms = estimateRecoveryRmsThreshold(candidateFrames, ensureActive)
     val lengthSelection =
       if (lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
@@ -309,7 +343,7 @@ class AudioFileTranscriber(
     for (frameIndex in candidateFrames.indices) {
       if (frameIndex % 256 == 0) ensureActive()
       val frame = candidateFrames[frameIndex]
-      val frameSize = minOf(analysisFrameSize, audioSamples.size - frame.startSample)
+      val frameSize = minOf(analysisFrameSize, audioSampleCount - frame.startSample)
       val frameCenterSample = frame.startSample + frameSize / 2
       val selectedCandidate = frame.selected
       pitchContour.add(
@@ -329,12 +363,13 @@ class AudioFileTranscriber(
       }
     }
     TranscriptionHarmonicCorrection.correct(
-      candidateFrames,
-      audioSamples,
-      sampleRate,
-      minimumRecoveryRms,
-      supportedPitches,
-      ensureActive,
+      frames = candidateFrames,
+      samples = audioSamples,
+      sampleRate = sampleRate,
+      minimumRecoveryRms = minimumRecoveryRms,
+      supportedPitches = supportedPitches,
+      sampleCount = audioSampleCount,
+      ensureActive = ensureActive,
     )
     restoreSupportedCandidates(candidateFrames, supportedPitches, minimumRecoveryRms, sampleRate, ensureActive)
     val modulatedSustainFrames =
@@ -348,7 +383,7 @@ class AudioFileTranscriber(
             candidateFrames,
             0f,
             analysisFrameSize,
-            audioSamples.size,
+            audioSampleCount,
             modulatedSustainFrames,
           ),
         hopSize = ANALYSIS_HOP_SIZE,
@@ -360,10 +395,10 @@ class AudioFileTranscriber(
       ).createSession(
         FluteTranscriptionEngine.TranscriptionConfig(length = selectedLength, bpm = bpm, multiPass = multiPass),
         sampleRate,
-        audioSamples.size * 1000L / sampleRate,
+        audioSampleCount * 1000L / sampleRate,
         ensureActive,
       )
-    session.addSamples(audioSamples)
+    session.addSamples(audioSamples, audioSampleCount)
     val sourceNotes =
       mergeShortInternalRestGaps(
         notes = session.finish(),

@@ -59,19 +59,21 @@ class PyinPitchDetector(
     hopSizeSamples: Int,
     minFrequencyHz: Float = this.minFrequencyHz,
     maxFrequencyHz: Float = this.maxFrequencyHz,
+    sampleCount: Int = samples.size,
     ensureActive: () -> Unit = {},
   ): List<FrameResult> {
     require(hopSizeSamples > 0)
     require(sampleRate > 0)
     require(minFrequencyHz > 0f && maxFrequencyHz > minFrequencyHz)
-    if (samples.isEmpty()) return emptyList()
+    require(sampleCount in 0..samples.size)
+    if (sampleCount == 0) return emptyList()
 
-    val frames = ArrayList<FrameResult>((samples.size + hopSizeSamples - 1) / hopSizeSamples)
+    val frames = ArrayList<FrameResult>((sampleCount + hopSizeSamples - 1) / hopSizeSamples)
     var start = 0
     var frameIndex = 0
-    while (start < samples.size) {
+    while (start < sampleCount) {
       if (frameIndex % 16 == 0) ensureActive()
-      val end = min(samples.size, start + frameSizeSamples)
+      val end = min(sampleCount, start + frameSizeSamples)
       frames.add(analyzeFrame(samples, start, end, sampleRate, minFrequencyHz, maxFrequencyHz, ensureActive))
       if (start > Int.MAX_VALUE - hopSizeSamples) break
       start += hopSizeSamples

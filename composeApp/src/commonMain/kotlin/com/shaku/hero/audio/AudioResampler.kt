@@ -8,6 +8,7 @@ import kotlin.math.sin
 internal data class PreparedAudioSamples(
   val samples: FloatArray,
   val sampleRate: Int,
+  val sampleCount: Int = samples.size,
 )
 
 internal object AudioResampler {
@@ -17,20 +18,24 @@ internal object AudioResampler {
   fun prepare(
     samples: FloatArray,
     sampleRate: Int,
-    ensureActive: () -> Unit,
+    sampleCount: Int = samples.size,
+    ensureActive: () -> Unit = {},
   ): PreparedAudioSamples {
     require(sampleRate in 1..AudioResourceLimits.MAX_SOURCE_SAMPLE_RATE) {
       "Audio sample rate must be between 1 and ${AudioResourceLimits.MAX_SOURCE_SAMPLE_RATE} Hz."
     }
-    require(samples.size <= AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT) {
+    require(
+      sampleCount in 0..AudioResourceLimits.MAX_DECODED_AUDIO_SAMPLE_COUNT &&
+        sampleCount <= samples.size,
+    ) {
       AudioResourceLimits.MAX_DECODED_AUDIO_ERROR
     }
     ensureActive()
     val targetSampleRate = AudioResourceLimits.ANALYSIS_SAMPLE_RATE
-    if (sampleRate <= targetSampleRate) return PreparedAudioSamples(samples, sampleRate)
+    if (sampleRate <= targetSampleRate) return PreparedAudioSamples(samples, sampleRate, sampleCount)
 
     val outputSampleCount =
-      ((samples.size.toLong() * targetSampleRate + sampleRate - 1L) / sampleRate).toInt()
+      ((sampleCount.toLong() * targetSampleRate + sampleRate - 1L) / sampleRate).toInt()
     val radius = (FILTER_LOBES * sampleRate + targetSampleRate - 1) / targetSampleRate
     val tapCount = radius * 2 + 1
     val cutoff = targetSampleRate.toDouble() / sampleRate * 0.475
@@ -63,7 +68,7 @@ internal object AudioResampler {
       var weightSum = 0.0
       for (tapIndex in 0 until tapCount) {
         val sampleIndex = centerIndex + tapIndex - radius
-        if (sampleIndex in samples.indices) {
+        if (sampleIndex in 0 until sampleCount) {
           val weight = weights[tapIndex].toDouble()
           weightedSample += samples[sampleIndex] * weight
           weightSum += weight

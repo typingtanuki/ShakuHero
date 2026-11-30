@@ -82,12 +82,14 @@ internal object AudioScreeningAnalyzer {
     contentSha256: String,
     classifier: AudioWindowClassifier,
     candidateThreshold: Float,
+    sampleCount: Int = samples.size,
   ): AudioScreeningReport {
     require(sampleRate > 0) { "Audio sample rate must be positive." }
-    require(samples.isNotEmpty()) { "Audio contains no samples." }
+    require(sampleCount in 1..samples.size) { "Audio contains no samples." }
     require(candidateThreshold in 0f..1f) { "Candidate threshold must be between 0 and 1." }
 
-    val analysisSamples = resample(samples, sampleRate, SCREENING_SAMPLE_RATE)
+    val analysisSamples = resample(samples, sampleCount, sampleRate, SCREENING_SAMPLE_RATE)
+    val analysisCount = if (sampleRate == SCREENING_SAMPLE_RATE) sampleCount else analysisSamples.size
     val windowSize = WINDOW_SECONDS * SCREENING_SAMPLE_RATE
     val hopSize = (WINDOW_HOP_SECONDS * SCREENING_SAMPLE_RATE).toInt()
     val windows = ArrayList<ScreeningWindow>()
@@ -106,7 +108,7 @@ internal object AudioScreeningAnalyzer {
     var offset = 0
 
     while (true) {
-      val length = min(windowSize, analysisSamples.size - offset)
+      val length = min(windowSize, analysisCount - offset)
       val active = rootMeanSquare(analysisSamples, offset, length) >= ACTIVE_RMS_THRESHOLD
       if (active) {
         activeWindowCount++
@@ -141,14 +143,14 @@ internal object AudioScreeningAnalyzer {
         )
       }
       val nextOffset = offset + hopSize
-      if (offset + windowSize >= analysisSamples.size || analysisSamples.size - nextOffset < hopSize) break
+      if (offset + windowSize >= analysisCount || analysisCount - nextOffset < hopSize) break
       offset = nextOffset
     }
 
     val outcome = decide(aggregateScores, activeWindowCount, candidateThreshold)
     return AudioScreeningReport(
       path = path,
-      durationMs = analysisSamples.size * 1000L / SCREENING_SAMPLE_RATE,
+      durationMs = analysisCount * 1000L / SCREENING_SAMPLE_RATE,
       contentSha256 = contentSha256,
       modelVersion = classifier.modelVersion,
       policyVersion = POLICY_VERSION,
@@ -201,15 +203,16 @@ internal object AudioScreeningAnalyzer {
 
   private fun resample(
     samples: FloatArray,
+    sampleCount: Int,
     sourceRate: Int,
     targetRate: Int,
   ): FloatArray {
     if (sourceRate == targetRate) return samples
-    val outputSize = ((samples.size - 1).toLong() * targetRate / sourceRate + 1L).toInt()
+    val outputSize = ((sampleCount - 1).toLong() * targetRate / sourceRate + 1L).toInt()
     return FloatArray(outputSize) { outputIndex ->
       val sourcePosition = outputIndex.toDouble() * sourceRate / targetRate
-      val leftIndex = sourcePosition.toInt().coerceAtMost(samples.lastIndex)
-      val rightIndex = min(leftIndex + 1, samples.lastIndex)
+      val leftIndex = sourcePosition.toInt().coerceAtMost(sampleCount - 1)
+      val rightIndex = min(leftIndex + 1, sampleCount - 1)
       val fraction = (sourcePosition - leftIndex).toFloat()
       samples[leftIndex] * (1f - fraction) + samples[rightIndex] * fraction
     }

@@ -587,6 +587,7 @@ class AnnotationViewModel(
                 val report =
                   AudioImportPreprocessor.processInPlace(
                     samples = audio.samples,
+                    sampleCount = audio.sampleCount,
                     sampleRate = audio.sampleRate,
                     profile = AudioPreparationProfile.ANNOTATION_V1,
                     sourceSampleCount = audio.sourceSampleCount,
@@ -599,6 +600,7 @@ class AnnotationViewModel(
                 SpectrogramAnalyzer.analyze(
                   audio.samples,
                   audio.sampleRate,
+                  sampleCount = audio.sampleCount,
                   onProgress = { progress ->
                     _uiState.update { current ->
                       if (requestGeneration == spectrogramGeneration && requestLoadGeneration == loadGeneration) {
@@ -613,6 +615,7 @@ class AnnotationViewModel(
               if (force && source == AnnotationSpectrogramSource.ORIGINAL) {
                 preparationReport =
                   AudioImportPreprocessor.processInPlace(
+                    sampleCount = audio.sampleCount,
                     samples = audio.samples,
                     sampleRate = audio.sampleRate,
                     profile = AudioPreparationProfile.ANNOTATION_V1,
@@ -1440,13 +1443,19 @@ class AnnotationViewModel(
               _uiState.update { it.copy(analysisStage = AnnotationAnalysisStage.PREPROCESSING) }
               withContext(Dispatchers.Default) {
                 val estimate =
-                  TempoDetector.detect(audio.samples, audio.sampleRate) { analysisContext.ensureActive() }
+                  TempoDetector.detect(
+                    audio.samples,
+                    audio.sampleRate,
+                    sampleCount = audio.sampleCount,
+                    ensureActive = { analysisContext.ensureActive() },
+                  )
                 val report =
                   AudioImportPreprocessor.processInPlace(
                     samples = audio.samples,
                     sampleRate = audio.sampleRate,
                     profile = AudioPreparationProfile.ANNOTATION_V1,
                     sourceSampleCount = audio.sourceSampleCount,
+                    sampleCount = audio.sampleCount,
                     sourceSampleRate = audio.sourceSampleRate,
                     ensureActive = { analysisContext.ensureActive() },
                   )
@@ -1467,6 +1476,7 @@ class AnnotationViewModel(
                 async(Dispatchers.Default) {
                   AudioFileTranscriber(audioFileReader).transcribeSamples(
                     audioSamples = audio.samples,
+                    audioSampleCount = audio.sampleCount,
                     sampleRate = audio.sampleRate,
                     preferredLength = preferredLength,
                     bpmOverride = ANNOTATION_BPM,
@@ -1483,6 +1493,7 @@ class AnnotationViewModel(
                       SpectrogramAnalyzer.analyze(
                         audio.samples,
                         audio.sampleRate,
+                        sampleCount = audio.sampleCount,
                         onProgress = { progress ->
                           _uiState.update { state ->
                             if (generation == loadGeneration) {
@@ -1717,14 +1728,20 @@ class AnnotationViewModel(
     val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
     require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
     val decodedSamples = checkNotNull(accumulator).finish()
-    val sourceSampleCount = decodedSamples.size.toLong()
-    val resolvedDuration = streamInfo.durationMs ?: decodedSamples.size * 1000L / streamInfo.sampleRate
+    val sourceSampleCount = decodedSamples.sampleCount.toLong()
+    val resolvedDuration = decodedSamples.sampleCount * 1000L / streamInfo.sampleRate
     val preparedAudio =
       withContext(Dispatchers.Default) {
-        AudioResampler.prepare(decodedSamples, streamInfo.sampleRate) { loadingContext.ensureActive() }
+        AudioResampler.prepare(
+          decodedSamples.samples,
+          streamInfo.sampleRate,
+          ensureActive = { loadingContext.ensureActive() },
+          sampleCount = decodedSamples.sampleCount,
+        )
       }
     return LoadedAnnotationAudio(
       samples = preparedAudio.samples,
+      sampleCount = preparedAudio.sampleCount,
       sampleRate = preparedAudio.sampleRate,
       durationMs = resolvedDuration,
       sourceSampleCount = sourceSampleCount,
@@ -1912,6 +1929,7 @@ class AnnotationViewModel(
 
   private data class LoadedAnnotationAudio(
     val samples: FloatArray,
+    val sampleCount: Int,
     val sampleRate: Int,
     val durationMs: Long,
     val sourceSampleCount: Long,

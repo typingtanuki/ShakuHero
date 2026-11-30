@@ -129,6 +129,23 @@ class AcousticEvidenceCliTest {
     }
 
   @Test
+  fun truncatedWavKeepsExactValidCountWithoutCompactingBackingArray() =
+    withWorkspace { directory ->
+      val audio = File(directory, "truncated.wav")
+      val declaredSampleCount = (22_050 * 0.1).roundToInt()
+      writeStereoWav(audio, 22_050, tone(22_050, 0.1))
+      val wavBytes = audio.readBytes()
+      audio.writeBytes(wavBytes.copyOf(wavBytes.size - 16))
+
+      val decoded = AcousticEvidenceCli.decodeWave(audio)
+
+      assertEquals(declaredSampleCount - 4, decoded.sampleCount)
+      assertTrue(decoded.samples.size > decoded.sampleCount)
+      val frames = AcousticEvidenceCli.analyzeSamples(decoded.samples, decoded.sampleRate, decoded.sampleCount)
+      assertTrue(frames.last().time_s < decoded.sampleCount.toDouble() / decoded.sampleRate)
+    }
+
+  @Test
   fun readsPublicDataset24BitWavWithoutChangingSourceClockOrPitch() =
     withWorkspace { directory ->
       val audio = File(directory, "public-24bit.wav")

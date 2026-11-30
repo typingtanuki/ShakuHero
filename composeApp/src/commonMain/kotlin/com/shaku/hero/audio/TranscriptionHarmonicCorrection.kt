@@ -42,8 +42,10 @@ internal object TranscriptionHarmonicCorrection {
     minimumRecoveryRms: Float,
     supportedPitches: List<ShakuhachiPitchWithRegister> = emptyList(),
     ensureActive: () -> Unit = {},
+    sampleCount: Int = samples.size,
   ) {
-    if (frames.size < CONTEXT_FRAMES * 2 + 1 || samples.isEmpty() || sampleRate <= 0) return
+    require(sampleCount in 0..samples.size)
+    if (frames.size < CONTEXT_FRAMES * 2 + 1 || sampleCount == 0 || sampleRate <= 0) return
     ensureActive()
     val pitches = FloatArray(frames.size) { index -> frames[index].selected.pitchHz ?: 0f }
     val frameSize =
@@ -58,6 +60,7 @@ internal object TranscriptionHarmonicCorrection {
     recoverSustainedSuboctaveAlias(
       frames,
       samples,
+      sampleCount,
       sampleRate,
       minimumRecoveryRms,
       supportedPitches,
@@ -71,6 +74,7 @@ internal object TranscriptionHarmonicCorrection {
     recoverSpectrallySupportedGaps(
       frames,
       samples,
+      sampleCount,
       sampleRate,
       minimumRecoveryRms,
       supportedPitches,
@@ -110,7 +114,7 @@ internal object TranscriptionHarmonicCorrection {
         if (
           frames[i].signalRms < minimumRecoveryRms ||
           frames[i].startSample < 0 ||
-          frames[i].startSample.toLong() + frameSize > samples.size
+          frames[i].startSample.toLong() + frameSize > sampleCount
         ) {
           audible = false
         }
@@ -177,6 +181,7 @@ internal object TranscriptionHarmonicCorrection {
   private fun recoverSpectrallySupportedGaps(
     frames: List<PyinPitchDetector.FrameResult>,
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     minimumRecoveryRms: Float,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
@@ -210,6 +215,7 @@ internal object TranscriptionHarmonicCorrection {
             frames,
             index,
             samples,
+            sampleCount,
             sampleRate,
             minimumRecoveryRms,
             pitchHz,
@@ -226,6 +232,7 @@ internal object TranscriptionHarmonicCorrection {
           val anchorSupported =
             hasSpectralPitchSupport(
               samples,
+              sampleCount,
               sampleRate,
               frame.startSample,
               frameSize,
@@ -239,6 +246,7 @@ internal object TranscriptionHarmonicCorrection {
           val selectedSupported =
             hasSpectralPitchSupport(
               samples,
+              sampleCount,
               sampleRate,
               frame.startSample,
               frameSize,
@@ -256,6 +264,7 @@ internal object TranscriptionHarmonicCorrection {
               frames,
               index,
               samples,
+              sampleCount,
               sampleRate,
               minimumRecoveryRms,
               pitchHz,
@@ -278,7 +287,7 @@ internal object TranscriptionHarmonicCorrection {
         anchorHz <= 0f ||
         frame.signalRms < MIN_SPECTRAL_GAP_RMS ||
         frame.startSample < 0 ||
-        frame.startSample.toLong() + frameSize > samples.size ||
+        frame.startSample.toLong() + frameSize > sampleCount ||
         frame.startSample - anchorSample > maximumGapSamples
       ) {
         anchorHz = 0f
@@ -289,6 +298,7 @@ internal object TranscriptionHarmonicCorrection {
       val supported =
         hasSpectralPitchSupport(
           samples,
+          sampleCount,
           sampleRate,
           frame.startSample,
           frameSize,
@@ -314,6 +324,7 @@ internal object TranscriptionHarmonicCorrection {
     recoverTerminalSpectralTail(
       frames,
       samples,
+      sampleCount,
       sampleRate,
       supportedPitches,
       frameSize,
@@ -328,6 +339,7 @@ internal object TranscriptionHarmonicCorrection {
   private fun recoverTerminalSpectralTail(
     frames: List<PyinPitchDetector.FrameResult>,
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
     frameSize: Int,
@@ -366,7 +378,7 @@ internal object TranscriptionHarmonicCorrection {
       val startSample = frame.startSample
       if (
         startSample < 0 ||
-        startSample.toLong() + frameSize > samples.size ||
+        startSample.toLong() + frameSize > sampleCount ||
         startSample.toLong() - anchorSample > maximumTailSamples
       ) {
         break
@@ -387,6 +399,7 @@ internal object TranscriptionHarmonicCorrection {
         energyIsContinuous &&
         hasSpectralPitchSupport(
           samples,
+          sampleCount,
           sampleRate,
           startSample,
           frameSize,
@@ -411,6 +424,7 @@ internal object TranscriptionHarmonicCorrection {
     frames: List<PyinPitchDetector.FrameResult>,
     anchorIndex: Int,
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     minimumRecoveryRms: Float,
     pitchHz: Float,
@@ -437,13 +451,14 @@ internal object TranscriptionHarmonicCorrection {
         frame.startSample < earliestSample ||
         frame.signalRms < minimumRecoveryRms ||
         frame.startSample < 0 ||
-        frame.startSample.toLong() + frameSize > samples.size
+        frame.startSample.toLong() + frameSize > sampleCount
       ) {
         break
       }
       val supported =
         hasSpectralPitchSupport(
           samples,
+          sampleCount,
           sampleRate,
           frame.startSample,
           frameSize,
@@ -461,6 +476,7 @@ internal object TranscriptionHarmonicCorrection {
 
   private fun hasSpectralPitchSupport(
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     startSample: Int,
     frameSize: Int,
@@ -471,7 +487,7 @@ internal object TranscriptionHarmonicCorrection {
     peakHz: DoubleArray,
     minimumPowerRatio: Double = MIN_SPECTRAL_GAP_POWER_RATIO,
   ): Boolean {
-    if (startSample < 0 || startSample.toLong() + frameSize > samples.size) return false
+    if (startSample < 0 || startSample.toLong() + frameSize > sampleCount) return false
     var energy = 0.0
     for (offset in 0 until frameSize) {
       val value = samples[startSample + offset] * window[offset]
@@ -487,6 +503,7 @@ internal object TranscriptionHarmonicCorrection {
   private fun recoverSustainedSuboctaveAlias(
     frames: List<PyinPitchDetector.FrameResult>,
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     minimumRecoveryRms: Float,
     supportedPitches: List<ShakuhachiPitchWithRegister>,
@@ -596,6 +613,7 @@ internal object TranscriptionHarmonicCorrection {
             hasSecondHarmonicSupport(
               frame,
               samples,
+              sampleCount,
               sampleRate,
               frameSize,
               pitchHz,
@@ -662,6 +680,7 @@ internal object TranscriptionHarmonicCorrection {
   private fun hasSecondHarmonicSupport(
     frame: PyinPitchDetector.FrameResult,
     samples: FloatArray,
+    sampleCount: Int,
     sampleRate: Int,
     frameSize: Int,
     baseFrequencyHz: Float,
@@ -670,7 +689,7 @@ internal object TranscriptionHarmonicCorrection {
     peakPower: DoubleArray,
     peakHz: DoubleArray,
   ): Boolean {
-    if (frame.startSample < 0 || frame.startSample + frameSize > samples.size) return false
+    if (frame.startSample < 0 || frame.startSample + frameSize > sampleCount) return false
     var energy = 0.0
     for (offset in 0 until frameSize) {
       val value = samples[frame.startSample + offset] * window[offset]

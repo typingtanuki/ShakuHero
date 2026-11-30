@@ -215,13 +215,17 @@ class FluteTranscriptionEngine(
       pitchDetector.reset()
     }
 
-    fun addSamples(samples: FloatArray) {
-      if (samples.isEmpty()) return
+    fun addSamples(
+      samples: FloatArray,
+      sampleCount: Int = samples.size,
+    ) {
+      require(sampleCount in 0..samples.size)
+      if (sampleCount == 0) return
       ensureActive()
-      refinementSession?.addSamples(samples)
-      totalSamples += samples.size
-      ensureCapacity(count + samples.size)
-      appendSamples(samples)
+      refinementSession?.addSamples(samples, sampleCount)
+      totalSamples += sampleCount
+      ensureCapacity(count + sampleCount)
+      appendSamples(samples, sampleCount)
       processFrames()
     }
 
@@ -901,10 +905,13 @@ class FluteTranscriptionEngine(
       head = 0
     }
 
-    private fun appendSamples(samples: FloatArray) {
+    private fun appendSamples(
+      samples: FloatArray,
+      sampleCount: Int,
+    ) {
       var tail = (head + count) % buffer.size
       var src = 0
-      var remaining = samples.size
+      var remaining = sampleCount
       while (remaining > 0) {
         val chunk = min(remaining, buffer.size - tail)
         samples.copyInto(buffer, tail, src, src + chunk)
@@ -912,7 +919,7 @@ class FluteTranscriptionEngine(
         src += chunk
         remaining -= chunk
       }
-      count += samples.size
+      count += sampleCount
     }
   }
 

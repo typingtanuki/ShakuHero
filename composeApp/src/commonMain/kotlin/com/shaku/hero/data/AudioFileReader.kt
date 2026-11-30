@@ -32,6 +32,15 @@ data class AudioFileData(
   val channels: Int,
 )
 
+internal data class AudioSampleBuffer(
+  val samples: FloatArray,
+  val sampleCount: Int,
+) {
+  init {
+    require(sampleCount in 0..samples.size)
+  }
+}
+
 data class AudioStreamInfo(
   val sampleRate: Int,
   val channels: Int,
@@ -77,10 +86,7 @@ internal class AudioSampleAccumulator(
     sampleCount = requiredSampleCount.toInt()
   }
 
-  fun finish(): FloatArray {
-    if (sampleCount != samples.size) samples = samples.copyOf(sampleCount)
-    return samples
-  }
+  fun finish(): AudioSampleBuffer = AudioSampleBuffer(samples, sampleCount)
 }
 
 interface AudioFileReader {

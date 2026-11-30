@@ -29,12 +29,14 @@ internal object SpectrogramAnalyzer {
   fun analyze(
     samples: FloatArray,
     sampleRate: Int,
+    sampleCount: Int = samples.size,
     onProgress: ((Float) -> Unit)? = null,
     ensureActive: () -> Unit = {},
   ): SpectrogramData {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    require(sampleCount in 0..samples.size) { "sampleCount must be between 0 and samples.size" }
     ensureActive()
-    val frameCount = if (samples.isEmpty()) 0 else 1 + (samples.size - 1) / HOP_SIZE
+    val frameCount = if (sampleCount == 0) 0 else 1 + (sampleCount - 1) / HOP_SIZE
     val output = ByteArray(frameCount * BAND_COUNT)
     if (frameCount == 0) {
       return SpectrogramData(sampleRate, FFT_SIZE, HOP_SIZE, BAND_COUNT, 0, output)
@@ -73,7 +75,7 @@ internal object SpectrogramAnalyzer {
       val start = frame * HOP_SIZE
       for (i in 0 until FFT_SIZE) {
         val sampleIndex = start + i
-        real[i] = if (sampleIndex < samples.size) samples[sampleIndex].toDouble() * window[i] else 0.0
+        real[i] = if (sampleIndex < sampleCount) samples[sampleIndex].toDouble() * window[i] else 0.0
         imaginary[i] = 0.0
       }
       fft(real, imaginary)
