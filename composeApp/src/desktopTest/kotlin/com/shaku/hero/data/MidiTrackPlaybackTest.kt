@@ -14,6 +14,7 @@ import kotlinx.coroutines.withTimeout
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
+import javax.sound.midi.MetaMessage
 import javax.sound.midi.MidiEvent
 import javax.sound.midi.MidiSystem
 import javax.sound.midi.Sequence
@@ -22,6 +23,7 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -200,12 +202,20 @@ class MidiTrackPlaybackTest {
         assertEquals(2, firstIds.size)
         assertTrue(firstIds.any { id -> id.endsWith("_track2_channel0") })
         assertTrue(firstIds.any { id -> id.endsWith("_track2_channel1") })
+        assertEquals("Practice.mid", viewModel.uiState.value.importedFileName)
+        assertFalse(viewModel.uiState.value.isImportingFile)
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Track 2") })
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Lead") })
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Flute") })
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Channel 1") })
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Piccolo") })
+        assertTrue(firstSongs.any { song -> song.versionLabel.orEmpty().contains("Channel 2") })
 
         viewModel.importFile("second/Practice.mid", "Practice.mid")
         withTimeout(2_000) {
-          while (viewModel.uiState.value.importedMidiTracks
-              .map { it.id }
-              .toSet() == firstIds
+          while (
+            viewModel.uiState.value.isImportingFile ||
+            viewModel.uiState.value.importedMidiTracks.size != 2
           ) {
             delay(5)
           }
@@ -259,6 +269,19 @@ class MidiTrackPlaybackTest {
         }
         assertTrue(viewModel.uiState.value.hasPerformanceTake)
         assertEquals(secondTake.durationMs, viewModel.uiState.value.performanceTakeDurationMs)
+        viewModel.importFile("missing/Practice.mid", "broken.mid")
+        withTimeout(2_000) {
+          while (
+            viewModel.uiState.value.errorMessage
+              ?.contains("broken.mid") != true
+          ) {
+            delay(5)
+          }
+        }
+        val failedState = viewModel.uiState.value
+        assertTrue(failedState.importedMidiTracks.isEmpty())
+        assertFalse(failedState.isImportingFile)
+        assertEquals("broken.mid", failedState.importedFileName)
       } finally {
         viewModel.cleanup()
         storageDirectory.deleteRecursively()
@@ -281,6 +304,16 @@ class MidiTrackPlaybackTest {
     val sequence = Sequence(Sequence.PPQ, 480)
     sequence.createTrack()
     val noteTrack = sequence.createTrack()
+    val trackName = MetaMessage()
+    val trackNameBytes = "Lead".encodeToByteArray()
+    trackName.setMessage(0x03, trackNameBytes, trackNameBytes.size)
+    noteTrack.add(MidiEvent(trackName, 0L))
+    for (channel in 0..1) {
+      val programChange = ShortMessage()
+      val programNumber = if (channel == 0) 73 else 72
+      programChange.setMessage(ShortMessage.PROGRAM_CHANGE, channel, programNumber, 0)
+      noteTrack.add(MidiEvent(programChange, 0L))
+    }
     notePitches.forEachIndexed { index, pitch ->
       val startTick = index * 480L
       val endTick = startTick + 480L

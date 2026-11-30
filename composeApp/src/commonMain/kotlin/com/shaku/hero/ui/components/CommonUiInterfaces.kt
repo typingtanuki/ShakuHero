@@ -31,6 +31,8 @@ interface SongImportUiState {
   val selectedLength: ShakuhachiLength
   val lengthSelectionMode: TranscriptionLengthMode
   val songStringInput: String
+  val isImportingFile: Boolean
+  val importedFileName: String?
   val importedMidiTracks: List<ShakuhachiSong>
 }
 

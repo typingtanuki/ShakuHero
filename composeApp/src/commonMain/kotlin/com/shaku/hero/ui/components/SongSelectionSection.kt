@@ -492,6 +492,8 @@ fun songImportSection(
       SongImportTab.FILE ->
         importFileTab(
           importedTracks = uiState.importedMidiTracks,
+          isImportingFile = uiState.isImportingFile,
+          importedFileName = uiState.importedFileName,
           onImportClick = { launcher.launch() },
           onTrackSelected = onSongSelected,
           selectedLength = uiState.selectedLength,
@@ -560,6 +562,8 @@ private fun importStringTab(
 @Composable
 private fun importFileTab(
   importedTracks: List<ShakuhachiSong>,
+  isImportingFile: Boolean,
+  importedFileName: String?,
   onImportClick: () -> Unit,
   onTrackSelected: (ShakuhachiSong) -> Unit,
   selectedLength: ShakuhachiLength,
@@ -579,6 +583,14 @@ private fun importFileTab(
     }
 
     Spacer(modifier = Modifier.height(16.dp))
+    if (isImportingFile) {
+      Text(
+        "Importing ${importedFileName ?: "file"}…",
+        style = MaterialTheme.typography.caption,
+      )
+      LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+      Spacer(modifier = Modifier.height(8.dp))
+    }
 
     HeroDropdown(
       label = "Length selection",
@@ -610,6 +622,9 @@ private fun importFileTab(
         "Imported Tracks",
         style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold),
       )
+      importedFileName?.let { fileName ->
+        Text("Source file: $fileName", style = MaterialTheme.typography.caption)
+      }
       Spacer(modifier = Modifier.height(8.dp))
       LazyColumn(
         modifier =
@@ -625,6 +640,7 @@ private fun importFileTab(
             song = song,
             isSelected = false,
             onClick = { onTrackSelected(song) },
+            displayTitle = "${song.title} — ${song.versionLabel ?: "Track"}",
           )
         }
       }

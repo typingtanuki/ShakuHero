@@ -184,6 +184,8 @@ data class HeroUiState(
   override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
   override val songStringInput: String = "",
   override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
+  override val isImportingFile: Boolean = false,
+  override val importedFileName: String? = null,
   override val errorTitle: String? = null,
   override val errorMessage: String? = null,
   override val notation: NotationSettings = NotationPreset.Kinko.toSettings(),
@@ -1753,6 +1755,15 @@ class HeroViewModel(
     displayName: String = filePath,
   ) {
     fileImportJob?.cancel()
+    _uiState.update {
+      it.copy(
+        importedMidiTracks = emptyList(),
+        isImportingFile = true,
+        importedFileName = displayName,
+        errorTitle = null,
+        errorMessage = null,
+      )
+    }
     fileImportJob =
       processingScope.launch {
         try {
@@ -1761,9 +1772,15 @@ class HeroViewModel(
             val tracks = songDatabase.getMidiShakuConverter().processImportedFile(filePath)
             currentCoroutineContext().ensureActive()
             if (tracks.isEmpty()) {
-              showError("Import Error", "No tracks could be imported from the MIDI file.")
+              _uiState.update { it.copy(isImportingFile = false) }
+              showError(
+                "Import Error",
+                "No convertible tracks were found in $displayName. Choose a MIDI file with a melodic track.",
+              )
             } else {
-              _uiState.value = _uiState.value.copy(importedMidiTracks = tracks)
+              _uiState.update {
+                it.copy(importedMidiTracks = tracks, isImportingFile = false)
+              }
             }
           } else if (extension == "wav" || extension == "mp3") {
             val state = _uiState.value
@@ -1799,14 +1816,33 @@ class HeroViewModel(
                 }
               }
             currentCoroutineContext().ensureActive()
-            _uiState.update { it.copy(showAnnotationWorkspace = true, annotationDraftId = source.id) }
+            _uiState.update {
+              it.copy(
+                showAnnotationWorkspace = true,
+                annotationDraftId = source.id,
+                isImportingFile = false,
+              )
+            }
           } else {
-            showError("Import Error", "Unsupported file format.")
+            _uiState.update { it.copy(isImportingFile = false) }
+            showError(
+              "Import Error",
+              "Unsupported file: $displayName. Choose a MIDI (.mid/.midi), WAV, or MP3 file.",
+            )
           }
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
-          showError("Import Error", e.message ?: "Failed to import file.")
+          currentCoroutineContext().ensureActive()
+          _uiState.update { it.copy(isImportingFile = false) }
+          val details = e.message?.takeIf { it.isNotBlank() }
+          val message =
+            if (details == null) {
+              "Could not import $displayName. Check that the file is valid and try again."
+            } else {
+              "Could not import $displayName. Check that the file is valid and try again. Details: $details"
+            }
+          showError("Import Error", message)
         }
       }
   }
@@ -1814,6 +1850,9 @@ class HeroViewModel(
   fun cancelFileImport() {
     fileImportJob?.cancel()
     fileImportJob = null
+    _uiState.update { state ->
+      if (state.isImportingFile) state.copy(isImportingFile = false) else state
+    }
   }
 
   private fun showError(

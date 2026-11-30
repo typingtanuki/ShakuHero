@@ -283,3 +283,4 @@
 - List every saved audio-annotation draft separately from bundled recordings, with its last-updated date and review progress, so older reviews can be resumed.
 - Separate timeline-only notation text from versioned full-review backups; restore review data only when the source audio fingerprint matches, including across identical-file reimports.
 - Preserve bundled annotation timelines by flute length; switching back restores prior corrections instead of silently losing them.
+- Distinguish MIDI tracks with source-file, track, instrument, and channel labels; show import progress and clear stale results on failure.

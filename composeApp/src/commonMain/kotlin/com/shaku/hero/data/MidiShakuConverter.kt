@@ -365,7 +365,14 @@ class MidiShakuConverter(
         parsedTrack.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
 
       parsedTrack.forEachIndexed { index, trackInfo ->
-        val versionLabel = trackNames[index].ifBlank { "Track ${index + 1}" }
+        val trackNumber = (trackInfo.track.sourceTrackIndex ?: index) + 1
+        val trackNumberLabel = "Track $trackNumber"
+        val versionLabel =
+          listOfNotNull(
+            trackNumberLabel,
+            trackNames[index].takeIf { it.isNotBlank() && it != trackNumberLabel },
+            trackInfo.track.channel?.let { channel -> "Channel ${channel + 1}" },
+          ).joinToString(" · ")
 
         songs.add(
           ShakuhachiSong(

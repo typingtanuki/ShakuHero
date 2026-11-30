@@ -7,8 +7,8 @@ Hero and Challenge modes can load a song from a file or from ShakuHero's notatio
 1. Open **Tools** from the main menu and choose **Import**.
 2. Open the **File** tab.
 3. For audio, choose **Use selected length** to honor the Shakuhachi Length dropdown, or **Detect automatically** to infer a length from the full supported pitch table. Automatic selection can remain ambiguous; the review editor identifies alternatives. MIDI import is unaffected by this setting.
-4. Choose **Import File** and select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker.
-5. For MIDI, select the track you want to practice. For audio, review the notation and select **Use notation** to continue.
+4. Choose **Import File** and select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker. The selected filename and an import progress indicator appear while it is processed.
+5. For MIDI, select the track you want to practice. The results show the source filename and each track's number/name, instrument, and MIDI channel so similar titles can be distinguished. For audio, review the notation and select **Use notation** to continue.
 6. In playback, choose **Save song**, enter a title, and confirm to keep a MIDI or audio-derived song.
 7. Choose **Share song** to export the current song as portable notation text. Android opens the system share chooser; desktop copies the text to the clipboard.
 
@@ -35,4 +35,4 @@ Notation text uses the app's Kinko-kana input vocabulary, even if another displa
 - Confirm the extension is one of the file types offered by the picker.
 - For MIDI, try a file with a melodic track containing at least ten changing notes. Extremely short, percussion-only, or unsupported tracks may not convert.
 - For audio transcription, confirm the file contains a clear flute line, then choose a known length or automatic detection. If the review editor reports ambiguous lengths, select a known length and re-import.
-- If the app reports an error, try another file; the app does not repair malformed or unsupported files.
+- If an import fails, the app shows a file-specific error. Failed MIDI imports clear prior track results; try another valid file, as the app does not repair malformed or unsupported files.
