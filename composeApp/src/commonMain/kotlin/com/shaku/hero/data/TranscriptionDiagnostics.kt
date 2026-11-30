@@ -33,6 +33,7 @@ data class TranscriptionDiagnostics(
   val repeatedPitchEdgeCount: Int,
   val uncertainEventNumbers: List<Int>,
   val audioPreparationReport: AudioImportPreprocessingReport? = null,
+  val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
   val formatVersion: Int = 1,
   val metricSemantics: String = "detector-support-and-structural-flags-not-calibrated-note-accuracy",
 )

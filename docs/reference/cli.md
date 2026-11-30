@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 46
+revision: 47
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference

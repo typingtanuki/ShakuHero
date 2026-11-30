@@ -2,6 +2,7 @@ package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioImportPreprocessor
 import com.shaku.hero.audio.AudioPreparationProfile
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioSampleAccumulator
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
@@ -17,7 +18,8 @@ import kotlin.math.roundToInt
 import kotlin.system.exitProcess
 
 object AudioCleaningCli {
-  private const val USAGE = "Usage: clean-audio <input.wav|input.wave|input.mp3> <output.wav>"
+  private const val USAGE =
+    "Usage: clean-audio <input.wav|input.wave|input.mp3> <output.wav> [--audio-channel <mix|left|right>]"
 
   @JvmStatic
   fun main(args: Array<String>) {
@@ -28,11 +30,19 @@ object AudioCleaningCli {
     if (args.any { argument -> argument == "--help" || argument == "-h" }) {
       println(
         "$USAGE\nApplies the annotation audio-conditioning filters and writes mono PCM-16 WAV. " +
+          "Use --audio-channel to choose the analysis source for stereo recordings. " +
           "The input recording is never modified.",
       )
       return 0
     }
-    if (args.size != 2) return fail("Expected an input audio file and an output WAV path.")
+    val audioChannelSelection =
+      when {
+        args.size == 2 -> AudioChannelSelection.MIX
+        args.size == 4 && args[2] == "--audio-channel" ->
+          AudioChannelSelection.fromCliValue(args[3])
+            ?: return fail("Invalid audio channel: ${args[3]}. Choose mix, left, or right.")
+        else -> return fail("Expected an input audio file, an output WAV path, and optional channel selection.")
+      }
 
     val inputFile = File(expandHome(args[0]))
     val outputFile = File(expandHome(args[1]))
@@ -62,6 +72,7 @@ object AudioCleaningCli {
           checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
         },
         ensureActive = ensureActive,
+        channelSelection = audioChannelSelection,
       )
       ensureActive()
       val info = checkNotNull(audioInfo) { "No audio metadata was decoded." }
@@ -83,6 +94,7 @@ object AudioCleaningCli {
           "${report.sourceSampleRate} Hz; silenced ${report.leadingBlankMs} ms leading and " +
           "${report.trailingBlankMs} ms trailing; normalization gain ${report.normalizationGain}x.",
       )
+      println("Analysis channel: ${audioChannelSelection.cliValue}.")
       0
     } catch (exception: Exception) {
       fail("Could not clean audio: ${exception.message ?: exception::class.simpleName}")

@@ -11,8 +11,9 @@ class JvmAudioFileReader : AudioFileReader {
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
-    streamAudioFileCancellable(path, onInfo, onSamples, {})
+    streamAudioFileCancellable(path, onInfo, onSamples, {}, channelSelection)
   }
 
   override fun streamAudioFileCancellable(
@@ -20,6 +21,7 @@ class JvmAudioFileReader : AudioFileReader {
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
     ensureActive: () -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
     ensureActive()
     val lower = path.lowercase()
@@ -30,19 +32,13 @@ class JvmAudioFileReader : AudioFileReader {
           val resource =
             javaClass.getResourceAsStream("/annotation-audio/$fileName")
               ?: throw IllegalArgumentException("Bundled annotation audio $fileName is not packaged.")
-          resource.use { input -> WavFileParser.stream(input::read, onInfo, onSamples, ensureActive) }
+          resource.use { input -> WavFileParser.stream(input::read, onInfo, onSamples, ensureActive, channelSelection) }
         } else {
-          FileInputStream(path).use { input -> WavFileParser.stream(input::read, onInfo, onSamples, ensureActive) }
+          FileInputStream(path).use { input -> WavFileParser.stream(input::read, onInfo, onSamples, ensureActive, channelSelection) }
         }
       }
-
-      lower.endsWith(".mp3") -> {
-        decodeMp3Stream(path, onInfo, onSamples, ensureActive)
-      }
-
-      else -> {
-        throw IllegalArgumentException("Unsupported audio format on JVM. Only WAV/MP3 are supported.")
-      }
+      lower.endsWith(".mp3") -> decodeMp3Stream(path, onInfo, onSamples, ensureActive, channelSelection)
+      else -> throw IllegalArgumentException("Unsupported audio format on JVM. Only WAV/MP3 are supported.")
     }
     ensureActive()
   }
@@ -53,6 +49,7 @@ private fun decodeMp3Stream(
   onInfo: (AudioStreamInfo) -> Unit,
   onSamples: (FloatArray) -> Unit,
   ensureActive: () -> Unit,
+  channelSelection: AudioChannelSelection,
 ) {
   val input = BufferedInputStream(FileInputStream(path))
   val bitstream = Bitstream(input)
@@ -83,10 +80,21 @@ private fun decodeMp3Stream(
       for (frame in 0 until frameCount) {
         if (frame % 256 == 0) ensureActive()
         var sum = 0.0f
-        for (ch in 0 until channels) {
-          sum += buffer[idx++].toInt() / 32768.0f
+        var first = 0.0f
+        var second = 0.0f
+        for (channel in 0 until channels) {
+          val sample = buffer[idx++].toInt() / 32768.0f
+          if (channel == 0) first = sample
+          if (channel == 1) second = sample
+          if (channelSelection == AudioChannelSelection.MIX) sum += sample
         }
-        samples[frame] = sum / channels.toFloat()
+        if (channels == 1) second = first
+        samples[frame] =
+          when (channelSelection) {
+            AudioChannelSelection.MIX -> sum / channels.toFloat()
+            AudioChannelSelection.LEFT -> first
+            AudioChannelSelection.RIGHT -> second
+          }
       }
 
       ensureActive()

@@ -2,6 +2,7 @@ package com.shaku.hero.viewmodel
 
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.data.AnnotationDraftEvent
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.ShakuhachiLength
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
@@ -21,6 +22,7 @@ internal data class AnnotationReviewBackup(
   val pitchContour: List<PitchContourPoint>,
   val sourceAudioBpm: Int?,
   val sourceTempoConfidence: Float?,
+  val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
 )
 
 internal object AnnotationReviewBackupCodec {

@@ -2,7 +2,7 @@
 
 id: "got-audio-annotation"
 title: "Audio annotation editor"
-revision: 59
+revision: 64
 trailingNewlines: 0
 description: "Documents normal annotation playback, editing, source timing, human reference lanes and sharing."
 quadrant: reference

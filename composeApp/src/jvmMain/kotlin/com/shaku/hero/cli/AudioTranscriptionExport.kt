@@ -82,6 +82,7 @@ internal object AudioTranscriptionExport {
         repeatedPitchEdgeCount = repeatedEdges,
         uncertainEventNumbers = uncertainTranscriptionNoteNumbers(notes),
         audioPreparationReport = transcription.audioPreparationReport,
+        audioChannelSelection = transcription.audioChannelSelection,
       )
     val metadata = options.metadata
     return SongLibraryTaxonomy.normalizeSongMetadata(

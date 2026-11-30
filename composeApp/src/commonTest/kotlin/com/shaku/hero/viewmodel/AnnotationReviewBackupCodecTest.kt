@@ -5,6 +5,7 @@ import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationReviewDecision
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.NoteExpressionPoint
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -65,12 +66,18 @@ class AnnotationReviewBackupCodecTest {
         pitchContour = listOf(PitchContourPoint(120.0, 293.66f, 0.88f)),
         sourceAudioBpm = 92,
         sourceTempoConfidence = 0.72f,
+        audioChannelSelection = AudioChannelSelection.RIGHT,
       )
 
     val text = AnnotationReviewBackupCodec.format(backup)
 
     assertTrue(text.startsWith("SHAKU_REVIEW_BACKUP\t1\n"))
     assertEquals(backup, AnnotationReviewBackupCodec.parse(text))
+    val legacyText =
+      AnnotationReviewBackupCodec
+        .format(backup.copy(audioChannelSelection = AudioChannelSelection.MIX))
+        .replace(",\"audioChannelSelection\":\"MIX\"", "")
+    assertEquals(AudioChannelSelection.MIX, AnnotationReviewBackupCodec.parse(legacyText).audioChannelSelection)
   }
 
   @Test

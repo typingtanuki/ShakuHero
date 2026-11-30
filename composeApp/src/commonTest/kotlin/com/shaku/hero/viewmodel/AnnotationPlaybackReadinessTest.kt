@@ -49,6 +49,7 @@ import com.shaku.hero.data.AnnotationDraftSource
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
@@ -694,6 +695,7 @@ class AnnotationPlaybackReadinessTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) {
             onInfo(AudioStreamInfo(sampleRate = sampleRate, channels = 1, durationMs = durationMs))
             onSamples(rawSamples.copyOf())
@@ -948,7 +950,7 @@ class AnnotationPlaybackReadinessTest {
       assertEquals(AudioPreparationProfile.ANNOTATION_V1, preparationReport?.profile)
       assertEquals(16_000L, preparationReport?.sourceSampleCount)
       onNodeWithText("Preparation: annotation-v1", substring = true).assertExists()
-      onNodeWithText("Conditioned audio is used for generated notes; playback remains the original recording.")
+      onNodeWithText("Filtering and channel selection affect analysis, not original-audio playback.")
         .assertExists()
 
       onNodeWithText("Original source").performClick()
@@ -1291,13 +1293,15 @@ class AnnotationPlaybackReadinessTest {
           pitchContour = listOf(PitchContourPoint(120.0, 293.66f, 0.88f)),
           sourceAudioBpm = 92,
           sourceTempoConfidence = 0.72f,
+          audioChannelSelection = AudioChannelSelection.RIGHT,
         )
       val sourceStorage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val sourceAudioFileReader = RecordingStereoAudioFileReader()
       val sourceViewModel =
         createViewModel(
           FakeAnnotationAudioPlayer(),
           sourceStorage,
-          SilentAudioFileReader(1_000L),
+          sourceAudioFileReader,
           openInitialRecording = false,
         )
       val backup =
@@ -1315,13 +1319,15 @@ class AnnotationPlaybackReadinessTest {
           title = "Same audio reimport.wav",
           generatedEvents = listOf(draftEvent()),
           reviewedEvents = listOf(draftEvent()),
+          audioChannelSelection = AudioChannelSelection.MIX,
         )
       val reimportStorage = InMemoryAnnotationDraftStorage(listOf(reimportedDraft))
+      val reimportAudioFileReader = RecordingStereoAudioFileReader()
       val reimportViewModel =
         createViewModel(
           FakeAnnotationAudioPlayer(),
           reimportStorage,
-          SilentAudioFileReader(1_000L),
+          reimportAudioFileReader,
           openInitialRecording = false,
         )
       try {
@@ -1351,6 +1357,9 @@ class AnnotationPlaybackReadinessTest {
         assertNull(reimportViewModel.loadAnnotations(timelineText))
         assertEquals(listOf(timelineEvent), reimportViewModel.uiState.value.notes)
         assertNull(reimportViewModel.loadReviewBackup(backup))
+        awaitSpectrogramReady(reimportViewModel)
+        assertEquals(AudioChannelSelection.RIGHT, reimportViewModel.uiState.value.audioChannelSelection)
+        assertEquals(AudioChannelSelection.RIGHT, reimportAudioFileReader.selections.last())
         assertTrue(reimportViewModel.flushDraft())
         val restoredDraft = checkNotNull(reimportStorage.load(reimportedDraft.id))
         assertEquals(sourceDraft.generatedEvents, restoredDraft.generatedEvents)
@@ -1362,6 +1371,7 @@ class AnnotationPlaybackReadinessTest {
         assertEquals(sourceDraft.pitchContour, restoredDraft.pitchContour)
         assertEquals(sourceDraft.sourceAudioBpm, restoredDraft.sourceAudioBpm)
         assertEquals(sourceDraft.sourceTempoConfidence, restoredDraft.sourceTempoConfidence)
+        assertEquals(AudioChannelSelection.RIGHT, restoredDraft.audioChannelSelection)
       } finally {
         reimportViewModel.onScreenExited()
       }
@@ -1632,6 +1642,213 @@ class AnnotationPlaybackReadinessTest {
       }
     }
 
+  @Test
+  fun importedStereoDraftCanChangeAnalysisChannelAndPersistIt() =
+    runBlocking {
+      val sourceDraft = importedDraft(durationMs = 0L, generated = emptyList(), reviewed = emptyList())
+      val storage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val audioFileReader = RecordingStereoAudioFileReader()
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          audioFileReader,
+          openInitialRecording = false,
+        )
+
+      try {
+        viewModel.openImportedDraft(sourceDraft.id)
+        awaitReviewReady(viewModel)
+
+        val initialState = viewModel.uiState.value
+        assertEquals(2, initialState.audioChannelCount)
+        assertEquals(AudioChannelSelection.MIX, initialState.audioChannelSelection)
+        assertTrue(initialState.canChangeAudioChannel)
+
+        viewModel.setAudioChannelSelection(AudioChannelSelection.LEFT)
+        awaitReviewReady(viewModel)
+        assertTrue(viewModel.flushDraft())
+
+        val savedDraft = checkNotNull(storage.load(sourceDraft.id))
+        assertEquals(AudioChannelSelection.LEFT, viewModel.uiState.value.audioChannelSelection)
+        assertEquals(AudioChannelSelection.LEFT, savedDraft.audioChannelSelection)
+        assertEquals(sourceDraft.audioPath, savedDraft.audioPath)
+        assertTrue(audioFileReader.selections.contains(AudioChannelSelection.LEFT))
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun enteringDuringInitialDraftDecodeDoesNotStartAnotherRefresh() =
+    runBlocking {
+      val sourceDraft = importedDraft(durationMs = 0L, generated = emptyList(), reviewed = emptyList())
+      val storage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val audioFileReader = RecordingStereoAudioFileReader()
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          audioFileReader,
+          openInitialRecording = false,
+        )
+
+      try {
+        viewModel.openImportedDraft(sourceDraft.id)
+        viewModel.onScreenEntered()
+        awaitReviewReady(viewModel)
+
+        assertEquals(listOf(AudioChannelSelection.MIX), audioFileReader.selections)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun failedReviewBackupChannelRefreshCannotReusePreviousAudioForLengthChange() =
+    runBlocking {
+      val sourceDraft =
+        importedDraft(durationMs = 1_000L, generated = emptyList(), reviewed = emptyList()).copy(
+          audioChannelSelection = AudioChannelSelection.RIGHT,
+        )
+      val sourceStorage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val sourceViewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          sourceStorage,
+          RecordingStereoAudioFileReader(),
+          openInitialRecording = false,
+        )
+      val backup =
+        try {
+          sourceViewModel.openImportedDraft(sourceDraft.id)
+          awaitReviewReady(sourceViewModel)
+          checkNotNull(sourceViewModel.exportReviewBackup())
+        } finally {
+          sourceViewModel.onScreenExited()
+        }
+
+      val reimportedDraft =
+        sourceDraft.copy(
+          id = "draft_reimported",
+          title = "Same audio reimport.wav",
+          audioChannelSelection = AudioChannelSelection.MIX,
+        )
+      val storage = InMemoryAnnotationDraftStorage(listOf(reimportedDraft))
+      val audioFileReader = RecordingStereoAudioFileReader(failingSelection = AudioChannelSelection.RIGHT)
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          audioFileReader,
+          openInitialRecording = false,
+        )
+
+      try {
+        viewModel.openImportedDraft(reimportedDraft.id)
+        awaitReviewReady(viewModel)
+        val initialLength = viewModel.uiState.value.shakuhachiLength
+        assertNull(viewModel.loadReviewBackup(backup))
+        awaitSpectrogramReady(viewModel)
+
+        assertEquals(AudioChannelSelection.RIGHT, viewModel.uiState.value.audioChannelSelection)
+        assertNull(viewModel.uiState.value.spectrogram)
+        assertNull(viewModel.uiState.value.audioPreparationReport)
+        assertEquals(listOf(AudioChannelSelection.MIX, AudioChannelSelection.RIGHT), audioFileReader.selections)
+
+        viewModel.setShakuhachiLength(ShakuhachiLength.L_1_6)
+
+        assertEquals(initialLength, viewModel.uiState.value.shakuhachiLength)
+        assertFalse(viewModel.uiState.value.isTranscriptionPreparing)
+        assertTrue(
+          viewModel.uiState.value.status
+            .orEmpty()
+            .contains("Reopen or reimport"),
+        )
+        assertTrue(viewModel.flushDraft())
+        assertNull(checkNotNull(storage.load(reimportedDraft.id)).audioPreparationReport)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun stereoChannelSelectionIsBlockedAfterReviewedEdits() =
+    runBlocking {
+      val generated = draftEvent()
+      val corrected =
+        generated.copy(
+          note = generated.note?.copy(note = ShakuhachiNote.RE),
+          reviewDecision = AnnotationReviewDecision.CORRECTED,
+        )
+      val sourceDraft = importedDraft(durationMs = 1_000L, generated = listOf(generated), reviewed = listOf(corrected))
+      val storage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val audioFileReader = RecordingStereoAudioFileReader()
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          audioFileReader,
+          openInitialRecording = false,
+        )
+
+      try {
+        viewModel.openImportedDraft(sourceDraft.id)
+        awaitReviewReady(viewModel)
+        assertFalse(viewModel.uiState.value.canChangeAudioChannel)
+
+        viewModel.setAudioChannelSelection(AudioChannelSelection.LEFT)
+
+        assertEquals(AudioChannelSelection.MIX, viewModel.uiState.value.audioChannelSelection)
+        assertTrue(
+          viewModel.uiState.value.status
+            .orEmpty()
+            .contains("Reimport"),
+        )
+        assertEquals(listOf(AudioChannelSelection.MIX), audioFileReader.selections)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun stereoDraftShowsMixLeftAndRightAnalysisControls() =
+    runComposeUiTest {
+      val sourceDraft = importedDraft(durationMs = 0L, generated = emptyList(), reviewed = emptyList())
+      val storage = InMemoryAnnotationDraftStorage(listOf(sourceDraft))
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          RecordingStereoAudioFileReader(),
+          openInitialRecording = false,
+        )
+
+      try {
+        viewModel.openImportedDraft(sourceDraft.id)
+        setContent { MaterialTheme { AnnotationScreen(onBack = {}, viewModel = viewModel) } }
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = viewModel.uiState.value
+          state.spectrogram != null && state.analysisStage == null && !state.isTranscriptionPreparing
+        }
+
+        onNodeWithText("Mix").assertExists()
+        onNodeWithText("Left").assertExists()
+        onNodeWithText("Right").assertExists()
+        onNodeWithText("Left").performClick()
+        waitUntil(timeoutMillis = 15_000L) {
+          val state = viewModel.uiState.value
+          state.audioChannelSelection == AudioChannelSelection.LEFT &&
+            state.spectrogram != null &&
+            state.analysisStage == null
+        }
+        onNodeWithText("Current analysis channel: Left").assertExists()
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
   private fun createViewModel(
     audioPlayer: FakeAnnotationAudioPlayer,
     draftStorage: InMemoryAnnotationDraftStorage = InMemoryAnnotationDraftStorage(),
@@ -1704,6 +1921,14 @@ class AnnotationPlaybackReadinessTest {
     awaitAnalysis(viewModel)
     withTimeout(15_000) {
       while (viewModel.uiState.value.analysisStage != null || viewModel.uiState.value.isTranscriptionPreparing) {
+        delay(10)
+      }
+    }
+  }
+
+  private suspend fun awaitSpectrogramReady(viewModel: AnnotationViewModel) {
+    withTimeout(15_000) {
+      while (viewModel.uiState.value.isSpectrogramPreparing) {
         delay(10)
       }
     }
@@ -1797,9 +2022,31 @@ private class SilentAudioFileReader(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
     onInfo(AudioStreamInfo(sampleRate = 16_000, channels = 1, durationMs = durationMs))
     onSamples(FloatArray(16_000))
+  }
+}
+
+private class RecordingStereoAudioFileReader(
+  private val durationMs: Long = 1_000L,
+  private val failingSelection: AudioChannelSelection? = null,
+) : AudioFileReader {
+  val selections = mutableListOf<AudioChannelSelection>()
+
+  override fun streamAudioFile(
+    path: String,
+    onInfo: (AudioStreamInfo) -> Unit,
+    onSamples: (FloatArray) -> Unit,
+    channelSelection: AudioChannelSelection,
+  ) {
+    selections.add(channelSelection)
+    if (channelSelection == failingSelection) error("Selected analysis channel is unavailable.")
+    val sampleRate = 16_000
+    val sampleCount = (sampleRate * durationMs / 1_000L).toInt()
+    onInfo(AudioStreamInfo(sampleRate, channels = 2, durationMs = durationMs, frameCount = sampleCount.toLong()))
+    onSamples(FloatArray(sampleCount))
   }
 }
 

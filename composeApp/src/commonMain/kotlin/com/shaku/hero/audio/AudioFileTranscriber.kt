@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioSampleAccumulator
 import com.shaku.hero.data.AudioStreamInfo
@@ -48,6 +49,7 @@ data class AudioTranscription(
   /** Grouped notes before playability transposition, with the same event timing as [notes]. */
   val untransposedNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   val audioPreparationReport: AudioImportPreprocessingReport? = null,
+  val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
 )
 
 @Serializable
@@ -160,6 +162,7 @@ internal fun estimateRecoveryRmsThreshold(
 class AudioFileTranscriber(
   private val audioFileReader: AudioFileReader,
   private val audioPreparationProfile: AudioPreparationProfile = AudioPreparationProfile.RAW,
+  private val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
 ) {
   fun transcribe(
     filePath: String,
@@ -184,6 +187,7 @@ class AudioFileTranscriber(
         checkNotNull(accumulator) { "Audio decoder emitted samples before stream metadata." }.append(chunk)
       },
       ensureActive = ensureActive,
+      channelSelection = audioChannelSelection,
     )
     val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
     require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
@@ -219,6 +223,7 @@ class AudioFileTranscriber(
       lengthSelectionMode = lengthSelectionMode,
       sourceTempoEstimate = sourceTempoEstimate,
       audioPreparationReport = preparationReport,
+      audioChannelSelection = audioChannelSelection,
       ensureActive = ensureActive,
     )
   }
@@ -233,6 +238,7 @@ class AudioFileTranscriber(
     lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.AUTOMATIC,
     cleanupMode: TranscriptionCleanupMode = TranscriptionCleanupMode.PRESERVE_EVENTS,
     includeSourceTempoEstimate: Boolean = false,
+    audioChannelSelection: AudioChannelSelection = this.audioChannelSelection,
     ensureActive: () -> Unit = {},
   ): AudioTranscription {
     require(sampleRate > 0) { "sampleRate must be positive" }
@@ -263,6 +269,7 @@ class AudioFileTranscriber(
       cleanupMode = cleanupMode,
       sourceTempoEstimate = sourceTempoEstimate,
       audioPreparationReport = null,
+      audioChannelSelection = audioChannelSelection,
       ensureActive = ensureActive,
     )
   }
@@ -278,6 +285,7 @@ class AudioFileTranscriber(
     lengthSelectionMode: TranscriptionLengthMode,
     cleanupMode: TranscriptionCleanupMode,
     audioPreparationReport: AudioImportPreprocessingReport?,
+    audioChannelSelection: AudioChannelSelection,
     ensureActive: () -> Unit,
   ): AudioTranscription {
     val analysisFrameSize = scaleAnalysisSamples(ANALYSIS_FRAME_SIZE, sampleRate).coerceAtLeast(MIN_ANALYSIS_FRAME_SIZE)
@@ -399,6 +407,7 @@ class AudioFileTranscriber(
       notationTranspositionSemitones = notation.transpositionSemitones,
       untransposedNotes = untransposedNotes,
       audioPreparationReport = audioPreparationReport,
+      audioChannelSelection = audioChannelSelection,
     )
   }
 

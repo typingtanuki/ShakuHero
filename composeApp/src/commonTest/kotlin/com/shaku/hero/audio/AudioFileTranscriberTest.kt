@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.MeriLevel
@@ -86,6 +87,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) {
             onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = samples.size * 1000L / sampleRate))
             onSamples(samples)
@@ -121,19 +123,22 @@ class AudioFileTranscriberTest {
   fun fileTranscriptionRecordsItsExplicitPreparationProfileAndSourceClock() {
     val sampleRate = 8_000
     val sourceSamples = FloatArray(sampleRate)
+    var selectedChannelSelection: AudioChannelSelection? = null
     val reader =
       object : AudioFileReader {
         override fun streamAudioFile(
           path: String,
           onInfo: (AudioStreamInfo) -> Unit,
           onSamples: (FloatArray) -> Unit,
+          channelSelection: AudioChannelSelection,
         ) {
+          selectedChannelSelection = channelSelection
           onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = 1_000L, frameCount = sourceSamples.size.toLong()))
           onSamples(sourceSamples)
         }
       }
     val transcription =
-      AudioFileTranscriber(reader, AudioPreparationProfile.ANNOTATION_V1)
+      AudioFileTranscriber(reader, AudioPreparationProfile.ANNOTATION_V1, AudioChannelSelection.LEFT)
         .transcribe(
           filePath = "quiet-source.wav",
           preferredLength = ShakuhachiLength.L_1_8,
@@ -147,6 +152,8 @@ class AudioFileTranscriberTest {
     assertEquals(sampleRate, report.sourceSampleRate)
     assertEquals(sourceSamples.size, report.analysisSampleCount)
     assertEquals(sampleRate, report.analysisSampleRate)
+    assertEquals(AudioChannelSelection.LEFT, selectedChannelSelection)
+    assertEquals(AudioChannelSelection.LEFT, transcription.audioChannelSelection)
   }
 
   @Test
@@ -158,6 +165,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       )
@@ -800,6 +808,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       ).chooseLength(
@@ -822,6 +831,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       ).chooseLength(
@@ -1024,6 +1034,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       )
@@ -1052,6 +1063,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       )
@@ -1180,6 +1192,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       )
@@ -1203,6 +1216,7 @@ class AudioFileTranscriberTest {
             path: String,
             onInfo: (AudioStreamInfo) -> Unit,
             onSamples: (FloatArray) -> Unit,
+            channelSelection: AudioChannelSelection,
           ) = Unit
         },
       )
@@ -1307,6 +1321,7 @@ class AudioFileTranscriberTest {
           path: String,
           onInfo: (AudioStreamInfo) -> Unit,
           onSamples: (FloatArray) -> Unit,
+          channelSelection: AudioChannelSelection,
         ) = Unit
       },
     )
@@ -1362,6 +1377,7 @@ class AudioFileTranscriberTest {
           path: String,
           onInfo: (AudioStreamInfo) -> Unit,
           onSamples: (FloatArray) -> Unit,
+          channelSelection: AudioChannelSelection,
         ) {
           onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = durationMs))
           onSamples(samples)

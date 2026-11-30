@@ -18,8 +18,9 @@ class AndroidAudioFileReader(
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
-    streamAudioFile(path, onInfo, onSamples, {})
+    streamAudioFile(path, onInfo, onSamples, {}, channelSelection)
   }
 
   override fun streamAudioFileCancellable(
@@ -27,8 +28,9 @@ class AndroidAudioFileReader(
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
     ensureActive: () -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
-    streamAudioFile(path, onInfo, onSamples, ensureActive)
+    streamAudioFile(path, onInfo, onSamples, ensureActive, channelSelection)
   }
 
   private fun streamAudioFile(
@@ -36,6 +38,7 @@ class AndroidAudioFileReader(
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
     ensureActive: () -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
     ensureActive()
     val cancellableOnInfo = { info: AudioStreamInfo ->
@@ -66,13 +69,22 @@ class AndroidAudioFileReader(
           onInfo = cancellableOnInfo,
           onSamples = cancellableOnSamples,
           ensureActive = ensureActive,
+          channelSelection = channelSelection,
         )
       }
       ensureActive()
       return
     }
 
-    decodeWithMediaCodecStream(context, uri, path, cancellableOnInfo, cancellableOnSamples, ensureActive)
+    decodeWithMediaCodecStream(
+      context = context,
+      uri = uri,
+      path = path,
+      onInfo = cancellableOnInfo,
+      onSamples = cancellableOnSamples,
+      ensureActive = ensureActive,
+      channelSelection = channelSelection,
+    )
     ensureActive()
   }
 }
@@ -84,6 +96,7 @@ private fun decodeWithMediaCodecStream(
   onInfo: (AudioStreamInfo) -> Unit,
   onSamples: (FloatArray) -> Unit,
   ensureActive: () -> Unit,
+  channelSelection: AudioChannelSelection,
 ) {
   val extractor = MediaExtractor()
   var decoder: MediaCodec? = null
@@ -180,6 +193,7 @@ private fun decodeWithMediaCodecStream(
               channels = channelCount,
               ensureActive = ensureActive,
               onSamples = onSamples,
+              channelSelection = channelSelection,
             )
           }
           decoder.releaseOutputBuffer(outputIndex, false)
@@ -221,6 +235,7 @@ private fun streamPcmBufferToMonoSamples(
   channels: Int,
   ensureActive: () -> Unit,
   onSamples: (FloatArray) -> Unit,
+  channelSelection: AudioChannelSelection,
 ) {
   if (channels <= 0) return
   val bytesPerSample =
@@ -245,15 +260,26 @@ private fun streamPcmBufferToMonoSamples(
     val samples = FloatArray(chunkFrames)
     for (frame in 0 until chunkFrames) {
       var sum = 0.0f
+      var first = 0.0f
+      var second = 0.0f
       for (channel in 0 until channels) {
-        sum +=
+        val sample =
           when (encoding) {
             AudioFormat.ENCODING_PCM_16BIT -> pcm.getShort().toFloat() / 32_768.0f
             AudioFormat.ENCODING_PCM_FLOAT -> pcm.getFloat()
             else -> error("Unsupported PCM encoding: $encoding")
           }
+        if (channel == 0) first = sample
+        if (channel == 1) second = sample
+        if (channelSelection == AudioChannelSelection.MIX) sum += sample
       }
-      samples[frame] = sum / channels.toFloat()
+      if (channels == 1) second = first
+      samples[frame] =
+        when (channelSelection) {
+          AudioChannelSelection.MIX -> sum / channels.toFloat()
+          AudioChannelSelection.LEFT -> first
+          AudioChannelSelection.RIGHT -> second
+        }
     }
     onSamples(samples)
     remainingFrames -= chunkFrames

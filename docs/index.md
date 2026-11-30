@@ -42,6 +42,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Responsive screen layouts](reference/ui-reference/responsive-layouts.md) — scrollable main menu, adaptive settings panes, and wrapping annotation actions.
 - [Tuner notation selection](reference/ui-reference/tuner-notation-selection.md) — choose the note and register style displayed in tuner mode.
 - [Audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
+- [Reviewing imported local audio](reference/got-audio-annotation/local-audio-drafts.md) — preparation provenance, saved drafts, and stereo analysis-channel selection.
 - [Bad-transcription review samples](reference/got-audio-annotation/bad-transcription-review-samples.md) — ten source-timed low-detector-support candidate excerpts for manual annotation.
 - [Android TalkBack validation](reference/got-audio-annotation/android-talkback-validation.md) — Android 16 accessibility labels and annotation actions checked on device.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
@@ -49,6 +50,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and prototype audio screening.
+- [Audio channel selection](reference/cli/audio-channel-selection.md) — choose mix, left, or right channels for desktop transcription and cleaning.
 - [Private transcription inventory](reference/cli/transcription-inventory.md) — hash local score/audio candidates, preserve provenance qualifications, and freeze grouped splits outside Git.
 - [Public acoustic evaluation](reference/cli/public-acoustic-evaluation.md) — normalize licensed references, export raw pYIN evidence, and measure pitch and one-to-one note events without score timing.
 - [Acoustic ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoders and fixed-boundary pitch evidence with grouped, source-time metrics.
@@ -59,6 +61,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — use the desktop screening task for local WAV/WAVE/MP3 files; see the reference for model training and limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
 - [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
+- [WAV formats and stereo channel selection](reference/audio-to-notation-conversion/wav-formats-and-stereo-channels.md) — PCM24/extensible support and source-clock-preserving analysis.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
 - [Architecture decision register](reference/adr.md) — recorded architecture decisions.
 - [Shakuhachi notation](reference/shakuhachi-notation.md) — supported note vocabulary and text-input syntax.

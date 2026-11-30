@@ -127,7 +127,9 @@ internal object AudioImportPreprocessor {
     val gateThreshold =
       max(estimatedNoiseFloor * NOISE_GATE_MULTIPLIER, peakFrameRms * MIN_GATE_THRESHOLD_RATIO)
         .coerceAtMost(peakFrameRms * MAX_GATE_THRESHOLD_RATIO)
-    val edgeThreshold = max(estimatedNoiseFloor * EDGE_NOISE_FLOOR_MULTIPLIER, peakFrameRms * EDGE_THRESHOLD_RATIO)
+    val edgeThreshold =
+      max(estimatedNoiseFloor * EDGE_NOISE_FLOOR_MULTIPLIER, peakFrameRms * EDGE_THRESHOLD_RATIO)
+        .coerceAtMost(peakFrameRms)
     val firstActiveFrame = frameRms.indexOfFirst { rms -> rms >= edgeThreshold }
     val lastActiveFrame = frameRms.indexOfLast { rms -> rms >= edgeThreshold }
     if (firstActiveFrame < 0 || lastActiveFrame < firstActiveFrame) {

@@ -65,6 +65,43 @@ class AudioCleaningCliTest {
   }
 
   @Test
+  fun stereoChannelSelectionAvoidsAntiphaseCancellation() {
+    val input = File.createTempFile("clean-audio-stereo-source-", ".wav")
+    val mixedOutput = File(input.parentFile, "${input.nameWithoutExtension}-mix.wav")
+    val leftOutput = File(input.parentFile, "${input.nameWithoutExtension}-left.wav")
+    val rightOutput = File(input.parentFile, "${input.nameWithoutExtension}-right.wav")
+    val sampleRate = 8_000
+    val leftSamples =
+      FloatArray(sampleRate) { sampleIndex ->
+        (0.05 * sin(2.0 * PI * 440.0 * sampleIndex / sampleRate)).toFloat()
+      }
+    val rightSamples = FloatArray(sampleRate) { sampleIndex -> -leftSamples[sampleIndex] }
+    try {
+      writeStereoWave(input, leftSamples, rightSamples, sampleRate)
+      val originalInput = input.readBytes()
+
+      assertEquals(0, AudioCleaningCli.run(arrayOf(input.path, mixedOutput.path)))
+      assertEquals(0, AudioCleaningCli.run(arrayOf(input.path, leftOutput.path, "--audio-channel", "left")))
+      assertEquals(0, AudioCleaningCli.run(arrayOf(input.path, rightOutput.path, "--audio-channel", "right")))
+
+      val mixed = WavFileParser.parse(mixedOutput.readBytes())
+      val left = WavFileParser.parse(leftOutput.readBytes())
+      val right = WavFileParser.parse(rightOutput.readBytes())
+      assertTrue(mixed.samples.all { sample -> sample == 0f })
+      assertTrue(left.samples.maxOf { sample -> abs(sample) } > 0.5f)
+      assertTrue(right.samples.maxOf { sample -> abs(sample) } > 0.5f)
+      assertEquals(sampleRate, left.sampleRate)
+      assertEquals(leftSamples.size, left.samples.size)
+      assertContentEquals(originalInput, input.readBytes())
+    } finally {
+      input.delete()
+      mixedOutput.delete()
+      leftOutput.delete()
+      rightOutput.delete()
+    }
+  }
+
+  @Test
   fun refusesToOverwriteTheInputRecording() {
     val input = File.createTempFile("clean-audio-source-", ".wav")
     try {
@@ -111,6 +148,33 @@ class AudioCleaningCliTest {
     bytes.put("data".toByteArray(Charsets.US_ASCII))
     bytes.putInt(samples.size * 2)
     samples.forEach { sample -> bytes.putShort((sample * Short.MAX_VALUE).toInt().toShort()) }
+    file.writeBytes(bytes.array())
+  }
+
+  private fun writeStereoWave(
+    file: File,
+    leftSamples: FloatArray,
+    rightSamples: FloatArray,
+    sampleRate: Int,
+  ) {
+    val dataSize = leftSamples.size * 4
+    val bytes = ByteBuffer.allocate(44 + dataSize).order(ByteOrder.LITTLE_ENDIAN)
+    bytes.put("RIFF".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(36 + dataSize)
+    bytes.put("WAVEfmt ".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(16)
+    bytes.putShort(1.toShort())
+    bytes.putShort(2.toShort())
+    bytes.putInt(sampleRate)
+    bytes.putInt(sampleRate * 4)
+    bytes.putShort(4.toShort())
+    bytes.putShort(16.toShort())
+    bytes.put("data".toByteArray(Charsets.US_ASCII))
+    bytes.putInt(dataSize)
+    for (index in leftSamples.indices) {
+      bytes.putShort((leftSamples[index] * Short.MAX_VALUE).toInt().toShort())
+      bytes.putShort((rightSamples[index] * Short.MAX_VALUE).toInt().toShort())
+    }
     file.writeBytes(bytes.array())
   }
 }

@@ -48,6 +48,7 @@ data class AudioAnnotationDraft(
   val lengthCandidates: List<ShakuhachiLength> = emptyList(),
   val lengthIsAmbiguous: Boolean = false,
   val audioPreparationReport: AudioImportPreprocessingReport? = null,
+  val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
 )
 
 data class AnnotationDraftSource(

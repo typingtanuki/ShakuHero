@@ -4,6 +4,7 @@ import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.TranscriptionLengthCandidate
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
@@ -60,6 +61,17 @@ class TranscribeCliTest {
 
     assertEquals(AudioPreparationProfile.RAW, defaultProfile.audioPreparationProfile)
     assertEquals(AudioPreparationProfile.ANNOTATION_V1, annotationProfile.audioPreparationProfile)
+  }
+
+  @Test
+  fun audioChannelSelectionDefaultsToMixAndParsesStereoChannels() {
+    val defaultSelection = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt"))
+    val leftSelection = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--audio-channel", "left"))
+    val rightSelection = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt", "--audio-channel", "RIGHT"))
+
+    assertEquals(AudioChannelSelection.MIX, defaultSelection.audioChannelSelection)
+    assertEquals(AudioChannelSelection.LEFT, leftSelection.audioChannelSelection)
+    assertEquals(AudioChannelSelection.RIGHT, rightSelection.audioChannelSelection)
   }
 
   @Test

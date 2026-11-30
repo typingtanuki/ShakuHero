@@ -8,6 +8,7 @@ import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.TranscriptionCleanupMode
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
@@ -40,6 +41,10 @@ object TranscribeCli {
         System.err.println("--audio-preparation is audio-only and cannot be used with MIDI.")
         return 1
       }
+      if (parsed.audioChannelSelection != AudioChannelSelection.MIX) {
+        System.err.println("--audio-channel is audio-only and cannot be used with MIDI.")
+        return 1
+      }
       if (parsed.multiPass || parsed.continuousMelody) {
         System.err.println("Audio-only transcription flags cannot be used with MIDI.")
         return 1
@@ -68,7 +73,12 @@ object TranscribeCli {
     }
     val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
-    val transcriber = AudioFileTranscriber(JvmAudioFileReader(), parsed.audioPreparationProfile)
+    val transcriber =
+      AudioFileTranscriber(
+        JvmAudioFileReader(),
+        parsed.audioPreparationProfile,
+        parsed.audioChannelSelection,
+      )
     val transcription =
       try {
         if (parsed.continuousMelody) {
@@ -287,6 +297,7 @@ object TranscribeCli {
     var multiPass = false
     var continuousMelody = false
     var audioPreparationProfile = AudioPreparationProfile.RAW
+    var audioChannelSelection = AudioChannelSelection.MIX
     var listMidiTracks = false
     var midiTrackIndex: Int? = null
     var inputPath: String? = null
@@ -349,6 +360,13 @@ object TranscribeCli {
           audioPreparationProfile =
             AudioPreparationProfile.fromCliValue(value)
               ?: printUsageAndExit("Invalid audio preparation profile: $value. Choose raw or annotation-v1.")
+          i += 2
+        }
+        "--audio-channel" -> {
+          val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --audio-channel")
+          audioChannelSelection =
+            AudioChannelSelection.fromCliValue(value)
+              ?: printUsageAndExit("Invalid audio channel: $value. Choose mix, left, or right.")
           i += 2
         }
         "--list-tracks" -> {
@@ -419,6 +437,7 @@ object TranscribeCli {
       listMidiTracks = listMidiTracks,
       midiTrackIndex = midiTrackIndex,
       audioPreparationProfile = audioPreparationProfile,
+      audioChannelSelection = audioChannelSelection,
       lossless = lossless,
       metadata =
         if (
@@ -455,7 +474,7 @@ object TranscribeCli {
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length] [--lossless]
           [--school <value>] [--song <value>] [--song-japanese <value>]
-          [--disable-volume] [--multi-pass] [--continuous-melody] [--audio-preparation <raw|annotation-v1>]
+          [--disable-volume] [--multi-pass] [--continuous-melody] [--audio-preparation <raw|annotation-v1>] [--audio-channel <mix|left|right>]
           [--track <number>]
         transcribe <input.mid> --list-tracks
 
@@ -477,6 +496,7 @@ object TranscribeCli {
         - --track selects a 1-based candidate from --list-tracks; the recommended first candidate is the default
         - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
         - --audio-preparation selects raw input (default) or the shared annotation-v1 conditioning profile for WAV/MP3; the selected profile and report are recorded in the export.
+        - --audio-channel selects mono mix, stereo left, or stereo right for WAV/MP3; original playback/source file is unchanged.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
         - Audio output uses @ShakuHeroSong/1 lossless format by default: JSON is authoritative; the following notation is a readable preview.
         - MIDI output is readable notation by default; --lossless writes @ShakuHeroSong/1 with authoritative song JSON and a readable notation preview.
@@ -504,5 +524,6 @@ object TranscribeCli {
     val metadata: SongNotationMetadata?,
     val lossless: Boolean,
     val audioPreparationProfile: AudioPreparationProfile = AudioPreparationProfile.RAW,
+    val audioChannelSelection: AudioChannelSelection = AudioChannelSelection.MIX,
   )
 }

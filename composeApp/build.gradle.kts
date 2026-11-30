@@ -299,6 +299,10 @@ tasks.register<JavaExec>("transcribe") {
     argsList.add("--audio-preparation")
     argsList.add(profile)
   }
+  project.findProperty("audioChannelSelection")?.toString()?.takeIf(String::isNotBlank)?.let { selection ->
+    argsList.add("--audio-channel")
+    argsList.add(selection)
+  }
   args = argsList
 }
 
@@ -318,10 +322,15 @@ tasks.register<JavaExec>("cleanAudio") {
 
   val audioFile = project.findProperty("audioFile")?.toString()
   val cleanedAudioFile = project.findProperty("cleanedAudioFile")?.toString()
+  val audioChannelSelection = project.findProperty("audioChannelSelection")?.toString()
   args =
     listOfNotNull(
       audioFile?.takeIf(String::isNotBlank),
       cleanedAudioFile?.takeIf(String::isNotBlank),
+    ) +
+    listOfNotNull(
+      audioChannelSelection?.takeIf(String::isNotBlank)?.let { "--audio-channel" },
+      audioChannelSelection?.takeIf(String::isNotBlank),
     )
 }
 

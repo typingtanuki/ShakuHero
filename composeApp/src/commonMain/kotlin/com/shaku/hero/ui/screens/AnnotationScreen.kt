@@ -84,6 +84,7 @@ import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.data.AnnotationReviewDecision
 import com.shaku.hero.data.AudioAnnotationDraft
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -360,9 +361,51 @@ fun AnnotationScreen(
         style = MaterialTheme.typography.caption,
       )
       Text(
-        "Conditioned audio is used for generated notes; playback remains the original recording.",
+        "Filtering and channel selection affect analysis, not original-audio playback.",
         style = MaterialTheme.typography.caption,
       )
+      if (state.audioChannelCount >= 2) {
+        Text("Analysis channel", style = MaterialTheme.typography.caption)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          AudioChannelSelection.entries.forEach { selection ->
+            TextButton(
+              onClick = { viewModel.setAudioChannelSelection(selection) },
+              enabled =
+                state.canChangeAudioChannel &&
+                  state.analysisStage == null &&
+                  !state.isTranscriptionPreparing &&
+                  !state.isSpectrogramPreparing &&
+                  state.audioChannelSelection != selection,
+              modifier = Modifier.semantics { selected = state.audioChannelSelection == selection },
+            ) {
+              Text(
+                when (selection) {
+                  AudioChannelSelection.MIX -> "Mix"
+                  AudioChannelSelection.LEFT -> "Left"
+                  AudioChannelSelection.RIGHT -> "Right"
+                },
+              )
+            }
+          }
+        }
+        val selectedChannelName =
+          when (state.audioChannelSelection) {
+            AudioChannelSelection.MIX -> "Mix"
+            AudioChannelSelection.LEFT -> "Left"
+            AudioChannelSelection.RIGHT -> "Right"
+          }
+        Text(
+          "Current analysis channel: $selectedChannelName",
+          style = MaterialTheme.typography.caption,
+        )
+        if (!state.canChangeAudioChannel) {
+          Text(
+            "Channel selection is locked after notation edits; reimport the source to analyze another channel.",
+            style = MaterialTheme.typography.caption,
+          )
+        }
+      }
+
       FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         TextButton(
           onClick = { viewModel.setSpectrogramSource(AnnotationSpectrogramSource.ORIGINAL) },

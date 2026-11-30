@@ -8,6 +8,7 @@ import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AnnotationDraftSource
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AudioAnnotationDraft
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.InMemoryAppPreferences
@@ -185,6 +186,7 @@ class FakeAudioFileReader : AudioFileReader {
     path: String,
     onInfo: (AudioStreamInfo) -> Unit,
     onSamples: (FloatArray) -> Unit,
+    channelSelection: AudioChannelSelection,
   ) {
     onInfo(AudioStreamInfo(sampleRate = 44100, channels = 1, durationMs = 1L))
     onSamples(floatArrayOf(0f, 0.25f, -0.25f, 0f))

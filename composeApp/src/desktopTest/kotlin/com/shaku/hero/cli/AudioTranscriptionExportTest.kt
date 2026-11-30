@@ -6,6 +6,7 @@ import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.TempoEstimate
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthCandidate
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiPitchDatabase
@@ -97,6 +98,7 @@ class AudioTranscriptionExportTest {
                 noiseGateThresholdRms = 0.02f,
                 normalizationGain = 2f,
               ),
+            audioChannelSelection = AudioChannelSelection.RIGHT,
           )
         val exported = AudioTranscriptionExport.song(transcription, options, source)
         val text = SongNotationParser.toSongText(exported)
@@ -111,6 +113,7 @@ class AudioTranscriptionExportTest {
         assertEquals(ShakuhachiLength.L_2_4, song.recommendedLength)
         assertEquals(listOf(37L, 41L, 73L, 29L, 31L, 33L), song.notes.map { note -> note.measuredDurationMs })
         assertEquals(listOf(0.9f, 0.2f, 0.8f, null, 0.1f, 0.8f), song.notes.map { note -> note.transcriptionConfidence })
+        assertEquals(AudioChannelSelection.RIGHT, diagnostics.audioChannelSelection)
         assertEquals(List(6) { 1f }, song.notes.map { note -> note.volume })
         assertEquals(List(6) { 0 }, song.notes.map { note -> note.volumeFadeCount })
         assertEquals("original.wav", diagnostics.sourceFileName)
