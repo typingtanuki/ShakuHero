@@ -151,7 +151,9 @@ class ShakuhachiCorpusTest {
       val convertedNotes =
         MidiShakuConverter(midiParser, length)
           .processFile("Kojo No Tsuki.mid")
+          .candidates
           .firstOrNull()
+          ?.song
           ?.notes
           .orEmpty()
       val convertedPitches =

@@ -11,6 +11,7 @@ import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
+import com.shaku.hero.data.MidiTrackCandidate
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.SongNotationMetadata
 import com.shaku.hero.data.SongNotationParser
@@ -24,23 +25,43 @@ object TranscribeCli {
     kotlin.system.exitProcess(run(args))
   }
 
-  private fun run(args: Array<String>): Int {
+  internal fun run(args: Array<String>): Int {
     if (args.isEmpty()) {
       printUsageAndExit("Missing input file path.")
     }
 
     val parsed = parseArgs(args)
     val inputPath = parsed.inputPath ?: printUsageAndExit("Missing input file path.")
-    val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
-    val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
-    if (path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)) {
+    val isMidiInput = path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)
+    if (isMidiInput) {
       if (parsed.multiPass || parsed.continuousMelody) {
         System.err.println("Audio-only transcription flags cannot be used with MIDI.")
         return 1
       }
-      return transcribeMidi(path, target, parsed.metadata, parsed.disableVolume)
+      if (parsed.listMidiTracks && parsed.midiTrackIndex != null) {
+        System.err.println("--list-tracks and --track cannot be used together.")
+        return 1
+      }
+      val outputPath = parsed.outputPath?.replaceFirst("~", System.getProperty("user.home"))
+      if (!parsed.listMidiTracks && outputPath == null) {
+        printUsageAndExit("Missing output file path.")
+      }
+      return transcribeMidi(
+        path,
+        outputPath,
+        parsed.metadata,
+        parsed.disableVolume,
+        parsed.midiTrackIndex,
+        parsed.listMidiTracks,
+      )
     }
+    if (parsed.listMidiTracks || parsed.midiTrackIndex != null) {
+      System.err.println("--list-tracks and --track require a MIDI input file.")
+      return 1
+    }
+    val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
+    val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
     val transcriber = AudioFileTranscriber(JvmAudioFileReader())
     val transcription =
       try {
@@ -100,24 +121,60 @@ object TranscribeCli {
 
   private fun transcribeMidi(
     inputPath: String,
-    outputPath: String,
+    outputPath: String?,
     metadataOverrides: SongNotationMetadata?,
     disableVolume: Boolean,
+    midiTrackIndex: Int?,
+    listMidiTracks: Boolean,
   ): Int {
-    val songs = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
-    val song =
-      songs.firstOrNull() ?: run {
-        System.err.println("No shakuhachi-compatible tracks could be converted from the MIDI file.")
+    val result = MidiShakuConverter(MidiParser(JvmMidiResourceReader())).processFile(inputPath)
+    val failure = result.failure
+    if (failure != null) {
+      System.err.println(failure.message)
+      return 1
+    }
+    if (listMidiTracks) {
+      println(formatMidiTrackList(result.candidates))
+      return 0
+    }
+
+    val selectedIndex = midiTrackIndex ?: 1
+    val candidate =
+      result.candidates.getOrNull(selectedIndex - 1) ?: run {
+        System.err.println(
+          "MIDI track selection $selectedIndex is out of range; ${result.candidates.size} candidates are available. Use --list-tracks.",
+        )
         return 1
       }
+    val target =
+      outputPath ?: run {
+        System.err.println("Missing notation output path.")
+        return 1
+      }
+    val song = candidate.song
     val metadata =
       (metadataOverrides ?: SongNotationMetadata()).withFallback(SongNotationMetadata.fromSong(song))
     val notation = notationForOutput(song.notes, song.title, metadata, disableVolume)
-    if (!writeNotation(outputPath, notation)) return 1
+    if (!writeNotation(target, notation)) return 1
 
+    println("Selected MIDI track $selectedIndex: ${song.versionLabel ?: song.title}")
     println("Audio pitch metrics: N/A (MIDI conversion does not use pitch detection).")
     return 0
   }
+
+  internal fun formatMidiTrackList(candidates: List<MidiTrackCandidate>): String =
+    candidates
+      .mapIndexed { index, candidate ->
+        buildString {
+          append("${index + 1}. ")
+          if (index == 0) append("Recommended — ")
+          append(candidate.song.title)
+          append(" — ")
+          append(candidate.song.versionLabel ?: "Track")
+          append(" (pitch-fit score: ${candidate.fitScore}): ")
+          append(candidate.recommendationReason)
+        }
+      }.joinToString("\n")
 
   internal fun notationForOutput(
     notes: List<ShakuhachiNoteWithRegister>,
@@ -196,6 +253,8 @@ object TranscribeCli {
     var disableVolume = false
     var multiPass = false
     var continuousMelody = false
+    var listMidiTracks = false
+    var midiTrackIndex: Int? = null
     var inputPath: String? = null
     var outputPath: String? = null
 
@@ -246,6 +305,17 @@ object TranscribeCli {
         "--continuous-melody" -> {
           continuousMelody = true
           i += 1
+        }
+        "--list-tracks" -> {
+          listMidiTracks = true
+          i += 1
+        }
+        "--track" -> {
+          val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --track")
+          val selectedTrack = value.toIntOrNull() ?: printUsageAndExit("Invalid MIDI track selection: $value")
+          if (selectedTrack < 1) printUsageAndExit("MIDI track selection must be at least 1.")
+          midiTrackIndex = selectedTrack
+          i += 2
         }
 
         "--bpm" -> {
@@ -301,6 +371,8 @@ object TranscribeCli {
       disableVolume = disableVolume,
       multiPass = multiPass,
       continuousMelody = continuousMelody,
+      listMidiTracks = listMidiTracks,
+      midiTrackIndex = midiTrackIndex,
       metadata =
         if (
           school != null ||
@@ -336,12 +408,15 @@ object TranscribeCli {
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length]
           [--school <value>] [--song <value>] [--song-japanese <value>]
-          [--disable-volume] [--multi-pass] [--continuous-melody]
+          [--disable-volume] [--multi-pass] [--continuous-melody] [--track <number>]
+        transcribe <input.mid> --list-tracks
 
       Examples:
         transcribe some/file.mp3 some/output.txt
         transcribe some/file.wav some/output.txt --bpm 90 --length L_1_8
         transcribe some/file.mid some/output.txt
+        transcribe some/file.mid --list-tracks
+        transcribe some/file.mid some/output.txt --track 2
 
       Notes:
         - --disable-volume omits starting volume levels and fade/crescendo markers from notation output
@@ -350,6 +425,8 @@ object TranscribeCli {
         - Tempo detection and --bpm apply to WAV/MP3; MIDI uses tempo stored in the file
         - Audio transcription selects flute length automatically unless --length specifies a known length; --auto-length overrides it
         - --length applies to audio transcription; MIDI conversion selects its best-fitting supported length
+        - --list-tracks prints ranked convertible MIDI tracks and does not require a notation output path
+        - --track selects a 1-based candidate from --list-tracks; the recommended first candidate is the default
         - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
         - Audio output uses the existing @ShakuHeroSong/1 lossless format: JSON is authoritative; the following notation is a readable preview.
@@ -372,6 +449,8 @@ object TranscribeCli {
     val disableVolume: Boolean,
     val multiPass: Boolean,
     val continuousMelody: Boolean,
+    val listMidiTracks: Boolean,
+    val midiTrackIndex: Int?,
     val metadata: SongNotationMetadata?,
   )
 }

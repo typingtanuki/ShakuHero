@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 41
+revision: 42
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
@@ -54,7 +54,7 @@ Example metadata properties:
   -Phistory=notes -Pcatalog=Kinko-Honkyoku -Pcentury=Edo-period -Partist=Anonymous
 ```
 
-The direct `TranscribeCli` entry point takes `<input-file> <notation-output-file>` and accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, and `--help`/`-h`. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell. The `TranscribeCli` usage text currently omits some accepted metadata options.
+The direct `TranscribeCli` entry point accepts either `<input-file> <notation-output-file>` or `<input.mid> --list-tracks`. It accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, `--track <number>`, `--list-tracks`, and `--help`/`-h`. MIDI listing does not require an output path. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell.
 
 ### Audio pitch metrics
 
@@ -62,7 +62,7 @@ For WAV/MP3, the CLI reports mean supported-candidate pYIN emission score per ab
 
 ### MIDI track selection and pitch-metric applicability
 
-For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and prefers instrument groups in this order: Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then any remaining valid track. The CLI exports only the first converted song from the highest-priority nonempty group, preserving MIDI track order within that group. No convertible track returns nonzero. Valid MIDI conversion prints pYIN pitch metrics as not applicable because it does not use pitch detection; no audio metric-based exit gate applies. `--bpm` and `--length` do not change MIDI timing or selected length; the MIDI tempo and best-fitting supported length are used. `--multi-pass` is audio-only and returns nonzero if used with MIDI.
+For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and ranks all eligible candidates by instrument family (Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then other instruments), pitch-fit score, and source order. The CLI prints the full ranking with `--list-tracks` (without requiring an output path), exports the recommended first candidate by default, and `--track <number>` selects a 1-based candidate from the list. The two selection options are mutually exclusive. No suitable candidate returns nonzero; invalid files, unsupported formats, and unsuitable files have distinct errors. Valid MIDI conversion prints pYIN pitch metrics as not applicable because it does not use pitch detection; no audio metric-based exit gate applies. `--bpm` and `--length` do not change MIDI timing or selected length; the MIDI tempo and best-fitting supported length are used. `--multi-pass` is audio-only and returns nonzero if used with MIDI.
 
 For MIDI input, explicitly supplied metadata overrides matching converted-song fields; fields omitted from the command retain MIDI metadata. Audio has no source-song metadata, so only supplied values are written. Metadata values containing newlines, carriage returns, or leading/trailing whitespace are JSON-quoted in the notation header. See [notation metadata front matter](shakuhachi-notation.md#metadata-front-matter) for the format, supported keys, and export behavior.
 

@@ -11,5 +11,7 @@ data class TrackInfo(
   val trackName: String?,
   val instrumentName: String?,
   val recommendedLength: ShakuhachiLength,
+  val instrumentPreferenceRank: Int,
+  val fitScore: Int,
   val noteTimings: List<KinkoNoteTiming> = emptyList(),
 )

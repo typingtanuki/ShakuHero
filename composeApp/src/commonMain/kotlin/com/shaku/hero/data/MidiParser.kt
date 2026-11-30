@@ -8,6 +8,10 @@ private data class MidiTrackChunk(
   val length: Int,
 )
 
+class UnsupportedMidiFileException(
+  message: String,
+) : IllegalArgumentException(message)
+
 class MidiParser(
   private val midiResourceReader: MidiResourceReader,
 ) {
@@ -37,8 +41,11 @@ class MidiParser(
     val format = reader.readShort()
     val trackCount = reader.readShort()
     val rawDivision = reader.readShort()
-    if (format !in 0..2 || trackCount == 0 || (format == 0 && trackCount != 1)) {
-      throw IllegalArgumentException("Invalid MIDI file: unsupported format or track count")
+    if (format !in 0..2) {
+      throw UnsupportedMidiFileException("Unsupported MIDI file format: $format")
+    }
+    if (trackCount == 0 || (format == 0 && trackCount != 1)) {
+      throw IllegalArgumentException("Invalid MIDI file: unsupported track count")
     }
     if (rawDivision == 0) {
       throw IllegalArgumentException("Invalid MIDI file: zero time division")
@@ -50,7 +57,7 @@ class MidiParser(
     }
 
     if (rawDivision and 0x8000 != 0) {
-      throw IllegalArgumentException("Unsupported MIDI file: SMPTE time division")
+      throw UnsupportedMidiFileException("Unsupported MIDI file: SMPTE time division")
     }
     val division = rawDivision
 
@@ -82,8 +89,10 @@ class MidiParser(
           .flatMapIndexed { index, track ->
             track.unsupportedFeatures.map { "track ${index + 1}: $it" }
           }.distinct()
-      require(unsupported.isEmpty()) {
-        "Unsupported MIDI features in '$filePath': ${unsupported.joinToString(", ")}"
+      if (unsupported.isNotEmpty()) {
+        throw UnsupportedMidiFileException(
+          "Unsupported MIDI features in '$filePath': ${unsupported.joinToString(", ")}",
+        )
       }
     }
     val fileTempoChanges = if (format == 2) emptyList() else trackMetadata.flatMap { it.tempoChanges }.sortedBy { it.tick }

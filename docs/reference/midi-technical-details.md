@@ -45,9 +45,9 @@ For quantized note values, one quarter note is four sixteenth units. Each note d
 
 The converter separately retains each event's onset and duration on an integer sixteenth-unit source grid in `KinkoScoreTiming`. Tick positions not on that grid are rounded. This source timing, tempo map, and meter metadata are distinct from the simplified note-duration value; the MIDI renderer can therefore preserve source event spacing even when displayed note values are quantized. MIDI-imported beat points are derived from meter and note onsets for Kinko-style display; they are a display grid, not source-authored Kinko timing.
 
-## Track-group priority and output
+## Candidate ranking and output
 
-When several instrument groups are eligible, only the highest-priority nonempty group is offered: Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then any remaining eligible instruments. The app import flow returns the tracks in that chosen group for the user to select. The desktop transcription CLI exports only the first converted track in the chosen group, preserving MIDI order; see [command-line interfaces](cli.md#end-user-audio-and-midi-transcription-cli).
+Eligible tracks are retained as separate candidates, ordered by instrument family (Shakuhachi; Shamisen or Koto; brass, reed, pipe, or harmonica; synth; then other eligible instruments), pitch-fit score, and source order. The app shows track/channel labels, the recommendation rationale and fit score, lets users preview candidates, and reports why unsuitable tracks were skipped. The desktop CLI lists candidates with `--list-tracks` and exports the recommended first candidate by default; `--track <number>` selects a 1-based candidate from that list. The generated bundled-song catalog intentionally keeps only candidates from the highest-priority instrument family. See [command-line interfaces](cli.md#end-user-audio-and-midi-transcription-cli).
 
 MIDI conversion can retain velocity and selected expression data. The `disableVolume` CLI option omits starting-volume and fade/crescendo transcription; it does not disable every independent MIDI control such as pitch bend or vibrato. See [notation text syntax](shakuhachi-notation.md#text-input-grammar) for which dynamics can be represented in the text format.
 

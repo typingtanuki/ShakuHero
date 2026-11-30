@@ -18,6 +18,9 @@ import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
+import com.shaku.hero.data.MidiImportFailureKind
+import com.shaku.hero.data.MidiTrackCandidate
+import com.shaku.hero.data.MidiTrackRejection
 import com.shaku.hero.data.PerformanceTake
 import com.shaku.hero.data.PerformanceTakeStorage
 import com.shaku.hero.data.SavedSongLoadIssue
@@ -183,7 +186,9 @@ data class HeroUiState(
   override val searchQuery: String = "",
   override val noteCorrectDurationProgress: Map<Int, Float> = emptyMap(),
   override val songStringInput: String = "",
-  override val importedMidiTracks: List<ShakuhachiSong> = emptyList(),
+  override val importedMidiTracks: List<MidiTrackCandidate> = emptyList(),
+  override val importedMidiRejections: List<MidiTrackRejection> = emptyList(),
+  override val previewingMidiTrackId: String? = null,
   override val isImportingFile: Boolean = false,
   override val importedFileName: String? = null,
   override val errorTitle: String? = null,
@@ -241,6 +246,7 @@ class HeroViewModel(
   private var songSelectionJob: Job? = null
   private var fileImportJob: Job? = null
   private var songSelectionGeneration = 0L
+  private var midiPreviewJob: Job? = null
   private val processingScope = CoroutineScope(Dispatchers.Default)
   private var pitchMatchPrecision: Float = 0.8f
   private var volumeThreshold: Float = 5.0f
@@ -495,6 +501,7 @@ class HeroViewModel(
   }
 
   fun selectSong(song: ShakuhachiSong) {
+    stopMidiPreview()
     val generation = ++songSelectionGeneration
     songSelectionJob?.cancel()
     if (isMicrophonePracticeActive) stopMicrophone()
@@ -576,6 +583,7 @@ class HeroViewModel(
   }
 
   fun playSongByMachine() {
+    stopMidiPreview()
     val resuming = isPaused
     if (isPaused) {
       isPaused = false
@@ -808,6 +816,7 @@ class HeroViewModel(
   }
 
   fun stopPlaying() {
+    stopMidiPreview()
     if (isMicrophonePracticeActive) stopMicrophone()
     playJob?.cancel()
     playJob = null
@@ -1319,6 +1328,7 @@ class HeroViewModel(
   }
 
   fun cleanup() {
+    stopMidiPreview()
     pendingPerformanceTakeStart = false
     finishPerformanceTakeRecording()
     tonePlayer?.stopTakePlayback()
@@ -1750,14 +1760,102 @@ class HeroViewModel(
     }
   }
 
+  fun previewImportedMidiTrack(candidate: MidiTrackCandidate) {
+    val previewPlayer = tonePlayer ?: return
+    val song = candidate.song
+    if (_uiState.value.previewingMidiTrackId == song.id) {
+      stopMidiPreview()
+      return
+    }
+    stopMidiPreview()
+    _uiState.update { it.copy(previewingMidiTrackId = song.id) }
+    midiPreviewJob =
+      processingScope.launch {
+        var remainingPreviewMs = 6_000L
+        try {
+          for (index in song.notes.indices) {
+            if (remainingPreviewMs <= 0L) break
+            currentCoroutineContext().ensureActive()
+            val state = _uiState.value
+            val note = song.notes[index]
+            val durationMs =
+              song
+                .durationMsAt(
+                  song.noteStartInSixteenths(index),
+                  song.noteDurationInSixteenths(index),
+                  state.bpm.coerceAtLeast(1).toFloat(),
+                  note.measuredDurationMs,
+                ).coerceAtLeast(1L)
+                .coerceAtMost(1_200L)
+                .coerceAtMost(remainingPreviewMs)
+            if (note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END) {
+              val pitch =
+                ShakuhachiPitchDatabase.resolvePitchTarget(
+                  note,
+                  song.recommendedLength ?: state.selectedLength,
+                  state.customPitchRange.takeIf { state.useCustomRange },
+                  state.tozanPitchCalibration,
+                  state.kskPitchCalibration,
+                  state.notation.presetId == NotationPresetId.KSK,
+                  state.instrumentPitchCalibration,
+                  includeKskU = state.notation.noteGlyphSet.supportsU(),
+                )
+              if (pitch != null) {
+                val volume = (note.volume * 0.45f).coerceIn(0f, 0.45f)
+                previewPlayer.playTone(
+                  frequency = pitch.frequency,
+                  durationMs = durationMs,
+                  volume = volume,
+                  attackStrength = note.attackStrength,
+                  releaseStrength = note.releaseStrength,
+                  vibrato = note.vibrato,
+                  tremoloAmplitude = note.tremoloAmplitude,
+                  pitchBend = note.pitchBend,
+                  decay = note.decay,
+                  expression = note.expression,
+                  brightness = note.brightness,
+                  aftertouch = note.aftertouch,
+                  portamento = note.portamento,
+                  repeatArticulation = note.hasRepeatArticulationAfter(song.notes.getOrNull(index - 1)),
+                  endVolume = ((note.endVolume ?: note.volume) * 0.45f).coerceIn(0f, 0.45f),
+                )
+              }
+            }
+            delay(durationMs)
+            if (_uiState.value.previewingMidiTrackId == song.id) previewPlayer.stopTone()
+            remainingPreviewMs -= durationMs
+          }
+        } finally {
+          if (_uiState.value.previewingMidiTrackId == song.id) {
+            previewPlayer.stopTone()
+            _uiState.update { state ->
+              if (state.previewingMidiTrackId == song.id) state.copy(previewingMidiTrackId = null) else state
+            }
+          }
+        }
+      }
+  }
+
+  fun stopMidiPreview() {
+    midiPreviewJob?.cancel()
+    midiPreviewJob = null
+    tonePlayer?.stopTone()
+    _uiState.update { state ->
+      if (state.previewingMidiTrackId != null) state.copy(previewingMidiTrackId = null) else state
+    }
+  }
+
   fun importFile(
     filePath: String,
     displayName: String = filePath,
   ) {
+    stopMidiPreview()
     fileImportJob?.cancel()
     _uiState.update {
       it.copy(
         importedMidiTracks = emptyList(),
+        importedMidiRejections = emptyList(),
+        previewingMidiTrackId = null,
         isImportingFile = true,
         importedFileName = displayName,
         errorTitle = null,
@@ -1769,17 +1867,34 @@ class HeroViewModel(
         try {
           val extension = displayName.substringAfterLast('.', "").lowercase()
           if (extension == "mid" || extension == "midi") {
-            val tracks = songDatabase.getMidiShakuConverter().processImportedFile(filePath)
+            val importResult = songDatabase.getMidiShakuConverter().processImportedFile(filePath)
             currentCoroutineContext().ensureActive()
-            if (tracks.isEmpty()) {
-              _uiState.update { it.copy(isImportingFile = false) }
-              showError(
-                "Import Error",
-                "No convertible tracks were found in $displayName. Choose a MIDI file with a melodic track.",
-              )
+            val failure = importResult.failure
+            if (failure != null || importResult.candidates.isEmpty()) {
+              _uiState.update {
+                it.copy(
+                  isImportingFile = false,
+                  importedMidiRejections = importResult.rejectedTracks,
+                )
+              }
+              val title =
+                when (failure?.kind) {
+                  MidiImportFailureKind.INVALID_FILE -> "Invalid MIDI file"
+                  MidiImportFailureKind.UNSUPPORTED_FORMAT -> "Unsupported MIDI file"
+                  MidiImportFailureKind.NO_SUITABLE_TRACKS -> "No suitable MIDI tracks"
+                  null -> "Import Error"
+                }
+              val message =
+                failure?.message?.let { failureMessage -> "$displayName: $failureMessage" }
+                  ?: "No suitable melody tracks were found in $displayName."
+              showError(title, message)
             } else {
               _uiState.update {
-                it.copy(importedMidiTracks = tracks, isImportingFile = false)
+                it.copy(
+                  importedMidiTracks = importResult.candidates,
+                  importedMidiRejections = importResult.rejectedTracks,
+                  isImportingFile = false,
+                )
               }
             }
           } else if (extension == "wav" || extension == "mp3") {

@@ -37,7 +37,7 @@ class BundledMidiToneRoundTripTest {
         .shuffled(Random(SELECTION_SEED))
         .asSequence()
         .mapNotNull { fileName ->
-          converter.processFile("$fileName.mid").firstOrNull()?.let { song ->
+          converter.processFile("$fileName.mid").candidates.firstOrNull()?.song?.let { song ->
             if (song.notes.any { note -> note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END }) {
               fileName to song
             } else {

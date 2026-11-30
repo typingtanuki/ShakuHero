@@ -16,7 +16,9 @@ class KojoSyntheticTranscriptionTest {
     val song =
       MidiShakuConverter(MidiParser(JvmMidiResourceReader()))
         .processFile("Kojo No Tsuki.mid")
+        .candidates
         .firstOrNull()
+        ?.song
     assertTrue(song != null && song.notes.isNotEmpty(), "Kojo MIDI produced no reference notes")
 
     val sampleRate = 22050

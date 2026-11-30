@@ -197,8 +197,9 @@ class MidiTrackPlaybackTest {
         withTimeout(2_000) {
           while (viewModel.uiState.value.importedMidiTracks.size != 2) delay(5)
         }
-        val firstSongs = viewModel.uiState.value.importedMidiTracks
-        val firstIds = firstSongs.map { it.id }.toSet()
+        val firstCandidates = viewModel.uiState.value.importedMidiTracks
+        val firstSongs = firstCandidates.map { candidate -> candidate.song }
+        val firstIds = firstSongs.map { song -> song.id }.toSet()
         assertEquals(2, firstIds.size)
         assertTrue(firstIds.any { id -> id.endsWith("_track2_channel0") })
         assertTrue(firstIds.any { id -> id.endsWith("_track2_channel1") })
@@ -220,15 +221,17 @@ class MidiTrackPlaybackTest {
             delay(5)
           }
         }
-        val secondSongs = viewModel.uiState.value.importedMidiTracks
-        val secondIds = secondSongs.map { it.id }.toSet()
+        val secondCandidates = viewModel.uiState.value.importedMidiTracks
+        val secondSongs = secondCandidates.map { candidate -> candidate.song }
+        val secondIds = secondSongs.map { song -> song.id }.toSet()
         assertEquals(2, secondIds.size)
         assertTrue(firstIds.intersect(secondIds).isEmpty())
 
         viewModel.importFile("copy/Practice.mid", "Practice.mid")
         withTimeout(2_000) {
-          while (viewModel.uiState.value.importedMidiTracks
-              .map { it.id }
+          while (
+            viewModel.uiState.value.importedMidiTracks
+              .map { candidate -> candidate.song.id }
               .toSet() != firstIds
           ) {
             delay(5)
@@ -237,7 +240,7 @@ class MidiTrackPlaybackTest {
         assertEquals(
           firstIds,
           viewModel.uiState.value.importedMidiTracks
-            .map { it.id }
+            .map { candidate -> candidate.song.id }
             .toSet(),
         )
 
@@ -289,6 +292,60 @@ class MidiTrackPlaybackTest {
     }
 
   @Test
+  fun previewingAnImportedMidiCandidatePlaysAndStopsItsTone() =
+    runBlocking {
+      val reader =
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources() = emptyList<String>()
+
+          override fun readFileAsBytes(filePath: String): ByteArray =
+            when (filePath) {
+              "bundled-songs.json", "imported-notation-index.json" -> "[]".encodeToByteArray()
+              else -> ByteArray(0)
+            }
+        }
+      val tonePlayer = RecordingTonePlayer()
+      val viewModel =
+        HeroViewModel(
+          audioCapture = SilentAudioCapture(),
+          expectedNoteDetector = GoertzelNoteDetector(),
+          preferences = InMemoryAppPreferences(),
+          songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(reader))),
+          savedSongStorage = InMemorySavedSongStorage(),
+          songShareService = InMemorySongShareService(),
+          tonePlayer = tonePlayer,
+          performanceTakeStorage = null,
+        )
+      val song =
+        ShakuhachiSong(
+          id = "preview-midi-track",
+          title = "Preview",
+          notes =
+            listOf(
+              ShakuhachiNoteWithRegister(
+                note = ShakuhachiNote.RO,
+                register = ShakuhachiRegister.OTSU,
+                noteDuration = 16,
+              ),
+            ),
+          recommendedLength = ShakuhachiLength.L_1_8,
+        )
+
+      try {
+        viewModel.previewImportedMidiTrack(MidiTrackCandidate(song, 0, 0, "Shakuhachi patch"))
+        withTimeout(2_000) {
+          while (tonePlayer.tones.isEmpty()) delay(5)
+        }
+        assertEquals(song.id, viewModel.uiState.value.previewingMidiTrackId)
+        viewModel.stopMidiPreview()
+        assertEquals(null, viewModel.uiState.value.previewingMidiTrackId)
+        assertTrue(tonePlayer.stopCount > 0)
+      } finally {
+        viewModel.cleanup()
+      }
+    }
+
+  @Test
   fun playsEntireZuizuiTrackAtMidiTempo() =
     runBlocking {
       assertTrackPlayback("Zuizui.mid")
@@ -335,7 +392,12 @@ class MidiTrackPlaybackTest {
     val midiParser = MidiParser(JvmMidiResourceReader())
     val midi = midiParser.parseMidiFile(fileName)
     val sourceTrack = midi.tracks.maxBy { it.notes.size }
-    val song = MidiShakuConverter(midiParser).processFile(fileName).first()
+    val song =
+      MidiShakuConverter(midiParser)
+        .processFile(fileName)
+        .candidates
+        .first()
+        .song
     assertTrue(song.notes.isNotEmpty(), "$fileName did not convert to a song")
     assertTrue(song.kinkoScoreTiming?.noteTimings?.size == song.notes.size)
     assertTrue(song.kinkoScoreTiming.beatPoints.any { it.silent })
@@ -463,6 +525,7 @@ class MidiTrackPlaybackTest {
 
   private class RecordingTonePlayer : TonePlayer {
     val tones = mutableListOf<RequestedTone>()
+    var stopCount = 0
 
     override fun playTone(
       frequency: Float,
@@ -484,7 +547,9 @@ class MidiTrackPlaybackTest {
       tones.add(RequestedTone(frequency, durationMs))
     }
 
-    override fun stopTone() = Unit
+    override fun stopTone() {
+      stopCount += 1
+    }
   }
 
   private class SilentAudioCapture : AudioCapture {

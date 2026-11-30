@@ -307,160 +307,177 @@ class MidiShakuConverter(
     nextRegister: ShakuhachiRegister,
   ): Int = ShakuhachiSequencePitchMapper.transitionCost(prevNote, prevRegister, nextNote, nextRegister)
 
-  fun listTrackForInstrument(
-    tracks: List<TrackInfo>,
-    possibleInstruments: List<String>,
-  ): List<TrackInfo> =
-    tracks.mapNotNull { track ->
-      val instrumentMatch = track.instrumentName in possibleInstruments
+  fun processFile(filePath: String): MidiFileImportResult = processFile(filePath, stableSourceIdentity = false)
 
-      if (!instrumentMatch) {
-        null
-      } else {
-        track
-      }
-    }
-
-  fun processFile(filePath: String): List<ShakuhachiSong> = processFile(filePath, stableSourceIdentity = false)
-
-  fun processImportedFile(filePath: String): List<ShakuhachiSong> = processFile(filePath, stableSourceIdentity = true)
+  fun processImportedFile(filePath: String): MidiFileImportResult = processFile(filePath, stableSourceIdentity = true)
 
   private fun processFile(
     filePath: String,
     stableSourceIdentity: Boolean,
-  ): List<ShakuhachiSong> {
-    val songs = mutableListOf<ShakuhachiSong>()
-    try {
-      val midiData = midiParser.parseMidiFile(filePath)
-      val fileName =
-        filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
-      val songName =
-        NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
+  ): MidiFileImportResult {
+    val fileName =
+      filePath.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.')
+    val midiData =
+      try {
+        midiParser.parseMidiFile(filePath)
+      } catch (error: UnsupportedMidiFileException) {
+        return MidiFileImportResult(
+          candidates = emptyList(),
+          failure =
+            MidiImportFailure(
+              MidiImportFailureKind.UNSUPPORTED_FORMAT,
+              "Unsupported MIDI file '$fileName': ${error.message ?: "unsupported format or features."}",
+            ),
+        )
+      } catch (error: Exception) {
+        return MidiFileImportResult(
+          candidates = emptyList(),
+          failure =
+            MidiImportFailure(
+              MidiImportFailureKind.INVALID_FILE,
+              "Could not parse MIDI file '$fileName': ${error.message ?: "the file is invalid."}",
+            ),
+        )
+      }
+    val songName =
+      NameUtils.cleanName(midiData.songName?.takeIf { it.isNotBlank() } ?: fileName) ?: fileName
+    val impossibleInstruments =
+      MidiXylo + MidiEffects + MidiPercussive + MidiSfx + MidiBass
+    val candidateLengths =
+      listOf(ShakuhachiLength.L_1_8) + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }
+    val lengthConverters =
+      candidateLengths.map { candidateLength ->
+        candidateLength to MidiShakuConverter(midiParser, candidateLength, transcribeVolumeDynamics)
+      }
+    val validTracks = mutableListOf<TrackInfo>()
+    val rejectedTracks = mutableListOf<MidiTrackRejection>()
 
-      val validTracks: List<TrackInfo> =
-        midiData.tracks.mapNotNull { track ->
-          val impossibleInstruments =
-            MidiXylo + MidiEffects + MidiPercussive + MidiSfx + MidiBass
-          val instrumentMatch =
-            track.channel != GENERAL_MIDI_PERCUSSION_CHANNEL &&
-              (track.instrumentName == null || track.instrumentName !in impossibleInstruments)
-          val candidateLengths = listOf(ShakuhachiLength.L_1_8) + ShakuhachiLength.allLengths.filter { it != ShakuhachiLength.L_1_8 }
-          val bestFit =
-            candidateLengths
-              .map { candidateLength ->
-                candidateLength to
-                  MidiShakuConverter(midiParser, candidateLength, transcribeVolumeDynamics)
-                    .convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
-              }.filter { it.second.error == null && it.second.notes.isNotEmpty() }
-              .minByOrNull { it.second.fitScore ?: Int.MAX_VALUE }
-          val trackId =
-            listOfNotNull(
-              track.name.takeIf { it.isNotBlank() },
-              track.instrumentName,
-            ).joinToString(" / ")
-
-          if (!instrumentMatch) {
-            null
-          } else {
-            val chosenFit = bestFit
-            if (chosenFit == null) {
-              println("Skipping track '$trackId' in $fileName: no valid fit")
-              null
-            } else {
-              TrackInfo(
-                track,
-                chosenFit.second.notes,
-                track.name,
-                track.instrumentName,
-                chosenFit.first,
-                chosenFit.second.noteTimings,
-              )
-            }
-          }
+    midiData.tracks.forEachIndexed { index, track ->
+      val sourceTrackIndex = track.sourceTrackIndex ?: index
+      val trackLabel =
+        "Track ${sourceTrackIndex + 1}" +
+          (track.channel?.let { channel -> " · Channel ${channel + 1}" } ?: "")
+      val rejectionReason =
+        when {
+          track.channel == GENERAL_MIDI_PERCUSSION_CHANNEL ->
+            "General MIDI percussion channel 10 is not a pitched melody."
+          track.instrumentName != null && track.instrumentName in impossibleInstruments ->
+            "${track.instrumentName} is a non-melodic instrument patch."
+          track.notes.isEmpty() -> "Contains no note events."
+          else -> null
         }
-
-      val tracksForShakuhachi: List<TrackInfo> =
-        listTrackForInstrument(
-          validTracks,
-          listOf("Shakuhachi"),
-        )
-
-      val tracksForJapaneseInstruments: List<TrackInfo> =
-        listTrackForInstrument(
-          validTracks,
-          listOf("Shamisen", "Koto"),
-        )
-
-      val tracksForWindInstruments: List<TrackInfo> =
-        listTrackForInstrument(
-          validTracks,
-          MidiBrass + MidiReed + MidiPipe + listOf("Harmonica"),
-        )
-
-      val tracksForSynth: List<TrackInfo> =
-        listTrackForInstrument(
-          validTracks,
-          MidiSynth,
-        )
-
-      val parsedTrack: List<TrackInfo> =
-        tracksForShakuhachi.ifEmpty {
-          tracksForJapaneseInstruments.ifEmpty {
-            tracksForWindInstruments.ifEmpty {
-              tracksForSynth.ifEmpty {
-                validTracks
-              }
-            }
-          }
-        }
-
-      if (parsedTrack.isEmpty()) {
-        println("No valid tracks found in $fileName")
-        return emptyList()
+      if (rejectionReason != null) {
+        rejectedTracks.add(MidiTrackRejection(trackLabel, rejectionReason))
+        return@forEachIndexed
       }
 
-      val allUsedFeatures = mutableSetOf<String>()
-      parsedTrack.forEach { trackInfo ->
-        val epsilon = 0.01f
-        val notes = trackInfo.notes
-
-        fun Float.fmt() = (round(this * 100f) / 100f).toString()
-
-        fun List<Float>.rangeStr(): String {
-          val min = minOf { it }
-          val max = maxOf { it }
-          return if (abs(min - max) < epsilon) min.fmt() else "${min.fmt()}..${max.fmt()}"
+      val fitResults =
+        lengthConverters.map { conversion ->
+          conversion.first to conversion.second.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM)
         }
-
-        val vibratos = notes.map { it.vibrato }.filter { it > epsilon }
-        if (vibratos.isNotEmpty()) allUsedFeatures.add("vibrato (${vibratos.rangeStr()})")
-
-        val tremolos = notes.map { it.tremoloAmplitude }.filter { it > epsilon }
-        if (tremolos.isNotEmpty()) allUsedFeatures.add("tremoloAmplitude (${tremolos.rangeStr()})")
-
-        val decays = notes.map { it.decay }.filter { it > epsilon }
-        if (decays.isNotEmpty()) allUsedFeatures.add("decay (${decays.rangeStr()})")
-
-        val pitchBends = notes.map { it.pitchBend }
-        if (pitchBends.any { abs(it) > epsilon }) allUsedFeatures.add("pitchBend (${pitchBends.rangeStr()})")
-
-        val brightnesses = notes.map { it.brightness }
-        if (brightnesses.any { abs(it - 0.5f) > epsilon }) allUsedFeatures.add("brightness (${brightnesses.rangeStr()})")
-
-        val aftertouches = notes.map { it.aftertouch }.filter { it > epsilon }
-        if (aftertouches.isNotEmpty()) allUsedFeatures.add("aftertouch (${aftertouches.rangeStr()})")
-
-        if (notes.any { it.portamento }) allUsedFeatures.add("portamento")
+      val chosenFit =
+        fitResults
+          .filter { fit -> fit.second.error == null && fit.second.notes.isNotEmpty() }
+          .minByOrNull { fit -> fit.second.fitScore ?: Int.MAX_VALUE }
+      if (chosenFit == null) {
+        val reason =
+          fitResults
+            .mapNotNull { fit -> fit.second.error }
+            .firstOrNull()
+            ?: "No supported shakuhachi pitch fit was found."
+        rejectedTracks.add(MidiTrackRejection(trackLabel, reason))
+        return@forEachIndexed
       }
 
-      if (allUsedFeatures.isNotEmpty()) {
-        println("File '$fileName' uses: ${allUsedFeatures.sorted().joinToString(", ")}")
+      validTracks.add(
+        TrackInfo(
+          track = track,
+          notes = chosenFit.second.notes,
+          trackName = track.name,
+          instrumentName = track.instrumentName,
+          recommendedLength = chosenFit.first,
+          instrumentPreferenceRank = instrumentPreferenceRank(track.instrumentName),
+          fitScore = chosenFit.second.fitScore ?: Int.MAX_VALUE,
+          noteTimings = chosenFit.second.noteTimings,
+        ),
+      )
+    }
+
+    if (validTracks.isEmpty()) {
+      val detail =
+        if (midiData.tracks.isEmpty()) {
+          "The file contains no note-bearing tracks."
+        } else {
+          val reasons =
+            rejectedTracks
+              .take(3)
+              .joinToString("; ") { rejection -> "${rejection.trackLabel}: ${rejection.reason}" }
+          val remainingCount = rejectedTracks.size - 3
+          "Reasons: $reasons" +
+            if (remainingCount > 0) " and $remainingCount more." else "."
+        }
+      return MidiFileImportResult(
+        candidates = emptyList(),
+        rejectedTracks = rejectedTracks,
+        failure =
+          MidiImportFailure(
+            MidiImportFailureKind.NO_SUITABLE_TRACKS,
+            "No suitable melody tracks found in '$fileName'. $detail",
+          ),
+      )
+    }
+
+    val rankedTracks =
+      validTracks.sortedWith(
+        compareBy<TrackInfo> { trackInfo -> trackInfo.instrumentPreferenceRank }
+          .thenBy { trackInfo -> trackInfo.fitScore }
+          .thenBy { trackInfo -> trackInfo.track.sourceTrackIndex ?: Int.MAX_VALUE }
+          .thenBy { trackInfo -> trackInfo.track.channel ?: Int.MAX_VALUE },
+      )
+    val allUsedFeatures = mutableSetOf<String>()
+    rankedTracks.forEach { trackInfo ->
+      val epsilon = 0.01f
+      val notes = trackInfo.notes
+
+      fun Float.fmt() = (round(this * 100f) / 100f).toString()
+
+      fun List<Float>.rangeStr(): String {
+        val min = minOf { it }
+        val max = maxOf { it }
+        return if (abs(min - max) < epsilon) min.fmt() else "${min.fmt()}..${max.fmt()}"
       }
 
-      val trackNames =
-        parsedTrack.map { NameUtils.formatTrackName(it.instrumentName, it.trackName, songName) }
+      val vibratos = notes.map { it.vibrato }.filter { it > epsilon }
+      if (vibratos.isNotEmpty()) allUsedFeatures.add("vibrato (${vibratos.rangeStr()})")
 
-      parsedTrack.forEachIndexed { index, trackInfo ->
+      val tremolos = notes.map { it.tremoloAmplitude }.filter { it > epsilon }
+      if (tremolos.isNotEmpty()) allUsedFeatures.add("tremoloAmplitude (${tremolos.rangeStr()})")
+
+      val decays = notes.map { it.decay }.filter { it > epsilon }
+      if (decays.isNotEmpty()) allUsedFeatures.add("decay (${decays.rangeStr()})")
+
+      val pitchBends = notes.map { it.pitchBend }
+      if (pitchBends.any { abs(it) > epsilon }) allUsedFeatures.add("pitchBend (${pitchBends.rangeStr()})")
+
+      val brightnesses = notes.map { it.brightness }
+      if (brightnesses.any { abs(it - 0.5f) > epsilon }) allUsedFeatures.add("brightness (${brightnesses.rangeStr()})")
+
+      val aftertouches = notes.map { it.aftertouch }.filter { it > epsilon }
+      if (aftertouches.isNotEmpty()) allUsedFeatures.add("aftertouch (${aftertouches.rangeStr()})")
+
+      if (notes.any { it.portamento }) allUsedFeatures.add("portamento")
+    }
+
+    if (allUsedFeatures.isNotEmpty()) {
+      println("File '$fileName' uses: ${allUsedFeatures.sorted().joinToString(", ")}")
+    }
+
+    val trackNames =
+      rankedTracks.map { trackInfo ->
+        NameUtils.formatTrackName(trackInfo.instrumentName, trackInfo.trackName, songName)
+      }
+    val candidates =
+      rankedTracks.mapIndexed { index, trackInfo ->
         val trackNumber = (trackInfo.track.sourceTrackIndex ?: index) + 1
         val trackNumberLabel = "Track $trackNumber"
         val versionLabel =
@@ -469,8 +486,7 @@ class MidiShakuConverter(
             trackNames[index].takeIf { it.isNotBlank() && it != trackNumberLabel },
             trackInfo.track.channel?.let { channel -> "Channel ${channel + 1}" },
           ).joinToString(" · ")
-
-        songs.add(
+        val song =
           ShakuhachiSong(
             id =
               if (stableSourceIdentity) {
@@ -497,7 +513,7 @@ class MidiShakuConverter(
                 trackInfo.notes,
                 trackInfo.noteTimings,
                 trackInfo.track.timeSignatureChanges
-                  .firstOrNull { it.tick == 0L }
+                  .firstOrNull { change -> change.tick == 0L }
                   ?.timeSignature
                   ?: TimeSignature.COMMON_TIME,
                 trackInfo.track.timeSignatureChanges.map { change ->
@@ -506,17 +522,43 @@ class MidiShakuConverter(
               ),
             initialTempoBpm =
               trackInfo.track.tempoChanges
-                .firstOrNull { it.tick == 0L }
-                ?.let { 60_000_000f / it.microsecondsPerQuarter }
+                .firstOrNull { change -> change.tick == 0L }
+                ?.let { change -> 60_000_000f / change.microsecondsPerQuarter }
                 ?: 120f,
-          ),
+          )
+        MidiTrackCandidate(
+          song = song,
+          instrumentPreferenceRank = trackInfo.instrumentPreferenceRank,
+          fitScore = trackInfo.fitScore,
+          recommendationReason = recommendationReason(trackInfo.instrumentPreferenceRank),
         )
       }
-    } catch (e: Exception) {
-      println("Error parsing MIDI file $filePath: ${e.message}")
-    }
-    return songs
+    return MidiFileImportResult(candidates, rejectedTracks)
   }
+
+  private fun instrumentPreferenceRank(instrumentName: String?): Int =
+    when {
+      instrumentName == "Shakuhachi" -> 0
+      instrumentName == "Shamisen" || instrumentName == "Koto" -> 1
+      instrumentName != null &&
+        (
+          instrumentName in MidiBrass ||
+            instrumentName in MidiReed ||
+            instrumentName in MidiPipe ||
+            instrumentName == "Harmonica"
+        ) -> 2
+      instrumentName != null && instrumentName in MidiSynth -> 3
+      else -> 4
+    }
+
+  private fun recommendationReason(instrumentPreferenceRank: Int): String =
+    when (instrumentPreferenceRank) {
+      0 -> "Shakuhachi is the preferred instrument family; lower fit scores rank first."
+      1 -> "Japanese instruments rank after Shakuhachi; lower fit scores rank first."
+      2 -> "Wind instruments rank after Japanese instruments; lower fit scores rank first."
+      3 -> "Synth instruments rank after wind instruments; lower fit scores rank first."
+      else -> "Other pitched tracks rank after preferred families; lower fit scores rank first."
+    }
 
   private fun stableImportedSongId(
     midiData: MidiData,
@@ -569,11 +611,16 @@ class MidiShakuConverter(
   }
 
   fun loadMidiSongsFromMidi(onProgress: (String, Int, Int) -> Unit = { _, _, _ -> }): List<ShakuhachiSong> {
-    val midiFiles: List<String> = midiParser.getMidiFilesFromResources()
+    val midiFiles = midiParser.getMidiFilesFromResources()
+
     val allSongs =
       midiFiles.flatMapIndexed { index, file ->
         onProgress(file, index + 1, midiFiles.size)
-        processFile("$file.mid")
+        val candidates = processFile("$file.mid").candidates
+        val preferredRank = candidates.firstOrNull()?.instrumentPreferenceRank
+        candidates
+          .takeWhile { candidate -> candidate.instrumentPreferenceRank == preferredRank }
+          .map { candidate -> candidate.song }
       }
 
     val labelCountsByTitle =

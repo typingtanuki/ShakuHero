@@ -56,7 +56,10 @@ fun ImportScreen(
     }
   }
   DisposableEffect(viewModel) {
-    onDispose { viewModel.cancelFileImport() }
+    onDispose {
+      viewModel.cancelFileImport()
+      viewModel.stopMidiPreview()
+    }
   }
 
   Column(
@@ -80,6 +83,7 @@ fun ImportScreen(
         errorTitle = uiState.errorTitle,
         errorMessage = uiState.errorMessage,
         onSongSelected = viewModel::selectSong,
+        onPreviewMidiTrack = viewModel::previewImportedMidiTrack,
         onSongStringInputChanged = viewModel::setSongStringInput,
         onImportSongString = viewModel::importSongString,
         onImportFile = viewModel::importFile,

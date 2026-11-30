@@ -8,11 +8,11 @@ Hero and Challenge modes can load a song from a file or from ShakuHero's notatio
 2. Open the **File** tab.
 3. For audio, choose **Use selected length** to honor the Shakuhachi Length dropdown, or **Detect automatically** to infer a length from the full supported pitch table. Automatic selection can remain ambiguous; the review editor identifies alternatives. MIDI import is unaffected by this setting.
 4. Choose **Import File** and select a `.mid`/`.midi`, `.wav`, or `.mp3` file in the system picker. The selected filename and an import progress indicator appear while it is processed.
-5. For MIDI, select the track you want to practice. The results show the source filename and each track's number/name, instrument, and MIDI channel so similar titles can be distinguished. For audio, review the notation and select **Use notation** to continue.
+5. For MIDI, compare every eligible track/channel candidate, including its recommended rank, instrument/fit rationale, and fit score. **Preview track** to hear its converted notes, then choose **Use track** for the version you want. Any skipped tracks show their reason. For audio, review the notation and select **Use notation** to continue.
 6. In playback, choose **Save song**, enter a title, and confirm to keep a MIDI or audio-derived song.
 7. Choose **Share song** to export the current song as portable notation text. Android opens the system share chooser; desktop copies the text to the clipboard.
 
-MIDI tracks are converted to a monophonic shakuhachi line. The converter favors suitable melodic tracks when possible, but overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available and used to derive Kinko-style beat points from imported note timing; see the [MIDI reference](../reference/midi-technical-details.md).
+MIDI tracks are converted to a monophonic shakuhachi line. Eligible tracks appear in instrument-priority, pitch-fit, and source-order ranking; the first is recommended, but all candidates remain available to audition and select. Overlapping/polyphonic material is reduced and note lengths are quantized. MIDI time signature metadata is retained when available and used to derive Kinko-style beat points from imported note timing; see the [MIDI reference](../reference/midi-technical-details.md).
 
 WAV and MP3 files are transcribed from their audio. Results depend on clear, mostly monophonic shakuhachi audio; this is an estimate, not a source-separation tool. Length selection can honor the selected flute length or compare all supported lengths, including meri pitches. If the audio does not identify one length reliably, the review editor reports plausible alternatives. The app estimates tempo (falling back to 80 BPM when confidence is low) and clamps it to 40–120 BPM, matching the tempo controls. The desktop `transcribe` CLI accepts `--bpm` only in that range and clamps automatic tempo estimates to it. File decoding support can vary by platform. Notation durations are shown as sixteenth-note approximations, while playback uses the measured audio durations scaled by the tempo control.
 
@@ -33,6 +33,6 @@ Notation text uses the app's Kinko-kana input vocabulary, even if another displa
 ## If import fails
 
 - Confirm the extension is one of the file types offered by the picker.
-- For MIDI, try a file with a melodic track containing at least ten changing notes. Extremely short, percussion-only, or unsupported tracks may not convert.
+- For MIDI, tracks with fewer than ten monophonic events, only one repeated pitch, percussion, or unsupported instruments may be skipped; the result explains why.
 - For audio transcription, confirm the file contains a clear flute line, then choose a known length or automatic detection. If the review editor reports ambiguous lengths, select a known length and re-import.
-- If an import fails, the app shows a file-specific error. Failed MIDI imports clear prior track results; try another valid file, as the app does not repair malformed or unsupported files.
+- Invalid files, unsupported MIDI formats, and files with no suitable tracks have distinct errors. Failed MIDI imports clear prior track results; the app does not repair malformed or unsupported files.

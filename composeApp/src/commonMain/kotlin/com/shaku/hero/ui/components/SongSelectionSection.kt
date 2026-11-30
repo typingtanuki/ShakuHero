@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.AlertDialog
 import androidx.compose.material.Button
@@ -46,6 +47,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.data.MidiTrackCandidate
+import com.shaku.hero.data.MidiTrackRejection
 import com.shaku.hero.data.SavedSongLoadIssueType
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSong
@@ -451,6 +454,7 @@ fun songImportSection(
   errorTitle: String?,
   errorMessage: String?,
   onSongSelected: (ShakuhachiSong) -> Unit,
+  onPreviewMidiTrack: (MidiTrackCandidate) -> Unit,
   onSongStringInputChanged: (String) -> Unit,
   onImportSongString: () -> Unit,
   onImportFile: (String, String) -> Unit,
@@ -492,10 +496,13 @@ fun songImportSection(
       SongImportTab.FILE ->
         importFileTab(
           importedTracks = uiState.importedMidiTracks,
+          rejectedTracks = uiState.importedMidiRejections,
+          previewingTrackId = uiState.previewingMidiTrackId,
           isImportingFile = uiState.isImportingFile,
           importedFileName = uiState.importedFileName,
           onImportClick = { launcher.launch() },
           onTrackSelected = onSongSelected,
+          onPreviewTrack = onPreviewMidiTrack,
           selectedLength = uiState.selectedLength,
           onLengthChanged = onLengthChanged,
           lengthSelectionMode = uiState.lengthSelectionMode,
@@ -561,11 +568,14 @@ private fun importStringTab(
 
 @Composable
 private fun importFileTab(
-  importedTracks: List<ShakuhachiSong>,
+  importedTracks: List<MidiTrackCandidate>,
+  rejectedTracks: List<MidiTrackRejection>,
+  previewingTrackId: String?,
   isImportingFile: Boolean,
   importedFileName: String?,
   onImportClick: () -> Unit,
   onTrackSelected: (ShakuhachiSong) -> Unit,
+  onPreviewTrack: (MidiTrackCandidate) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
   lengthSelectionMode: TranscriptionLengthMode,
@@ -635,13 +645,48 @@ private fun importFileTab(
         contentPadding = PaddingValues(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        items(importedTracks) { song ->
-          songItem(
-            song = song,
-            isSelected = false,
-            onClick = { onTrackSelected(song) },
-            displayTitle = "${song.title} — ${song.versionLabel ?: "Track"}",
-          )
+        itemsIndexed(importedTracks, key = { _, candidate -> candidate.song.id }) { index, candidate ->
+          val song = candidate.song
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .border(1.dp, MaterialTheme.colors.onSurface.copy(alpha = 0.15f), MaterialTheme.shapes.small)
+                .padding(8.dp),
+          ) {
+            if (index == 0) {
+              Text(
+                "Recommended",
+                style = MaterialTheme.typography.caption.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colors.secondary,
+              )
+            }
+            Text("${index + 1}. ${song.title} — ${song.versionLabel ?: "Track"}", style = MaterialTheme.typography.subtitle2)
+            Text(candidate.recommendationReason, style = MaterialTheme.typography.caption)
+            Text("Pitch-fit score: ${candidate.fitScore}", style = MaterialTheme.typography.caption)
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.End,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              TextButton(onClick = { onPreviewTrack(candidate) }) {
+                Text(if (previewingTrackId == song.id) "Stop preview" else "Preview track ${index + 1}")
+              }
+              TextButton(onClick = { onTrackSelected(song) }) {
+                Text("Use track ${index + 1}")
+              }
+            }
+          }
+        }
+        if (rejectedTracks.isNotEmpty()) {
+          item {
+            Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
+              Text("Skipped tracks", style = MaterialTheme.typography.subtitle1.copy(fontWeight = FontWeight.Bold))
+              rejectedTracks.forEach { rejection ->
+                Text("${rejection.trackLabel}: ${rejection.reason}", style = MaterialTheme.typography.caption)
+              }
+            }
+          }
         }
       }
     }

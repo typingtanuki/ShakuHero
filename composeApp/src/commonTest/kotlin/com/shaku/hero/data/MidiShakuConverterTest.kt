@@ -407,6 +407,88 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun returnsAllConvertibleTracksInInstrumentAndPitchFitOrder() {
+    val pitches = listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65)
+    val midiBytes =
+      buildMidiFile(
+        buildNoteTrack(channel = 0, pitches = pitches, program = 73),
+        buildNoteTrack(channel = 1, pitches = pitches, program = 106),
+        buildNoteTrack(channel = 2, pitches = pitches, program = 77),
+      )
+    val parser =
+      MidiParser(
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray = midiBytes
+        },
+      )
+
+    val result = MidiShakuConverter(parser).processFile("ranked.mid")
+
+    assertNull(result.failure)
+    assertEquals(3, result.candidates.size)
+    val candidates = result.candidates
+    val shakuhachiSong = candidates[0].song
+    val shamisenSong = candidates[1].song
+    val fluteSong = candidates[2].song
+    val shakuhachiLabel = shakuhachiSong.versionLabel ?: ""
+    val shamisenLabel = shamisenSong.versionLabel ?: ""
+    val fluteLabel = fluteSong.versionLabel ?: ""
+    assertTrue(shakuhachiLabel.contains("Shakuhachi"))
+    assertTrue(shamisenLabel.contains("Shamisen"))
+    assertTrue(fluteLabel.contains("Flute"))
+    assertTrue(result.candidates[0].recommendationReason.contains("preferred instrument family"))
+    assertTrue(result.candidates.all { candidate -> candidate.fitScore >= 0 })
+  }
+
+  @Test
+  fun distinguishesInvalidUnsupportedAndUnsuitableMidiFiles() {
+    val invalidResult = converter.processFile("invalid.mid")
+    assertEquals(MidiImportFailureKind.INVALID_FILE, invalidResult.failure?.kind)
+
+    val unsupportedBytes =
+      buildMidiFile(
+        buildNoteTrack(
+          channel = 0,
+          pitches = listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65),
+        ),
+      ).apply {
+        this[12] = 0x80.toByte()
+      }
+    val unsupportedParser =
+      MidiParser(
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray = unsupportedBytes
+        },
+      )
+    val unsupportedResult = MidiShakuConverter(unsupportedParser).processFile("smpte.mid")
+    assertEquals(MidiImportFailureKind.UNSUPPORTED_FORMAT, unsupportedResult.failure?.kind)
+
+    val percussionBytes =
+      buildMidiFile(
+        buildNoteTrack(
+          GENERAL_MIDI_PERCUSSION_CHANNEL,
+          listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65),
+        ),
+      )
+    val percussionParser =
+      MidiParser(
+        object : MidiResourceReader {
+          override fun getMidiFilesFromResources(): List<String> = emptyList()
+
+          override fun readFileAsBytes(filePath: String): ByteArray = percussionBytes
+        },
+      )
+    val unsuitableResult = MidiShakuConverter(percussionParser).processFile("drums.mid")
+    assertEquals(MidiImportFailureKind.NO_SUITABLE_TRACKS, unsuitableResult.failure?.kind)
+    val unsuitableReason = unsuitableResult.failure?.message.orEmpty()
+    assertTrue(unsuitableReason.contains("percussion channel 10"))
+  }
+
+  @Test
   fun generalMidiPercussionChannelIsNotImportedAsPitchedMelody() {
     val midiBytes =
       buildMidiFile(
@@ -430,7 +512,9 @@ class MidiShakuConverterTest {
     assertEquals(10, track.notes.size)
     val midiConverter = MidiShakuConverter(parser)
     assertNull(midiConverter.convertMidiToShakuhachiNotes(track.notes, track.tempoBPM).error)
-    assertTrue(midiConverter.processFile("drums.mid").isEmpty())
+    val result = midiConverter.processFile("drums.mid")
+    assertTrue(result.candidates.isEmpty())
+    assertEquals(MidiImportFailureKind.NO_SUITABLE_TRACKS, result.failure?.kind)
   }
 
   private fun sourceMidiNote(
@@ -462,8 +546,14 @@ class MidiShakuConverterTest {
   private fun buildNoteTrack(
     channel: Int,
     pitches: List<Int>,
+    program: Int? = null,
   ): ByteArray {
     val bytes = mutableListOf<Byte>()
+    if (program != null) {
+      bytes.add(0x00)
+      bytes.add((0xC0 or channel).toByte())
+      bytes.add(program.toByte())
+    }
     for (pitch in pitches) {
       bytes.add(0x00)
       bytes.add((0x90 or channel).toByte())
@@ -479,20 +569,22 @@ class MidiShakuConverterTest {
     return bytes.toByteArray()
   }
 
-  private fun buildMidiFile(trackData: ByteArray): ByteArray {
+  private fun buildMidiFile(vararg trackData: ByteArray): ByteArray {
     val bytes = mutableListOf<Byte>()
     bytes.addAll("MThd".encodeToByteArray().toList())
-    bytes.addAll(byteArrayOf(0, 0, 0, 6, 0, 1, 0, 1, 1, 0xE0.toByte()).toList())
-    bytes.addAll("MTrk".encodeToByteArray().toList())
-    bytes.addAll(
-      byteArrayOf(
-        (trackData.size shr 24).toByte(),
-        (trackData.size shr 16).toByte(),
-        (trackData.size shr 8).toByte(),
-        trackData.size.toByte(),
-      ).toList(),
-    )
-    bytes.addAll(trackData.toList())
+    bytes.addAll(byteArrayOf(0, 0, 0, 6, 0, 1, 0, trackData.size.toByte(), 1, 0xE0.toByte()).toList())
+    trackData.forEach { track ->
+      bytes.addAll("MTrk".encodeToByteArray().toList())
+      bytes.addAll(
+        byteArrayOf(
+          (track.size shr 24).toByte(),
+          (track.size shr 16).toByte(),
+          (track.size shr 8).toByte(),
+          track.size.toByte(),
+        ).toList(),
+      )
+      bytes.addAll(track.toList())
+    }
     return bytes.toByteArray()
   }
 }
