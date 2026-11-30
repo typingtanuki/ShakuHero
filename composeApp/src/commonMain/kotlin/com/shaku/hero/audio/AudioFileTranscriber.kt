@@ -858,12 +858,7 @@ class AudioFileTranscriber(
       }
       for (eventIndex in phraseStart until phraseEnd) {
         val estimate = estimates[eventIndex] ?: continue
-        val stablePostRestContext =
-          phraseStart > 0 &&
-            notes[phraseStart - 1].note == ShakuhachiNote.REST &&
-            centsDistance(dominantFrequencyHz, contextualReference.frequency) <= stablePhraseContextCents
         if (
-          !stablePostRestContext &&
           estimate.pitchTableAlternatives.none { alternative ->
             alternative.note == resolvedContextNote.note && alternative.register == resolvedContextNote.register
           }

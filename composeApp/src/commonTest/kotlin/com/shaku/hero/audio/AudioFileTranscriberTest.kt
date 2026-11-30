@@ -472,6 +472,155 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun retainsSupportedPassingPitchAfterRestNearDominantRo() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val pitches = ShakuhachiPitchDatabase.getPitchesWithRegister(length)
+    val ro =
+      pitches.first { pitch ->
+        pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU
+      }
+    val passingPitch =
+      pitches.first { pitch ->
+        pitch.note == ShakuhachiNote.RO_M && pitch.register == ShakuhachiRegister.OTSU
+      }
+    val samples =
+      vibratoSignal(ro.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0) +
+        FloatArray(sampleRate * 800 / 1_000) +
+        vibratoSignal(ro.frequency, sampleRate, 500, 0.0, 5.0, 0, 0) +
+        vibratoSignal(passingPitch.frequency, sampleRate, 400, 0.0, 5.0, 0, 0) +
+        vibratoSignal(ro.frequency, sampleRate, 3_000, 0.0, 5.0, 0, 0)
+    val transcription =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        length,
+        durationMs = 5_900L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+    assertTrue(
+      transcription.untransposedNotes.any { note -> note.note == ShakuhachiNote.REST },
+      "Expected a REST separating the contextual pitch phrase.",
+    )
+
+    val passingIndex =
+      transcription.notePitchEstimates.indexOfFirst { estimate ->
+        estimate?.pitchTableAlternatives?.any { alternative ->
+          alternative.note == passingPitch.note && alternative.register == passingPitch.register
+        } == true
+      }
+    assertTrue(passingIndex >= 0, "Expected a measured estimate for the RO_M passing pitch.")
+    val passingEstimate = assertNotNull(transcription.notePitchEstimates[passingIndex])
+    assertTrue(abs(passingEstimate.medianFrequencyHz - passingPitch.frequency) < 3f)
+    assertFalse(
+      passingEstimate.pitchTableAlternatives.any { alternative -> alternative.note == ro.note && alternative.register == ro.register },
+      "The passing pitch must not support the dominant RO identity.",
+    )
+    val passingCentsFromRo =
+      abs(
+        1_200.0 *
+          ln(passingEstimate.medianFrequencyHz.toDouble() / ro.frequency.toDouble()) /
+          ln(2.0),
+      )
+    assertTrue(passingCentsFromRo <= 250.0)
+    val events = transcription.untransposedNotes
+    val restIndex = events.indexOfFirst { note -> note.note == ShakuhachiNote.REST }
+    assertTrue(restIndex > 0 && restIndex < passingIndex, "The REST must precede the tested post-rest phrase.")
+    assertEquals(ShakuhachiNote.RO, events[restIndex - 1].note)
+    assertEquals(ShakuhachiNote.RO, events[restIndex + 1].note)
+    assertTrue((events[restIndex - 1].measuredDurationMs ?: 0L) >= 1_000L)
+    assertTrue(
+      events
+        .drop(restIndex + 1)
+        .filter { note -> note.note == ShakuhachiNote.RO }
+        .sumOf { note -> note.measuredDurationMs ?: 0L } >= 2_000L,
+      "The post-rest phrase must be dominated by a sustained RO.",
+    )
+    assertEquals(ShakuhachiNote.RO, events[passingIndex - 1].note)
+    assertEquals(passingPitch.note, events[passingIndex].note)
+    assertEquals(passingPitch.register, events[passingIndex].register)
+    assertTrue((events[passingIndex].measuredDurationMs ?: 0L) < 700L)
+    assertEquals(ShakuhachiNote.RO, events[passingIndex + 1].note)
+  }
+
+  @Test
+  fun keepsSupportedPostRestBendWithinOneSustainedRoEvent() {
+    val sampleRate = 44_100
+    val length = ShakuhachiLength.L_1_8
+    val ro =
+      ShakuhachiPitchDatabase
+        .getPitchesWithRegister(length)
+        .first { pitch ->
+          pitch.note == ShakuhachiNote.RO && pitch.register == ShakuhachiRegister.OTSU
+        }
+    var phase = 0.0
+    val bendSamples =
+      FloatArray(sampleRate * 3) { sampleIndex ->
+        val elapsedMs = sampleIndex * 1_000.0 / sampleRate
+        val bendCents = 22.5 * (1.0 - sin(PI / 2.0 + PI * elapsedMs / 3_000.0))
+        val frequency = ro.frequency * 2.0.pow(bendCents / 1_200.0)
+        phase += 2.0 * PI * frequency / sampleRate
+        (
+          0.2 * sin(phase) +
+            0.75 * sin(2.0 * phase) +
+            0.4 * sin(3.0 * phase) +
+            0.15 * sin(4.0 * phase)
+        ).toFloat()
+      }
+    val samples =
+      vibratoSignal(ro.frequency, sampleRate, 1_200, 0.0, 5.0, 0, 0) +
+        FloatArray(sampleRate * 800 / 1_000) +
+        bendSamples
+    val transcription =
+      transcribeSamples(
+        samples,
+        sampleRate,
+        length,
+        durationMs = 5_000L,
+        lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+      )
+    val restIndex = transcription.untransposedNotes.indexOfFirst { note -> note.note == ShakuhachiNote.REST }
+    assertTrue(restIndex > 0, "Expected an explicit REST before the bent note.")
+    assertEquals(ShakuhachiNote.RO, transcription.untransposedNotes[restIndex - 1].note)
+    assertEquals(ShakuhachiNote.RO, transcription.untransposedNotes[restIndex + 1].note)
+    val pitchedNotes =
+      transcription.untransposedNotes.filter { note ->
+        note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+      }
+
+    assertTrue(
+      pitchedNotes.all { note -> note.note == ShakuhachiNote.RO },
+      "The supported post-rest bend changed pitch identity: ${transcription.untransposedNotes}",
+    )
+    val postRestPitchedNotes =
+      transcription.untransposedNotes.drop(restIndex + 1).filter { note ->
+        note.note != ShakuhachiNote.REST && note.note != ShakuhachiNote.PHRASE_END
+      }
+    val sustainedBendEvents =
+      postRestPitchedNotes.filter { note -> (note.measuredDurationMs ?: 0L) >= 2_800L }
+    assertEquals(1, sustainedBendEvents.size, "The supported bend should contain one sustained note.")
+    assertEquals(ShakuhachiNote.RO, sustainedBendEvents.single().note)
+    assertTrue(sustainedBendEvents.single().measuredDurationMs in 2_800L..3_100L)
+    val bendIndex = transcription.untransposedNotes.indexOfLast { note -> note.note == ShakuhachiNote.RO }
+    assertTrue(restIndex < bendIndex, "The REST must precede the bent event.")
+    val bendEstimate = assertNotNull(transcription.notePitchEstimates[bendIndex])
+    assertTrue(
+      bendEstimate.pitchTableAlternatives.any { alternative -> alternative.note == ShakuhachiNote.RO },
+      "The held pitch should remain a supported contextual alternative.",
+    )
+    val bendContour =
+      transcription.pitchContour
+        .filter { point ->
+          point.timeMs in 2_000.0..5_000.0 &&
+            point.frequencyHz != null &&
+            point.periodicityEvidence > 0.1f
+        }.mapNotNull { point -> point.frequencyHz }
+    assertTrue(bendContour.isNotEmpty(), "Expected supported F0 evidence through the bend.")
+    assertTrue(bendContour.min() <= ro.frequency * 1.005f)
+    assertTrue(bendContour.max() > ro.frequency * 1.01f)
+  }
+
+  @Test
   fun listsOnlyLowConfidencePitchEventsForReview() {
     val notes =
       listOf(
