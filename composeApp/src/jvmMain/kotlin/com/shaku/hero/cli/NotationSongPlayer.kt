@@ -26,9 +26,9 @@ internal object NotationSongPlayer {
       }
     val bpm = song.initialTempoBpm ?: DEFAULT_BPM
     require(bpm > 0f) { "Song tempo must be greater than zero." }
-    tonePlayer.prepare()
     val leadingSilenceMs = song.transcriptionDiagnostics?.leadingSilenceMs ?: 0L
     try {
+      tonePlayer.prepare().getOrThrow()
       if (leadingSilenceMs > 0L) delay(leadingSilenceMs)
       song.notes.forEachIndexed { index, note ->
         val noteStart = song.noteStartInSixteenths(index)

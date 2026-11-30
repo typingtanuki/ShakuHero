@@ -21,6 +21,7 @@ import com.shaku.hero.audio.TonePlaybackEvent
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.scheduleToneSamples
+import com.shaku.hero.audio.toneOutputFailureMessage
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AnnotationReviewDecision
@@ -39,6 +40,7 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -172,6 +174,7 @@ class AnnotationViewModel(
 
   private var analysisJob: Job? = null
   private var positionJob: Job? = null
+  private var tonePreparationJob: Job? = null
   private var soundModelJob: Job? = null
   private var spectrogramJob: Job? = null
   private var loadGeneration = 0L
@@ -668,7 +671,7 @@ class AnnotationViewModel(
     playbackSpan = span
     _uiState.value = _uiState.value.copy(isLoopingSpan = loop)
     startPlayback()
-    return _uiState.value.isPlaying
+    return _uiState.value.isPlaying || tonePreparationJob?.isActive == true
   }
 
   fun startPlayback() {
@@ -676,7 +679,27 @@ class AnnotationViewModel(
     if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
     if (state.playbackMode.includesTone && (!analysisReady || tonePlaybackEvents(state).isEmpty())) return
-    if (state.playbackMode.includesTone) tonePlayer.prepare()
+    if (state.playbackMode.includesTone) {
+      if (tonePreparationJob?.isActive == true) return
+      tonePreparationJob =
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+          val outputFailure = tonePlayer.prepare().exceptionOrNull()
+          if (outputFailure != null && _uiState.value.playbackMode.includesTone) {
+            _uiState.value = _uiState.value.copy(status = toneOutputFailureMessage(outputFailure))
+            return@launch
+          }
+          startPlaybackPrepared()
+        }
+      return
+    }
+    startPlaybackPrepared()
+  }
+
+  private fun startPlaybackPrepared() {
+    val state = _uiState.value
+    if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
+    if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
+    if (state.playbackMode.includesTone && (!analysisReady || tonePlaybackEvents(state).isEmpty())) return
     playbackStartPositionMs = state.playbackPositionMs
     playbackStartTimeMs = MonotonicTime.nowMs()
     sampleClockTonePlayer?.let { player ->
@@ -693,6 +716,8 @@ class AnnotationViewModel(
   }
 
   fun pausePlayback() {
+    tonePreparationJob?.cancel()
+    tonePreparationJob = null
     val state = _uiState.value
     val sampleClockPosition =
       sampleClockTonePlayer?.let { player -> sampleClockTransport?.pause(player.currentSamplePosition()) }
@@ -761,6 +786,12 @@ class AnnotationViewModel(
     if (mode.includesHumanNotation && state.humanReferenceEvents.isEmpty()) return
     if (state.playbackMode == mode) return
     val position = if (state.isPlaying) currentSourcePosition(state, MonotonicTime.nowMs()) else state.playbackPositionMs
+    if (state.isPlaying && mode.includesTone) {
+      pausePlayback()
+      _uiState.value = _uiState.value.copy(playbackMode = mode, playbackPositionMs = position)
+      startPlayback()
+      return
+    }
     if (state.isPlaying) {
       if (mode.includesAudio) {
         if (!state.isAudioAvailable || !playerReady) {
@@ -781,11 +812,6 @@ class AnnotationViewModel(
       tonePlayer.stopTone()
     }
     _uiState.value = _uiState.value.copy(playbackMode = mode, playbackPositionMs = position)
-    val updatedState = _uiState.value
-    if (updatedState.isPlaying && mode.includesTone) {
-      tonePlayer.prepare()
-      scheduleToneTimeline(updatedState.playbackPositionMs)
-    }
   }
 
   fun loadAnnotations(text: String): String? {

@@ -1,9 +1,11 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.ShakuhachiSoundModelTonePlayerJvm
+import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
 import kotlinx.coroutines.runBlocking
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -55,6 +57,57 @@ class PlayNotationCliTest {
     val help = capturedOutput.toString()
     assertTrue(help.contains("--realistic"))
     assertTrue(help.contains("shakuhachi sound model"))
+  }
+
+  @Test
+  fun exitsNonzeroWhenAudioOutputCannotBePrepared() {
+    val notationFile = File.createTempFile("tone-output-failure", ".txt")
+    notationFile.writeText("ロ|0|")
+    var releaseCount = 0
+    val failingPlayer =
+      object : TonePlayer {
+        override suspend fun prepare(): Result<Unit> = Result.failure(IllegalStateException("Audio device unavailable"))
+
+        override fun playTone(
+          frequency: Float,
+          durationMs: Long,
+          volume: Float,
+          attackStrength: Float,
+          releaseStrength: Float,
+          vibrato: Float,
+          tremoloAmplitude: Float,
+          pitchBend: Float,
+          decay: Float,
+          expression: Float,
+          brightness: Float,
+          aftertouch: Float,
+          portamento: Boolean,
+          repeatArticulation: Boolean,
+          endVolume: Float,
+        ) = Unit
+
+        override fun stopTone() = Unit
+
+        override fun release() {
+          releaseCount++
+        }
+      }
+    val capturedError = ByteArrayOutputStream()
+    val originalError = System.err
+    val exitCode =
+      try {
+        PrintStream(capturedError).use { errorStream ->
+          System.setErr(errorStream)
+          PlayNotationCli.run(arrayOf(notationFile.absolutePath), tonePlayerFactory = { failingPlayer })
+        }
+      } finally {
+        System.setErr(originalError)
+        notationFile.delete()
+      }
+
+    assertEquals(1, exitCode)
+    assertEquals(1, releaseCount)
+    assertTrue(capturedError.toString().contains("Audio device unavailable"))
   }
 
   @Test

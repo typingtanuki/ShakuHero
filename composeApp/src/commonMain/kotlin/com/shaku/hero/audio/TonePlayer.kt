@@ -74,13 +74,23 @@ interface TonePlayer {
   fun release() {}
 
   /**
-   * Prepare the tone player for playback. This can be used to warm up audio resources
-   * to reduce lag when the first note is played.
+   * Prepare the tone player for playback and report whether its audio output is usable.
    */
-  fun prepare() {}
+  suspend fun prepare(): Result<Unit> = Result.success(Unit)
 
   /**
    * Returns the current estimated audio output latency in milliseconds.
    */
   fun getLatencyMs(): Long = 0
+}
+
+internal const val TONE_OUTPUT_FAILURE_TITLE = "Audio Output Unavailable"
+
+internal fun toneOutputFailureMessage(failure: Throwable): String {
+  val details = failure.message?.takeIf { message -> message.isNotBlank() }
+  return if (details == null) {
+    "No usable audio output is available. Connect or select a speaker or headphones, then retry playback."
+  } else {
+    "No usable audio output is available. Connect or select a speaker or headphones, then retry playback. Details: $details"
+  }
 }

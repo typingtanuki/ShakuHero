@@ -7,6 +7,8 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
 import com.shaku.hero.data.PerformanceTake
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.max
 
@@ -99,7 +101,9 @@ internal class TonePlayerAndroid : SampleClockTonePlayer {
     }
 
     val track = trackBuilder.build()
-    return if (track.state == AudioTrack.STATE_INITIALIZED) track else null
+    if (track.state == AudioTrack.STATE_INITIALIZED) return track
+    track.release()
+    return null
   }
 
   private fun ensureAudioTrack(): AudioTrack? {
@@ -200,14 +204,39 @@ internal class TonePlayerAndroid : SampleClockTonePlayer {
     }
   }
 
-  override fun prepare() {
-    startAudioThread()
-    val track = ensureAudioTrack()
-    if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
+  override suspend fun prepare(): Result<Unit> =
+    withContext(Dispatchers.IO) {
       try {
-        track.play()
-      } catch (e: Exception) {
+        val track =
+          ensureAudioTrack()
+            ?: return@withContext Result.failure(
+              IllegalStateException(
+                "No compatible Android audio output device is available. Connect or select a speaker or headphones, then retry playback.",
+              ),
+            )
+        if (track.playState != AudioTrack.PLAYSTATE_PLAYING) track.play()
+        startAudioThread()
+        Result.success(Unit)
+      } catch (exception: Exception) {
+        synchronized(audioTrackLock) {
+          try {
+            audioTrack?.release()
+          } catch (_: Exception) {
+          }
+          audioTrack = null
+        }
+        Result.failure(
+          IllegalStateException(
+            "No compatible Android audio output device is available. Connect or select a speaker or headphones, then retry playback.",
+            exception,
+          ),
+        )
       }
+    }
+
+  private fun ensurePreparedOutput() {
+    check(audioTrack?.state == AudioTrack.STATE_INITIALIZED && audioThread?.isAlive == true) {
+      "Android audio output is not prepared. Retry playback after the output is available."
     }
   }
 
@@ -228,17 +257,7 @@ internal class TonePlayerAndroid : SampleClockTonePlayer {
     repeatArticulation: Boolean,
     endVolume: Float,
   ) {
-    startAudioThread()
-    val track = ensureAudioTrack()
-    if (track != null && track.playState != AudioTrack.PLAYSTATE_PLAYING) {
-      try {
-        track.play()
-      } catch (e: Exception) {
-        synchronized(audioTrackLock) {
-          audioTrack = null
-        }
-      }
-    }
+    ensurePreparedOutput()
 
     val generation = beginScheduledPlayback()
     check(
@@ -272,13 +291,13 @@ internal class TonePlayerAndroid : SampleClockTonePlayer {
     take: PerformanceTake,
     takeMix: Float,
   ) {
+    ensurePreparedOutput()
     takeSamples = take.samples
     takeSampleRate = take.sampleRate
     this.takeMix = takeMix.coerceIn(0f, 1f)
     takePlaybackSelected = true
     isTakePlaying = true
     restartTakePlayback.set(true)
-    startAudioThread()
   }
 
   override fun setTakeMix(takeMix: Float) {

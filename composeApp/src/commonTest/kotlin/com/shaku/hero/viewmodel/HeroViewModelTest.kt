@@ -4,6 +4,7 @@ import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.SongToneStyle
+import com.shaku.hero.audio.TONE_OUTPUT_FAILURE_TITLE
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.data.AnnotationDraftSource
 import com.shaku.hero.data.AnnotationDraftStorage
@@ -126,12 +127,15 @@ private class PieceLearningNearMissDetector : ExpectedNoteDetector {
 class FakeTonePlayer : TonePlayer {
   var stopCount = 0
   var outputLatencyMs = 0L
+  var prepareResult: Result<Unit> = Result.success(Unit)
   var startedTake: PerformanceTake? = null
   var lastTakeMix = 0f
   var takePauseCount = 0
   var takeResumeCount = 0
   val playCallTimes = mutableListOf<TimeMark>()
   val playDurations = mutableListOf<Long>()
+
+  override suspend fun prepare(): Result<Unit> = prepareResult
 
   override fun playTone(
     frequency: Float,
@@ -1297,6 +1301,42 @@ class HeroViewModelTest {
       assertEquals(false, takeViewModel.uiState.value.isRecordingTake)
       assertTrue(takeViewModel.uiState.value.hasPerformanceTake)
       takeViewModel.cleanup()
+    }
+
+  @Test
+  fun unavailableAudioOutputIsReportedBeforePlaybackStarts() =
+    runBlocking {
+      tonePlayer.prepareResult = Result.failure(IllegalStateException("Device unavailable"))
+      val song =
+        ShakuhachiSong(
+          id = "no-audio-output",
+          title = "No audio output",
+          notes = listOf(ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, noteDuration = 1)),
+        )
+
+      try {
+        viewModel.selectSong(song)
+        withTimeout(1000) {
+          while (
+            viewModel.uiState.value.selectedSong
+              ?.id != song.id ||
+            viewModel.uiState.value.errorTitle == null
+          ) {
+            delay(5)
+          }
+        }
+
+        assertEquals(TONE_OUTPUT_FAILURE_TITLE, viewModel.uiState.value.errorTitle)
+        assertTrue(
+          viewModel.uiState.value.errorMessage
+            ?.contains("speaker or headphones") == true,
+        )
+        viewModel.playSongByMachine()
+        assertFalse(viewModel.uiState.value.isPlaying)
+        assertTrue(tonePlayer.playCallTimes.isEmpty())
+      } finally {
+        viewModel.cleanup()
+      }
     }
 
   @Test

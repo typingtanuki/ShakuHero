@@ -9,11 +9,13 @@ import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PerformanceTakeRecorder
 import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.SongToneStyle
+import com.shaku.hero.audio.TONE_OUTPUT_FAILURE_TITLE
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.elapsedMillisecondsSince
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.samplesForDurationMs
+import com.shaku.hero.audio.toneOutputFailureMessage
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
@@ -539,7 +541,7 @@ class HeroViewModel(
             showError("Song Load Failed", error.message ?: "Could not load the imported notation.")
             return@launch
           }
-        tonePlayer?.prepare()
+        val outputFailure = tonePlayer?.prepare()?.exceptionOrNull()
         val songNotes = playableSong.withPhraseBreathPauses().notes
         val savedTake =
           unsavedPerformanceTakes.value[playableSong.id]
@@ -550,6 +552,9 @@ class HeroViewModel(
         withContext(Dispatchers.Main.immediate) {
           if (generation == songSelectionGeneration) {
             applySongSelection(playableSong, songNotes, savedTake)
+            outputFailure?.let { failure ->
+              showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(failure))
+            }
           }
         }
       }
@@ -593,6 +598,19 @@ class HeroViewModel(
 
   fun playSongByMachine() {
     stopMidiPreview()
+    playJob?.cancel()
+    playJob =
+      processingScope.launch {
+        val outputFailure = tonePlayer?.prepare()?.exceptionOrNull()
+        if (outputFailure != null) {
+          showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(outputFailure))
+          return@launch
+        }
+        startSongPlayback()
+      }
+  }
+
+  private fun startSongPlayback() {
     val resuming = isPaused
     if (isPaused) {
       isPaused = false
@@ -617,7 +635,6 @@ class HeroViewModel(
 
     hasPlayedOnce = true
     if (resuming && _uiState.value.isRecordingTake) performanceTakeRecorder?.let(::observePerformanceTake)
-    playJob?.cancel()
 
     playJob =
       processingScope.launch {
@@ -963,6 +980,11 @@ class HeroViewModel(
         if (pitch != null && tonePlayer != null) {
           val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
           val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
+          val outputFailure = tonePlayer.prepare().exceptionOrNull()
+          if (outputFailure != null) {
+            showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(outputFailure))
+            return@launch
+          }
           tonePlayer.playTone(
             frequency = pitch.frequency,
             durationMs = durationMs,
@@ -1151,6 +1173,10 @@ class HeroViewModel(
           ?: performanceTakeStorage?.let { storage -> withContext(Dispatchers.IO) { storage.load(song.id) } }
       if (take == null) {
         showError("Take unavailable", "No saved recording is available for this song.")
+        return@launch
+      }
+      tonePlayer?.prepare()?.exceptionOrNull()?.let { failure ->
+        showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(failure))
         return@launch
       }
       if (isMicrophonePracticeActive) stopMicrophone()
@@ -1839,6 +1865,11 @@ class HeroViewModel(
       processingScope.launch {
         var remainingPreviewMs = 6_000L
         try {
+          val outputFailure = previewPlayer.prepare().exceptionOrNull()
+          if (outputFailure != null) {
+            showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(outputFailure))
+            return@launch
+          }
           for (index in song.notes.indices) {
             if (remainingPreviewMs <= 0L) break
             currentCoroutineContext().ensureActive()

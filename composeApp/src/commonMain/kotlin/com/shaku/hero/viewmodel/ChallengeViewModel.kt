@@ -8,10 +8,12 @@ import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.SongToneStyle
+import com.shaku.hero.audio.TONE_OUTPUT_FAILURE_TITLE
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.elapsedMillisecondsSince
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.samplesForDurationMs
+import com.shaku.hero.audio.toneOutputFailureMessage
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.CustomPitchRange
@@ -337,7 +339,7 @@ class ChallengeViewModel(
           return@launch
         }
       leadingSilenceWaitInProgress = false
-      tonePlayer?.prepare()
+      val outputFailure = tonePlayer?.prepare()?.exceptionOrNull()
       val songNotes = playableSong.withPhraseBreathPauses().notes
       _uiState.value =
         _uiState.value.copy(
@@ -354,12 +356,28 @@ class ChallengeViewModel(
           noteAccuracy = emptyMap(),
           countdownSeconds = 0,
         )
+      outputFailure?.let { failure ->
+        showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(failure))
+      }
       currentNoteIndex = 0
       hasPlayedOnce = false
     }
   }
 
   fun playSongByMachine() {
+    playJob?.cancel()
+    playJob =
+      processingScope.launch {
+        val outputFailure = tonePlayer?.prepare()?.exceptionOrNull()
+        if (outputFailure != null) {
+          showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(outputFailure))
+          return@launch
+        }
+        startSongPlayback()
+      }
+  }
+
+  private fun startSongPlayback() {
     val resuming = isPaused
     if (isPaused) {
       isPaused = false
@@ -389,7 +407,6 @@ class ChallengeViewModel(
     }
 
     hasPlayedOnce = true
-    playJob?.cancel()
 
     playJob =
       processingScope.launch {
@@ -718,6 +735,11 @@ class ChallengeViewModel(
         if (pitch != null && tonePlayer != null) {
           val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
           val durationMs = (msPer16th * note.noteDuration).toLong().coerceAtLeast(1L)
+          val outputFailure = tonePlayer.prepare().exceptionOrNull()
+          if (outputFailure != null) {
+            showError(TONE_OUTPUT_FAILURE_TITLE, toneOutputFailureMessage(outputFailure))
+            return@launch
+          }
           tonePlayer.playTone(
             frequency = pitch.frequency,
             durationMs = durationMs,

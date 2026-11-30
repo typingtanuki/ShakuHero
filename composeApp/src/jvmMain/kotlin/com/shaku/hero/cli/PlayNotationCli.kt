@@ -19,7 +19,10 @@ object PlayNotationCli {
     exitProcess(run(args))
   }
 
-  internal fun run(args: Array<String>): Int {
+  internal fun run(
+    args: Array<String>,
+    tonePlayerFactory: (Boolean) -> TonePlayer = ::createTonePlayer,
+  ): Int {
     if (args.any { it == "--help" || it == "-h" }) {
       println(
         "$USAGE\nFlute length uses the song recommendation, or 1.8 when absent; --length overrides it.\n" +
@@ -66,7 +69,7 @@ object PlayNotationCli {
 
     val selectedLength = playbackLength(song, length)
     println("Playing ${song.title} on a ${selectedLength.value} shakuhachi${if (realistic) " with the realistic sound model" else ""}.")
-    val tonePlayer = createTonePlayer(realistic)
+    val tonePlayer = tonePlayerFactory(realistic)
     return try {
       runBlocking {
         NotationSongPlayer.play(song, selectedLength, tonePlayer)

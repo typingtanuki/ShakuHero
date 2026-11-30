@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 14
+revision: 16
 trailingNewlines: 0
-description: "Document sample-clock scheduling for generated playback and annotation audition."
+description: "Document tone output readiness and failure behavior alongside generated playback."
 quadrant: reference
 ---
 
@@ -17,6 +17,10 @@ This reference describes the audio generated from ShakuHero note events. The def
 The shared `TonePlayer` interface receives a target frequency, event duration, volume, expression controls, and a repeated-note articulation flag. Android practice and the normal desktop player use the shared `ToneGenerator`. The desktop `playNotation` CLI can select the alternative sound model with `--realistic` or Gradle property `-Prealistic=true`. “Realistic” is a CLI option name, not evidence that the result has been validated against a real instrument; this model is not the Android practice player.
 
 The base note frequency comes from internal pitch identity, register, and selected shakuhachi length. Optional instrument, KSK, or Tozan pitch calibrations can override that base for configured targets; Tozan kari requires a calibration. The selected frequency is then supplied to the audio generator. Playback uses note duration plus the song tempo map; a measured audio duration, when present, takes precedence unless tempo-map scaling is required. See [notation conversion](notation-conversion.md), the [pitch guide](pitch-guide.md), and [song timing](time-signatures.md).
+
+## Audio-output readiness
+
+Android and desktop guide players confirm that the output endpoint is initialized before tone playback. If it cannot be opened, practice shows an actionable error and generated-tone annotation playback does not start. After connecting or selecting an output, retrying playback attempts initialization again; an app restart is not required. When source audio is available, annotation review can continue in audio-only mode. The desktop `playNotation` command reports the output failure and exits with status 1.
 
 ## Default guide-tone generator
 

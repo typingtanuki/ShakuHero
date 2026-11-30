@@ -1,6 +1,13 @@
 package com.shaku.hero.audio
 
 import com.shaku.hero.data.PerformanceTake
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
@@ -22,7 +29,7 @@ internal class TonePlayerJvm : SampleClockTonePlayer {
   override fun schedule(event: TonePlaybackEvent): Boolean = generator.schedule(event)
 
   companion object {
-    private val isRunning = AtomicBoolean(true)
+    private val isRunning = AtomicBoolean(false)
     private const val SAMPLE_RATE = 44100f
     private val generator = ToneGenerator(SAMPLE_RATE)
 
@@ -48,89 +55,169 @@ internal class TonePlayerJvm : SampleClockTonePlayer {
     @Volatile
     private var activeLine: SourceDataLine? = null
 
-    private val audioThread =
-      Thread {
-        val format = AudioFormat(SAMPLE_RATE, 16, 2, true, false)
-        val info = DataLine.Info(SourceDataLine::class.java, format)
+    @Volatile
+    private var outputReady = CountDownLatch(1)
 
-        // Try to find a working output mixer
-        val mixers = AudioSystem.getMixerInfo()
-        for (mInfo in mixers) {
-          try {
-            val mixer = AudioSystem.getMixer(mInfo)
-            if (mixer.isLineSupported(info)) {
-              val line = mixer.getLine(info) as SourceDataLine
-              line.open(format, 8192)
-              line.start()
-              activeLine = line
-              println("TonePlayerJvm: Connected to Mixer: ${mInfo.name}")
-              break
-            }
-          } catch (e: Exception) {
-            continue
-          }
-        }
+    @Volatile
+    private var outputFailure: Throwable? = null
 
-        // Fallback to default
-        if (activeLine == null) {
-          try {
-            activeLine =
-              AudioSystem.getSourceDataLine(format).apply {
-                open(format, 8192)
-                start()
+    private val outputLock = Any()
+    private val outputPreparationMutex = Mutex()
+
+    @Volatile
+    private var audioThread: Thread? = null
+
+    private fun startAudioThread() {
+      synchronized(outputLock) {
+        if (audioThread?.isAlive == true) return
+        isRunning.set(true)
+        outputReady = CountDownLatch(1)
+        outputFailure = null
+        val readySignal = outputReady
+        audioThread =
+          Thread {
+            val format = AudioFormat(SAMPLE_RATE, 16, 2, true, false)
+            val info = DataLine.Info(SourceDataLine::class.java, format)
+            var lastFailure: Exception? = null
+            var outputLine: SourceDataLine? = null
+            val line =
+              try {
+                for (mInfo in AudioSystem.getMixerInfo()) {
+                  var candidate: SourceDataLine? = null
+                  try {
+                    val mixer = AudioSystem.getMixer(mInfo)
+                    if (!mixer.isLineSupported(info)) continue
+                    candidate = mixer.getLine(info) as SourceDataLine
+                    candidate.open(format, 8192)
+                    candidate.start()
+                    outputLine = candidate
+                    println("TonePlayerJvm: Connected to Mixer: ${mInfo.name}")
+                    break
+                  } catch (exception: Exception) {
+                    lastFailure = exception
+                    candidate?.close()
+                  }
+                }
+
+                if (outputLine == null) {
+                  outputLine =
+                    try {
+                      AudioSystem
+                        .getSourceDataLine(format)
+                        .apply {
+                          open(format, 8192)
+                          start()
+                        }.also { println("TonePlayerJvm: Connected to Default SourceDataLine") }
+                    } catch (exception: Exception) {
+                      lastFailure?.let(exception::addSuppressed)
+                      throw exception
+                    }
+                }
+                outputLine ?: throw IllegalStateException("No compatible audio output device was found.")
+              } catch (exception: Exception) {
+                outputFailure =
+                  IllegalStateException(
+                    "No compatible audio output device is available. Connect or select a speaker or headphones, then retry playback.",
+                    exception,
+                  )
+                isRunning.set(false)
+                readySignal.countDown()
+                println("TonePlayerJvm: FAILED to open any audio line: ${exception.message}")
+                return@Thread
               }
-            println("TonePlayerJvm: Connected to Default SourceDataLine")
-          } catch (e: Exception) {
-            println("TonePlayerJvm: FAILED to open any audio line: ${e.message}")
-            return@Thread
-          }
-        }
 
-        val line = activeLine ?: return@Thread
-        val samplesPerChunk = 256
-        val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
-
-        while (isRunning.get()) {
-
-          for (i in 0 until samplesPerChunk) {
-            if (restartTakePlayback.getAndSet(false)) takePlaybackPosition = 0.0
-            val take = takeSamples
-            var takeSample = 0f
-            if (isTakePlaying && take != null) {
-              val index = takePlaybackPosition.toInt()
-              if (index >= take.size) {
-                isTakePlaying = false
-              } else {
-                takeSample = take[index].toFloat() / Short.MAX_VALUE
-                takePlaybackPosition += takeSampleRate.toDouble() / SAMPLE_RATE
+            activeLine = line
+            readySignal.countDown()
+            val samplesPerChunk = 256
+            val buffer = ByteArray(samplesPerChunk * 4)
+            try {
+              while (isRunning.get()) {
+                for (i in 0 until samplesPerChunk) {
+                  if (restartTakePlayback.getAndSet(false)) takePlaybackPosition = 0.0
+                  val take = takeSamples
+                  var takeSample = 0f
+                  if (isTakePlaying && take != null) {
+                    val index = takePlaybackPosition.toInt()
+                    if (index >= take.size) {
+                      isTakePlaying = false
+                    } else {
+                      takeSample = take[index].toFloat() / Short.MAX_VALUE
+                      takePlaybackPosition += takeSampleRate.toDouble() / SAMPLE_RATE
+                    }
+                  }
+                  val mix = if (takePlaybackSelected) recordingMix else 0f
+                  val sampleValue =
+                    (mixTakeAndGuide(generator.nextSample().toFloat(), takeSample, mix) * 32767f)
+                      .toInt()
+                      .coerceIn(-32768, 32767)
+                  val b1 = (sampleValue and 0xFF).toByte()
+                  val b2 = ((sampleValue shr 8) and 0xFF).toByte()
+                  buffer[i * 4] = b1
+                  buffer[i * 4 + 1] = b2
+                  buffer[i * 4 + 2] = b1
+                  buffer[i * 4 + 3] = b2
+                }
+                line.write(buffer, 0, buffer.size)
               }
+            } catch (exception: Exception) {
+              outputFailure = IllegalStateException("Audio output stopped during playback.", exception)
+            } finally {
+              activeLine = null
+              try {
+                line.stop()
+                line.close()
+              } catch (_: Exception) {
+              }
+              isRunning.set(false)
             }
-            val mix = if (takePlaybackSelected) recordingMix else 0f
-            val sampleValue = (mixTakeAndGuide(generator.nextSample().toFloat(), takeSample, mix) * 32767f).toInt().coerceIn(-32768, 32767)
-
-            val b1 = (sampleValue and 0xFF).toByte()
-            val b2 = ((sampleValue shr 8) and 0xFF).toByte()
-
-            // Left Channel
-            buffer[i * 4] = b1
-            buffer[i * 4 + 1] = b2
-            // Right Channel
-            buffer[i * 4 + 2] = b1
-            buffer[i * 4 + 3] = b2
+          }.apply {
+            name = "TonePlayerGlobalThread"
+            isDaemon = true
+            start()
           }
-          line.write(buffer, 0, buffer.size)
-        }
-
-        try {
-          line.stop()
-          line.close()
-        } catch (e: Exception) {
-        }
-      }.apply {
-        name = "TonePlayerGlobalThread"
-        isDaemon = true
-        start()
       }
+    }
+
+    init {
+      startAudioThread()
+    }
+  }
+
+  override suspend fun prepare(): Result<Unit> =
+    outputPreparationMutex.withLock {
+      withContext(Dispatchers.IO) {
+        startAudioThread()
+        val readySignal = outputReady
+        val ready =
+          try {
+            runInterruptible { readySignal.await(5, TimeUnit.SECONDS) }
+          } catch (exception: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return@withContext Result.failure(
+              IllegalStateException("Interrupted while opening audio output.", exception),
+            )
+          }
+        if (!ready) {
+          return@withContext Result.failure(
+            IllegalStateException("Timed out while opening audio output. Retry shortly."),
+          )
+        }
+        outputFailure?.let { failure ->
+          runInterruptible { audioThread?.join() }
+          return@withContext Result.failure(failure)
+        }
+        if (activeLine?.isOpen == true && audioThread?.isAlive == true) {
+          Result.success(Unit)
+        } else {
+          Result.failure(IllegalStateException("Audio output stopped before it could be prepared."))
+        }
+      }
+    }
+
+  private fun ensurePreparedOutput() {
+    check(activeLine?.isOpen == true && audioThread?.isAlive == true) {
+      "Audio output is not prepared. Retry playback after the output is available."
+    }
   }
 
   override fun playTone(
@@ -150,6 +237,7 @@ internal class TonePlayerJvm : SampleClockTonePlayer {
     repeatArticulation: Boolean,
     endVolume: Float,
   ) {
+    ensurePreparedOutput()
     val generation = beginScheduledPlayback()
     check(
       scheduleTone(
@@ -182,6 +270,7 @@ internal class TonePlayerJvm : SampleClockTonePlayer {
     take: PerformanceTake,
     takeMix: Float,
   ) {
+    ensurePreparedOutput()
     takeSamples = take.samples
     takeSampleRate = take.sampleRate
     recordingMix = takeMix.coerceIn(0f, 1f)

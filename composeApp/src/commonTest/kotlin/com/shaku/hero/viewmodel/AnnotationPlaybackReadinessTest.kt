@@ -70,6 +70,7 @@ import com.shaku.hero.data.ShakuhachiSongDatabase
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.ui.screens.AnnotationScreen
 import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -183,6 +184,64 @@ class AnnotationPlaybackReadinessTest {
         assertTrue(viewModel.uiState.value.isPlaying)
         assertTrue(viewModel.uiState.value.playbackPositionMs > 0L)
         assertEquals(0, player.playCount)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun generatedPlaybackReportsUnavailableToneOutput() =
+    runBlocking {
+      val event = draftEvent().copy(startMs = 0L, endMs = 300L)
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(500L, listOf(event), listOf(event))))
+      val tonePlayer =
+        BoundedSampleClockTonePlayer(
+          queueCapacity = 4,
+          prepareResult = Result.failure(IllegalStateException("Device unavailable")),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, tonePlayer = tonePlayer)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+
+        assertFalse(viewModel.uiState.value.isPlaying)
+        assertTrue(
+          viewModel.uiState.value.status
+            ?.contains("speaker or headphones") == true,
+        )
+        assertTrue(tonePlayer.scheduledEvents.isEmpty())
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun generatedPlaybackWaitsForToneOutputWithoutBlockingCaller() =
+    runBlocking {
+      val event = draftEvent().copy(startMs = 0L, endMs = 300L)
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(500L, listOf(event), listOf(event))))
+      val preparation = CompletableDeferred<Result<Unit>>()
+      val tonePlayer =
+        BoundedSampleClockTonePlayer(
+          queueCapacity = 4,
+          prepareGate = preparation,
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, tonePlayer = tonePlayer)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+
+        assertFalse(viewModel.uiState.value.isPlaying)
+        assertTrue(tonePlayer.scheduledEvents.isEmpty())
+        preparation.complete(Result.success(Unit))
+        withTimeout(1_000) {
+          while (!viewModel.uiState.value.isPlaying || tonePlayer.scheduledEvents.isEmpty()) delay(5)
+        }
+        assertTrue(tonePlayer.scheduledEvents.isNotEmpty())
       } finally {
         viewModel.onScreenExited()
       }
@@ -2168,6 +2227,8 @@ private class NoOpTonePlayer(
 
 private class BoundedSampleClockTonePlayer(
   private val queueCapacity: Int,
+  private val prepareResult: Result<Unit> = Result.success(Unit),
+  private val prepareGate: CompletableDeferred<Result<Unit>>? = null,
 ) : SampleClockTonePlayer {
   private var samplePosition = 0L
   private var generation = 0L
@@ -2175,6 +2236,8 @@ private class BoundedSampleClockTonePlayer(
   val scheduledEvents = mutableListOf<TonePlaybackEvent>()
 
   override val sampleRateHz: Int = 1_000
+
+  override suspend fun prepare(): Result<Unit> = prepareGate?.await() ?: prepareResult
 
   override fun currentSamplePosition(): Long = samplePosition
 

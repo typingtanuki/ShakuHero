@@ -1,5 +1,7 @@
 package com.shaku.hero.audio
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -34,23 +36,43 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
   @Volatile
   private var noteEndNanos = 0L
 
+  @Volatile
   private var activeLine: SourceDataLine? = null
+
+  @Volatile
   private var audioThread: Thread? = null
 
-  override fun prepare() {
-    synchronized(lifecycleLock) {
-      if (audioThread?.isAlive == true) return
-      val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, 2, true, false)
-      val line = openOutputLine(format, SAMPLES_PER_CHUNK * 4 * 8)
-      activeLine = line
-      isRunning = true
-      audioThread =
-        Thread({ streamAudio(line) }, "ShakuhachiSoundModelTonePlayer").apply {
-          isDaemon = true
-          start()
+  override suspend fun prepare(): Result<Unit> =
+    withContext(Dispatchers.IO) {
+      synchronized(lifecycleLock) {
+        if (audioThread?.isAlive == true) return@synchronized Result.success(Unit)
+        try {
+          val format = AudioFormat(SAMPLE_RATE.toFloat(), 16, 2, true, false)
+          val line = openOutputLine(format, SAMPLES_PER_CHUNK * 4 * 8)
+          activeLine = line
+          isRunning = true
+          audioThread =
+            Thread({ streamAudio(line) }, "ShakuhachiSoundModelTonePlayer").apply {
+              isDaemon = true
+              start()
+            }
+          Result.success(Unit)
+        } catch (exception: Exception) {
+          try {
+            activeLine?.close()
+          } catch (_: Exception) {
+          }
+          activeLine = null
+          isRunning = false
+          Result.failure(
+            IllegalStateException(
+              "No compatible audio output device is available. Connect or select a speaker or headphones, then retry playback.",
+              exception,
+            ),
+          )
         }
+      }
     }
-  }
 
   override fun playTone(
     frequency: Float,
@@ -69,6 +91,9 @@ class ShakuhachiSoundModelTonePlayerJvm : TonePlayer {
     repeatArticulation: Boolean,
     endVolume: Float,
   ) {
+    check(activeLine?.isOpen == true && audioThread?.isAlive == true) {
+      "Sound-model audio output is not prepared. Retry playback after the output is available."
+    }
     val now = System.nanoTime()
     targetFrequency = frequency * 2.0.pow(pitchBend / 12.0).toFloat()
     startPressure = (volume * expression).coerceIn(0f, 1f)
