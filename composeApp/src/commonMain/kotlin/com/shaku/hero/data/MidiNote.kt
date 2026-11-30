@@ -1,8 +1,7 @@
 package com.shaku.hero.data
 
 /**
- * Data class representing a MIDI note with timing and expression information
- * All times are in milliseconds (ms)
+ * MIDI note timing uses rounded milliseconds for playback. Optional source ticks retain exact parsed boundaries.
  */
 data class MidiNote(
   val midiNumber: Int,
@@ -21,4 +20,6 @@ data class MidiNote(
   val startTimeInSixteenths: Double? = null,
   val durationInSixteenths: Double? = null,
   val expressionCurve: List<NoteExpressionPoint> = emptyList(),
+  val startTick: Long? = null,
+  val endTick: Long? = null,
 )

@@ -137,6 +137,8 @@ class MidiTrackParser(
           portamento = active.portamento,
           startTimeInSixteenths = active.startTime * 4.0 / division,
           durationInSixteenths = durationTicks * 4.0 / division,
+          startTick = active.startTime,
+          endTick = endTime,
           expressionCurve = active.expressionCurve.sortedBy { it.positionInSixteenths },
         )
       notesByChannel.getOrPut(channel) { mutableListOf() }.add(note)

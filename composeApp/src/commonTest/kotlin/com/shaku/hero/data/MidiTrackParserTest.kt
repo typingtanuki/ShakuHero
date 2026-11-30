@@ -42,6 +42,29 @@ class MidiTrackParserTest {
   }
 
   @Test
+  fun preservesOneTickNoteWhenRoundedMillisecondsAreZero() {
+    val bytes =
+      byteArrayOf(
+        0x00,
+        0x90.toByte(),
+        60,
+        127,
+        0x01,
+        0x80.toByte(),
+        60,
+        0,
+      )
+
+    val note = MidiTrackParser(MidiByteReader(bytes), 1920).parse(0, bytes.size).notesByChannel[0]?.single()
+
+    assertNotNull(note)
+    assertEquals(0, note.durationMs)
+    assertEquals(0L, note.startTick)
+    assertEquals(1L, note.endTick)
+    assertEquals(4.0 / 1920.0, note.durationInSixteenths)
+  }
+
+  @Test
   fun rejectsNoteDurationsExceedingIntMilliseconds() {
     val bytes = mutableListOf<Byte>()
     bytes.addAll(byteArrayOf(0x00, 0x90.toByte(), 0x3C, 0x40).toList())
@@ -155,9 +178,10 @@ class MidiTrackParserTest {
 
     val note = MidiTrackParser(MidiByteReader(bytes), 480).parse(0, bytes.size).notesByChannel[0]?.single()
 
-    assertTrue(note?.expressionCurve?.any { it.vibrato == 1.0f } == true)
-    assertTrue(note?.expressionCurve?.any { it.pitchBend == 1.0f } == true)
-    assertEquals(0.25, note?.durationInSixteenths)
+    assertNotNull(note)
+    assertTrue(note.expressionCurve.any { it.vibrato == 1.0f })
+    assertTrue(note.expressionCurve.any { it.pitchBend == 1.0f })
+    assertEquals(0.25, note.durationInSixteenths)
   }
 
   @Test

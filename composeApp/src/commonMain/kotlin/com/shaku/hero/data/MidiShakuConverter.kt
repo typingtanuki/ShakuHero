@@ -76,8 +76,11 @@ class MidiShakuConverter(
   private fun extractMonophonicLine(notes: List<MidiNote>): List<MidiNote> {
     if (notes.isEmpty()) return notes
 
+    val sourceTicksAvailable = notes.all { note -> note.startTick != null && note.endTick != null }
+
     data class Event(
       val time: Long,
+      val timeMs: Long,
       val positionInSixteenths: Double?,
       val type: Int,
       val note: MidiNote,
@@ -85,20 +88,30 @@ class MidiShakuConverter(
     val events =
       notes
         .flatMap { note ->
+          val startTime =
+            note.startTick
+              ?.takeIf { sourceTicksAvailable }
+              ?: note.startTimeMs
+          val endTime =
+            note.endTick
+              ?.takeIf { sourceTicksAvailable }
+              ?: note.startTimeMs + note.durationMs
           listOf(
-            Event(note.startTimeMs, note.startTimeInSixteenths, 1, note), // note-on
+            Event(startTime, note.startTimeMs, note.startTimeInSixteenths, 1, note),
             Event(
+              endTime,
               note.startTimeMs + note.durationMs,
               note.startTimeInSixteenths?.let { it + (note.durationInSixteenths ?: 0.0) },
               0,
               note,
-            ), // note-off
+            ),
           )
         }.sortedWith(compareBy<Event> { it.time }.thenBy { it.type })
 
     val active = mutableListOf<MidiNote>()
     val result = mutableListOf<MidiNote>()
     var lastTime = events.first().time
+    var lastTimeMs = events.first().timeMs
     var lastPositionInSixteenths = events.first().positionInSixteenths
     var lastEmitted: MidiNote? = null
     var lastSourceNote: MidiNote? = null
@@ -117,27 +130,98 @@ class MidiShakuConverter(
       )
     }
 
+    fun rebaseExpressionCurve(
+      note: MidiNote,
+      segmentStart: Double?,
+      segmentDuration: Double?,
+    ): List<NoteExpressionPoint> {
+      if (note.expressionCurve.isEmpty() || segmentStart == null || segmentDuration == null) {
+        return note.expressionCurve
+      }
+      val sourceStart = note.startTimeInSixteenths ?: return note.expressionCurve
+      val offset = (segmentStart - sourceStart).coerceAtLeast(0.0)
+      val segmentEnd = offset + segmentDuration
+      var state =
+        NoteExpressionPoint(
+          positionInSixteenths = 0.0,
+          pitchBend = note.pitchBend,
+          vibrato = note.vibrato,
+          tremoloAmplitude = note.tremoloAmplitude,
+          decay = note.decay,
+          expression = note.expression,
+          brightness = note.brightness,
+          aftertouch = note.aftertouch,
+          portamento = note.portamento,
+        )
+      note.expressionCurve.forEach { point ->
+        if (point.positionInSixteenths <= offset) {
+          state =
+            state.copy(
+              pitchBend = point.pitchBend ?: state.pitchBend,
+              vibrato = point.vibrato ?: state.vibrato,
+              tremoloAmplitude = point.tremoloAmplitude ?: state.tremoloAmplitude,
+              decay = point.decay ?: state.decay,
+              expression = point.expression ?: state.expression,
+              brightness = point.brightness ?: state.brightness,
+              aftertouch = point.aftertouch ?: state.aftertouch,
+              portamento = point.portamento ?: state.portamento,
+            )
+        }
+      }
+      return buildList {
+        add(state)
+        note.expressionCurve.forEach { point ->
+          if (point.positionInSixteenths > offset && point.positionInSixteenths <= segmentEnd) {
+            add(point.copy(positionInSixteenths = point.positionInSixteenths - offset))
+          }
+        }
+      }
+    }
+
     fun addSegment(
       note: MidiNote,
       start: Long,
+      startTimeMs: Long,
       startPositionInSixteenths: Double?,
-      duration: Int,
+      duration: Long,
+      durationMs: Int,
       durationInSixteenths: Double?,
       sourceNote: MidiNote,
     ) {
       if (duration <= 0) return
+      val endTime = start + duration
+      val expressionCurve =
+        rebaseExpressionCurve(sourceNote, startPositionInSixteenths, durationInSixteenths)
+      val initialExpression = expressionCurve.firstOrNull()
       if (result.isNotEmpty()) {
-        val prev = result.last()
-        val prevEnd = prev.startTimeMs + prev.durationMs
-        if (prevEnd == start && lastSourceNote === sourceNote) {
+        val previous = result.last()
+        val previousEndMatches =
+          if (sourceTicksAvailable) {
+            previous.endTick == start
+          } else {
+            previous.startTimeMs + previous.durationMs == startTimeMs
+          }
+        if (previousEndMatches && lastSourceNote === sourceNote) {
+          val mergedDurationInSixteenths =
+            if (previous.durationInSixteenths != null && durationInSixteenths != null) {
+              previous.durationInSixteenths + durationInSixteenths
+            } else {
+              null
+            }
           result[result.lastIndex] =
-            prev.copy(
-              durationMs = prev.durationMs + duration,
-              durationInSixteenths =
-                if (prev.durationInSixteenths != null && durationInSixteenths != null) {
-                  prev.durationInSixteenths + durationInSixteenths
+            previous.copy(
+              durationMs = previous.durationMs + durationMs,
+              durationInSixteenths = mergedDurationInSixteenths,
+              endTick = if (sourceTicksAvailable) endTime else previous.endTick,
+              expressionCurve =
+                if (mergedDurationInSixteenths != null) {
+                  rebaseExpressionCurve(
+                    sourceNote,
+                    previous.startTimeInSixteenths,
+                    mergedDurationInSixteenths,
+                  )
                 } else {
-                  null
+                  previous.expressionCurve
                 },
             )
           return
@@ -145,19 +229,28 @@ class MidiShakuConverter(
       }
       result.add(
         note.copy(
-          startTimeMs = start,
-          durationMs = duration,
+          startTimeMs = startTimeMs,
+          durationMs = durationMs,
+          pitchBend = initialExpression?.pitchBend ?: note.pitchBend,
+          vibrato = initialExpression?.vibrato ?: note.vibrato,
+          tremoloAmplitude = initialExpression?.tremoloAmplitude ?: note.tremoloAmplitude,
+          decay = initialExpression?.decay ?: note.decay,
+          expression = initialExpression?.expression ?: note.expression,
+          brightness = initialExpression?.brightness ?: note.brightness,
+          aftertouch = initialExpression?.aftertouch ?: note.aftertouch,
+          portamento = initialExpression?.portamento ?: note.portamento,
           startTimeInSixteenths = startPositionInSixteenths,
           durationInSixteenths = durationInSixteenths,
+          expressionCurve = expressionCurve,
+          startTick = if (sourceTicksAvailable) start else null,
+          endTick = if (sourceTicksAvailable) endTime else null,
         ),
       )
     }
 
     for (event in events) {
-      val time = event.time
       val chosen = choose(active, lastEmitted)
-
-      if (chosen != null && time > lastTime) {
+      if (chosen != null && event.time > lastTime) {
         val durationInSixteenths =
           if (lastPositionInSixteenths != null && event.positionInSixteenths != null) {
             event.positionInSixteenths - lastPositionInSixteenths
@@ -167,8 +260,10 @@ class MidiShakuConverter(
         addSegment(
           chosen,
           lastTime,
+          lastTimeMs,
           lastPositionInSixteenths,
-          (time - lastTime).toInt(),
+          event.time - lastTime,
+          (event.timeMs - lastTimeMs).coerceAtLeast(0L).toInt(),
           durationInSixteenths,
           chosen,
         )
@@ -182,7 +277,8 @@ class MidiShakuConverter(
         active.remove(event.note)
       }
 
-      lastTime = time
+      lastTime = event.time
+      lastTimeMs = event.timeMs
       lastPositionInSixteenths = event.positionInSixteenths
     }
 
@@ -555,8 +651,23 @@ class MidiShakuConverter(
 
     for (i in 1 until monophonicNotes.size) {
       val next = monophonicNotes[i]
-      val gap = next.startTimeMs - (current.startTimeMs + current.durationMs)
+      val currentStartTick = current.startTick
+      val currentEndTick = current.endTick
+      val nextStartTick = next.startTick
+      val gap =
+        if (currentEndTick != null && nextStartTick != null) {
+          nextStartTick - currentEndTick
+        } else {
+          next.startTimeMs - (current.startTimeMs + current.durationMs)
+        }
       if (next.midiNumber == current.midiNumber && gap <= 0) {
+        val nextEndTick = next.endTick
+        val mergedEndTick =
+          if (currentEndTick != null && nextEndTick != null) {
+            maxOf(currentEndTick, nextEndTick)
+          } else {
+            null
+          }
         val newEndTime =
           max(current.startTimeMs + current.durationMs, next.startTimeMs + next.durationMs)
         val mergedDurationInSixteenths =
@@ -577,6 +688,7 @@ class MidiShakuConverter(
           current.copy(
             durationMs = (newEndTime - current.startTimeMs).toInt(),
             durationInSixteenths = mergedDurationInSixteenths,
+            endTick = mergedEndTick,
           )
       } else {
         if (gap < 0) {
@@ -586,6 +698,12 @@ class MidiShakuConverter(
               durationInSixteenths =
                 if (current.startTimeInSixteenths != null && next.startTimeInSixteenths != null) {
                   (next.startTimeInSixteenths - current.startTimeInSixteenths).coerceAtLeast(0.0)
+                } else {
+                  null
+                },
+              endTick =
+                if (currentStartTick != null && currentEndTick != null && nextStartTick != null) {
+                  nextStartTick
                 } else {
                   null
                 },

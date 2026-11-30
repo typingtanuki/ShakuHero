@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlin.math.roundToLong
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -320,6 +321,62 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun oneTickOverlapDoesNotHideFollowingMidiMelody() {
+    val pitches = listOf(62, 65, 67, 69, 72, 74, 74, 72, 69, 67)
+    val melody =
+      pitches.mapIndexed { index, pitch ->
+        sourceMidiNote(
+          midiNumber = pitch,
+          startTick = index * 1920L,
+          endTick = (index + 1) * 1920L,
+        )
+      }
+    val transientNote = sourceMidiNote(midiNumber = 63, startTick = 1922, endTick = 1923, velocity = 1f)
+
+    val result = converter.convertMidiToShakuhachiNotes(melody + transientNote, 120f)
+
+    assertNull(result.error)
+  }
+
+  @Test
+  fun interruptedNoteResumesWithRebasedControllerStateAndInRangeCurve() {
+    val curvedNote =
+      sourceMidiNote(
+        midiNumber = 62,
+        startTick = 0,
+        endTick = 3840,
+        expression = 0.2f,
+        expressionCurve =
+          listOf(
+            NoteExpressionPoint(0.0, pitchBend = 0f, expression = 0.2f),
+            NoteExpressionPoint(2.0, pitchBend = 1f),
+            NoteExpressionPoint(5.0, pitchBend = 2f, expression = 0.6f),
+            NoteExpressionPoint(7.0, pitchBend = 3f),
+          ),
+      )
+    val interruptingNote = sourceMidiNote(midiNumber = 65, startTick = 1920, endTick = 2880, velocity = 1f)
+    val continuationPitches = listOf(67, 69, 72, 74, 72, 69, 67, 65, 62, 64)
+    val continuation =
+      continuationPitches.mapIndexed { index, pitch ->
+        sourceMidiNote(
+          midiNumber = pitch,
+          startTick = 3840 + index * 1920L,
+          endTick = 3840 + (index + 1) * 1920L,
+        )
+      }
+
+    val result = converter.convertMidiToShakuhachiNotes(listOf(curvedNote, interruptingNote) + continuation, 120f)
+
+    assertNull(result.error)
+    val resumedNote = result.notes.firstOrNull { note -> note.pitchBend == 2f }
+    assertNotNull(resumedNote)
+    assertEquals(listOf(0.0, 1.0), resumedNote.expressionCurve.map { point -> point.positionInSixteenths })
+    assertEquals(2f, resumedNote.expressionCurve.first().pitchBend)
+    assertEquals(0.6f, resumedNote.expressionCurve.first().expression)
+    assertEquals(3f, resumedNote.expressionCurve.last().pitchBend)
+  }
+
+  @Test
   fun midiSemitoneMappingPreservesAbsoluteOnePointEightPitch() {
     val midiNotes =
       listOf(62, 63, 67, 69, 72, 74, 74, 72, 69, 67)
@@ -346,5 +403,31 @@ class MidiShakuConverterTest {
     val errorMsg = result.error
     assertNotNull(errorMsg)
     assertEquals(true, errorMsg.contains("too few notes"))
+  }
+
+  private fun sourceMidiNote(
+    midiNumber: Int,
+    startTick: Long,
+    endTick: Long,
+    velocity: Float = 0.8f,
+    pitchBend: Float = 0f,
+    expression: Float = 1f,
+    expressionCurve: List<NoteExpressionPoint> = emptyList(),
+  ): MidiNote {
+    val startTimeMs = (startTick * 500.0 / 1920.0).roundToLong()
+    val endTimeMs = (endTick * 500.0 / 1920.0).roundToLong()
+    return MidiNote(
+      midiNumber = midiNumber,
+      startTimeMs = startTimeMs,
+      durationMs = (endTimeMs - startTimeMs).toInt(),
+      velocity = velocity,
+      pitchBend = pitchBend,
+      expression = expression,
+      startTimeInSixteenths = startTick * 4.0 / 1920.0,
+      durationInSixteenths = (endTick - startTick) * 4.0 / 1920.0,
+      expressionCurve = expressionCurve,
+      startTick = startTick,
+      endTick = endTick,
+    )
   }
 }

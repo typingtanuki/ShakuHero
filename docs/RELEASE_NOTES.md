@@ -284,3 +284,4 @@
 - Separate timeline-only notation text from versioned full-review backups; restore review data only when the source audio fingerprint matches, including across identical-file reimports.
 - Preserve bundled annotation timelines by flute length; switching back restores prior corrections instead of silently losing them.
 - Distinguish MIDI tracks with source-file, track, instrument, and channel labels; show import progress and clear stale results on failure.
+- Retain original MIDI ticks through conversion, keep short notes from masking subsequent notes, and clip/rebase controller curves on resumed notes.
