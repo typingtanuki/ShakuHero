@@ -241,6 +241,69 @@ class TranscriptionWindowTest {
     )
   }
 
+  @Test
+  fun multiPassRecoveryAlignsFineEventsWithSourceClockAfterDifferentLeadInTrims() {
+    val firstPitch = pitchFor(ShakuhachiNote.RO)
+    val passingPitch = pitchFor(ShakuhachiNote.TSU)
+    val sampleRate = SAMPLE_RATE
+    val durationMs = 1_400
+    val expectedPassingStartMs = 750L
+    val expectedPassingEndMs = 900L
+    val samples =
+      FloatArray(sampleRate * durationMs / 1_000) { sampleIndex ->
+        val elapsedMs = sampleIndex * 1_000.0 / sampleRate
+        val frequency =
+          when {
+            elapsedMs < 250.0 -> null
+            elapsedMs < expectedPassingStartMs -> firstPitch
+            elapsedMs < expectedPassingEndMs -> passingPitch
+            else -> firstPitch
+          }
+        frequency?.let { pitch ->
+          val phase = 2.0 * PI * pitch * sampleIndex / sampleRate
+          (0.35 * sin(phase) + 0.12 * sin(phase * 2.0)).toFloat()
+        } ?: 0f
+      }
+    val session =
+      FluteTranscriptionEngine(
+        pitchDetector =
+          ScriptedPitchDetector(
+            pitchAtFrame = { frame ->
+              val coarseFrameCenterMs = (frame * HOP_SIZE + FRAME_SIZE / 2) * 1_000.0 / SAMPLE_RATE
+              if (coarseFrameCenterMs < 400.0) 0f else firstPitch
+            },
+            confidenceAtFrame = { 0.9f },
+          ),
+        enableVolumeDynamics = false,
+      ).createSession(
+        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm = 120, multiPass = true),
+        sampleRate,
+        totalDurationMs = durationMs.toLong(),
+      )
+    session.addSamples(samples)
+    val notes = session.finish()
+    assertTrue(session.leadingSilenceMs in 350L..420L, "Unexpected coarse-pass lead-in: ${session.leadingSilenceMs} ms")
+
+    assertEquals(
+      listOf(ShakuhachiNote.RO, ShakuhachiNote.TSU, ShakuhachiNote.RO),
+      notes.map { note -> note.note },
+    )
+    val passingNoteIndex = notes.indexOfFirst { note -> note.note == ShakuhachiNote.TSU }
+    val passingStartMs =
+      session.leadingSilenceMs + notes.take(passingNoteIndex).sumOf { note -> note.measuredDurationMs ?: 0L }
+    val passingEndMs = passingStartMs + (notes[passingNoteIndex].measuredDurationMs ?: 0L)
+    assertTrue(
+      kotlin.math.abs(passingStartMs - expectedPassingStartMs) <= 60L,
+      "Recovered pitch started at $passingStartMs ms instead of $expectedPassingStartMs ms",
+    )
+    assertTrue(
+      kotlin.math.abs(passingEndMs - expectedPassingEndMs) <= 60L,
+      "Recovered pitch ended at $passingEndMs ms instead of $expectedPassingEndMs ms",
+    )
+    val outputEndMs = session.leadingSilenceMs + notes.sumOf { note -> note.measuredDurationMs ?: 0L }
+    assertTrue(kotlin.math.abs(outputEndMs - durationMs) <= 3L, "Output duration changed to $outputEndMs ms")
+  }
+
   private fun transcribeConstantPitch(pitch: Float) =
     FluteTranscriptionEngine(
       pitchDetector =

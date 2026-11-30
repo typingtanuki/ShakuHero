@@ -229,7 +229,11 @@ class FluteTranscriptionEngine(
       ensureActive()
       processFrames(includePartialTail = true)
       val fineNotes = refinementSession?.finish().orEmpty()
-      if (observations.isEmpty()) return finalizeNotes(fineNotes)
+      val fineLeadingSilenceMs = refinementSession?.leadingSilenceMs ?: 0L
+      if (observations.isEmpty()) {
+        leadingSilenceDurationMs = fineLeadingSilenceMs
+        return finalizeNotes(fineNotes)
+      }
       val merged = mergeObservations(totalDurationMs?.toDouble() ?: totalSamples * 1000.0 / sampleRate)
       val filtered =
         if (preserveBriefPitchExcursions) {
@@ -243,7 +247,17 @@ class FluteTranscriptionEngine(
           .sumOf { note -> note.measuredDurationMs ?: note.noteDuration * 60_000L / (config.bpm * 4L) }
       val trimmed = trimRests(filtered)
       val volumeAdjusted = if (enableVolumeDynamics) applyAudioVolumeDynamics(filtered, trimmed) else trimmed
-      val notes = if (fineNotes.isEmpty()) volumeAdjusted else restoreBriefExcursions(volumeAdjusted, fineNotes)
+      val notes =
+        if (fineNotes.isEmpty()) {
+          volumeAdjusted
+        } else {
+          restoreBriefExcursions(
+            coarseNotes = volumeAdjusted,
+            fineNotes = fineNotes,
+            coarseLeadingSilenceMs = leadingSilenceDurationMs,
+            fineLeadingSilenceMs = fineLeadingSilenceMs,
+          )
+        }
       val finalizedNotes = finalizeNotes(notes)
       ensureActive()
       return if (includeTranscriptionConfidence) removeQuietPitchedIslandsBetweenRests(finalizedNotes) else finalizedNotes
@@ -373,6 +387,8 @@ class FluteTranscriptionEngine(
     private fun restoreBriefExcursions(
       coarseNotes: List<ShakuhachiNoteWithRegister>,
       fineNotes: List<ShakuhachiNoteWithRegister>,
+      coarseLeadingSilenceMs: Long,
+      fineLeadingSilenceMs: Long,
     ): List<ShakuhachiNoteWithRegister> {
       if (coarseNotes.isEmpty() || fineNotes.size < 3) return coarseNotes
 
@@ -387,15 +403,18 @@ class FluteTranscriptionEngine(
         val surroundingNote: ShakuhachiNoteWithRegister,
       )
 
-      fun timed(notes: List<ShakuhachiNoteWithRegister>): List<TimedNote> {
-        var startMs = 0.0
+      fun timed(
+        notes: List<ShakuhachiNoteWithRegister>,
+        leadingSilenceMs: Long,
+      ): List<TimedNote> {
+        var startMs = leadingSilenceMs.toDouble()
         return notes.map { note ->
           val durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * msPer16th
           TimedNote(note, startMs, startMs + durationMs).also { startMs += durationMs }
         }
       }
 
-      val fineEvents = timed(fineNotes)
+      val fineEvents = timed(fineNotes, fineLeadingSilenceMs)
       val candidates =
         (1 until fineEvents.lastIndex).mapNotNull { index ->
           val previous = fineEvents[index - 1]
@@ -421,7 +440,7 @@ class FluteTranscriptionEngine(
       if (candidates.isEmpty()) return coarseNotes
 
       val result = ArrayList<ShakuhachiNoteWithRegister>(coarseNotes.size + candidates.size * 2)
-      var coarseStartMs = 0.0
+      var coarseStartMs = coarseLeadingSilenceMs.toDouble()
       coarseNotes.forEach { coarseNote ->
         val coarseDurationMs = coarseNote.measuredDurationMs?.toDouble() ?: coarseNote.noteDuration * msPer16th
         val coarseEndMs = coarseStartMs + coarseDurationMs
