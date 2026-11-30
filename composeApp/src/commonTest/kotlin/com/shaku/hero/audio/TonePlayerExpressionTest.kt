@@ -342,6 +342,44 @@ class TonePlayerExpressionTest {
     }
 
   @Test
+  fun expressionSegmentsAreScheduledOnExactSampleFrames() =
+    runBlocking {
+      val note =
+        ShakuhachiNoteWithRegister(
+          note = ShakuhachiNote.RO,
+          register = ShakuhachiRegister.OTSU,
+          noteDuration = 8,
+          repeatArticulation = true,
+          expressionCurve =
+            listOf(
+              NoteExpressionPoint(0.0, pitchBend = 0f, vibrato = 0f),
+              NoteExpressionPoint(4.0, pitchBend = 0.5f),
+              NoteExpressionPoint(4.0, vibrato = 0.75f),
+            ),
+        )
+      val player = SampleClockRecordingTonePlayer()
+
+      player.playNoteWithExpressionCurve(
+        frequency = 293.66f,
+        note = note,
+        song = ShakuhachiSong(id = "song", title = "Song", notes = listOf(note)),
+        noteStartInSixteenths = 0.0,
+        bpm = 120,
+        durationMs = 1_000,
+        startProgress = 0f,
+      )
+
+      val scheduledNotes = player.events.filterIsInstance<TonePlaybackEvent.Note>()
+      assertEquals(2, scheduledNotes.size)
+      assertEquals(listOf(0L, 500L), scheduledNotes.map { event -> event.samplePosition })
+      assertEquals(listOf(500L, 500L), scheduledNotes.map { event -> event.durationSamples })
+      assertEquals(0.5f, scheduledNotes[1].pitchBend)
+      assertEquals(0.75f, scheduledNotes[1].vibrato)
+      assertTrue(scheduledNotes[0].retrigger)
+      assertFalse(scheduledNotes[1].retrigger)
+    }
+
+  @Test
   fun restoresExpressionAndVolumeBeforeResumedPlayback() =
     runBlocking {
       val note =
@@ -426,6 +464,52 @@ class TonePlayerExpressionTest {
       )
       assertTrue(wholeNotePlayer.calls.all { it.startVolume == 1f && it.endVolume == 1f })
     }
+
+  private class SampleClockRecordingTonePlayer : SampleClockTonePlayer {
+    override val sampleRateHz: Int = 1_000
+    val events = mutableListOf<TonePlaybackEvent>()
+    private var position = 0L
+    private var generation = 0L
+
+    override fun currentSamplePosition(): Long = position
+
+    override fun beginScheduledPlayback(): Long {
+      generation++
+      return generation
+    }
+
+    override fun schedule(event: TonePlaybackEvent): Boolean {
+      events.add(event)
+      position =
+        when (event) {
+          is TonePlaybackEvent.Note -> maxOf(position, event.samplePosition + event.durationSamples)
+          is TonePlaybackEvent.Stop -> maxOf(position, event.samplePosition)
+        }
+      return true
+    }
+
+    override fun playTone(
+      frequency: Float,
+      durationMs: Long,
+      volume: Float,
+      attackStrength: Float,
+      releaseStrength: Float,
+      vibrato: Float,
+      tremoloAmplitude: Float,
+      pitchBend: Float,
+      decay: Float,
+      expression: Float,
+      brightness: Float,
+      aftertouch: Float,
+      portamento: Boolean,
+      repeatArticulation: Boolean,
+      endVolume: Float,
+    ) {
+      error("Sample-clock playback should schedule events directly.")
+    }
+
+    override fun stopTone() = Unit
+  }
 
   private class RecordingTonePlayer : TonePlayer {
     val calls = mutableListOf<ToneCall>()

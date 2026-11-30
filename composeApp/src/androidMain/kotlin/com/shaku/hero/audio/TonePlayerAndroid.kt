@@ -8,10 +8,18 @@ import android.os.Build
 import android.os.Process
 import com.shaku.hero.data.PerformanceTake
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.max
 
-class TonePlayerAndroid : TonePlayer {
+internal class TonePlayerAndroid : SampleClockTonePlayer {
+  override val sampleRateHz: Int
+    get() = outputSampleRate
+
+  override fun currentSamplePosition(): Long = generator.currentSamplePosition
+
+  override fun beginScheduledPlayback(): Long = generator.beginScheduledPlayback()
+
+  override fun schedule(event: TonePlaybackEvent): Boolean = generator.schedule(event)
+
   private val outputSampleRate: Int =
     AudioTrack
       .getNativeOutputSampleRate(AudioManager.STREAM_MUSIC)
@@ -30,8 +38,6 @@ class TonePlayerAndroid : TonePlayer {
   private val audioTrackLock = Any()
   private val audioThreadLock = Any()
 
-  // Track the current note instance to prevent older stop-timers from killing new notes
-  private val currentNoteId = AtomicLong(0)
   private val restartTakePlayback = AtomicBoolean(false)
 
   @Volatile
@@ -234,39 +240,32 @@ class TonePlayerAndroid : TonePlayer {
       }
     }
 
-    val myNoteId = currentNoteId.incrementAndGet()
-
-    if (repeatArticulation) generator.triggerRepeatArticulation()
-
-    generator.targetFrequency = frequency
-    generator.setVolumeRamp(volume, endVolume, durationMs)
-    generator.attackStrength = attackStrength
-    generator.releaseStrength = releaseStrength
-    generator.vibratoDepth = vibrato
-    generator.tremoloAmplitude = tremoloAmplitude
-    generator.pitchBendSemitones = pitchBend
-    generator.decayRate = decay
-    generator.expression = expression
-    generator.brightness = brightness
-    generator.aftertouch = aftertouch
-    generator.portamentoEnabled = portamento
-
-    generator.isNoteActive = true
-
-    if (durationMs > 0) {
-      android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-        // Only stop if this specific note instance is still the active one
-        if (currentNoteId.get() == myNoteId) {
-          stopTone()
-        }
-      }, durationMs)
-    }
+    val generation = beginScheduledPlayback()
+    check(
+      scheduleTone(
+        generation = generation,
+        samplePosition = currentSamplePosition(),
+        durationMs = durationMs,
+        frequency = frequency,
+        volume = volume,
+        endVolume = endVolume,
+        attackStrength = attackStrength,
+        releaseStrength = releaseStrength,
+        vibrato = vibrato,
+        tremoloAmplitude = tremoloAmplitude,
+        pitchBend = pitchBend,
+        decay = decay,
+        expression = expression,
+        brightness = brightness,
+        aftertouch = aftertouch,
+        portamento = portamento,
+        repeatArticulation = repeatArticulation,
+      ),
+    ) { "Tone playback event queue is full." }
   }
 
   override fun stopTone() {
-    if (generator.isNoteActive) {
-      generator.isNoteActive = false
-    }
+    beginScheduledPlayback()
   }
 
   override fun startTakePlayback(

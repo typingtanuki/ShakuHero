@@ -12,11 +12,15 @@ import com.shaku.hero.audio.AudioResampler
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PitchContourPoint
+import com.shaku.hero.audio.SampleClockTonePlayer
+import com.shaku.hero.audio.SampleClockTransport
 import com.shaku.hero.audio.SpectrogramAnalyzer
 import com.shaku.hero.audio.SpectrogramData
 import com.shaku.hero.audio.TempoDetector
+import com.shaku.hero.audio.TonePlaybackEvent
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.audio.scheduleToneSamples
 import com.shaku.hero.data.AnnotationDraftEvent
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AnnotationReviewDecision
@@ -179,9 +183,15 @@ class AnnotationViewModel(
   private var playerFailed = false
   private var playerFailureMessage: String? = null
   private var currentToneEvent = -1
+  private var scheduledToneEvents: List<AnnotationNoteEvent> = emptyList()
+  private var scheduledToneEventIndex = 0
+  private var scheduledToneGeneration = 0L
   private var playerRequestGeneration = 0L
   private var playbackStartPositionMs = 0L
   private var playbackStartTimeMs = 0L
+  private val sampleClockTonePlayer = (tonePlayer as? SampleClockTonePlayer)?.takeIf { player -> player.sampleRateHz > 0 }
+  private val sampleClockTransport =
+    sampleClockTonePlayer?.let { player -> SampleClockTransport(player.sampleRateHz) }
   private var selectedPitchTable: List<ShakuhachiPitchWithRegister> = emptyList()
   private var lengthTranscriptionJob: Job? = null
   private var lengthTranscriptionGeneration = 0L
@@ -239,7 +249,7 @@ class AnnotationViewModel(
           isTranscriptionPreparing = false,
           pendingShakuhachiLength = null,
         )
-      if (state.isPlaying && state.playbackMode.includesTone) playToneAt(state.playbackPositionMs)
+      if (state.isPlaying && state.playbackMode.includesTone) scheduleToneTimeline(state.playbackPositionMs)
       return
     }
     val draft = activeDraft
@@ -294,7 +304,7 @@ class AnnotationViewModel(
           )
         _uiState.value = restoredState
         regenerateSoundModelSpectrogram()
-        if (restoredState.isPlaying && restoredState.playbackMode.includesTone) playToneAt(restoredState.playbackPositionMs)
+        if (restoredState.isPlaying && restoredState.playbackMode.includesTone) scheduleToneTimeline(restoredState.playbackPositionMs)
         return
       }
     }
@@ -377,7 +387,7 @@ class AnnotationViewModel(
           }
           regenerateSoundModelSpectrogram()
           if (updatedState.isPlaying && updatedState.playbackMode.includesTone) {
-            playToneAt(updatedState.playbackPositionMs)
+            scheduleToneTimeline(updatedState.playbackPositionMs)
           }
         } catch (exception: CancellationException) {
           throw exception
@@ -391,7 +401,7 @@ class AnnotationViewModel(
               )
             _uiState.value = currentState
             if (currentState.isPlaying && currentState.playbackMode.includesTone) {
-              playToneAt(currentState.playbackPositionMs)
+              scheduleToneTimeline(currentState.playbackPositionMs)
             }
           }
         }
@@ -666,22 +676,41 @@ class AnnotationViewModel(
     if (state.selectedSong == null || state.durationMs <= 0L || state.isTranscriptionPreparing) return
     if (state.playbackMode.includesAudio && (state.isPreparing || !state.isAudioAvailable || !playerReady)) return
     if (state.playbackMode.includesTone && (!analysisReady || tonePlaybackEvents(state).isEmpty())) return
+    if (state.playbackMode.includesTone) tonePlayer.prepare()
     playbackStartPositionMs = state.playbackPositionMs
     playbackStartTimeMs = MonotonicTime.nowMs()
+    sampleClockTonePlayer?.let { player ->
+      sampleClockTransport?.startOrResume(
+        positionMs = state.playbackPositionMs,
+        samplePosition = player.currentSamplePosition(),
+        speed = state.playbackSpeed.factor,
+      )
+    }
     if (state.playbackMode.includesAudio) audioPlayer.play()
     _uiState.value = state.copy(isPlaying = true)
+    if (state.playbackMode.includesTone) scheduleToneTimeline(state.playbackPositionMs)
     startPositionUpdates()
-    if (state.playbackMode.includesTone) playToneAt(state.playbackPositionMs)
   }
 
   fun pausePlayback() {
+    val state = _uiState.value
+    val sampleClockPosition =
+      sampleClockTonePlayer?.let { player -> sampleClockTransport?.pause(player.currentSamplePosition()) }
+    val position =
+      if (!state.isPlaying) {
+        state.playbackPositionMs
+      } else if (state.playbackMode.includesAudio) {
+        audioPlayer.currentPositionMs()
+      } else {
+        sampleClockPosition ?: currentSourcePosition(state, MonotonicTime.nowMs())
+      }
     playbackSpan = null
     audioPlayer.pause()
     positionJob?.cancel()
     positionJob = null
     currentToneEvent = -1
     tonePlayer.stopTone()
-    _uiState.value = _uiState.value.copy(isPlaying = false, isLoopingSpan = false)
+    _uiState.value = _uiState.value.copy(isPlaying = false, isLoopingSpan = false, playbackPositionMs = position)
   }
 
   fun stopPlayback() {
@@ -702,10 +731,11 @@ class AnnotationViewModel(
     if (state.isAudioAvailable && playerReady) audioPlayer.seekTo(position)
     playbackStartPositionMs = position
     playbackStartTimeMs = MonotonicTime.nowMs()
+    sampleClockTonePlayer?.let { player -> sampleClockTransport?.seek(position, player.currentSamplePosition()) }
     currentToneEvent = -1
     tonePlayer.stopTone()
     _uiState.value = state.copy(playbackPositionMs = position)
-    if (state.isPlaying && state.playbackMode.includesTone) playToneAt(position)
+    if (state.isPlaying && state.playbackMode.includesTone) scheduleToneTimeline(position)
   }
 
   fun setPlaybackSpeed(speed: AnnotationPlaybackSpeed) {
@@ -714,12 +744,15 @@ class AnnotationViewModel(
     val now = MonotonicTime.nowMs()
     val position = if (state.isPlaying) currentSourcePosition(state, now) else state.playbackPositionMs
     audioPlayer.setPlaybackSpeed(speed.factor)
+    sampleClockTonePlayer?.let { player ->
+      sampleClockTransport?.setSpeed(speed.factor, player.currentSamplePosition())
+    }
     playbackStartPositionMs = position
     playbackStartTimeMs = now
     _uiState.value = state.copy(playbackSpeed = speed, playbackPositionMs = position)
     if (state.isPlaying && state.playbackMode.includesTone) {
       currentToneEvent = -1
-      playToneAt(position)
+      scheduleToneTimeline(position)
     }
   }
 
@@ -740,13 +773,19 @@ class AnnotationViewModel(
         audioPlayer.pause()
       }
       playbackStartPositionMs = position
+      sampleClockTonePlayer?.let { player ->
+        sampleClockTransport?.seek(position, player.currentSamplePosition())
+      }
       playbackStartTimeMs = MonotonicTime.nowMs()
       currentToneEvent = -1
       tonePlayer.stopTone()
     }
     _uiState.value = _uiState.value.copy(playbackMode = mode, playbackPositionMs = position)
     val updatedState = _uiState.value
-    if (updatedState.isPlaying && mode.includesTone) playToneAt(updatedState.playbackPositionMs)
+    if (updatedState.isPlaying && mode.includesTone) {
+      tonePlayer.prepare()
+      scheduleToneTimeline(updatedState.playbackPositionMs)
+    }
   }
 
   fun loadAnnotations(text: String): String? {
@@ -1060,18 +1099,30 @@ class AnnotationViewModel(
   ): Boolean {
     val state = _uiState.value
     if (edited === state.notes) return false
+    val position =
+      if (state.isPlaying) {
+        currentSourcePosition(state, MonotonicTime.nowMs())
+      } else {
+        state.playbackPositionMs
+      }
     val reviewedEdits = markChangedEventsCorrected(state.notes, edited)
     rememberUndo(state)
     _uiState.value =
       state.copy(
         notes = reviewedEdits,
+        playbackPositionMs = position,
         selectedEventIndex = selectedEventIndex,
         canUndo = undoHistory.isNotEmpty(),
         canRedo = false,
       )
     persistActiveDraft()
     currentToneEvent = -1
-    tonePlayer.stopTone()
+    val updatedState = _uiState.value
+    if (updatedState.isPlaying && updatedState.playbackMode.includesTone && !updatedState.isTranscriptionPreparing) {
+      scheduleToneTimeline(position)
+    } else {
+      tonePlayer.stopTone()
+    }
     regenerateSoundModelSpectrogram()
     return true
   }
@@ -1083,16 +1134,29 @@ class AnnotationViewModel(
   }
 
   private fun restoreTimeline(snapshot: TimelineSnapshot) {
+    val state = _uiState.value
+    val position =
+      if (state.isPlaying) {
+        currentSourcePosition(state, MonotonicTime.nowMs())
+      } else {
+        state.playbackPositionMs
+      }
     _uiState.value =
-      _uiState.value.copy(
+      state.copy(
         notes = snapshot.notes,
+        playbackPositionMs = position,
         selectedEventIndex = snapshot.selectedEventIndex,
         canUndo = undoHistory.isNotEmpty(),
         canRedo = redoHistory.isNotEmpty(),
       )
     persistActiveDraft()
     currentToneEvent = -1
-    tonePlayer.stopTone()
+    val updatedState = _uiState.value
+    if (updatedState.isPlaying && updatedState.playbackMode.includesTone && !updatedState.isTranscriptionPreparing) {
+      scheduleToneTimeline(position)
+    } else {
+      tonePlayer.stopTone()
+    }
     regenerateSoundModelSpectrogram()
   }
 
@@ -1645,7 +1709,13 @@ class AnnotationViewModel(
             }
           } else {
             _uiState.value = state.copy(playbackPositionMs = position)
-            if (state.playbackMode.includesTone) playToneAt(position)
+            if (state.playbackMode.includesTone) {
+              if (sampleClockTonePlayer == null) {
+                playToneAt(position)
+              } else {
+                schedulePendingToneEvents(position)
+              }
+            }
           }
           delay(30L)
         }
@@ -1660,13 +1730,88 @@ class AnnotationViewModel(
       if (state.playbackMode.includesAudio) {
         audioPlayer.currentPositionMs()
       } else {
-        playbackStartPositionMs + ((nowMs - playbackStartTimeMs) * state.playbackSpeed.factor.toDouble()).toLong()
+        sampleClockTonePlayer?.let { player ->
+          sampleClockTransport?.currentPositionMs(player.currentSamplePosition())
+        } ?: playbackStartPositionMs +
+          ((nowMs - playbackStartTimeMs) * state.playbackSpeed.factor.toDouble()).toLong()
       }
-    return position.coerceIn(0L, state.durationMs)
+    return position
   }
 
   private fun tonePlaybackEvents(state: AnnotationUiState): List<AnnotationNoteEvent> =
     if (state.playbackMode.includesHumanNotation) state.humanReferenceEvents else state.notes
+
+  private fun scheduleToneTimeline(positionMs: Long) {
+    val samplePlayer = sampleClockTonePlayer
+    if (samplePlayer == null) {
+      scheduledToneEvents = emptyList()
+      scheduledToneEventIndex = 0
+      currentToneEvent = -1
+      playToneAt(positionMs)
+      return
+    }
+
+    val state = _uiState.value
+    if (state.isTranscriptionPreparing) return
+    scheduledToneEvents = tonePlaybackEvents(state)
+    scheduledToneEventIndex = 0
+    scheduledToneGeneration = samplePlayer.beginScheduledPlayback()
+    currentToneEvent = -1
+    schedulePendingToneEvents(positionMs)
+  }
+
+  private fun schedulePendingToneEvents(positionMs: Long) {
+    val samplePlayer = sampleClockTonePlayer ?: return
+    val state = _uiState.value
+    if (state.isTranscriptionPreparing) return
+    val transport = sampleClockTransport ?: return
+    val baseSample = samplePlayer.currentSamplePosition()
+    val position =
+      if (state.playbackMode.includesAudio) {
+        transport.seek(positionMs, baseSample)
+        positionMs
+      } else {
+        transport.currentPositionMs(baseSample)
+      }
+    val playbackEndMs = playbackSpan?.endMs ?: state.durationMs
+
+    while (scheduledToneEventIndex < scheduledToneEvents.size) {
+      val index = scheduledToneEventIndex
+      val event = scheduledToneEvents[index]
+      val eventStartMs = maxOf(position, event.startMs)
+      val eventEndMs = minOf(playbackEndMs, event.endMs)
+      if (eventEndMs <= eventStartMs) {
+        scheduledToneEventIndex++
+        continue
+      }
+      val samplePosition = transport.sampleForPosition(eventStartMs, baseSample)
+      val eventEndSample = transport.sampleForPosition(eventEndMs, baseSample)
+      val note = event.note
+      val scheduled =
+        if (note == null) {
+          samplePlayer.schedule(TonePlaybackEvent.Stop(scheduledToneGeneration, samplePosition))
+        } else {
+          val pitch =
+            selectedPitchTable.firstOrNull { candidate ->
+              candidate.note == note.note && candidate.register == note.register
+            }
+          if (pitch == null) {
+            samplePlayer.schedule(TonePlaybackEvent.Stop(scheduledToneGeneration, samplePosition))
+          } else {
+            samplePlayer.scheduleToneSamples(
+              generation = scheduledToneGeneration,
+              samplePosition = samplePosition,
+              durationSamples = (eventEndSample - samplePosition).coerceAtLeast(1L),
+              frequency = pitch.frequency,
+              volume = 0.7f,
+              repeatArticulation = note.hasRepeatArticulationAfter(scheduledToneEvents.getOrNull(index - 1)?.note),
+            )
+          }
+        }
+      if (!scheduled) return
+      scheduledToneEventIndex++
+    }
+  }
 
   private fun playToneAt(positionMs: Long) {
     val state = _uiState.value

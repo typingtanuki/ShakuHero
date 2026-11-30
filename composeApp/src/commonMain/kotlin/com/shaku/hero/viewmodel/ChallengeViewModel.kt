@@ -6,9 +6,12 @@ import com.shaku.hero.audio.ExpectedNoteDetector
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.MonotonicTime
+import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
+import com.shaku.hero.audio.elapsedMillisecondsSince
 import com.shaku.hero.audio.playNoteWithExpressionCurve
+import com.shaku.hero.audio.samplesForDurationMs
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.CustomPitchRange
@@ -394,6 +397,7 @@ class ChallengeViewModel(
         val song = sourceSong.withPhraseBreathPauses()
         val notes = song.notes
         val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
+        val sampleClockPlayer = tonePlayer as? SampleClockTonePlayer
         val msPer16th = 60000.0 / _uiState.value.bpm / 4.0
         // Countdown for Challenge Mode
         if (_uiState.value.playbackNoteIndex == -1 && !(resuming && leadingSilenceWaitInProgress)) {
@@ -445,10 +449,25 @@ class ChallengeViewModel(
               playbackProgress = leadingSilenceProgress,
               playbackNoteDurationMs = leadingSilenceMs,
             )
+          val leadingSilenceStartSample = sampleClockPlayer?.currentSamplePosition()
+          val leadingSilenceEndSample =
+            sampleClockPlayer?.let { player ->
+              leadingSilenceStartSample?.plus(player.samplesForDurationMs(remainingLeadingSilenceMs.toDouble()))
+            }
           val leadingSilenceStartTime = MonotonicTime.nowMs()
           val leadingSilenceEndTime = leadingSilenceStartTime + remainingLeadingSilenceMs
-          while (MonotonicTime.nowMs() < leadingSilenceEndTime && _uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
-            val elapsedMs = MonotonicTime.nowMs() - leadingSilenceStartTime
+          while (
+            (
+              sampleClockPlayer?.let { player ->
+                leadingSilenceEndSample != null && player.currentSamplePosition() < leadingSilenceEndSample
+              } ?: (MonotonicTime.nowMs() < leadingSilenceEndTime)
+            ) &&
+            _uiState.value.isPlaying &&
+            _uiState.value.playbackNoteIndex < 0
+          ) {
+            val elapsedMs =
+              sampleClockPlayer?.elapsedMillisecondsSince(leadingSilenceStartSample ?: 0L)
+                ?: (MonotonicTime.nowMs() - leadingSilenceStartTime)
             _uiState.value =
               _uiState.value.copy(
                 playbackProgress = (leadingSilenceProgress + elapsedMs.toFloat() / leadingSilenceMs).coerceAtMost(1f),
@@ -549,6 +568,11 @@ class ChallengeViewModel(
           val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
           val playbackStartTime = MonotonicTime.nowMs()
           val playbackEndTime = playbackStartTime + remainingMs
+          val playbackStartSample = sampleClockPlayer?.currentSamplePosition()
+          val playbackEndSample =
+            sampleClockPlayer?.let { player ->
+              playbackStartSample?.plus(player.samplesForDurationMs(remainingMs.toDouble()))
+            }
           _uiState.value =
             _uiState.value.copy(
               currentNoteIndex = noteIndex,
@@ -558,21 +582,24 @@ class ChallengeViewModel(
               playbackNoteDurationMs = noteDurationMs,
             )
 
-          while (MonotonicTime.nowMs() < playbackEndTime && _uiState.value.isPlaying) {
+          while (
+            (
+              sampleClockPlayer?.let { player ->
+                playbackEndSample != null && player.currentSamplePosition() < playbackEndSample
+              } ?: (MonotonicTime.nowMs() < playbackEndTime)
+            ) &&
+            _uiState.value.isPlaying
+          ) {
             if (_uiState.value.playbackNoteIndex != noteIndex) {
               break
             }
-            val now = MonotonicTime.nowMs()
-            val progress =
-              if (now < playbackStartTime) {
-                startNoteProgress
-              } else {
-                (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
-              }
+            val elapsedMs =
+              sampleClockPlayer?.elapsedMillisecondsSince(playbackStartSample ?: 0L)
+                ?: (MonotonicTime.nowMs() - playbackStartTime)
+            val progress = (startNoteProgress + elapsedMs.toFloat() / noteDurationMs).coerceAtMost(1f)
             _uiState.value = _uiState.value.copy(playbackProgress = progress)
             delay(16)
           }
-          toneJob?.cancel()
           if (noteWithRegister.note != ShakuhachiNote.PHRASE_END) {
             val state = _uiState.value
             _uiState.value =
@@ -589,7 +616,14 @@ class ChallengeViewModel(
           val noteEnd = noteStartPositions[noteIndex] + song.noteDurationInSixteenths(noteIndex)
           if (nextNoteStart != null && nextNoteStart > noteEnd) {
             val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
-            delay(gapDurationMs)
+            if (sampleClockPlayer != null) {
+              val gapStartSample = sampleClockPlayer.currentSamplePosition()
+              val gapDurationSamples = sampleClockPlayer.samplesForDurationMs(gapDurationMs.toDouble())
+              val gapEndSample = gapStartSample + gapDurationSamples
+              while (sampleClockPlayer.currentSamplePosition() < gapEndSample && _uiState.value.isPlaying) delay(16)
+            } else {
+              delay(gapDurationMs)
+            }
           }
         }
 

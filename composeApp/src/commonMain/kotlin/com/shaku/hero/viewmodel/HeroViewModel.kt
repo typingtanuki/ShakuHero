@@ -7,10 +7,13 @@ import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.MonotonicTime
 import com.shaku.hero.audio.PerformanceTakeRecorder
+import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
+import com.shaku.hero.audio.elapsedMillisecondsSince
 import com.shaku.hero.audio.playNoteWithExpressionCurve
+import com.shaku.hero.audio.samplesForDurationMs
 import com.shaku.hero.audio.withPhraseBreathPauses
 import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
@@ -622,6 +625,7 @@ class HeroViewModel(
         val song = sourceSong.withPhraseBreathPauses()
         val notes = song.notes
         val noteStartPositions = DoubleArray(notes.size) { index -> song.noteStartInSixteenths(index) }
+        val sampleClockPlayer = tonePlayer as? SampleClockTonePlayer
         if (isTakeReplayMode && resuming) tonePlayer?.resumeTakePlayback()
         _uiState.value = _uiState.value.copy(isPlaying = true, isPlayingTake = isTakeReplayMode)
 
@@ -664,10 +668,25 @@ class HeroViewModel(
               isPlaybackInPause = true,
               playbackProgress = leadingSilenceProgress,
             )
+          val leadingSilenceStartSample = sampleClockPlayer?.currentSamplePosition()
+          val leadingSilenceEndSample =
+            sampleClockPlayer?.let { player ->
+              leadingSilenceStartSample?.plus(player.samplesForDurationMs(remainingLeadingSilenceMs.toDouble()))
+            }
           val leadingSilenceStartTime = MonotonicTime.nowMs()
           val leadingSilenceEndTime = leadingSilenceStartTime + remainingLeadingSilenceMs
-          while (MonotonicTime.nowMs() < leadingSilenceEndTime && _uiState.value.isPlaying && _uiState.value.playbackNoteIndex < 0) {
-            val elapsedMs = MonotonicTime.nowMs() - leadingSilenceStartTime
+          while (
+            (
+              sampleClockPlayer?.let { player ->
+                leadingSilenceEndSample != null && player.currentSamplePosition() < leadingSilenceEndSample
+              } ?: (MonotonicTime.nowMs() < leadingSilenceEndTime)
+            ) &&
+            _uiState.value.isPlaying &&
+            _uiState.value.playbackNoteIndex < 0
+          ) {
+            val elapsedMs =
+              sampleClockPlayer?.elapsedMillisecondsSince(leadingSilenceStartSample ?: 0L)
+                ?: (MonotonicTime.nowMs() - leadingSilenceStartTime)
             _uiState.value =
               _uiState.value.copy(
                 playbackProgress = (leadingSilenceProgress + elapsedMs.toFloat() / leadingSilenceMs).coerceAtMost(1f),
@@ -771,6 +790,11 @@ class HeroViewModel(
             val remainingMs = (noteDurationMs * (1f - startNoteProgress)).toLong()
             val playbackStartTime = MonotonicTime.nowMs()
             val playbackEndTime = playbackStartTime + (remainingMs * playbackWaitScale).toLong()
+            val playbackStartSample = sampleClockPlayer?.currentSamplePosition()
+            val playbackEndSample =
+              sampleClockPlayer?.let { player ->
+                playbackStartSample?.plus(player.samplesForDurationMs(remainingMs * playbackWaitScale.toDouble()))
+              }
             _uiState.value =
               _uiState.value.copy(
                 currentNoteIndex = noteIndex,
@@ -779,16 +803,25 @@ class HeroViewModel(
                 playbackProgress = startNoteProgress,
               )
 
-            while (MonotonicTime.nowMs() < playbackEndTime && _uiState.value.isPlaying) {
+            while (
+              (
+                sampleClockPlayer?.let { player ->
+                  playbackEndSample != null && player.currentSamplePosition() < playbackEndSample
+                } ?: (MonotonicTime.nowMs() < playbackEndTime)
+              ) &&
+              _uiState.value.isPlaying
+            ) {
               if (_uiState.value.playbackNoteIndex != noteIndex) {
                 break
               }
-              val now = MonotonicTime.nowMs()
+              val elapsedMs =
+                sampleClockPlayer?.elapsedMillisecondsSince(playbackStartSample ?: 0L)
+                  ?: (MonotonicTime.nowMs() - playbackStartTime)
               val progress =
-                if (now < playbackStartTime) {
-                  startNoteProgress
+                if (playbackWaitScale > 0f) {
+                  (startNoteProgress + elapsedMs.toFloat() / (noteDurationMs * playbackWaitScale)).coerceAtMost(1f)
                 } else {
-                  (startNoteProgress + (now - playbackStartTime).toFloat() / noteDurationMs).coerceAtMost(1f)
+                  1f
                 }
               _uiState.value = _uiState.value.copy(playbackProgress = progress)
               delay(16)
@@ -804,7 +837,17 @@ class HeroViewModel(
             if ((loopRange == null || noteIndex < loopRange.last) && nextNoteStart != null && nextNoteStart > noteEnd) {
               val gapDurationMs = song.durationMsAt(noteEnd, nextNoteStart - noteEnd, _uiState.value.bpm.toFloat())
               val replayScale = if (isTakeReplayMode) takeReplayTempoScale else 1f
-              delay((gapDurationMs * replayScale * playbackWaitScale).toLong())
+              if (sampleClockPlayer != null) {
+                val gapStartSample = sampleClockPlayer.currentSamplePosition()
+                val gapDurationSamples =
+                  sampleClockPlayer.samplesForDurationMs(
+                    gapDurationMs * replayScale.toDouble() * playbackWaitScale.toDouble(),
+                  )
+                val gapEndSample = gapStartSample + gapDurationSamples
+                while (sampleClockPlayer.currentSamplePosition() < gapEndSample && _uiState.value.isPlaying) delay(16)
+              } else {
+                delay((gapDurationMs * replayScale * playbackWaitScale).toLong())
+              }
             }
           }
           if (loopRange == null || !_uiState.value.isPlaying) break

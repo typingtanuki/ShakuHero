@@ -2,7 +2,6 @@ package com.shaku.hero.audio
 
 import com.shaku.hero.data.PerformanceTake
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -12,12 +11,20 @@ import javax.sound.sampled.SourceDataLine
  * JVM implementation of TonePlayer using a persistent SourceDataLine.
  * Uses a singleton audio thread and shared ToneGenerator.
  */
-class TonePlayerJvm : TonePlayer {
+internal class TonePlayerJvm : SampleClockTonePlayer {
+  override val sampleRateHz: Int
+    get() = SAMPLE_RATE.toInt()
+
+  override fun currentSamplePosition(): Long = generator.currentSamplePosition
+
+  override fun beginScheduledPlayback(): Long = generator.beginScheduledPlayback()
+
+  override fun schedule(event: TonePlaybackEvent): Boolean = generator.schedule(event)
+
   companion object {
     private val isRunning = AtomicBoolean(true)
     private const val SAMPLE_RATE = 44100f
     private val generator = ToneGenerator(SAMPLE_RATE)
-    private val noteEndTime = AtomicLong(0)
 
     private val restartTakePlayback = AtomicBoolean(false)
 
@@ -84,7 +91,6 @@ class TonePlayerJvm : TonePlayer {
         val buffer = ByteArray(samplesPerChunk * 4) // Stereo 16-bit
 
         while (isRunning.get()) {
-          generator.isNoteActive = MonotonicTime.nowMs() < noteEndTime.get()
 
           for (i in 0 until samplesPerChunk) {
             if (restartTakePlayback.getAndSet(false)) takePlaybackPosition = 0.0
@@ -144,28 +150,32 @@ class TonePlayerJvm : TonePlayer {
     repeatArticulation: Boolean,
     endVolume: Float,
   ) {
-    if (repeatArticulation) generator.triggerRepeatArticulation()
-
-    generator.targetFrequency = frequency
-    generator.setVolumeRamp(volume, endVolume, durationMs)
-    generator.attackStrength = attackStrength
-    generator.releaseStrength = releaseStrength
-    generator.vibratoDepth = vibrato
-    generator.tremoloAmplitude = tremoloAmplitude
-    generator.pitchBendSemitones = pitchBend
-    generator.decayRate = decay
-    generator.expression = expression
-    generator.brightness = brightness
-    generator.aftertouch = aftertouch
-    generator.portamentoEnabled = portamento
-
-    noteEndTime.set(MonotonicTime.nowMs() + durationMs)
+    val generation = beginScheduledPlayback()
+    check(
+      scheduleTone(
+        generation = generation,
+        samplePosition = currentSamplePosition(),
+        durationMs = durationMs,
+        frequency = frequency,
+        volume = volume,
+        endVolume = endVolume,
+        attackStrength = attackStrength,
+        releaseStrength = releaseStrength,
+        vibrato = vibrato,
+        tremoloAmplitude = tremoloAmplitude,
+        pitchBend = pitchBend,
+        decay = decay,
+        expression = expression,
+        brightness = brightness,
+        aftertouch = aftertouch,
+        portamento = portamento,
+        repeatArticulation = repeatArticulation,
+      ),
+    ) { "Tone playback event queue is full." }
   }
 
   override fun stopTone() {
-    if (generator.isNoteActive) {
-      noteEndTime.set(0)
-    }
+    beginScheduledPlayback()
   }
 
   override fun startTakePlayback(

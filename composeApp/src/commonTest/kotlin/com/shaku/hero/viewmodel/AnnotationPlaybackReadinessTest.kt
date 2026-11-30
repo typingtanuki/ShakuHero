@@ -41,7 +41,9 @@ import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
+import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.TempoDetector
+import com.shaku.hero.audio.TonePlaybackEvent
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.AnnotationDraftEvent
@@ -207,6 +209,58 @@ class AnnotationPlaybackReadinessTest {
 
         viewModel.seekTo(300L)
         assertEquals(listOf(false, true), articulations)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun generatedPlaybackQueuesLargeTimelinesIncrementally() =
+    runBlocking {
+      val events =
+        List(5) { index ->
+          draftEvent().copy(startMs = index * 100L, endMs = (index + 1) * 100L)
+        }
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(500L, events, events)))
+      val tonePlayer = BoundedSampleClockTonePlayer(queueCapacity = 2)
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, tonePlayer = tonePlayer)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+        assertEquals(2, tonePlayer.scheduledEvents.size)
+
+        tonePlayer.advanceTo(100L)
+        withTimeout(1_000) {
+          while (tonePlayer.scheduledEvents.size < 4) delay(10)
+        }
+        assertEquals(4, tonePlayer.scheduledEvents.size)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
+  @Test
+  fun editingNotesDuringGeneratedPlaybackReschedulesTheEditedTimeline() =
+    runBlocking {
+      val events = listOf(draftEvent().copy(startMs = 0L, endMs = 300L), draftEvent().copy(startMs = 300L, endMs = 600L))
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, events, events)))
+      val tonePlayer = BoundedSampleClockTonePlayer(queueCapacity = 4)
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, tonePlayer = tonePlayer)
+
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+        val original = tonePlayer.scheduledEvents.first() as TonePlaybackEvent.Note
+
+        viewModel.changeNote(0, ShakuhachiNote.RI, ShakuhachiRegister.OTSU)
+
+        assertEquals(4, tonePlayer.scheduledEvents.size)
+        val updated = tonePlayer.scheduledEvents[2] as TonePlaybackEvent.Note
+        assertTrue(updated.generation != original.generation)
+        assertTrue(updated.frequency != original.frequency)
       } finally {
         viewModel.onScreenExited()
       }
@@ -1883,6 +1937,7 @@ class AnnotationPlaybackReadinessTest {
     onTone: (Float, Long) -> Unit = { _, _ -> onTonePlayed() },
     openInitialRecording: Boolean = true,
     onRepeatArticulation: (Boolean) -> Unit = {},
+    tonePlayer: TonePlayer? = null,
   ): AnnotationViewModel {
     val resourceReader =
       object : MidiResourceReader {
@@ -1896,7 +1951,7 @@ class AnnotationPlaybackReadinessTest {
       songDatabase,
       audioPlayer,
       audioFileReader,
-      NoOpTonePlayer(onTone, onRepeatArticulation),
+      tonePlayer ?: NoOpTonePlayer(onTone, onRepeatArticulation),
       draftStorage,
     ).also { viewModel ->
       if (openInitialRecording) {
@@ -2109,4 +2164,61 @@ private class NoOpTonePlayer(
   }
 
   override fun stopTone() = Unit
+}
+
+private class BoundedSampleClockTonePlayer(
+  private val queueCapacity: Int,
+) : SampleClockTonePlayer {
+  private var samplePosition = 0L
+  private var generation = 0L
+  private val pendingEvents = mutableListOf<TonePlaybackEvent>()
+  val scheduledEvents = mutableListOf<TonePlaybackEvent>()
+
+  override val sampleRateHz: Int = 1_000
+
+  override fun currentSamplePosition(): Long = samplePosition
+
+  override fun beginScheduledPlayback(): Long {
+    generation++
+    pendingEvents.clear()
+    return generation
+  }
+
+  override fun schedule(event: TonePlaybackEvent): Boolean {
+    if (event.generation != generation) return true
+    if (pendingEvents.size >= queueCapacity) return false
+    pendingEvents.add(event)
+    scheduledEvents.add(event)
+    return true
+  }
+
+  fun advanceTo(position: Long) {
+    samplePosition = position
+    while (pendingEvents.isNotEmpty() && pendingEvents.first().samplePosition <= position) {
+      pendingEvents.removeAt(0)
+    }
+  }
+
+  override fun playTone(
+    frequency: Float,
+    durationMs: Long,
+    volume: Float,
+    attackStrength: Float,
+    releaseStrength: Float,
+    vibrato: Float,
+    tremoloAmplitude: Float,
+    pitchBend: Float,
+    decay: Float,
+    expression: Float,
+    brightness: Float,
+    aftertouch: Float,
+    portamento: Boolean,
+    repeatArticulation: Boolean,
+    endVolume: Float,
+  ) = Unit
+
+  override fun stopTone() {
+    generation++
+    pendingEvents.clear()
+  }
 }

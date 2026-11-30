@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 13
+revision: 14
 trailingNewlines: 0
-description: "Clarify release-level behavior and explicit repeated-note articulation in generated audio."
+description: "Document sample-clock scheduling for generated playback and annotation audition."
 quadrant: reference
 ---
 
@@ -38,7 +38,7 @@ Note-level gain changes (volume, expression and sustain-decay resets) are smooth
 | `brightness` / `aftertouch` | Adjust low-pass cutoff and filter resonance, respectively. |
 | `portamento` | Smooths transitions toward the target frequency. |
 
-Expression curves are replayed as time-ordered segments: the current values are sent to the player, playback waits for the segment, and then the next control point updates the generator. The interpretive song style may add a late vibrato and small pitch-bend contour to notes at least eight sixteenth units long when the score has no corresponding controls; it can also apply a modest long-note taper when no explicit volume ramp exists. Neutral style does not add those interpretive gestures.
+Expression curves are scheduled as time-ordered note/control events on the PCM sample clock. The default Android and desktop players apply note starts, control changes, and stops at their scheduled sample frames; practice and Challenge progress, plus tone-only annotation playback, follow that clock through notes, rests, seeks, speed changes, loop transitions, and pause/resume. When source audio is playing, its position remains the annotation transport and generated tone events are scheduled from that position. The interpretive song style may add a late vibrato and small pitch-bend contour to notes at least eight sixteenth units long when the score has no corresponding controls; it can also apply a modest long-note taper when no explicit volume ramp exists. Neutral style does not add those interpretive gestures.
 
 ## Repeated notes and Atari
 

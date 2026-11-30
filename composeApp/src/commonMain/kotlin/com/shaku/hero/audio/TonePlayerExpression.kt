@@ -53,6 +53,12 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
       emptyList()
     }
   val expressionCurve = (note.expressionCurve.drop(1) + generatedExpression).sortedBy { it.positionInSixteenths }
+  val sampleClockPlayer = (this as? SampleClockTonePlayer)?.takeIf { player -> player.sampleRateHz > 0 }
+  val scheduleGeneration = sampleClockPlayer?.beginScheduledPlayback()
+  var scheduledSamplePosition = sampleClockPlayer?.currentSamplePosition() ?: 0L
+  val scheduleStartSample = scheduledSamplePosition
+  val scheduleStartElapsedMs = elapsedMs
+  var scheduledEndSample = scheduledSamplePosition
 
   fun eventTimeMs(point: NoteExpressionPoint): Long =
     if (point in generatedExpression && note.measuredDurationMs != null && note.noteDuration > 0) {
@@ -68,23 +74,58 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
       val progress = (elapsed.toFloat() / durationMs).coerceIn(0f, 1f)
       return (note.volumeAtProgress(progress.toDouble()) * (1f - volumeDrop * progress)).coerceIn(0f, 1f)
     }
-    playTone(
-      frequency = frequency,
-      durationMs = segmentDurationMs,
-      volume = volumeAt(elapsedMs),
-      endVolume = volumeAt(elapsedMs + segmentDurationMs),
-      attackStrength = note.attackStrength,
-      releaseStrength = note.releaseStrength,
-      vibrato = vibrato,
-      tremoloAmplitude = tremoloAmplitude,
-      pitchBend = pitchBend,
-      decay = decay,
-      expression = expression,
-      brightness = brightness,
-      aftertouch = aftertouch,
-      portamento = portamento,
-      repeatArticulation = firstSegment && elapsedMs == 0L && repeatArticulation,
-    )
+    val startVolume = volumeAt(elapsedMs)
+    val finishVolume = volumeAt(elapsedMs + segmentDurationMs)
+    val player = sampleClockPlayer
+    val generation = scheduleGeneration
+    if (player != null && generation != null) {
+      val targetSamplePosition =
+        scheduleStartSample +
+          player.samplesForDurationMs((elapsedMs + segmentDurationMs - scheduleStartElapsedMs) * waitScale.toDouble())
+      val durationSamples = (targetSamplePosition - scheduledSamplePosition).coerceAtLeast(0L)
+      check(
+        player.scheduleToneSamples(
+          generation = generation,
+          samplePosition = scheduledSamplePosition,
+          durationSamples = durationSamples,
+          frequency = frequency,
+          volume = startVolume,
+          endVolume = finishVolume,
+          attackStrength = note.attackStrength,
+          releaseStrength = note.releaseStrength,
+          vibrato = vibrato,
+          tremoloAmplitude = tremoloAmplitude,
+          pitchBend = pitchBend,
+          decay = decay,
+          expression = expression,
+          brightness = brightness,
+          aftertouch = aftertouch,
+          portamento = portamento,
+          repeatArticulation = firstSegment && elapsedMs == 0L && repeatArticulation,
+          retrigger = firstSegment,
+        ),
+      ) { "Tone playback event queue is full." }
+      scheduledSamplePosition += durationSamples
+      scheduledEndSample = scheduledSamplePosition
+    } else {
+      playTone(
+        frequency = frequency,
+        durationMs = segmentDurationMs,
+        volume = startVolume,
+        endVolume = finishVolume,
+        attackStrength = note.attackStrength,
+        releaseStrength = note.releaseStrength,
+        vibrato = vibrato,
+        tremoloAmplitude = tremoloAmplitude,
+        pitchBend = pitchBend,
+        decay = decay,
+        expression = expression,
+        brightness = brightness,
+        aftertouch = aftertouch,
+        portamento = portamento,
+        repeatArticulation = firstSegment && elapsedMs == 0L && repeatArticulation,
+      )
+    }
     firstSegment = false
   }
 
@@ -97,7 +138,7 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
           (durationMs - elapsedMs).coerceAtLeast(0L),
         )
       playSegment(segmentDurationMs)
-      delay((segmentDurationMs * waitScale).toLong())
+      if (sampleClockPlayer == null) delay((segmentDurationMs * waitScale).toLong())
       elapsedMs += segmentDurationMs
     }
     var groupEnd = pointIndex + 1
@@ -122,5 +163,9 @@ suspend fun TonePlayer.playNoteWithExpressionCurve(
   }
   val finalSegmentDurationMs = (durationMs - elapsedMs).coerceAtLeast(0L)
   playSegment(finalSegmentDurationMs)
-  delay((finalSegmentDurationMs * waitScale).toLong())
+  if (sampleClockPlayer == null) {
+    delay((finalSegmentDurationMs * waitScale).toLong())
+  } else {
+    while (sampleClockPlayer.currentSamplePosition() < scheduledEndSample) delay(1L)
+  }
 }

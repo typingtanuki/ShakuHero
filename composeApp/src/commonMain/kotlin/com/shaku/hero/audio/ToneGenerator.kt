@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import kotlinx.coroutines.sync.Mutex
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.pow
@@ -12,6 +13,52 @@ import kotlin.math.sin
 class ToneGenerator(
   private val sampleRate: Float,
 ) {
+  private val scheduledEvents = arrayOfNulls<TonePlaybackEvent>(16_384)
+  private val scheduleLock = Mutex()
+
+  @Volatile
+  private var scheduledWriteIndex = 0L
+
+  @Volatile
+  private var scheduledReadIndex = 0L
+
+  @Volatile
+  private var scheduleGeneration = 0L
+
+  private var appliedGeneration = 0L
+
+  @Volatile
+  private var samplePosition = 0L
+
+  internal val currentSamplePosition: Long
+    get() = samplePosition
+
+  private var scheduledNoteEndSample = Long.MAX_VALUE
+
+  internal fun beginScheduledPlayback(): Long {
+    while (!scheduleLock.tryLock()) {}
+    try {
+      scheduleGeneration++
+      return scheduleGeneration
+    } finally {
+      scheduleLock.unlock()
+    }
+  }
+
+  internal fun schedule(event: TonePlaybackEvent): Boolean {
+    while (!scheduleLock.tryLock()) {}
+    try {
+      if (event.generation != scheduleGeneration) return true
+      val writeIndex = scheduledWriteIndex
+      if (writeIndex - scheduledReadIndex >= scheduledEvents.size) return false
+      scheduledEvents[(writeIndex % scheduledEvents.size).toInt()] = event
+      scheduledWriteIndex = writeIndex + 1
+      return true
+    } finally {
+      scheduleLock.unlock()
+    }
+  }
+
   @Volatile
   var targetFrequency: Float = 440f
 
@@ -32,9 +79,21 @@ class ToneGenerator(
     end: Float,
     durationMs: Long,
   ) {
+    setVolumeRampSamples(
+      start = start,
+      end = end,
+      durationSamples = (durationMs * sampleRate / 1000f).toLong().coerceAtLeast(1L),
+    )
+  }
+
+  internal fun setVolumeRampSamples(
+    start: Float,
+    end: Float,
+    durationSamples: Long,
+  ) {
     targetVolume = start
     endVolume = end
-    volumeRampSamples = (durationMs * sampleRate / 1000f).toLong().coerceAtLeast(1L)
+    volumeRampSamples = durationSamples.coerceAtLeast(1L)
     volumeRampPosition = 0L
   }
 
@@ -44,27 +103,77 @@ class ToneGenerator(
       if (value && !field) {
         volumeRampPosition = 0L
         sustainDecayFactor = 1f
-        noteStartTime = MonotonicTime.nowMs()
+        noteStartSample = samplePosition
+        activeAttackStep = attackStep
+        activeReleaseStep = releaseStep
       } else if (!value && field) {
-        noteEndTime = MonotonicTime.nowMs()
+        noteEndSample = samplePosition
+        val actualDurationMs = (noteEndSample - noteStartSample).coerceAtLeast(0L) * 1000f / sampleRate
+        if (actualDurationMs < attackDurationMs + releaseDurationMs) {
+          activeAttackStep = 1f / (actualDurationMs * 0.3f * sampleRate / 1000f).coerceAtLeast(1f)
+          activeReleaseStep = 1f / (actualDurationMs * 0.7f * sampleRate / 1000f).coerceAtLeast(1f)
+        } else {
+          activeAttackStep = attackStep
+          activeReleaseStep = releaseStep
+        }
       }
       field = value
     }
 
   @Volatile
   var attackStrength: Float = 1.0f
+    set(value) {
+      field = value
+      attackDurationMs = 40f / value.coerceAtLeast(0.1f)
+      attackStep = 1f / (attackDurationMs * sampleRate / 1000f)
+      if (isNoteActive) activeAttackStep = attackStep
+    }
 
   @Volatile
   var releaseStrength: Float = 0.5f
+    set(value) {
+      field = value
+      releaseDurationMs = 75f / value.coerceAtLeast(0.01f)
+      releaseStep = 1f / (releaseDurationMs * sampleRate / 1000f)
+      if (isNoteActive) activeReleaseStep = releaseStep
+    }
+
+  private var attackDurationMs = 40f
+  private var releaseDurationMs = 150f
+  private var attackStep = 1f / (attackDurationMs * sampleRate / 1000f)
+  private var releaseStep = 1f / (releaseDurationMs * sampleRate / 1000f)
+  private var activeAttackStep = attackStep
+  private var activeReleaseStep = releaseStep
+
+  private var pitchBendFactor = 1f
+
+  private var effectiveTremoloAmplitude = 0f
+
+  private var filterResonance = 0.3
+
+  private val portamentoSpeed = 10.0f / sampleRate
 
   @Volatile
   var vibratoDepth: Float = 0f
 
   @Volatile
   var tremoloAmplitude: Float = 0f
+    set(value) {
+      field = value
+      effectiveTremoloAmplitude =
+        if (value > 0f) {
+          0.5f + (value.coerceIn(0f, 1f) * 0.5f)
+        } else {
+          0f
+        }
+    }
 
   @Volatile
   var pitchBendSemitones: Float = 0f
+    set(value) {
+      field = value
+      pitchBendFactor = 2.0.pow(value.toDouble() / 12.0).toFloat()
+    }
 
   @Volatile
   var decayRate: Float = 0f
@@ -77,12 +186,16 @@ class ToneGenerator(
 
   @Volatile
   var aftertouch: Float = 0f
+    set(value) {
+      field = value
+      filterResonance = 0.3 + (value * 0.4)
+    }
 
   @Volatile
   var portamentoEnabled: Boolean = false
 
-  private var noteStartTime: Long = 0
-  private var noteEndTime: Long = 0
+  private var noteStartSample: Long = 0L
+  private var noteEndSample: Long = 0L
 
   private var phase: Double = 0.0
   private var lfoPhase: Double = 0.0
@@ -116,7 +229,10 @@ class ToneGenerator(
     private set
 
   @Volatile
-  private var targetAtariFrequencyFactor = 1f
+  private var targetAtariFrequencyFactor: Float = 1f
+
+  private var repeatArticulationRemainingSamples = 0
+  private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
 
   fun triggerAtari(atariFrequency: Float? = null) {
     atariRemainingSamples = atariDurationSamples
@@ -130,40 +246,23 @@ class ToneGenerator(
     currentAtariFrequencyFactor = 1f
   }
 
-  @Volatile
-  private var repeatArticulationRemainingSamples: Int = 0
-  private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
-
   fun triggerRepeatArticulation() {
     repeatArticulationRemainingSamples = repeatArticulationDurationSamples
     triggerAtari()
   }
 
   fun nextSample(): Double {
+    processScheduledEvents()
     val noteActive = isNoteActive
-
-    var attackMs = 40f / attackStrength.coerceAtLeast(0.1f)
-    var releaseMs = 75f / releaseStrength.coerceAtLeast(0.01f)
-
-    if (!noteActive && noteEndTime > noteStartTime) {
-      val actualDuration = (noteEndTime - noteStartTime).toFloat()
-      if (actualDuration < (attackMs + releaseMs)) {
-        attackMs = actualDuration * 0.3f
-        releaseMs = actualDuration * 0.7f
-      }
-    }
-
-    val attackStep = 1f / ((attackMs / 1000f) * sampleRate)
-    val releaseStep = 1f / ((releaseMs / 1000f) * sampleRate)
     val wasSilent = envelopeValue == 0f
 
     if (noteActive) {
-      envelopeValue = (envelopeValue + attackStep).coerceAtMost(1f)
+      envelopeValue = (envelopeValue + activeAttackStep).coerceAtMost(1f)
       val decayPerSec = (0.25f / 6f + (decayRate * 0.75f)) * 1.5f
       val decayPerSample = decayPerSec / sampleRate
       sustainDecayFactor = (sustainDecayFactor - decayPerSample).coerceAtLeast(0.1f)
     } else {
-      envelopeValue = (envelopeValue - releaseStep).coerceAtLeast(0f)
+      envelopeValue = (envelopeValue - activeReleaseStep).coerceAtLeast(0f)
     }
 
     if (envelopeValue <= 0f && !noteActive) {
@@ -176,22 +275,20 @@ class ToneGenerator(
       f4 = 0.0
       atariRemainingSamples = 0
       currentAtariFrequencyFactor = 1f
+      samplePosition++
       return 0.0
     }
 
-    val bendFactor = 2.0.pow(pitchBendSemitones.toDouble() / 12.0).toFloat()
+    val bendFactor = pitchBendFactor
     val vLfoVal = sin(lfoPhase)
     lfoPhase += 2.0 * PI * 5.5 / sampleRate
     if (lfoPhase > 2.0 * PI) lfoPhase -= 2.0 * PI
 
     val vibratoCents = vLfoVal * vibratoDepth.coerceIn(0f, 1f) * 20.0
     val vibratoFactor = 2.0.pow(vibratoCents / 1_200.0).toFloat()
-
     val targetF = targetFrequency * currentAtariFrequencyFactor * bendFactor * vibratoFactor
 
-    // Portamento: smooth frequency transition
     if (portamentoEnabled) {
-      val portamentoSpeed = 10.0f / sampleRate // Adjust speed as needed
       currentFreq += (targetF - currentFreq) * portamentoSpeed
     } else {
       currentFreq = targetF
@@ -200,32 +297,17 @@ class ToneGenerator(
     val tLfoVal = sin(tremoloPhase)
     tremoloPhase += 2.0 * PI * 4.0 / sampleRate
     if (tremoloPhase > 2.0 * PI) tremoloPhase -= 2.0 * PI
-
-    // Map tremoloAmplitude > 0 to range [0.5, 1.0]
-    val effectiveTremolo =
-      if (tremoloAmplitude > 0f) {
-        0.5f + (tremoloAmplitude.coerceIn(0f, 1f) * 0.5f)
-      } else {
-        0f
-      }
-    val tremoloFactor = 1.0f - (effectiveTremolo * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
+    val tremoloFactor = 1.0f - (effectiveTremoloAmplitude * 0.5f * (1.0f + tLfoVal.toFloat()) * 0.5f)
 
     val rawSignal = sin(phase)
-
-    // Aftertouch affects filter resonance or brightness
-    val res = 0.3 + (aftertouch * 0.4)
-    // Brightness affects cutoff
     val cutoff =
       (1000.0 + currentFreq + (targetVolume * 2000.0 * expression) + (brightness * 4000.0) + (vLfoVal * 400.0)).coerceIn(
         20.0,
         20000.0,
       )
-
-    // More stable filter mapping
     val omega = 2.0 * PI * cutoff / sampleRate
     val f = (1.0 - exp(-omega)).coerceIn(0.0, 0.9)
 
-    // Handle potential filter instability
     if (f4.isNaN()) {
       f1 = 0.0
       f2 = 0.0
@@ -233,7 +315,7 @@ class ToneGenerator(
       f4 = 0.0
     }
 
-    val input = rawSignal - (res * 4.0 * f4)
+    val input = rawSignal - (filterResonance * 4.0 * f4)
     f1 += f * (input - f1)
     f2 += f * (f1 - f2)
     f3 += f * (f2 - f3)
@@ -250,6 +332,7 @@ class ToneGenerator(
     smoothedGain =
       if (wasSilent) targetGain else smoothedGain + (targetGain - smoothedGain) * gainSmoothingStep
     if (noteActive && volumeRampSamples > 0L && volumeRampPosition < volumeRampSamples) volumeRampPosition++
+
     var repeatGain = 1f
     if (repeatArticulationRemainingSamples > 0) {
       val progress =
@@ -261,7 +344,6 @@ class ToneGenerator(
             val fade = progress / 0.25f
             1f - fade * fade * (3f - 2f * fade)
           }
-
           progress < 0.375f -> 0f
           else -> {
             val fade = (progress - 0.375f) / 0.625f
@@ -275,8 +357,77 @@ class ToneGenerator(
     phase += 2.0 * PI * currentFreq / sampleRate
     if (phase > 2.0 * PI) phase -= 2.0 * PI
     updateAtariFrequency()
-
+    samplePosition++
     return sample
+  }
+
+  private fun processScheduledEvents() {
+    var generation = scheduleGeneration
+    if (generation != appliedGeneration) {
+      isNoteActive = false
+      scheduledNoteEndSample = Long.MAX_VALUE
+      appliedGeneration = generation
+    }
+
+    var readIndex = scheduledReadIndex
+    var writeIndex = scheduledWriteIndex
+    while (readIndex < writeIndex) {
+      val slotIndex = (readIndex % scheduledEvents.size).toInt()
+      val event = scheduledEvents[slotIndex] ?: break
+      generation = scheduleGeneration
+      if (event.generation != generation) {
+        scheduledEvents[slotIndex] = null
+        readIndex++
+        continue
+      }
+      if (generation != appliedGeneration) {
+        isNoteActive = false
+        scheduledNoteEndSample = Long.MAX_VALUE
+        appliedGeneration = generation
+      }
+      if (event.samplePosition > samplePosition) break
+
+      when (event) {
+        is TonePlaybackEvent.Note -> {
+          if (event.retrigger) isNoteActive = false
+          targetFrequency = event.frequency
+          setVolumeRampSamples(event.volume, event.endVolume, event.durationSamples)
+          attackStrength = event.attackStrength
+          releaseStrength = event.releaseStrength
+          vibratoDepth = event.vibrato
+          tremoloAmplitude = event.tremoloAmplitude
+          pitchBendSemitones = event.pitchBend
+          decayRate = event.decay
+          expression = event.expression
+          brightness = event.brightness
+          aftertouch = event.aftertouch
+          portamentoEnabled = event.portamento
+          isNoteActive = true
+          scheduledNoteEndSample = event.samplePosition + event.durationSamples
+          if (event.repeatArticulation) triggerRepeatArticulation()
+        }
+        is TonePlaybackEvent.Stop -> {
+          isNoteActive = false
+          scheduledNoteEndSample = Long.MAX_VALUE
+        }
+      }
+
+      scheduledEvents[slotIndex] = null
+      readIndex++
+      writeIndex = scheduledWriteIndex
+    }
+    scheduledReadIndex = readIndex
+
+    generation = scheduleGeneration
+    if (generation != appliedGeneration) {
+      isNoteActive = false
+      scheduledNoteEndSample = Long.MAX_VALUE
+      appliedGeneration = generation
+    }
+    if (isNoteActive && scheduledNoteEndSample <= samplePosition) {
+      isNoteActive = false
+      scheduledNoteEndSample = Long.MAX_VALUE
+    }
   }
 
   private fun updateAtariFrequency() {
