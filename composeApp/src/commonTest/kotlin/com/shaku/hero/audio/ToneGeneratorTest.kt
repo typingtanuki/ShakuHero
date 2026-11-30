@@ -4,6 +4,8 @@ import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
 import com.shaku.hero.data.ShakuhachiRegister
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -63,6 +65,38 @@ class ToneGeneratorTest {
     val amplitudeRatio = sqrt(louderEnergy / referenceEnergy)
     assertTrue(amplitudeRatio in 3.6..4.4, "Smoothing must preserve the requested fourfold gain change: $amplitudeRatio")
   }
+
+  @Test
+  fun releaseKeepsTheAttainedLevelForFadeAndCrescendo() =
+    runBlocking {
+      val levels = listOf(0.8f to 0f, 0.1f to 0.9f)
+      for (level in levels) {
+        val releaseGenerator = ToneGenerator(sampleRate)
+        releaseGenerator.targetFrequency = 440f
+        releaseGenerator.setVolumeRamp(level.first, level.second, 1_000L)
+        releaseGenerator.attackStrength = 2f
+        releaseGenerator.releaseStrength = 2f
+        releaseGenerator.isNoteActive = true
+        repeat((sampleRate * 0.9f).toInt()) { releaseGenerator.nextSample() }
+        val beforeReleaseRms = windowRms(releaseGenerator, (sampleRate * 0.01f).toInt())
+        delay(80L)
+
+        releaseGenerator.isNoteActive = false
+        val afterReleaseRms = windowRms(releaseGenerator, (sampleRate * 0.01f).toInt())
+
+        if (level.second < level.first) {
+          assertTrue(
+            afterReleaseRms < beforeReleaseRms,
+            "A fading tone must continue releasing from its attained level: $beforeReleaseRms -> $afterReleaseRms",
+          )
+        } else {
+          assertTrue(
+            afterReleaseRms > beforeReleaseRms * 0.6,
+            "A crescendo must release from its attained level: $beforeReleaseRms -> $afterReleaseRms",
+          )
+        }
+      }
+    }
 
   @Test
   fun testShortNoteProducesSound() {
@@ -187,6 +221,18 @@ class ToneGeneratorTest {
     }
 
     assertTrue(windowRms(repeatedSamples) < windowRms(sustainedSamples) * 0.7)
+  }
+
+  private fun windowRms(
+    generator: ToneGenerator,
+    sampleCount: Int,
+  ): Double {
+    var sumSquares = 0.0
+    repeat(sampleCount) {
+      val sample = generator.nextSample()
+      sumSquares += sample * sample
+    }
+    return sqrt(sumSquares / sampleCount)
   }
 
   private fun transitionVoice(volume: Float): ToneGenerator =

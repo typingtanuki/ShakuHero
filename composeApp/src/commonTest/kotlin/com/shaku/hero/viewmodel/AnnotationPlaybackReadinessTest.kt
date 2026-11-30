@@ -186,6 +186,32 @@ class AnnotationPlaybackReadinessTest {
       }
     }
 
+  @Test
+  fun generatedPlaybackMarksAdjacentSamePitchEventsAsRepeatedArticulations() =
+    runBlocking {
+      val first = draftEvent().copy(startMs = 0L, endMs = 300L)
+      val second = draftEvent().copy(startMs = 300L, endMs = 600L)
+      val storage = InMemoryAnnotationDraftStorage(listOf(importedDraft(1_000L, listOf(first, second), listOf(first, second))))
+      val articulations = mutableListOf<Boolean>()
+      val viewModel =
+        createViewModel(
+          FakeAnnotationAudioPlayer(),
+          storage,
+          onRepeatArticulation = { repeated -> articulations.add(repeated) },
+        )
+      try {
+        awaitAnalysis(viewModel)
+        viewModel.setPlaybackMode(AnnotationPlaybackMode.GENERATED)
+        viewModel.startPlayback()
+        assertEquals(listOf(false), articulations)
+
+        viewModel.seekTo(300L)
+        assertEquals(listOf(false, true), articulations)
+      } finally {
+        viewModel.onScreenExited()
+      }
+    }
+
   @OptIn(ExperimentalTestApi::class)
   @Test
   fun reviewQueueOffersAccessiblePlaybackModesAndToneOnlySeeking() =
@@ -1856,6 +1882,7 @@ class AnnotationPlaybackReadinessTest {
     onTonePlayed: () -> Unit = {},
     onTone: (Float, Long) -> Unit = { _, _ -> onTonePlayed() },
     openInitialRecording: Boolean = true,
+    onRepeatArticulation: (Boolean) -> Unit = {},
   ): AnnotationViewModel {
     val resourceReader =
       object : MidiResourceReader {
@@ -1865,7 +1892,13 @@ class AnnotationPlaybackReadinessTest {
           if (filePath == "bundled-songs.json" || filePath == "imported-notation-index.json") "[]".encodeToByteArray() else ByteArray(0)
       }
     val songDatabase = ShakuhachiSongDatabase(MidiShakuConverter(MidiParser(resourceReader)))
-    return AnnotationViewModel(songDatabase, audioPlayer, audioFileReader, NoOpTonePlayer(onTone), draftStorage).also { viewModel ->
+    return AnnotationViewModel(
+      songDatabase,
+      audioPlayer,
+      audioFileReader,
+      NoOpTonePlayer(onTone, onRepeatArticulation),
+      draftStorage,
+    ).also { viewModel ->
       if (openInitialRecording) {
         val draft = draftStorage.loadLatest()
         if (draft == null) {
@@ -2052,6 +2085,7 @@ private class RecordingStereoAudioFileReader(
 
 private class NoOpTonePlayer(
   private val onTonePlayed: (Float, Long) -> Unit = { _, _ -> },
+  private val onRepeatArticulation: (Boolean) -> Unit = {},
 ) : TonePlayer {
   override fun playTone(
     frequency: Float,
@@ -2069,7 +2103,10 @@ private class NoOpTonePlayer(
     portamento: Boolean,
     repeatArticulation: Boolean,
     endVolume: Float,
-  ) = onTonePlayed(frequency, durationMs)
+  ) {
+    onTonePlayed(frequency, durationMs)
+    onRepeatArticulation(repeatArticulation)
+  }
 
   override fun stopTone() = Unit
 }

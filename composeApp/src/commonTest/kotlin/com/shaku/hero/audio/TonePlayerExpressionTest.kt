@@ -313,6 +313,7 @@ class TonePlayerExpressionTest {
           ShakuhachiNote.RO,
           ShakuhachiRegister.OTSU,
           noteDuration = 8,
+          repeatArticulation = true,
           expressionCurve =
             listOf(
               NoteExpressionPoint(0.0, pitchBend = 0f, vibrato = 0f),
@@ -337,6 +338,7 @@ class TonePlayerExpressionTest {
       assertEquals(500L, player.calls[0].durationMs)
       assertEquals(0.5f, player.calls[1].pitchBend)
       assertEquals(0.75f, player.calls[1].vibrato)
+      assertEquals(listOf(true, false), player.calls.map { call -> call.repeatArticulation })
     }
 
   @Test

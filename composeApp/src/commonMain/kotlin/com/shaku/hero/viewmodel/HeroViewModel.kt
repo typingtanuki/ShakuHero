@@ -1435,7 +1435,7 @@ class HeroViewModel(
           )
         val durationMs = (60000.0 / state.bpm / 4.0 * note.noteDuration).toLong().coerceAtLeast(1L)
         if (pitch != null && tonePlayer != null) {
-          repeat(3) {
+          repeat(3) { repeatIndex ->
             tonePlayer.playTone(
               frequency = pitch.frequency,
               durationMs = durationMs,
@@ -1450,7 +1450,7 @@ class HeroViewModel(
               brightness = note.brightness,
               aftertouch = note.aftertouch,
               portamento = note.portamento,
-              repeatArticulation = false,
+              repeatArticulation = repeatIndex > 0,
             )
             delay(durationMs)
           }

@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Keep volume ramps at their attained level through tone release; Atari now triggers only for explicit repeated-note articulations.
 - Support PCM24 and WAVE_FORMAT_EXTENSIBLE audio, with mix/left/right analysis-channel selection and source-preserving stereo review.
 - Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms and record preparation provenance across the app and CLI.
 - Preserve acoustically supported passing pitches after rests while retaining supported bends as sustained events.

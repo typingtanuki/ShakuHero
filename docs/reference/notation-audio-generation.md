@@ -2,9 +2,9 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 12
+revision: 13
 trailingNewlines: 0
-description: "Describes generated sound controls, expression playback, and volume behavior."
+description: "Clarify release-level behavior and explicit repeated-note articulation in generated audio."
 quadrant: reference
 ---
 
@@ -22,7 +22,7 @@ The base note frequency comes from internal pitch identity, register, and select
 
 The default generator advances one sine-wave oscillator per output sample, then shapes it through a stateful four-stage low-pass filter. It is a compact synthesized tone, not a sampled flute recording and not a sum of calibrated bamboo harmonics. Filter cutoff depends on current pitch, volume, expression, brightness, and a small vibrato-related term.
 
-The note envelope ramps up while a note is active and ramps down after stop. Nominal attack and release durations are approximately `40 ms / attackStrength` and `75 ms / releaseStrength`; very short notes divide their actual duration into a 30% attack and 70% release. A sustain-decay control gradually reduces the level during a held note. Portamento, when enabled, smooths frequency changes rather than jumping immediately to the target.
+The note envelope ramps up while a note is active and ramps down after stop. Nominal attack and release durations are approximately `40 ms / attackStrength` and `75 ms / releaseStrength`; very short notes divide their actual duration into a 30% attack and 70% release. A sustain-decay control gradually reduces the level during a held note. Portamento, when enabled, smooths frequency changes rather than jumping immediately to the target. Linear volume-ramp progress freezes when playback stops and continues through release, so a fade stays quiet and a crescendo releases from its attained level.
 
 Note-level gain changes (volume, expression and sustain-decay resets) are smoothed with a 5 ms time constant while the envelope is audible. This prevents an adjacent note from abruptly restoring gain before the preceding sound reaches silence. A cold attack seeds its requested gain directly and still uses the normal attack envelope. Vibrato and tremolo phases continue across adjacent notes and reset only at true silence; the explicit repeat-articulation dip remains separate from gain smoothing.
 
@@ -42,7 +42,7 @@ Expression curves are replayed as time-ordered segments: the current values are 
 
 ## Repeated notes and Atari
 
-The model flag is named `repeatArticulation`. Practice playback sets it for a playable note when the preceding event has the same internal note identity and register; an explicit repeat flag also sets it. Text notation import and export have no standalone Atari marker: `々` is rejected, and repeated notes must be written as repeated note tokens. Playback derives re-articulation from adjacent notes with the same internal note identity and register. The app UI's repeat mark is a display cue, separate from the text grammar.
+The model flag is named `repeatArticulation`. Practice playback sets it for a playable note when the preceding event has the same internal note identity and register; an explicit repeat flag also sets it. Text notation import and export have no standalone Atari marker: `々` is rejected, and repeated notes must be written as repeated note tokens. Playback derives re-articulation from adjacent notes with the same internal note identity and register. Only an explicit `repeatArticulation` flag triggers the Atari effects; same-frequency control updates, including intermediate expression segments, do not retrigger them. The app UI's repeat mark is a display cue, separate from the text grammar.
 
 On the default generator, repeat articulation combines two short effects:
 

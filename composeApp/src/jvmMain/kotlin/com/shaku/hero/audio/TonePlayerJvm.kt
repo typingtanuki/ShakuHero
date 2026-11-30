@@ -7,7 +7,6 @@ import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
 import javax.sound.sampled.SourceDataLine
-import kotlin.math.abs
 
 /**
  * JVM implementation of TonePlayer using a persistent SourceDataLine.
@@ -20,11 +19,6 @@ class TonePlayerJvm : TonePlayer {
     private val generator = ToneGenerator(SAMPLE_RATE)
     private val noteEndTime = AtomicLong(0)
 
-    @Volatile
-    private var lastFrequency = -1f
-
-    @Volatile
-    private var lastStopTime = 0L
     private val restartTakePlayback = AtomicBoolean(false)
 
     @Volatile
@@ -150,12 +144,6 @@ class TonePlayerJvm : TonePlayer {
     repeatArticulation: Boolean,
     endVolume: Float,
   ) {
-    val now = MonotonicTime.nowMs()
-    if (abs(frequency - lastFrequency) < 0.1f && (generator.isNoteActive || now - lastStopTime < 300L)) {
-      generator.triggerAtari()
-    }
-    lastFrequency = frequency
-
     if (repeatArticulation) generator.triggerRepeatArticulation()
 
     generator.targetFrequency = frequency
@@ -176,7 +164,6 @@ class TonePlayerJvm : TonePlayer {
 
   override fun stopTone() {
     if (generator.isNoteActive) {
-      lastStopTime = MonotonicTime.nowMs()
       noteEndTime.set(0)
     }
   }

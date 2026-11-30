@@ -1686,6 +1686,7 @@ class AnnotationViewModel(
       frequency = pitch.frequency,
       durationMs = ((event.endMs - positionMs) / state.playbackSpeed.factor.toDouble()).roundToLong().coerceAtLeast(1L),
       volume = 0.7f,
+      repeatArticulation = note.hasRepeatArticulationAfter(events.getOrNull(index - 1)?.note),
     )
   }
 

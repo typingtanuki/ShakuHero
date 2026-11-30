@@ -240,7 +240,7 @@ class ToneGenerator(
     f4 += f * (f3 - f4)
 
     val rampProgress =
-      if (noteActive && volumeRampSamples > 0L) {
+      if (volumeRampSamples > 0L) {
         (volumeRampPosition.toFloat() / volumeRampSamples).coerceIn(0f, 1f)
       } else {
         0f
