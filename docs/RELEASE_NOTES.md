@@ -4,6 +4,7 @@
 - Keep volume ramps at their attained level through tone release; Atari now triggers only for explicit repeated-note articulations.
 - Drive guide playback, tone-only annotation progress, rests, seeks, speed changes, loops, and pause/resume from the PCM sample clock.
 - Report unavailable audio-output initialization in practice and stop the notation-playback CLI with a nonzero status instead of silently succeeding.
+- Fade upper harmonic partials before Nyquist to prevent high-register aliasing at 22.05 and 44.1 kHz.
 - Support PCM24 and WAVE_FORMAT_EXTENSIBLE audio, with mix/left/right analysis-channel selection and source-preserving stereo review.
 - Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms and record preparation provenance across the app and CLI.
 - Preserve acoustically supported passing pitches after rests while retaining supported bends as sustained events.

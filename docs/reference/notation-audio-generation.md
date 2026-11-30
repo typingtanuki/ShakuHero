@@ -2,7 +2,7 @@
 
 id: "notation-audio-generation"
 title: "Notation-to-audio generators"
-revision: 16
+revision: 17
 trailingNewlines: 0
 description: "Document tone output readiness and failure behavior alongside generated playback."
 quadrant: reference
@@ -65,7 +65,7 @@ A measured REST stops the current tone and waits for the rest duration. A phrase
 
 ## Optional desktop harmonic sound model
 
-The alternative `ShakuhachiSoundModel` produces a fundamental plus the second through eighth sine harmonics. `fingeringOpenness` changes the level of each overtone. Frequency transitions are smoothed over roughly 15 ms; breath pressure drives an envelope with roughly 30 ms attack and 80 ms release. The desktop player maps volume/expression to starting and ending pressure, and brightness to fingering openness.
+The alternative `ShakuhachiSoundModel` produces a fundamental plus the second through eighth sine harmonics. Upper partials fade smoothly from 90% of Nyquist to zero at Nyquist and are absent above it, preventing folded aliases. The fundamental limit remains below this fade at 22.05 and 44.1 kHz. High-register regression sweeps require folded partials below 0.001 relative amplitude and eighth-partial changes below 0.005 per 1%-Nyquist step. `fingeringOpenness` changes the level of each overtone. Frequency transitions are smoothed over roughly 15 ms; breath pressure drives an envelope with roughly 30 ms attack and 80 ms release. The desktop player maps volume/expression to starting and ending pressure, and brightness to fingering openness.
 
 This player applies target pitch and pitch bend, volume/expression pressure, end-volume ramps, and the brightness/openness input. The model applies the default generator repeated-note amplitude dip (about 8 ms), but not its brief pitch excursion. It still does not apply vibrato, tremolo, decay, aftertouch, portamento, or attack/release strengths. It does not add mura-iki or breath-noise samples. The harmonic coefficients are hand-tuned; the checked spectral comparison against two 1.8-shaku notes did not match their measured harmonic balance. Treat it as an experimental timbre option, not a validated shakuhachi acoustic model.
 

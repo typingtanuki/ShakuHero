@@ -89,6 +89,54 @@ class ShakuhachiSoundModelTest {
     assertTrue(harmonicAmplitude(samples, sampleRate, frequency * 8) / fundamental > 0.002)
   }
 
+  @Test
+  fun highRegisterHarmonicsDoNotFoldAtEitherRenderRate() {
+    for (sampleRate in listOf(22_050f, 44_100f)) {
+      val frequency = sampleRate * (2_500f / 22_050f)
+      val model = ShakuhachiSoundModel(sampleRate)
+      repeat((sampleRate * 0.2f).toInt()) { model.nextSample(frequency, 0.8f, 1f) }
+      val samples = FloatArray(8_192) { model.nextSample(frequency, 0.8f, 1f) }
+      val fundamental = harmonicAmplitude(samples, sampleRate, frequency)
+
+      assertTrue(fundamental > 0.0)
+      assertTrue(harmonicAmplitude(samples, sampleRate, frequency * 2f) / fundamental > 0.01)
+      for (harmonic in 5..8) {
+        val foldedFrequency = sampleRate - frequency * harmonic
+        val foldedRatio = harmonicAmplitude(samples, sampleRate, foldedFrequency) / fundamental
+        assertTrue(
+          foldedRatio < 0.001,
+          "The folded harmonic $harmonic exceeded the 0.001 relative-amplitude tolerance at $sampleRate Hz: $foldedRatio",
+        )
+      }
+    }
+  }
+
+  @Test
+  fun highHarmonicsFadeSmoothlyAtNyquistAtBothRenderRates() {
+    for (sampleRate in listOf(22_050f, 44_100f)) {
+      val nyquist = sampleRate * 0.5f
+      var previousRatio: Double? = null
+      for (step in 0..14) {
+        val relativeNyquist = 0.88f + step * 0.01f
+        val frequency = nyquist * relativeNyquist / 8f
+        val model = ShakuhachiSoundModel(sampleRate)
+        repeat((sampleRate * 0.08f).toInt()) { model.nextSample(frequency, 0.8f, 1f) }
+        val samples = FloatArray(4_096) { model.nextSample(frequency, 0.8f, 1f) }
+        val fundamental = harmonicAmplitude(samples, sampleRate, frequency)
+        val eighthHarmonic = harmonicAmplitude(samples, sampleRate, frequency * 8f)
+        val ratio = eighthHarmonic / fundamental
+
+        previousRatio?.let { previous ->
+          assertTrue(
+            kotlin.math.abs(ratio - previous) < 0.005,
+            "The eighth harmonic changed by more than 0.005 per 1%-Nyquist step at $sampleRate Hz: $previous -> $ratio",
+          )
+        }
+        previousRatio = ratio
+      }
+    }
+  }
+
   private fun harmonicAmplitude(
     samples: FloatArray,
     sampleRate: Float,

@@ -9,6 +9,9 @@ class ShakuhachiSoundModel(
   private val transitionStep = 1f / (sampleRate * 0.015f).coerceAtLeast(1f)
   private val attackStep = 1f / (sampleRate * 0.03f).coerceAtLeast(1f)
   private val releaseStep = 1f / (sampleRate * 0.08f).coerceAtLeast(1f)
+  private val nyquistFrequency = sampleRate * 0.5f
+  private val harmonicFadeStartFrequency = nyquistFrequency * 0.9f
+  private val harmonicFadeWidth = nyquistFrequency - harmonicFadeStartFrequency
   private val repeatArticulationDurationSamples = (sampleRate * 0.008f).toInt().coerceAtLeast(1)
   private var phase = 0.0
   private var currentFrequency = 440f
@@ -72,29 +75,34 @@ class ShakuhachiSoundModel(
     envelope += (pressure - envelope).coerceIn(-envelopeStep, envelopeStep)
 
     val openness = fingeringOpenness.coerceIn(0f, 1f)
-    val fundamental = sin(phase).toFloat()
-    val secondHarmonic = sin(phase * 2.0).toFloat() * (0.07f + openness * 0.15f)
-    val thirdHarmonic = sin(phase * 3.0).toFloat() * (0.02f + openness * 0.09f)
-    val fourthHarmonic = sin(phase * 4.0).toFloat() * (0.01f + openness * 0.04f)
-    val fifthHarmonic = sin(phase * 5.0).toFloat() * (0.01f + openness * 0.035f)
-    val sixthHarmonic = sin(phase * 6.0).toFloat() * (0.006f + openness * 0.025f)
-    val seventhHarmonic = sin(phase * 7.0).toFloat() * (0.004f + openness * 0.018f)
-    val eighthHarmonic = sin(phase * 8.0).toFloat() * (0.003f + openness * 0.014f)
-    val signal =
-      (
-        fundamental +
-          secondHarmonic +
-          thirdHarmonic +
-          fourthHarmonic +
-          fifthHarmonic +
-          sixthHarmonic +
-          seventhHarmonic +
-          eighthHarmonic
-      ) * 0.68f
+    var signal = sin(phase).toFloat()
+    val secondHarmonicGain = harmonicGain(currentFrequency * 2f)
+    if (secondHarmonicGain > 0f) signal += sin(phase * 2.0).toFloat() * (0.07f + openness * 0.15f) * secondHarmonicGain
+    val thirdHarmonicGain = harmonicGain(currentFrequency * 3f)
+    if (thirdHarmonicGain > 0f) signal += sin(phase * 3.0).toFloat() * (0.02f + openness * 0.09f) * thirdHarmonicGain
+    val fourthHarmonicGain = harmonicGain(currentFrequency * 4f)
+    if (fourthHarmonicGain > 0f) signal += sin(phase * 4.0).toFloat() * (0.01f + openness * 0.04f) * fourthHarmonicGain
+    val fifthHarmonicGain = harmonicGain(currentFrequency * 5f)
+    if (fifthHarmonicGain > 0f) signal += sin(phase * 5.0).toFloat() * (0.01f + openness * 0.035f) * fifthHarmonicGain
+    val sixthHarmonicGain = harmonicGain(currentFrequency * 6f)
+    if (sixthHarmonicGain > 0f) signal += sin(phase * 6.0).toFloat() * (0.006f + openness * 0.025f) * sixthHarmonicGain
+    val seventhHarmonicGain = harmonicGain(currentFrequency * 7f)
+    if (seventhHarmonicGain > 0f) signal += sin(phase * 7.0).toFloat() * (0.004f + openness * 0.018f) * seventhHarmonicGain
+    val eighthHarmonicGain = harmonicGain(currentFrequency * 8f)
+    if (eighthHarmonicGain > 0f) signal += sin(phase * 8.0).toFloat() * (0.003f + openness * 0.014f) * eighthHarmonicGain
+    val scaledSignal = signal * 0.68f
 
     phase += 2.0 * PI * currentFrequency / sampleRate
     if (phase >= 2.0 * PI) phase -= 2.0 * PI
-    return (signal * envelope * nextRepeatArticulationGain()).coerceIn(-1f, 1f)
+    return (scaledSignal * envelope * nextRepeatArticulationGain()).coerceIn(-1f, 1f)
+  }
+
+  private fun harmonicGain(frequencyHz: Float): Float {
+    if (frequencyHz >= nyquistFrequency) return 0f
+    if (frequencyHz <= harmonicFadeStartFrequency) return 1f
+    val fadeProgress = (frequencyHz - harmonicFadeStartFrequency) / harmonicFadeWidth
+    val smoothFade = fadeProgress * fadeProgress * (3f - 2f * fadeProgress)
+    return 1f - smoothFade
   }
 
   private fun nextRepeatArticulationGain(): Float {
