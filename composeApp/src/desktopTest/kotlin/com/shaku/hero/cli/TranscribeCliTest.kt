@@ -181,7 +181,7 @@ class TranscribeCliTest {
       input.writeBytes(
         buildMidiFile(
           buildTempoAndMeterTrack(),
-          buildNoteTrack(0, 77, listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65), includePitchBend = true),
+          buildNoteTrack(0, 77, listOf(62, 65, 67, 69, 72, 74, 72, 69, 67, 65), includeExpressionControls = true),
         ),
       )
       val expectedSong =
@@ -193,6 +193,7 @@ class TranscribeCliTest {
       assertEquals(2, expectedSong.tempoChanges.size)
       assertEquals(1, expectedSong.timeSignatureChanges.size)
       assertTrue(expectedSong.notes.any { note -> note.expressionCurve.any { point -> point.pitchBend != null } })
+      assertTrue(expectedSong.notes.any { note -> note.expressionCurve.any { point -> point.vibrato != null } })
 
       val output = directory.resolve("lossless.txt")
       assertEquals(0, TranscribeCli.run(arrayOf(input.absolutePath, output.absolutePath, "--song", "Lossless export", "--lossless")))
@@ -201,6 +202,36 @@ class TranscribeCliTest {
       val reimported = SongNotationParser.parseSongText(text)
 
       assertEquals(expectedSong.copy(title = "Lossless export"), reimported)
+      val readableOutput = directory.resolve("readable.txt")
+      assertEquals(0, TranscribeCli.run(arrayOf(input.absolutePath, readableOutput.absolutePath)))
+      val readableText = readableOutput.readText()
+      assertFalse(readableText.startsWith("@ShakuHeroSong/1\n"))
+      assertTrue(SongNotationParser.parseSongText(readableText).notes.isNotEmpty())
+
+      val volumeDisabledOutput = directory.resolve("volume-disabled.txt")
+      assertEquals(
+        0,
+        TranscribeCli.run(
+          arrayOf(input.absolutePath, volumeDisabledOutput.absolutePath, "--lossless", "--disable-volume"),
+        ),
+      )
+      val volumeDisabledSong = SongNotationParser.parseSongText(volumeDisabledOutput.readText())
+      assertEquals(expectedSong.notes.size, volumeDisabledSong.notes.size)
+      assertTrue(
+        volumeDisabledSong.notes.all { note ->
+          note.volume == 1f &&
+            note.expression == 1f &&
+            note.volumeFadeCount == 0 &&
+            note.volumeCrescendoCount == 0 &&
+            note.endVolume == null
+        },
+      )
+      assertTrue(volumeDisabledSong.notes.all { note -> note.expressionCurve.all { point -> point.expression == null } })
+      assertTrue(volumeDisabledSong.notes.any { note -> note.expressionCurve.any { point -> point.pitchBend != null } })
+      assertTrue(volumeDisabledSong.notes.any { note -> note.expressionCurve.any { point -> point.vibrato != null } })
+      for (index in expectedSong.notes.indices) {
+        assertEquals(nonVolumeExpressionCurve(expectedSong.notes[index]), volumeDisabledSong.notes[index].expressionCurve)
+      }
     } finally {
       directory.deleteRecursively()
     }
@@ -247,7 +278,7 @@ class TranscribeCliTest {
     channel: Int,
     program: Int,
     pitches: List<Int>,
-    includePitchBend: Boolean = false,
+    includeExpressionControls: Boolean = false,
   ): ByteArray {
     val bytes = mutableListOf<Byte>()
     bytes.add(0x00)
@@ -259,8 +290,16 @@ class TranscribeCliTest {
       bytes.add((0x90 or channel).toByte())
       bytes.add(pitch.toByte())
       bytes.add(100)
-      if (includePitchBend && index == 0) {
+      if (includeExpressionControls && index == 0) {
+        bytes.add(0x00)
+        bytes.add((0xB0 or channel).toByte())
+        bytes.add(0x07)
+        bytes.add(0x40)
         bytes.add(0x78)
+        bytes.add((0xB0 or channel).toByte())
+        bytes.add(0x01)
+        bytes.add(0x40)
+        bytes.add(0x00)
         bytes.add((0xE0 or channel).toByte())
         bytes.add(0x7F)
         bytes.add(0x7F)
@@ -295,4 +334,18 @@ class TranscribeCliTest {
     }
     return bytes.toByteArray()
   }
+
+  private fun nonVolumeExpressionCurve(note: ShakuhachiNoteWithRegister) =
+    note.expressionCurve.mapNotNull { point ->
+      val nonVolumePoint = point.copy(expression = null)
+      nonVolumePoint.takeIf {
+        it.pitchBend != null ||
+          it.vibrato != null ||
+          it.tremoloAmplitude != null ||
+          it.decay != null ||
+          it.brightness != null ||
+          it.aftertouch != null ||
+          it.portamento != null
+      }
+    }
 }

@@ -234,9 +234,22 @@ object TranscribeCli {
         note.copy(
           volume = 1f,
           expression = 1f,
-          expressionCurve = emptyList(),
+          expressionCurve =
+            note.expressionCurve.mapNotNull { point ->
+              val nonVolumePoint = point.copy(expression = null)
+              nonVolumePoint.takeIf {
+                it.pitchBend != null ||
+                  it.vibrato != null ||
+                  it.tremoloAmplitude != null ||
+                  it.decay != null ||
+                  it.brightness != null ||
+                  it.aftertouch != null ||
+                  it.portamento != null
+              }
+            },
           volumeFadeCount = 0,
           volumeCrescendoCount = 0,
+          endVolume = null,
         )
       }
     } else {
@@ -499,7 +512,7 @@ object TranscribeCli {
         - --audio-channel selects mono mix, stereo left, or stereo right for WAV/MP3; original playback/source file is unchanged.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
         - Audio output uses @ShakuHeroSong/1 lossless format by default: JSON is authoritative; the following notation is a readable preview.
-        - MIDI output is readable notation by default; --lossless writes @ShakuHeroSong/1 with authoritative song JSON and a readable notation preview.
+        - MIDI output is readable notation by default; --lossless writes @ShakuHeroSong/1 with authoritative song JSON and a readable notation preview; the Gradle task accepts -Plossless=true.
         - Audio exports retain source/generator SHA-256, options, timing, selected length, BPM, detector support and structural review flags. Generator hash is null when running unpackaged classes.
         - Metadata flags populate the notation header; explicit values override MIDI metadata
         - Multiline metadata values are JSON-quoted in the notation header

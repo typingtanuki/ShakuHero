@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 47
+revision: 48
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
@@ -43,7 +43,8 @@ The `.midi` extension is also accepted.
 | `catalog` | Set the catalog name. |
 | `century` | Set the century or period. |
 | `artist` | Set the artist/composer. |
-| `disableVolume` | When `true`, omit starting-volume levels and fade/crescendo markers. |
+| `disableVolume` | When `true`, reset volume/expression and remove volume-curve points while preserving pitch-bend, vibrato, and other non-volume controls. |
+| `lossless` | When `true`, MIDI output uses `@ShakuHeroSong/1`; defaults to readable notation. |
 | `multiPass` | When `true`, run the finer pitch pass to recover supported short passing notes. Audio only. |
 | `audioPreparationProfile` | Audio preparation profile: `raw` (default) or `annotation-v1`; this option applies only to WAV/MP3. |
 
@@ -55,7 +56,7 @@ Example metadata properties:
   -Phistory=notes -Pcatalog=Kinko-Honkyoku -Pcentury=Edo-period -Partist=Anonymous
 ```
 
-The direct `TranscribeCli` entry point accepts either `<input-file> <notation-output-file>` or `<input.mid> --list-tracks`. It accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, `--audio-preparation <raw|annotation-v1>` (audio only; defaults to `raw`), `--track <number>`, `--list-tracks`, and `--help`/`-h`. MIDI listing does not require an output path. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell.
+The direct `TranscribeCli` entry point accepts either `<input-file> <notation-output-file>` or `<input.mid> --list-tracks`. It accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, `--lossless`, `--audio-preparation <raw|annotation-v1>` (audio only; defaults to `raw`), `--track <number>`, `--list-tracks`, and `--help`/`-h`. MIDI listing does not require an output path. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell.
 
 ### Audio pitch metrics
 
@@ -67,7 +68,7 @@ For MIDI input, `MidiShakuConverter` filters tracks that cannot be converted and
 
 For MIDI input, explicitly supplied metadata overrides matching converted-song fields; fields omitted from the command retain MIDI metadata. Audio has no source-song metadata, so only supplied values are written. Metadata values containing newlines, carriage returns, or leading/trailing whitespace are JSON-quoted in the notation header. See [notation metadata front matter](shakuhachi-notation.md#metadata-front-matter) for the format, supported keys, and export behavior.
 
-Audio output uses the existing `@ShakuHeroSong/1` lossless song format: authoritative JSON followed by a readable Kinko-style notation preview. It retains BPM, selected flute length, measured durations and support hints, plus source/generator SHA-256, normalized options, ambiguity, playability shift and generation-time structural flags. The generator hash is null when running unpackaged classes. Editing the preview does not alter the song. MIDI CLI output remains plain Kinko-style notation text. See [lossless exports and review diagnostics](audio-to-notation-conversion.md#lossless-cli-exports-and-review-diagnostics). An audio transcription with no detected notes leaves the notation file in place and exits nonzero; candidate score and coverage do not affect the exit code.
+Audio output uses the existing `@ShakuHeroSong/1` lossless song format: authoritative JSON followed by a readable Kinko-style notation preview. It retains BPM, selected flute length, measured durations and support hints, plus source/generator SHA-256, normalized options, ambiguity, playability shift and generation-time structural flags. The generator hash is null when running unpackaged classes. Editing the preview does not alter the song. MIDI CLI output remains plain Kinko-style notation by default. Use `--lossless` or Gradle property `-Plossless=true` to emit `@ShakuHeroSong/1` JSON with a readable preview. With `--disable-volume`, volume/expression data is removed while pitch-bend, vibrato, and other non-volume expression curves remain. See [lossless exports and review diagnostics](audio-to-notation-conversion.md#lossless-cli-exports-and-review-diagnostics). An audio transcription with no detected notes leaves the notation file in place and exits nonzero; candidate score and coverage do not affect the exit code.
 
 ## Desktop notation playback
 

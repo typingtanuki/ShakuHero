@@ -288,6 +288,10 @@ tasks.register<JavaExec>("transcribe") {
     argsList.add("--disable-volume")
   }
 
+  if (project.findProperty("lossless")?.toString()?.toBoolean() == true) {
+    argsList.add("--lossless")
+  }
+
   if (project.findProperty("multiPass")?.toString()?.toBoolean() == true) {
     argsList.add("--multi-pass")
   }
