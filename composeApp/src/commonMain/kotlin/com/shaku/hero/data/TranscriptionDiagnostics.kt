@@ -1,5 +1,6 @@
 package com.shaku.hero.data
 
+import com.shaku.hero.audio.AudioImportPreprocessingReport
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -31,6 +32,7 @@ data class TranscriptionDiagnostics(
   val octaveTransitionCount: Int,
   val repeatedPitchEdgeCount: Int,
   val uncertainEventNumbers: List<Int>,
+  val audioPreparationReport: AudioImportPreprocessingReport? = null,
   val formatVersion: Int = 1,
   val metricSemantics: String = "detector-support-and-structural-flags-not-calibrated-note-accuracy",
 )

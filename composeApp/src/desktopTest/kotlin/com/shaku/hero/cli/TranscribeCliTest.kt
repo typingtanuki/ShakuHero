@@ -1,5 +1,6 @@
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.TranscriptionLengthCandidate
 import com.shaku.hero.audio.TranscriptionLengthMode
@@ -47,6 +48,18 @@ class TranscribeCliTest {
     assertEquals("output.txt", parsed.outputPath)
     assertTrue(parsed.continuousMelody)
     assertFalse(TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt")).continuousMelody)
+  }
+
+  @Test
+  fun audioPreparationProfileDefaultsToRawAndAcceptsTheSharedAnnotationProfile() {
+    val defaultProfile = TranscribeCli.parseArgs(arrayOf("input.wav", "output.txt"))
+    val annotationProfile =
+      TranscribeCli.parseArgs(
+        arrayOf("input.wav", "output.txt", "--audio-preparation", "annotation-v1"),
+      )
+
+    assertEquals(AudioPreparationProfile.RAW, defaultProfile.audioPreparationProfile)
+    assertEquals(AudioPreparationProfile.ANNOTATION_V1, annotationProfile.audioPreparationProfile)
   }
 
   @Test

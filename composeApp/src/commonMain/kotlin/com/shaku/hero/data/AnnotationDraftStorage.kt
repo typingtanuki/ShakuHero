@@ -1,6 +1,7 @@
 package com.shaku.hero.data
 
 import com.shaku.hero.audio.AcousticPitchEstimate
+import com.shaku.hero.audio.AudioImportPreprocessingReport
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
@@ -46,6 +47,7 @@ data class AudioAnnotationDraft(
   val resolvedLength: ShakuhachiLength? = null,
   val lengthCandidates: List<ShakuhachiLength> = emptyList(),
   val lengthIsAmbiguous: Boolean = false,
+  val audioPreparationReport: AudioImportPreprocessingReport? = null,
 )
 
 data class AnnotationDraftSource(

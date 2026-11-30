@@ -71,6 +71,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -107,6 +108,7 @@ import com.shaku.hero.viewmodel.AnnotationPlaybackSpeed
 import com.shaku.hero.viewmodel.AnnotationReportFormatter
 import com.shaku.hero.viewmodel.AnnotationReviewFlag
 import com.shaku.hero.viewmodel.AnnotationReviewTriage
+import com.shaku.hero.viewmodel.AnnotationSpectrogramSource
 import com.shaku.hero.viewmodel.AnnotationTextCodec
 import com.shaku.hero.viewmodel.AnnotationTimelineEditor
 import com.shaku.hero.viewmodel.AnnotationUiState
@@ -347,6 +349,42 @@ fun AnnotationScreen(
         style = MaterialTheme.typography.caption,
       )
       LinearProgressIndicator(progress = state.spectrogramGenerationProgress, modifier = Modifier.fillMaxWidth())
+    }
+
+    val preparationReport = state.audioPreparationReport
+    if (state.isLocalAudioDraft && state.spectrogram != null && preparationReport != null) {
+      Text(
+        "Preparation: ${preparationReport.profile.cliValue} · ${preparationReport.sourceSampleCount} source samples " +
+          "at ${preparationReport.sourceSampleRate} Hz · blanks ${preparationReport.leadingBlankMs} ms / " +
+          "${preparationReport.trailingBlankMs} ms · gain ${preparationReport.normalizationGain}x",
+        style = MaterialTheme.typography.caption,
+      )
+      Text(
+        "Conditioned audio is used for generated notes; playback remains the original recording.",
+        style = MaterialTheme.typography.caption,
+      )
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TextButton(
+          onClick = { viewModel.setSpectrogramSource(AnnotationSpectrogramSource.ORIGINAL) },
+          enabled =
+            !state.isSpectrogramPreparing &&
+              !state.isTranscriptionPreparing &&
+              state.spectrogramSource != AnnotationSpectrogramSource.ORIGINAL,
+          modifier = Modifier.semantics { selected = state.spectrogramSource == AnnotationSpectrogramSource.ORIGINAL },
+        ) {
+          Text("Original source")
+        }
+        TextButton(
+          onClick = { viewModel.setSpectrogramSource(AnnotationSpectrogramSource.CONDITIONED) },
+          enabled =
+            !state.isSpectrogramPreparing &&
+              !state.isTranscriptionPreparing &&
+              state.spectrogramSource != AnnotationSpectrogramSource.CONDITIONED,
+          modifier = Modifier.semantics { selected = state.spectrogramSource == AnnotationSpectrogramSource.CONDITIONED },
+        ) {
+          Text("Conditioned analysis")
+        }
+      }
     }
     TextButton(onClick = { controlsExpanded = !controlsExpanded }) {
       Text(if (controlsExpanded) "Hide controls" else "Show controls")

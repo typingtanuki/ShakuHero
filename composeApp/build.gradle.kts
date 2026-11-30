@@ -295,6 +295,10 @@ tasks.register<JavaExec>("transcribe") {
   if (project.findProperty("continuousMelody")?.toString()?.toBoolean() == true) {
     argsList.add("--continuous-melody")
   }
+  project.findProperty("audioPreparationProfile")?.toString()?.takeIf(String::isNotBlank)?.let { profile ->
+    argsList.add("--audio-preparation")
+    argsList.add(profile)
+  }
   args = argsList
 }
 

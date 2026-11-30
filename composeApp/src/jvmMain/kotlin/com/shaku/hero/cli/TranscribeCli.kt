@@ -3,6 +3,7 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioFileTranscriber
+import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.FluteTranscriptionEngine
 import com.shaku.hero.audio.TranscriptionCleanupMode
@@ -35,6 +36,10 @@ object TranscribeCli {
     val path = inputPath.replaceFirst("~", System.getProperty("user.home"))
     val isMidiInput = path.endsWith(".mid", ignoreCase = true) || path.endsWith(".midi", ignoreCase = true)
     if (isMidiInput) {
+      if (parsed.audioPreparationProfile != AudioPreparationProfile.RAW) {
+        System.err.println("--audio-preparation is audio-only and cannot be used with MIDI.")
+        return 1
+      }
       if (parsed.multiPass || parsed.continuousMelody) {
         System.err.println("Audio-only transcription flags cannot be used with MIDI.")
         return 1
@@ -63,7 +68,7 @@ object TranscribeCli {
     }
     val outputPath = parsed.outputPath ?: printUsageAndExit("Missing output file path.")
     val target = outputPath.replaceFirst("~", System.getProperty("user.home"))
-    val transcriber = AudioFileTranscriber(JvmAudioFileReader())
+    val transcriber = AudioFileTranscriber(JvmAudioFileReader(), parsed.audioPreparationProfile)
     val transcription =
       try {
         if (parsed.continuousMelody) {
@@ -102,6 +107,13 @@ object TranscribeCli {
     if (!writeNotation(target, notation)) return 1
 
     println(formatAudioMetrics(transcription))
+    transcription.audioPreparationReport?.let { report ->
+      println(
+        "Audio preparation profile: ${report.profile.cliValue}; source ${report.sourceSampleCount} samples at " +
+          "${report.sourceSampleRate} Hz; silenced ${report.leadingBlankMs} ms leading and " +
+          "${report.trailingBlankMs} ms trailing; normalization gain ${report.normalizationGain}x.",
+      )
+    }
     println("Selected shakuhachi length: ${transcription.length.value}")
     transcription.recordingTuning?.let { estimate ->
       println(
@@ -274,6 +286,7 @@ object TranscribeCli {
     var lossless = false
     var multiPass = false
     var continuousMelody = false
+    var audioPreparationProfile = AudioPreparationProfile.RAW
     var listMidiTracks = false
     var midiTrackIndex: Int? = null
     var inputPath: String? = null
@@ -330,6 +343,13 @@ object TranscribeCli {
         "--continuous-melody" -> {
           continuousMelody = true
           i += 1
+        }
+        "--audio-preparation" -> {
+          val value = args.getOrNull(i + 1) ?: printUsageAndExit("Missing value for --audio-preparation")
+          audioPreparationProfile =
+            AudioPreparationProfile.fromCliValue(value)
+              ?: printUsageAndExit("Invalid audio preparation profile: $value. Choose raw or annotation-v1.")
+          i += 2
         }
         "--list-tracks" -> {
           listMidiTracks = true
@@ -398,6 +418,7 @@ object TranscribeCli {
       continuousMelody = continuousMelody,
       listMidiTracks = listMidiTracks,
       midiTrackIndex = midiTrackIndex,
+      audioPreparationProfile = audioPreparationProfile,
       lossless = lossless,
       metadata =
         if (
@@ -434,7 +455,8 @@ object TranscribeCli {
       Usage:
         transcribe <input-file> <notation-output-file> [--bpm <int>] [--length <ShakuhachiLength>|--auto-length] [--lossless]
           [--school <value>] [--song <value>] [--song-japanese <value>]
-          [--disable-volume] [--multi-pass] [--continuous-melody] [--track <number>]
+          [--disable-volume] [--multi-pass] [--continuous-melody] [--audio-preparation <raw|annotation-v1>]
+          [--track <number>]
         transcribe <input.mid> --list-tracks
 
       Examples:
@@ -454,6 +476,7 @@ object TranscribeCli {
         - --list-tracks prints ranked convertible MIDI tracks and does not require a notation output path
         - --track selects a 1-based candidate from --list-tracks; the recommended first candidate is the default
         - WAV/MP3 use pYIN audio analysis; MIDI pitch metrics are not applicable.
+        - --audio-preparation selects raw input (default) or the shared annotation-v1 conditioning profile for WAV/MP3; the selected profile and report are recorded in the export.
         - Audio candidate score and coverage describe detector support, not calibrated accuracy; length ambiguity is reported separately, and the metrics do not gate exit status.
         - Audio output uses @ShakuHeroSong/1 lossless format by default: JSON is authoritative; the following notation is a readable preview.
         - MIDI output is readable notation by default; --lossless writes @ShakuHeroSong/1 with authoritative song JSON and a readable notation preview.
@@ -480,5 +503,6 @@ object TranscribeCli {
     val midiTrackIndex: Int?,
     val metadata: SongNotationMetadata?,
     val lossless: Boolean,
+    val audioPreparationProfile: AudioPreparationProfile = AudioPreparationProfile.RAW,
   )
 }

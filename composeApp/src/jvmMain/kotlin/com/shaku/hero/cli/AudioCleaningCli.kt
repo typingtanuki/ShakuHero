@@ -1,6 +1,7 @@
 package com.shaku.hero.cli
 
 import com.shaku.hero.audio.AudioImportPreprocessor
+import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.data.AudioSampleAccumulator
 import com.shaku.hero.data.AudioStreamInfo
 import com.shaku.hero.data.JvmAudioFileReader
@@ -66,12 +67,21 @@ object AudioCleaningCli {
       val info = checkNotNull(audioInfo) { "No audio metadata was decoded." }
       val samples = checkNotNull(accumulator).finish()
       require(samples.isNotEmpty()) { "No audio samples were decoded." }
-      val report = AudioImportPreprocessor.processInPlace(samples, info.sampleRate, ensureActive)
+      val report =
+        AudioImportPreprocessor.processInPlace(
+          samples = samples,
+          sampleRate = info.sampleRate,
+          profile = AudioPreparationProfile.ANNOTATION_V1,
+          sourceSampleCount = samples.size.toLong(),
+          sourceSampleRate = info.sampleRate,
+          ensureActive = ensureActive,
+        )
       writeWaveAtomically(outputFile.toPath(), samples, info.sampleRate)
       println("Wrote cleaned mono WAV: ${outputFile.absolutePath}")
       println(
-        "Silenced edge blanks: ${report.leadingBlankMs} ms before, ${report.trailingBlankMs} ms after; " +
-          "normalization gain ${report.normalizationGain}x.",
+        "Audio preparation profile: ${report.profile.cliValue}; source ${report.sourceSampleCount} samples at " +
+          "${report.sourceSampleRate} Hz; silenced ${report.leadingBlankMs} ms leading and " +
+          "${report.trailingBlankMs} ms trailing; normalization gain ${report.normalizationGain}x.",
       )
       0
     } catch (exception: Exception) {

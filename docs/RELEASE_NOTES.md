@@ -1,6 +1,7 @@
 # Release notes
 
 ## Unreleased
+- Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms and record preparation provenance across the app and CLI.
 - Preserve acoustically supported passing pitches after rests while retaining supported bends as sustained events.
 - Preserve raw source tempo and generated BPM when reanalyzing conditioned audio at another flute length.
 - Invalidate per-event acoustic pitch summaries when annotation boundaries change, preserving the source contour and generated baseline.

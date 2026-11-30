@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.shaku.hero.audio.AcousticPitchEstimate
 import com.shaku.hero.audio.AnnotationAudioPlayer
 import com.shaku.hero.audio.AudioImportPreprocessor
+import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchContourPoint
 import com.shaku.hero.audio.PitchIdentityAlternative
@@ -676,7 +677,11 @@ class AnnotationPlaybackReadinessTest {
         }
       val rawTempoEstimate = checkNotNull(TempoDetector.detect(rawSamples, sampleRate))
       val conditionedSamples = rawSamples.copyOf()
-      AudioImportPreprocessor.processInPlace(conditionedSamples, sampleRate)
+      AudioImportPreprocessor.processInPlace(
+        samples = conditionedSamples,
+        sampleRate = sampleRate,
+        profile = AudioPreparationProfile.ANNOTATION_V1,
+      )
       val conditionedTempoEstimate = checkNotNull(TempoDetector.detect(conditionedSamples, sampleRate))
       assertTrue(
         rawTempoEstimate.bpm != conditionedTempoEstimate.bpm,
@@ -916,6 +921,50 @@ class AnnotationPlaybackReadinessTest {
       onNodeWithText("0.5×").assertExists()
       assertEquals(0.5f, player.speed)
       assertEquals(0, player.playCount)
+    }
+
+  @OptIn(ExperimentalTestApi::class)
+  @Test
+  fun importedAudioShowsPreparationProvenanceAndSwitchesSpectrogramSource() =
+    runComposeUiTest {
+      val storage =
+        InMemoryAnnotationDraftStorage(
+          listOf(importedDraft(durationMs = 1_000L, generated = emptyList(), reviewed = emptyList())),
+        )
+      val viewModel = createViewModel(FakeAnnotationAudioPlayer(), storage, SilentAudioFileReader())
+      setContent {
+        MaterialTheme {
+          Box(Modifier.size(720.dp, 520.dp)) {
+            AnnotationScreen(onBack = {}, viewModel = viewModel)
+          }
+        }
+      }
+
+      waitUntil(timeoutMillis = 5_000L) {
+        val state = viewModel.uiState.value
+        state.spectrogram != null && !state.isSpectrogramPreparing
+      }
+      val preparationReport = viewModel.uiState.value.audioPreparationReport
+      assertEquals(AudioPreparationProfile.ANNOTATION_V1, preparationReport?.profile)
+      assertEquals(16_000L, preparationReport?.sourceSampleCount)
+      onNodeWithText("Preparation: annotation-v1", substring = true).assertExists()
+      onNodeWithText("Conditioned audio is used for generated notes; playback remains the original recording.")
+        .assertExists()
+
+      onNodeWithText("Original source").performClick()
+      waitUntil(timeoutMillis = 5_000L) {
+        val state = viewModel.uiState.value
+        state.spectrogramSource == AnnotationSpectrogramSource.ORIGINAL && !state.isSpectrogramPreparing
+      }
+      onNodeWithText("Conditioned analysis").performClick()
+      waitUntil(timeoutMillis = 5_000L) {
+        val state = viewModel.uiState.value
+        state.spectrogramSource == AnnotationSpectrogramSource.CONDITIONED && !state.isSpectrogramPreparing
+      }
+      assertEquals(1_000L, viewModel.uiState.value.durationMs)
+      assertEquals(16_000L, storage.load("draft_resume")?.audioPreparationReport?.sourceSampleCount)
+
+      viewModel.onScreenExited()
     }
 
   @OptIn(ExperimentalTestApi::class)

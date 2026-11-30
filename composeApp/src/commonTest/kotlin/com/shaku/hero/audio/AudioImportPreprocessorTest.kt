@@ -29,7 +29,12 @@ class AudioImportPreprocessorTest {
       }
     val originalSamples = sourceSamples.copyOf()
 
-    val report = AudioImportPreprocessor.processInPlace(sourceSamples, sampleRate)
+    val report =
+      AudioImportPreprocessor.processInPlace(
+        samples = sourceSamples,
+        sampleRate = sampleRate,
+        profile = AudioPreparationProfile.ANNOTATION_V1,
+      )
 
     assertEquals(originalSamples.size, sourceSamples.size)
     assertTrue(report.leadingBlankMs in 440L..500L)
@@ -65,10 +70,55 @@ class AudioImportPreprocessorTest {
   }
 
   @Test
+  fun preservesQuietBoundaryNotesBesideALoudCenterEvent() {
+    val sampleRate = 16_000
+    val sourceSamples =
+      FloatArray(sampleRate * 3) { sampleIndex ->
+        val timeSeconds = sampleIndex.toDouble() / sampleRate
+        val amplitude =
+          when {
+            timeSeconds >= 0.2 && timeSeconds < 0.45 -> 0.0002
+            timeSeconds >= 1.0 && timeSeconds < 1.5 -> 0.05
+            timeSeconds >= 2.55 && timeSeconds < 2.8 -> 0.0002
+            else -> 0.0
+          }
+        (amplitude * sin(2.0 * PI * 440.0 * timeSeconds)).toFloat()
+      }
+    val originalSamples = sourceSamples.copyOf()
+
+    val report =
+      AudioImportPreprocessor.processInPlace(
+        samples = sourceSamples,
+        sampleRate = sampleRate,
+        profile = AudioPreparationProfile.ANNOTATION_V1,
+      )
+
+    assertEquals(originalSamples.size, sourceSamples.size)
+    assertEquals(originalSamples.size.toLong(), report.sourceSampleCount)
+    assertEquals(sampleRate, report.sourceSampleRate)
+    assertEquals(originalSamples.size, report.analysisSampleCount)
+    assertTrue(report.leadingBlankMs in 150L..200L)
+    assertTrue(report.trailingBlankMs in 150L..200L)
+    val leadingStart = (0.25 * sampleRate).toInt()
+    val leadingEnd = (0.4 * sampleRate).toInt()
+    val trailingStart = (2.6 * sampleRate).toInt()
+    val trailingEnd = (2.75 * sampleRate).toInt()
+    assertTrue(rms(sourceSamples, leadingStart, leadingEnd) > rms(originalSamples, leadingStart, leadingEnd) * 5.0)
+    assertTrue(rms(sourceSamples, trailingStart, trailingEnd) > rms(originalSamples, trailingStart, trailingEnd) * 5.0)
+    assertEquals(0f, sourceSamples.first())
+    assertEquals(0f, sourceSamples.last())
+  }
+
+  @Test
   fun silentAudioRemainsSilent() {
     val samples = FloatArray(44_100)
 
-    val report = AudioImportPreprocessor.processInPlace(samples, 44_100)
+    val report =
+      AudioImportPreprocessor.processInPlace(
+        samples = samples,
+        sampleRate = 44_100,
+        profile = AudioPreparationProfile.ANNOTATION_V1,
+      )
 
     assertTrue(samples.all { sample -> sample == 0f })
     assertEquals(1f, report.normalizationGain)
@@ -78,7 +128,11 @@ class AudioImportPreprocessorTest {
   @Test
   fun rejectsInvalidSampleRate() {
     assertFailsWith<IllegalArgumentException> {
-      AudioImportPreprocessor.processInPlace(floatArrayOf(0.1f), 0)
+      AudioImportPreprocessor.processInPlace(
+        samples = floatArrayOf(0.1f),
+        sampleRate = 0,
+        profile = AudioPreparationProfile.ANNOTATION_V1,
+      )
     }
   }
 

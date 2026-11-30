@@ -1,5 +1,6 @@
 package com.shaku.hero.audio
 
+import kotlinx.serialization.Serializable
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -9,7 +10,27 @@ import kotlin.math.pow
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
 
-internal data class AudioImportPreprocessingReport(
+@Serializable
+enum class AudioPreparationProfile(
+  val cliValue: String,
+) {
+  RAW("raw"),
+  ANNOTATION_V1("annotation-v1"),
+  ;
+
+  companion object {
+    fun fromCliValue(value: String): AudioPreparationProfile? =
+      entries.firstOrNull { profile -> profile.cliValue.equals(value, ignoreCase = true) }
+  }
+}
+
+@Serializable
+data class AudioImportPreprocessingReport(
+  val profile: AudioPreparationProfile,
+  val sourceSampleCount: Long,
+  val sourceSampleRate: Int,
+  val analysisSampleCount: Int,
+  val analysisSampleRate: Int,
   val leadingBlankMs: Long,
   val trailingBlankMs: Long,
   val estimatedNoiseFloorRms: Float,
@@ -30,8 +51,8 @@ internal object AudioImportPreprocessor {
   private const val MAX_NORMALIZATION_GAIN = 24f
   private const val HIGH_PASS_CUTOFF_HZ = 80.0
   private const val LOW_PASS_CUTOFF_HZ = 8_000.0
-  private const val EDGE_THRESHOLD_RATIO = 0.005f
-  private const val EDGE_GATE_RATIO = 1f
+  private const val EDGE_THRESHOLD_RATIO = 0.0005f
+  private const val EDGE_NOISE_FLOOR_MULTIPLIER = 1.25f
   private const val EDGE_PADDING_MS = 30
   private const val ATTACK_MS = 12.0
   private const val RELEASE_MS = 80.0
@@ -39,11 +60,29 @@ internal object AudioImportPreprocessor {
   fun processInPlace(
     samples: FloatArray,
     sampleRate: Int,
+    profile: AudioPreparationProfile,
+    sourceSampleCount: Long = samples.size.toLong(),
+    sourceSampleRate: Int = sampleRate,
     ensureActive: () -> Unit = {},
   ): AudioImportPreprocessingReport {
     require(sampleRate > 0) { "sampleRate must be positive" }
+    require(sourceSampleCount >= 0L) { "sourceSampleCount must not be negative" }
+    require(sourceSampleRate > 0) { "sourceSampleRate must be positive" }
     ensureActive()
-    if (samples.isEmpty()) return AudioImportPreprocessingReport(0L, 0L, 0f, 0f, 1f)
+    if (samples.isEmpty() || profile == AudioPreparationProfile.RAW) {
+      return AudioImportPreprocessingReport(
+        profile = profile,
+        sourceSampleCount = sourceSampleCount,
+        sourceSampleRate = sourceSampleRate,
+        analysisSampleCount = samples.size,
+        analysisSampleRate = sampleRate,
+        leadingBlankMs = 0L,
+        trailingBlankMs = 0L,
+        estimatedNoiseFloorRms = 0f,
+        noiseGateThresholdRms = 0f,
+        normalizationGain = 1f,
+      )
+    }
 
     filterRumbleAndHiss(samples, sampleRate, ensureActive)
     val frameSize = (sampleRate.toLong() * FRAME_DURATION_MS / 1000L).toInt().coerceAtLeast(1)
@@ -67,7 +106,18 @@ internal object AudioImportPreprocessor {
 
     if (peakFrameRms == 0f) {
       samples.fill(0f)
-      return AudioImportPreprocessingReport(0L, 0L, 0f, 0f, 1f)
+      return AudioImportPreprocessingReport(
+        profile = profile,
+        sourceSampleCount = sourceSampleCount,
+        sourceSampleRate = sourceSampleRate,
+        analysisSampleCount = samples.size,
+        analysisSampleRate = sampleRate,
+        leadingBlankMs = 0L,
+        trailingBlankMs = 0L,
+        estimatedNoiseFloorRms = 0f,
+        noiseGateThresholdRms = 0f,
+        normalizationGain = 1f,
+      )
     }
 
     val sortedRms = frameRms.copyOf()
@@ -77,12 +127,17 @@ internal object AudioImportPreprocessor {
     val gateThreshold =
       max(estimatedNoiseFloor * NOISE_GATE_MULTIPLIER, peakFrameRms * MIN_GATE_THRESHOLD_RATIO)
         .coerceAtMost(peakFrameRms * MAX_GATE_THRESHOLD_RATIO)
-    val edgeThreshold = max(peakFrameRms * EDGE_THRESHOLD_RATIO, gateThreshold * EDGE_GATE_RATIO)
+    val edgeThreshold = max(estimatedNoiseFloor * EDGE_NOISE_FLOOR_MULTIPLIER, peakFrameRms * EDGE_THRESHOLD_RATIO)
     val firstActiveFrame = frameRms.indexOfFirst { rms -> rms >= edgeThreshold }
     val lastActiveFrame = frameRms.indexOfLast { rms -> rms >= edgeThreshold }
     if (firstActiveFrame < 0 || lastActiveFrame < firstActiveFrame) {
       samples.fill(0f)
       return AudioImportPreprocessingReport(
+        profile = profile,
+        sourceSampleCount = sourceSampleCount,
+        sourceSampleRate = sourceSampleRate,
+        analysisSampleCount = samples.size,
+        analysisSampleRate = sampleRate,
         leadingBlankMs = (samples.size.toDouble() * 1000.0 / sampleRate).roundToLong(),
         trailingBlankMs = 0L,
         estimatedNoiseFloorRms = estimatedNoiseFloor,
@@ -147,6 +202,11 @@ internal object AudioImportPreprocessor {
     }
 
     return AudioImportPreprocessingReport(
+      profile = profile,
+      sourceSampleCount = sourceSampleCount,
+      sourceSampleRate = sourceSampleRate,
+      analysisSampleCount = samples.size,
+      analysisSampleRate = sampleRate,
       leadingBlankMs = (activeStartSample.toDouble() * 1000.0 / sampleRate).roundToLong(),
       trailingBlankMs = ((samples.size - activeEndSample).toDouble() * 1000.0 / sampleRate).roundToLong(),
       estimatedNoiseFloorRms = estimatedNoiseFloor,

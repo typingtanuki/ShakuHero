@@ -2,7 +2,7 @@
 
 id: "local-audio-drafts"
 title: "Reviewing imported local audio"
-revision: 7
+revision: 8
 trailingNewlines: 0
 ---
 
@@ -17,3 +17,5 @@ The import uses the currently selected shakuhachi length and the annotation defa
 When source duration changes, the saved review and evidence remain visible but edits and exports are blocked until the source is reimported. **Use reviewed result** creates an imported song with measured note/rest intervals; it does not certify the result as ground truth.
 
 The transfer dialog distinguishes **Timeline only** version-1 text from **Review backup** (`SHAKU_REVIEW_BACKUP\t1`). Timeline-only text carries note/rest timing, pitch/register, and an optional source fingerprint, but omits generated events, decisions, note dynamics, and acoustic evidence. A review backup preserves generated and reviewed events, decisions, dynamics, acoustic evidence, pitch contour, tempo/length settings, and source fingerprint. It does not include audio bytes or local file paths. Restore requires matching source fingerprint and duration, so an identical-file reimport is accepted even with a new draft id; a different file with the same duration is rejected without replacing the current draft. Timeline-only text marks local provenance as unverified; a review backup does not certify the restored review as ground truth.
+
+The local draft stores its `annotation-v1` preparation report, including source and analysis sample counts/rates, leading and trailing blank durations, estimated noise floor, gate threshold, and normalization gain. After import, **Original source** and **Conditioned analysis** switch the spectrogram view; playback always uses the original recording. The editor shows the profile, source sample count/rate, blank durations, and gain. These preparation details are provenance, not a note-accuracy score.

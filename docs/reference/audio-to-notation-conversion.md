@@ -2,7 +2,7 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 34
+revision: 35
 trailingNewlines: 0
 description: "Documents offline WAV/MP3 transcription, bounded acoustic heuristics, review evidence, and known limits."
 quadrant: reference
@@ -91,7 +91,7 @@ The result contains note events, selected length, initial BPM, mean supported-ca
 
 Audio CLI output uses the existing `@ShakuHeroSong/1` format: the next line is authoritative song JSON, followed by a readable notation preview. The song retains selected length, initial BPM, per-event measured milliseconds, expression, and detector-support hints. Editing only the preview does not change playback; use the app to edit the song or edit the authoritative JSON while preserving its model constraints. Handwritten plain notation and MIDI CLI output remain supported.
 
-`transcriptionDiagnostics` records the source basename and SHA-256, packaged generator JAR SHA-256, normalized length/BPM/cleanup/multi-pass/continuous-melody/volume options, raw source-tempo estimate, leading silence, length ambiguity and alternatives, tuning estimate, and playability semitone shift. The generator hash is null when running unpackaged classes, so that export does not identify an exact packaged generator. Raw pre-transposition pitch intervals are retained separately; the full frame contour is not embedded.
+`transcriptionDiagnostics` records the source basename and SHA-256, packaged generator JAR SHA-256, normalized length/BPM/cleanup/multi-pass/continuous-melody/volume options, raw source-tempo estimate, leading silence, length ambiguity and alternatives, tuning estimate, and playability semitone shift. The generator hash is null when running unpackaged classes, so that export does not identify an exact packaged generator. Raw pre-transposition pitch intervals are retained separately; the full frame contour is not embedded. When audio preparation is applied, `audioPreparationReport` records its profile, source and analysis sample counts/rates, edge blanking, estimated noise floor, gate threshold, and normalization gain; it describes conditioning, not transcription correctness.
 
 Generation-time review hints include pitched/rest counts, meri counts (including dai-meri), separate dai-meri counts, adjacent pitched jumps of at least twelve semitones, adjacent repeated pitches, and one-based uncertain event numbers below 0.5 support. Rests and phrase ends break adjacent-pitch comparisons. These are structural flags and detector-support hints, not note-accuracy scores or human acceptance decisions. They describe the original generation snapshot and are not recomputed after song edits.
 

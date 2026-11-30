@@ -47,6 +47,7 @@ data class AudioTranscription(
   val notationTranspositionSemitones: Int = 0,
   /** Grouped notes before playability transposition, with the same event timing as [notes]. */
   val untransposedNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
+  val audioPreparationReport: AudioImportPreprocessingReport? = null,
 )
 
 @Serializable
@@ -158,6 +159,7 @@ internal fun estimateRecoveryRmsThreshold(
 
 class AudioFileTranscriber(
   private val audioFileReader: AudioFileReader,
+  private val audioPreparationProfile: AudioPreparationProfile = AudioPreparationProfile.RAW,
 ) {
   fun transcribe(
     filePath: String,
@@ -185,8 +187,18 @@ class AudioFileTranscriber(
     )
     val streamInfo = checkNotNull(info) { "Failed to initialize audio decoder." }
     require(streamInfo.sampleRate > 0) { "Failed to initialize audio decoder." }
-    val preparedAudio = AudioResampler.prepare(checkNotNull(accumulator).finish(), streamInfo.sampleRate, ensureActive)
+    val decodedSamples = checkNotNull(accumulator).finish()
+    val preparedAudio = AudioResampler.prepare(decodedSamples, streamInfo.sampleRate, ensureActive)
     val sourceTempoEstimate = TempoDetector.detect(preparedAudio.samples, preparedAudio.sampleRate, ensureActive)
+    val preparationReport =
+      AudioImportPreprocessor.processInPlace(
+        samples = preparedAudio.samples,
+        sampleRate = preparedAudio.sampleRate,
+        profile = audioPreparationProfile,
+        sourceSampleCount = decodedSamples.size.toLong(),
+        sourceSampleRate = streamInfo.sampleRate,
+        ensureActive = ensureActive,
+      )
     val bpm =
       bpmOverride?.also {
         require(it in FluteTranscriptionEngine.TranscriptionConfig.MIN_BPM..FluteTranscriptionEngine.TranscriptionConfig.MAX_BPM)
@@ -206,6 +218,7 @@ class AudioFileTranscriber(
       cleanupMode = cleanupMode,
       lengthSelectionMode = lengthSelectionMode,
       sourceTempoEstimate = sourceTempoEstimate,
+      audioPreparationReport = preparationReport,
       ensureActive = ensureActive,
     )
   }
@@ -249,6 +262,7 @@ class AudioFileTranscriber(
       lengthSelectionMode = lengthSelectionMode,
       cleanupMode = cleanupMode,
       sourceTempoEstimate = sourceTempoEstimate,
+      audioPreparationReport = null,
       ensureActive = ensureActive,
     )
   }
@@ -263,6 +277,7 @@ class AudioFileTranscriber(
     disableVolumeDynamics: Boolean,
     lengthSelectionMode: TranscriptionLengthMode,
     cleanupMode: TranscriptionCleanupMode,
+    audioPreparationReport: AudioImportPreprocessingReport?,
     ensureActive: () -> Unit,
   ): AudioTranscription {
     val analysisFrameSize = scaleAnalysisSamples(ANALYSIS_FRAME_SIZE, sampleRate).coerceAtLeast(MIN_ANALYSIS_FRAME_SIZE)
@@ -383,6 +398,7 @@ class AudioFileTranscriber(
       sourceTempoEstimate = sourceTempoEstimate,
       notationTranspositionSemitones = notation.transpositionSemitones,
       untransposedNotes = untransposedNotes,
+      audioPreparationReport = audioPreparationReport,
     )
   }
 

@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 42
+revision: 46
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
@@ -45,6 +45,7 @@ The `.midi` extension is also accepted.
 | `artist` | Set the artist/composer. |
 | `disableVolume` | When `true`, omit starting-volume levels and fade/crescendo markers. |
 | `multiPass` | When `true`, run the finer pitch pass to recover supported short passing notes. Audio only. |
+| `audioPreparationProfile` | Audio preparation profile: `raw` (default) or `annotation-v1`; this option applies only to WAV/MP3. |
 
 Example metadata properties:
 
@@ -54,7 +55,7 @@ Example metadata properties:
   -Phistory=notes -Pcatalog=Kinko-Honkyoku -Pcentury=Edo-period -Partist=Anonymous
 ```
 
-The direct `TranscribeCli` entry point accepts either `<input-file> <notation-output-file>` or `<input.mid> --list-tracks`. It accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, `--track <number>`, `--list-tracks`, and `--help`/`-h`. MIDI listing does not require an output path. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell.
+The direct `TranscribeCli` entry point accepts either `<input-file> <notation-output-file>` or `<input.mid> --list-tracks`. It accepts `--bpm <int>`, `--length <ShakuhachiLength>`, `--auto-length`, `--multi-pass`, `--disable-volume`, `--audio-preparation <raw|annotation-v1>` (audio only; defaults to `raw`), `--track <number>`, `--list-tracks`, and `--help`/`-h`. MIDI listing does not require an output path. Metadata options map to the same header fields: `--school`, `--song`, `--song-japanese`, `--history`, `--catalog`, `--century`, and `--artist`. Quote arguments with spaces or newlines for the shell.
 
 ### Audio pitch metrics
 
@@ -96,7 +97,7 @@ Clean a local WAV, WAVE, or MP3 recording with the same preprocessing used for a
 
 Both Gradle properties are required. The command downmixes decoded audio to mono and writes 16-bit PCM WAV at the decoded source sample rate. It preserves sample count and source-time alignment by silencing low-level leading/trailing blanks with padding instead of deleting frames. Input and output paths must differ; the source is never modified. A separate existing output path is replaced only after the new file has been written successfully.
 
-The shared conditioning attenuates rumble below 80 Hz and hiss above 8 kHz, adaptively gates low-level noise, and normalizes toward a peak of 0.8 with a maximum gain of 24x. This conservative filter is not source separation and does not remove louder overlapping voices or music. Processing stays local. Decoded mono float samples are capped at 64 MiB; oversized inputs are rejected.
+The `cleanAudio` task and local annotation imports use the shared `annotation-v1` profile. It attenuates rumble below 80 Hz and hiss above 8 kHz, adaptively gates low-level noise, and normalizes toward a peak of 0.8 with a maximum gain of 24x. Edge detection is independent of the stronger soft-gate threshold so quiet notes beside louder events can remain in the analysis. The report includes the selected profile and source timing/blanking details. This conservative filter is not source separation and does not remove louder overlapping voices or music. Processing stays local. Decoded mono float samples are capped at 64 MiB; oversized inputs are rejected.
 
 ## Developer build-time generator
 

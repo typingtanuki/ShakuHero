@@ -1,5 +1,7 @@
 package com.shaku.hero.cli
 
+import com.shaku.hero.audio.AudioImportPreprocessingReport
+import com.shaku.hero.audio.AudioPreparationProfile
 import com.shaku.hero.audio.AudioTranscription
 import com.shaku.hero.audio.TempoEstimate
 import com.shaku.hero.audio.TonePlayer
@@ -82,6 +84,19 @@ class AudioTranscriptionExportTest {
             sourceTempoEstimate = TempoEstimate(84, 0.7f),
             notationTranspositionSemitones = -2,
             untransposedNotes = untransposedNotes,
+            audioPreparationReport =
+              AudioImportPreprocessingReport(
+                profile = AudioPreparationProfile.ANNOTATION_V1,
+                sourceSampleCount = 1_000L,
+                sourceSampleRate = 8_000,
+                analysisSampleCount = 1_000,
+                analysisSampleRate = 8_000,
+                leadingBlankMs = 50L,
+                trailingBlankMs = 20L,
+                estimatedNoiseFloorRms = 0.01f,
+                noiseGateThresholdRms = 0.02f,
+                normalizationGain = 2f,
+              ),
           )
         val exported = AudioTranscriptionExport.song(transcription, options, source)
         val text = SongNotationParser.toSongText(exported)
@@ -123,6 +138,8 @@ class AudioTranscriptionExportTest {
         assertEquals(1, diagnostics.octaveTransitionCount)
         assertEquals(1, diagnostics.repeatedPitchEdgeCount)
         assertEquals(listOf(2, 5), diagnostics.uncertainEventNumbers)
+        assertEquals(AudioPreparationProfile.ANNOTATION_V1, diagnostics.audioPreparationReport?.profile)
+        assertEquals(50L, diagnostics.audioPreparationReport?.leadingBlankMs)
 
         val player = RecordingTonePlayer { testScheduler.currentTime }
         NotationSongPlayer.play(song, PlayNotationCli.playbackLength(song, null), player)

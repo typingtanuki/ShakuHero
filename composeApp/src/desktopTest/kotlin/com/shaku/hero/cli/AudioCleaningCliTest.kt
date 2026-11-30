@@ -7,6 +7,7 @@ import java.nio.ByteOrder
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -22,6 +23,12 @@ class AudioCleaningCliTest {
       val sourceSamples =
         FloatArray(sampleRate * 2) { sampleIndex ->
           val timeSeconds = sampleIndex.toDouble() / sampleRate
+          val quietEdgeNote =
+            if ((timeSeconds >= 0.1 && timeSeconds < 0.3) || (timeSeconds >= 1.7 && timeSeconds < 1.9)) {
+              0.001 * sin(2.0 * PI * 440.0 * timeSeconds)
+            } else {
+              0.0
+            }
           val note =
             if ((timeSeconds >= 0.5 && timeSeconds < 0.9) || (timeSeconds >= 1.2 && timeSeconds < 1.6)) {
               0.05 * sin(2.0 * PI * 440.0 * timeSeconds)
@@ -31,7 +38,7 @@ class AudioCleaningCliTest {
           val noise =
             0.0008 * sin(2.0 * PI * 50.0 * timeSeconds) +
               0.0008 * sin(2.0 * PI * 12_000.0 * timeSeconds)
-          (note + noise).toFloat()
+          (quietEdgeNote + note + noise).toFloat()
         }
       writeWave(input, sourceSamples, sampleRate)
       val originalInput = input.readBytes()
@@ -47,6 +54,10 @@ class AudioCleaningCliTest {
       assertEquals(0f, cleaned.samples.last())
       val peak = cleaned.samples.maxOf { sample -> abs(sample) }
       assertTrue(peak in 0.75f..0.83f)
+      val leadingQuietRms = rms(cleaned.samples, 6_615, 11_025)
+      val trailingQuietRms = rms(cleaned.samples, 75_000, 79_410)
+      assertTrue(leadingQuietRms > rms(sourceSamples, 6_615, 11_025) * 4.0)
+      assertTrue(trailingQuietRms > rms(sourceSamples, 75_000, 79_410) * 4.0)
     } finally {
       input.delete()
       output.delete()
@@ -66,6 +77,19 @@ class AudioCleaningCliTest {
     } finally {
       input.delete()
     }
+  }
+
+  private fun rms(
+    samples: FloatArray,
+    start: Int,
+    end: Int,
+  ): Double {
+    var squaredTotal = 0.0
+    for (index in start until end) {
+      val sample = samples[index].toDouble()
+      squaredTotal += sample * sample
+    }
+    return sqrt(squaredTotal / (end - start))
   }
 
   private fun writeWave(

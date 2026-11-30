@@ -118,6 +118,38 @@ class AudioFileTranscriberTest {
   }
 
   @Test
+  fun fileTranscriptionRecordsItsExplicitPreparationProfileAndSourceClock() {
+    val sampleRate = 8_000
+    val sourceSamples = FloatArray(sampleRate)
+    val reader =
+      object : AudioFileReader {
+        override fun streamAudioFile(
+          path: String,
+          onInfo: (AudioStreamInfo) -> Unit,
+          onSamples: (FloatArray) -> Unit,
+        ) {
+          onInfo(AudioStreamInfo(sampleRate, channels = 1, durationMs = 1_000L, frameCount = sourceSamples.size.toLong()))
+          onSamples(sourceSamples)
+        }
+      }
+    val transcription =
+      AudioFileTranscriber(reader, AudioPreparationProfile.ANNOTATION_V1)
+        .transcribe(
+          filePath = "quiet-source.wav",
+          preferredLength = ShakuhachiLength.L_1_8,
+          bpmOverride = 80,
+          lengthSelectionMode = TranscriptionLengthMode.KNOWN_LENGTH,
+        )
+    val report = assertNotNull(transcription.audioPreparationReport)
+
+    assertEquals(AudioPreparationProfile.ANNOTATION_V1, report.profile)
+    assertEquals(sourceSamples.size.toLong(), report.sourceSampleCount)
+    assertEquals(sampleRate, report.sourceSampleRate)
+    assertEquals(sourceSamples.size, report.analysisSampleCount)
+    assertEquals(sampleRate, report.analysisSampleRate)
+  }
+
+  @Test
   fun mergesInteriorDetectorGapsIntoPreviousPitchAndKeepsBoundaryRests() {
     val transcriber =
       AudioFileTranscriber(
