@@ -305,3 +305,4 @@
 - Preserve short MIDI melodies and repeated-pitch attacks by default; make repeat simplification and flute-length fit explicit, previewable import choices.
 - Prevent delayed release tails from shifting note/rest boundaries or splitting same-pitch events in audio transcription.
 - Preserve pitch-bend and vibrato curves when MIDI lossless exports suppress volume data, and expose `-Plossless=true` on the Gradle task.
+- Document Source Wiki review and audit workflows, improve README category navigation, and resolve documentation audit findings.

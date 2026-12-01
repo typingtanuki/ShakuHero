@@ -1,5 +1,7 @@
 # Current engineering limits
 
+## Overview
+
 This page records constraints that affect how ShakuHero should be used and extended. It is not a release checklist or a history of fixes; verify behavior against the current source before relying on implementation details.
 
 ## User-visible constraints

@@ -2,13 +2,15 @@
 
 id: "audio-transcription-diagnostics"
 title: "Audio transcription diagnostics"
-revision: 20
+revision: 22
 trailingNewlines: 0
 description: "Historical and current evidence limits for desktop audio-transcription diagnostics."
 quadrant: explanation
 ---
 
 # Audio transcription diagnostics
+
+## Overview
 
 The desktop recording diagnostics compare source recordings with notation rendered back by ShakuHero. They are exploratory measurements, not human-reviewed score ground truth or proof of instrument calibration. Current acceptance relies on human-validated GOT passages and deterministic MIDI-to-tone roundtrips; unscored recording comparisons are diagnostic only.
 

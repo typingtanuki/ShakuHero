@@ -1,5 +1,7 @@
 # Playback and play-along logic
 
+## Overview
+
 Hero mode combines two independent activities: timed guide playback and microphone-based pitch matching. The guide follows the song timeline at the selected BPM; enabling the microphone adds feedback but does not gate the guide on a correct note.
 
 ## Hero playback lifecycle

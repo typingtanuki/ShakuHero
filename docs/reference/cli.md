@@ -2,7 +2,7 @@
 
 id: "cli"
 title: "Command-line interfaces"
-revision: 48
+revision: 50
 trailingNewlines: 0
 description: "Documents desktop audio cleaning, transcription, notation playback, and developer CLI workflows."
 quadrant: reference
@@ -107,3 +107,17 @@ The `cleanAudio` task and local annotation imports use the shared `annotation-v1
 ## Other CLIs
 
 No separate Android app-control CLI is provided. Standard Gradle build and test tasks are not app runtime interfaces.
+
+## Source Wiki documentation CLI
+
+The `source-wiki` developer CLI manages documentation records and renders their Markdown projections under `docs/`.
+
+| Command | Behavior |
+|---|---|
+| `source-wiki review` | Lists pages whose recorded source files changed since their verification commit; a listing is a review signal, not proof of incorrect content. |
+| `source-wiki audit [project-directory]` | Prints a JSON documentation report without modifying files or accessing the database. |
+| `source-wiki history <page-id>` | Lists edit history for one page. |
+| `source-wiki generate [output-directory]` | Renders stored Source Wiki pages as Markdown. |
+| `source-wiki update [--legacy] [--dry-run] [docs-directory]` | Imports Markdown with Source Wiki frontmatter; legacy migration can be previewed with `--legacy --dry-run`. |
+
+Inspect and edit stored content with `list`, `read`, `add`, `update-page`, and the section commands. Do not edit generated Markdown directly; use the Source Wiki commands, then regenerate.

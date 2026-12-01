@@ -2,13 +2,15 @@
 
 id: "feature-list"
 title: "Feature list"
-revision: 2
+revision: 3
 trailingNewlines: 0
 description: "Index of ShakuHero features with links to detailed explanations."
 quadrant: explanation
 ---
 
 # Feature list
+
+## Overview
 
 This index lists capabilities present in the current Android and desktop application. It does not imply real-instrument validation or school-wide notation authority.
 

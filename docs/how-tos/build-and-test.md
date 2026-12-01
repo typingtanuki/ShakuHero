@@ -2,8 +2,9 @@
 
 id: "build-and-test"
 title: "How to build and test ShakuHero"
-revision: 1
+revision: 2
 trailingNewlines: 0
+description: "Build Android and desktop targets, run shared tests and style checks, or install a debug build on a connected Android device."
 quadrant: how_to
 ---
 

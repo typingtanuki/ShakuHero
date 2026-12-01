@@ -1,5 +1,7 @@
 # Time signatures and measure structure
 
+## Overview
+
 Time signatures describe a notated measure; playback durations in ShakuHero are stored independently as sixteenth-note units. Keeping those concepts separate lets a song retain meter metadata while the same note model drives playback and several display styles.
 
 ## Duration and meter

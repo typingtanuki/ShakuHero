@@ -2,13 +2,15 @@
 
 id: "solo-audio-screening"
 title: "Solo-audio screening"
-revision: 10
+revision: 11
 trailingNewlines: 0
 description: "Explains generic and trained screening modes, local data flow, privacy, and the narrow held-out evaluation limits."
 quadrant: explanation
 ---
 
 # Solo-audio screening
+
+## Overview
 
 The desktop screening tool has two modes. The generic prototype ranks local recordings from broad AudioSet event scores and acoustic pitch evidence; it remains unvalidated. An optional trained model separates recordings labeled solo shakuhachi from other shakuhachi-containing recordings in the owner's local corpus. It does not identify shakuhachi in arbitrary audio: the CLI requires an explicit `--assume-shakuhachi-present` flag when a trained model is used.
 
