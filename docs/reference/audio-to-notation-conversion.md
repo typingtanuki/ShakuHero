@@ -2,9 +2,9 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 36
+revision: 40
 trailingNewlines: 0
-description: "Documents offline WAV/MP3 transcription, bounded acoustic heuristics, review evidence, and known limits."
+description: "Current behavior and limits of offline audio-to-notation transcription."
 quadrant: reference
 ---
 
@@ -33,7 +33,7 @@ For automatic inference, each supported length is evaluated against its complete
 
 The transcriber retains alternative lengths when they are within one percent of the best matched-frame count (at least one frame) and within 15 cents of the best mean pitch error. When more than one length is plausible, the requested length is used only as a display fallback if it is among those candidates; otherwise the best-scoring length is shown. The result marks the selection ambiguous and keeps each candidate's tuning estimate, but withholds a single recording-tuning estimate. Identical or insufficient pitch evidence cannot establish the physical flute length.
 
-The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. Recording-tuning estimates are diagnostic only and do not affect length scoring or note classification. Applying the estimate during length scoring increased GOT Shadows from 26 to 44 events (outside the 24–40 gate) and changed selected alternatives on two generated-visible review clips without changing any note-identity match; these are not held-out instrument-length results. Ambiguities remain visible rather than being hidden by the preferred length.
+The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. Recording-tuning estimates are diagnostic only and do not affect length scoring or note classification. Applying the estimate during length scoring increased GOT Shadows from 26 to 44 events (outside the 24–40 gate); these are not held-out instrument-length results. Ambiguities remain visible rather than being hidden by the preferred length.
 
 ## Supported pitch choice and meri mapping
 
@@ -109,4 +109,4 @@ For pitch identity ambiguity and manual review, see [Acoustic pitch and notation
 
 For short three-pitch bends, see [Short pitch-bend crossings](audio-to-notation-conversion/pitch-bend-crossings.md).
 
-For the Review 17 inhale heuristic and its limits, see [Quiet pitched inhale artifacts](audio-to-notation-conversion/quiet-pitched-inhale-artifacts.md).
+For the low-level pitched-island filter and its limits, see [Quiet pitched inhale artifacts](audio-to-notation-conversion/quiet-pitched-inhale-artifacts.md).

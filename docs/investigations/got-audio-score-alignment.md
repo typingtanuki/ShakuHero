@@ -49,7 +49,6 @@ The event-level GOT report includes insertions, deletions, substitutions, note-c
 
 `PyinEventUncertaintyDiagnosticTest` associates pYIN frame results with emitted events and reports selected/runner-up candidates, emission probabilities and margins, relative score-target candidate mass for aligned note/event pairs with a score pitch target (including pitch substitutions), voiced-frame percentage, and RMS. This distinguishes candidate certainty from event correctness; `meanPitchConfidence` alone is not note accuracy. Event/frame overlap is based on the transcriber's measured durations, not independently labeled onset boundaries.
 
-The REIROH 1.8 scale emits the six expected note/register labels, but this diagnostic has no independent per-note frequency annotations for that recording. It therefore reports no target-mass value for the scale and uses only the raw pYIN evidence: the first two events were decoded unvoiced in all overlapping frames despite nonzero RMS, TSU was selected voiced in 20% of its frames, and RE/CHI/RI were selected voiced in 90–100% of frames. These are candidate/path observations, not proof of pitch correctness.
 
 For GOT, target-candidate mass is reported only for aligned events paired with a score note that has a pitch target, including pitch substitutions, and compares pYIN candidates to score intervals anchored at the transcription passage's first pitch. The search and alignment are provisional and partly pitch-driven, so these values are triage evidence rather than independent accuracy labels; unmatched events and aligned score rests show no target value. Audio and score timing are still not independently aligned.
 
@@ -59,7 +58,7 @@ The executed GOT run emitted 87/222/149 events for Lament/Shadows/Sun. The provi
 
 The test-only harmonic check compares the modal pYIN frequency in each emitted event (50-cent bins) with the provisional score pitch, after anchoring score-relative cents at the first aligned sounding score/event pair. It labels ratios within 100 cents of 2x–6x or 1/2x–1/6x as harmonic-like. This detects possible octave/partial confusion, not acoustic spectral harmonics: the pYIN candidate output does not provide a measured spectrum here.
 
-The current run found one overtone-like event in Lament (event 6, 591.5 Hz at 2x; score-target candidate mass 0.002), one subharmonic-like event in Shadows (event 32, 383.6 Hz at 1/2x; target mass 0), and one in Sun (event 35, 497.4 Hz at 1/2x; target candidate mass 0.264, selected for 27% of overlapping frames). Only the Sun event had appreciable score-target candidate support. Since the GOT passage selection and alignment remain provisional and partly pitch-driven, these are candidate-level leads, not confirmed false notes. REIROH has no independent frequency labels, so the harmonic relation is unscored for that recording.
+The current run found one overtone-like event in Lament (event 6, 591.5 Hz at 2x; score-target candidate mass 0.002), one subharmonic-like event in Shadows (event 32, 383.6 Hz at 1/2x; target mass 0), and one in Sun (event 35, 497.4 Hz at 1/2x; target candidate mass 0.264, selected for 27% of overlapping frames). Only the Sun event had appreciable score-target candidate support. Since the GOT passage selection and alignment remain provisional and partly pitch-driven, these are candidate-level leads, not confirmed false notes.
 
 No candidate-promotion or pYIN-scoring change was made: one partly target-supported case on provisional alignments is insufficient held-out evidence, and choosing weaker candidates risks octave/subharmonic regressions. Next useful evidence: independently annotated pitch and onset targets for a sustained note with measured harmonics, plus aligned target notes from recordings not used to tune the rule.
 ## Raw-audio pYIN alignment experiment
@@ -90,11 +89,11 @@ After passage selection, a second diagnostic scans each distinct adjacent score 
 
 Generated-event matching again requires relative pitch within 100 cents and onset within four sixteenths of the selected transition; onset errors are conditional on that window. Compared with direct candidate-mass passage alignment, this method did not improve correspondence counts or timing errors. Its local boundary estimates shifted from the rigid grid by roughly 1–2 sixteenths, but that may reflect score/audio timing differences as well as detector boundaries. No production onset/release change is justified by these conditional pYIN estimates.
 
-Reproduce the pYIN alignment diagnostic with the desktop test command under Reproduction; the three local GOT WAV fixtures are gitignored.
+Reproduce the pYIN alignment diagnostic with the desktop test command under Reproduction; it uses the three tracked GOT WAV fixtures.
 
 
 
-The local GOT recordings and REIROH crop are gitignored; tests skip when fixtures are absent. The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:
+The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:
 
 ```bash
 ./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.PyinEventUncertaintyDiagnosticTest" --no-daemon --rerun
@@ -102,10 +101,10 @@ The local GOT recordings and REIROH crop are gitignored; tests skip when fixture
 
 ## Reproduction
 
-From the repository root, with the ignored GOT WAV fixtures present under `media/test_data/`:
+From the repository root, with the tracked GOT WAV fixtures present under `media/test_data/`:
 
 ```bash
-./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.AzumaRecordingTranscriptionTest.gotTranscriptionSixteenthGridFeatureDiagnostic" --no-daemon --rerun --info
+./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.*.gotTranscriptionSixteenthGridFeatureDiagnostic" --no-daemon --rerun --info
 ```
 
 The diagnostic passed on 2026-11-10. The aligned offsets and error counts above are its observed output; no transcription algorithm changed for this report.

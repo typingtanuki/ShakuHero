@@ -163,14 +163,8 @@ tasks.register<Sync>("copyAnnotationAudio") {
       "GOT-Lament-of-the-Storm.wav",
       "GOT-Shadows-In-The-Fog.wav",
       "GOT-The-Suns-Warm-Embrace.wav",
-      "Taizan-ha-San-ya.wav",
-      "Taizan-ha-Asuka-Reibo.wav",
-      "Taizan-ha-Taki-Ochi.wav",
     )
   from(recordings.map { recording -> rootProject.file("media/test_data/$recording") }) {
-    into("annotation-audio")
-  }
-  from(rootProject.fileTree("media/annotation-review") { include("*.wav") }) {
     into("annotation-audio")
   }
   into(generatedAnnotationAudio)

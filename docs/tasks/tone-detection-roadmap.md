@@ -18,18 +18,14 @@ This is an engineering plan for improving microphone pitch detection in the tune
 - Use a shorter expected-note window with harmonic-aware salience and a broadband-noise concentration gate.
 - Add tests for the supported pitch envelope, a short harmonic-rich note, and broadband noise rejection.
 
-### 2. Validate on real recordings and devices — partially complete
+### 2. Validate on target devices — partially complete
 
-- Riley Lee sustained-note clips and the Kojo no Tsuki recording were run after detector changes. All seven Riley clips matched the tested Goertzel target at 256, 512, 1024, and 2048 samples; only Ro and Tsu have independent reference frequencies, while the other targets use the measured YIN median. Their known-note medians were within 100 cents. The synthetic matrix also rejected broadband noise and the tested ±2-semitone mismatches.
-- Kojo L_1_8 produced 1,342 YIN frames, 1,092 voiced/confident frames, and 99% of voiced frames within 80 cents of a modeled pitch. Sequence comparison against MIDI gave 0.77 exact and 0.79 octave-equivalent similarity; the diagnostic alignment counted 13.5% missed, 4.7% extra, and 2.3% octave substitutions. The MP3 and MIDI have differing durations/tempos, so these are rough sequence diagnostics, not a calibrated detector error rate.
-- The exact synthetic Kojo transcription regression now passes. YIN allows small interpolation error (about 10 cents) at a declared range boundary, then clamps the estimate to that boundary; without this margin, a valid 277 Hz lower-edge note was rejected at 277.01 Hz.
 - Repeatable warmed microbenchmarks use 44.1 kHz harmonic-rich input. Linux/amd64: Goertzel+YIN p95 0.23 ms per 1024-sample callback, tuner YIN p95 0.07 ms, transcription YIN p95 0.14 ms per 2048-sample frame. On XQ-EC44 / Android 16 (API 36), AudioRecord reports a 1,776-frame minimum buffer (40.3 ms); expected-note recovery took one callback (40.3 ms). Goertzel+YIN p95 was 3.32 ms (8.2% of callback budget), tuner YIN p95 1.68 ms, and transcription YIN p95 1.78 ms per 2048/512 frame/hop (15.3% of hop budget).
-- Kojo's MIDI reference has 2 of 48 notes shorter than 45 ms (4.2%; minimum 20 ms, p10 65 ms, median 600 ms). A 50 ms synthetic harmonic-rich note passes. This sample does not show very short notes are common enough to justify an onset/confirmation detector.
 - The available Android device is not a minimum-spec device; no API-24 emulator image is installed. Confirm or test on the intended lowest-supported device before closing this phase. Do not tune thresholds from these limited examples alone.
 
 ### 3. Improve very short-note handling — evaluated; no added onset detector
 
-- The available MIDI sample contains 2/48 notes under 45 ms, and the tested 50 ms synthetic note is detected. This is not evidence that sub-45 ms notes are common across the supported repertoire, so the conditional coarse-to-fine detector is deferred.
+- Deterministic generated notes do not establish the prevalence or reliability of sub-45 ms notes in live shakuhachi performance, so no conditional coarse-to-fine detector is added.
 - If a broader corpus establishes that such notes are common, preserve enough cycles for low shakuhachi pitches and evaluate transition contamination and detector resets before adding an early onset estimate.
 
 ### 4. Make pitch bounds instrument-aware — implemented
@@ -43,4 +39,4 @@ This is an engineering plan for improving microphone pitch detection in the tune
 - Common tests cover pure notes, harmonic-rich notes, broadband noise, silence, pitch-range edges, and note transitions.
 - Real-audio comparisons report pitch accuracy and note segmentation separately.
 - Measure first-detection latency and CPU time at the smallest supported Android device, not only on desktop.
-- Keep the MIDI/audio corpus and synthetic tests as regressions; update thresholds only when both remain acceptable.
+- Keep generated-note tests as deterministic regressions; validate live-microphone thresholds against independent reference frequencies.

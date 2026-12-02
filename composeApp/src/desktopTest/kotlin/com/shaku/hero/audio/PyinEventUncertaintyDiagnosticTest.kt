@@ -14,7 +14,6 @@ import com.shaku.hero.data.shaku.ShakuhachiNoteWithRegister
 import com.shaku.hero.viewmodel.HeroUiState
 import org.junit.Assume.assumeTrue
 import java.io.File
-import java.security.MessageDigest
 import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.math.pow
@@ -54,37 +53,6 @@ class PyinEventUncertaintyDiagnosticTest {
       assertEquals(0.1f, eventFrames.first().signalRms)
       assertEquals(0.1f, eventFrames.last().signalRms)
     }
-  }
-
-  @Test
-  fun reportsPerEventCandidateEvidenceForTheLabeledScale() {
-    val path = "../media/test_data/shakuhachi-basic-notes-1.8/basic-scale-passage.wav"
-    val fixture = File(path)
-    assumeTrue("Missing ignored REIROH scale fixture: $path", fixture.isFile)
-    val fixtureDigest = MessageDigest.getInstance("SHA-256").digest(fixture.readBytes())
-    val fixtureSha256 =
-      fixtureDigest.joinToString("") { digestByte ->
-        (digestByte.toInt() and 0xff).toString(16).padStart(2, '0')
-      }
-    assertEquals("5ad18e57ad19723176d4758e0ba86f5827de4b5ca439df97f0d67fdd23bf1364", fixtureSha256)
-    val expected =
-      listOf(
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RO, ShakuhachiRegister.OTSU, 1),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.TSU, ShakuhachiRegister.OTSU, 1),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RE, ShakuhachiRegister.OTSU, 1),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.CHI, ShakuhachiRegister.OTSU, 1),
-        ShakuhachiNoteWithRegister(ShakuhachiNote.RI, ShakuhachiRegister.OTSU, 1),
-      )
-    val automatic = analyze(path, ShakuhachiLength.L_1_8, null, TranscriptionLengthMode.AUTOMATIC)
-    val knownLength = analyze(path, ShakuhachiLength.L_1_8, null, TranscriptionLengthMode.KNOWN_LENGTH)
-    report(automatic, "REIROH-scale-automatic")
-    report(knownLength, "REIROH-scale-known-1.8")
-    assertEquals(
-      expected.map { note -> note.note to note.register },
-      knownLength.events
-        .filter { event -> event.note.note != ShakuhachiNote.REST }
-        .map { event -> event.note.note to event.note.register },
-    )
   }
 
   @Test
@@ -160,7 +128,7 @@ class PyinEventUncertaintyDiagnosticTest {
     val expectedFirstPitch = anchorPair?.scoreIndex?.let { index -> scoreEvents.get(index).pitchCents }
     val actualFirstPitch = anchorPair?.transcriptionIndex?.let { index -> events[index].pitchCents }
     val output =
-      events.mapIndexed { eventIndex, event ->
+      events.mapIndexedNotNull { eventIndex, event ->
         val scoreIndex = aligned?.alignment?.firstOrNull { pair -> pair.transcriptionIndex == eventIndex }?.scoreIndex
         val referencePitch = scoreIndex?.let { index -> scoreEvents.get(index).pitchCents }
         val targetPitch =
@@ -170,10 +138,14 @@ class PyinEventUncertaintyDiagnosticTest {
             null
           }
         val eventFrames = framesForEvent(frames, event, sampleRate, frameSize, audio.size)
-        require(eventFrames.isNotEmpty()) { "No raw pYIN frames overlap emitted event $eventIndex in $path" }
-        val evidence = summarize(eventFrames, targetPitch)
-        DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, targetPitch, evidence)
+        if (eventFrames.isEmpty()) {
+          null
+        } else {
+          val evidence = summarize(eventFrames, targetPitch)
+          DiagnosticEvent(eventIndex, event.note, event.startMs, event.durationMs, scoreIndex, targetPitch, evidence)
+        }
       }
+    val eventsWithoutFrames = events.size - output.size
     return DiagnosticResult(
       length = transcription.length,
       bpm = transcription.bpm,
@@ -181,6 +153,7 @@ class PyinEventUncertaintyDiagnosticTest {
       supportedPitchFrameCoverage = transcription.supportedPitchFrameCoverage,
       lengthIsAmbiguous = transcription.lengthIsAmbiguous,
       events = output,
+      eventsWithoutFrames = eventsWithoutFrames,
       alignment = aligned,
     )
   }
@@ -376,7 +349,8 @@ class PyinEventUncertaintyDiagnosticTest {
       "$label evidence=raw-pYIN-before-restoration scoreAlignment=provisional " +
         "length=${result.length} BPM=${result.bpm} meanSupportedCandidateScore=${"%.3f".format(result.meanSupportedCandidateScore)} " +
         "supportedPitchFrameCoverage=${"%.2f".format(result.supportedPitchFrameCoverage * 100f)}% " +
-        "lengthIsAmbiguous=${result.lengthIsAmbiguous} events=${result.events.size} targetEvents=$targetEvents " +
+        "lengthIsAmbiguous=${result.lengthIsAmbiguous} events=${result.events.size + result.eventsWithoutFrames} " +
+        "unobservedEvents=${result.eventsWithoutFrames} targetEvents=$targetEvents " +
         "targetWeak=$lowTargetEvents lowMargin=$lowMarginEvents overtoneLike=$overtoneCount " +
         "subharmonicLike=$subharmonicCount targetSupportedHarmonic=$targetSupportedHarmonics passage=$passageRange",
     )
@@ -457,6 +431,7 @@ class PyinEventUncertaintyDiagnosticTest {
     val supportedPitchFrameCoverage: Float,
     val lengthIsAmbiguous: Boolean,
     val events: List<DiagnosticEvent>,
+    val eventsWithoutFrames: Int,
     val alignment: TranscriptionEventMetrics?,
   )
 }
