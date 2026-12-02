@@ -43,24 +43,15 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Responsive screen layouts](reference/ui-reference/responsive-layouts.md) — scrollable main menu, adaptive settings panes, and wrapping annotation actions.
 - [Tuner notation selection](reference/ui-reference/tuner-notation-selection.md) — choose the note and register style displayed in tuner mode.
 - [Audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
-- [Reviewing imported local audio](reference/got-audio-annotation/local-audio-drafts.md) — preparation provenance, saved drafts, and stereo analysis-channel selection.
-- [Bad-transcription review samples](reference/got-audio-annotation/bad-transcription-review-samples.md) — ten source-timed low-detector-support candidate excerpts for manual annotation.
 - [Android TalkBack validation](reference/got-audio-annotation/android-talkback-validation.md) — Android 16 accessibility labels and annotation actions checked on device.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
 - [Configuration](reference/configuration.md) — user settings and build configuration locations.
-- [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and prototype audio screening.
+- [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and developer tools.
 - [Audio channel selection](reference/cli/audio-channel-selection.md) — choose mix, left, or right channels for desktop transcription and cleaning.
-- [Private transcription inventory](reference/cli/transcription-inventory.md) — hash local score/audio candidates, preserve provenance qualifications, and freeze grouped splits outside Git.
-- [Public acoustic evaluation](reference/cli/public-acoustic-evaluation.md) — normalize licensed references, export raw pYIN evidence, and measure pitch and one-to-one note events without score timing.
-- [Acoustic ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoders and fixed-boundary pitch evidence with grouped, source-time metrics.
-- [Weak audio-score alignment](reference/cli/weak-score-alignment.md) — compare multiscale DTW and bounded repeat/edit paths with explicit uncertainty, source-clock intervals, and retained coverage.
-- [Synthetic paired corpus](reference/cli/synthetic-paired-corpus.md) — seeded score/performance edits, genuine app generators, licensed sample playback, held-out computed families, and explicit dry-versus-wet truth limits.
-- [Confidence-masked adaptation](reference/cli/weak-voicing-adaptation.md) — audit weak labels separately from creation, fit a score-free voicing gate, and compare frozen public, synthetic and unlabelled local proxies.
-- [Audio screening CLI](reference/cli/standalone-audio-screening.md) — batch screening options, JSONL results, local model behavior, and prototype limits.
-- [Batch solo-audio screening CLI](reference/cli/batch-screening-cli.md) — use the desktop screening task for local WAV/WAVE/MP3 files; see the reference for model training and limits.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
+- [PESTO acoustic ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoding with PESTO pitch evidence and controlled diagnostics.
 - [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
 - [WAV formats and stereo channel selection](reference/audio-to-notation-conversion/wav-formats-and-stereo-channels.md) — PCM24/extensible support and source-clock-preserving analysis.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
@@ -102,8 +93,6 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Investigations
 
-- [Audio transcription accuracy and human validation](investigations/audio-transcription-review.md) — diagnostic defects, independent evaluation, and a faster review workflow.
-- [Transcription without hand-synchronized notation](investigations/weakly-supervised-transcription.md) — weak score/audio alignment, public datasets, pretrained teachers, and label-free evaluation limits.
 - [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — provisional score-grid offsets and their validation limits.
 
 ## Work trackers

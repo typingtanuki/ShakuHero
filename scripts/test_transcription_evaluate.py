@@ -59,15 +59,6 @@ class AcousticEvaluationTest(unittest.TestCase):
         notes = evaluation.notes_from_frames(frames, 0.3)
         self.assertEqual([(note["onset_s"], note["offset_s"]) for note in notes], [(0.0, 0.1), (0.2, 0.3)])
 
-    def test_nominal_nsynth_label_is_not_treated_as_frame_or_note_truth(self):
-        record = {"id": "sample", "audio_sha256": "hash", "dataset": "nsynth", "split": "test", "group": "instrument", "nominal_pitch_hz": 440.0, "reference": {"frames": None, "notes": None, "note_timing": "midi_command_only"}}
-        prediction = {"id": "sample", "audio_sha256": "hash", "runtime_s": 0.1, "duration_s": 4.0, "frames": [{"time_s": 0.1, "hz": 440.0}]}
-        result = evaluation.evaluate(record, prediction)
-        self.assertIsNone(result["frame_metrics"])
-        self.assertIsNone(result["notes_onset"])
-        self.assertFalse(result["nominal_pitch_diagnostic"]["is_acoustic_ground_truth"])
-        with self.assertRaisesRegex(ValueError, "hash"):
-            evaluation.evaluate(record, dict(prediction, audio_sha256="wrong"))
 
     def test_invalid_pitch_and_unsorted_timestamps_are_rejected(self):
         for frames in ([{"time_s": 0.0, "hz": -1}], [{"time_s": 0.1, "hz": 440}, {"time_s": 0.0, "hz": 440}]):
@@ -84,23 +75,6 @@ class AcousticEvaluationTest(unittest.TestCase):
         self.assertEqual(result["distinct_prediction_frames_supported"], 1)
         self.assertEqual(result["unvoiced_reference_frames"], 0)
 
-    def test_supplied_note_cannot_extend_past_decoded_audio(self):
-        record = {"id": "sample", "audio_sha256": "hash", "dataset": "guitarset", "split": "test", "group": "piece",
-                  "reference": {"frames": None, "notes": [], "note_timing": "audio_annotation"}}
-        prediction = {"id": "sample", "audio_sha256": "hash", "runtime_s": 0.1, "duration_s": 1.0, "frames": [],
-                      "notes": [{"onset_s": 0.5, "offset_s": 1.1, "hz": 440.0}]}
-        with self.assertRaisesRegex(ValueError, "notes extend"):
-            evaluation.evaluate(record, prediction)
-
-    def test_nominal_pitch_diagnostic_excludes_frames_outside_command_interval(self):
-        record = {"id": "sample", "audio_sha256": "hash", "dataset": "nsynth", "split": "test", "group": "instrument",
-                  "nominal_pitch_hz": 440.0, "command_interval": {"onset_s": 0.5, "offset_s": 1.0},
-                  "reference": {"frames": None, "notes": None, "note_timing": "midi_command_only"}}
-        prediction = {"id": "sample", "audio_sha256": "hash", "runtime_s": 0.1, "duration_s": 1.0,
-                      "frames": [{"time_s": 0.1, "hz": 440.0}, {"time_s": 0.6, "hz": 880.0}]}
-        result = evaluation.evaluate(record, prediction)["nominal_pitch_diagnostic"]
-        self.assertEqual(result["voiced_frames_in_command_interval"], 1)
-        self.assertAlmostEqual(result["median_cents_from_midi_command"], 1200.0)
 
 
 if __name__ == "__main__":

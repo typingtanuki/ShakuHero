@@ -211,14 +211,6 @@ def evaluate(record, prediction):
         "exploratory_subset": record.get("exploratory_subset", False),
         "label_limitations": record.get("label_limitations", []),
     }
-    nominal = record.get("nominal_pitch_hz")
-    if nominal:
-        interval = record.get("command_interval", {"onset_s": 0.0, "offset_s": 3.0})
-        pitches = [frame["hz"] for frame in frames if interval["onset_s"] <= frame["time_s"] < interval["offset_s"] and frame["hz"]]
-        result["nominal_pitch_diagnostic"] = {
-            "median_cents_from_midi_command": cents(statistics.median(pitches), nominal) if pitches else None,
-            "voiced_frames_in_command_interval": len(pitches), "is_acoustic_ground_truth": False,
-        }
     return result
 
 

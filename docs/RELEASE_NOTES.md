@@ -1,6 +1,6 @@
 # Release notes
-
 ## Unreleased
+
 - Keep volume ramps at their attained level through tone release; Atari now triggers only for explicit repeated-note articulations.
 - Drive guide playback, tone-only annotation progress, rests, seeks, speed changes, loops, and pause/resume from the PCM sample clock.
 - Report unavailable audio-output initialization in practice and stop the notation-playback CLI with a nonzero status instead of silently succeeding.
@@ -8,8 +8,8 @@
 - Label annotation comparison tracks, align source/model frequency bins, and reuse unchanged tiles after local edits.
 - Publish annotation render progress with atomic, generation-checked updates so rapid edits preserve review and playback state.
 - Preserve exact decoded sample counts through audio preparation and analysis without allocating a compacted final copy.
-- Support PCM24 and WAVE_FORMAT_EXTENSIBLE audio, with mix/left/right analysis-channel selection and source-preserving stereo review.
-- Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms and record preparation provenance across the app and CLI.
+- Support PCM24 and WAVE_FORMAT_EXTENSIBLE audio, with mix/left/right analysis-channel selection and stereo review.
+- Preserve quiet boundary notes during audio conditioning; expose raw and conditioned spectrograms.
 - Preserve acoustically supported passing pitches after rests while retaining supported bends as sustained events.
 - Preserve raw source tempo and generated BPM when reanalyzing conditioned audio at another flute length.
 - Invalidate per-event acoustic pitch summaries when annotation boundaries change, preserving the source contour and generated baseline.
@@ -25,83 +25,19 @@
 - Apply MIDI expression controls at shared timestamps together and restore pitch, modulation, and volume state when note playback resumes.
 - Keep repeated same-pitch attacks when an energy dip indicates a new note; leave steady sustained notes unsplit.
 - Keep linear volume envelopes intact when annotation edits, reviewed-song timing, and multi-pass refinement create short note segments.
-- Make the GOT duration regression rest-elastic: compare played-note durations while leaving solo-rest count and duration flexible; note identity remains covered by separate checks.
-- Suppress the user-confirmed short low-RMS inhale pitch splitting a rest in Review 17; retain the accepted fading-tail rests in Reviews 18 and 19.
-- Record the human-confirmed Sun full-transcription event 21 (27.155–27.306 s) as RI_M/OTSU in the regression despite the score note differing.
-- Keep recording-tuning estimates diagnostic: synthetic ±35-cent shifts remain measurable, while tuning-aware length scoring produced no note-identity gain on Reviews 11–15 and previously regressed GOT event count.
-- Add an end-to-end synthetic multi-note test for octave tracking with a dominant second harmonic; reject a vibrato-merge change that regressed sustained-vibrato behavior.
-- Add fixed-span transcription benchmarking for user-edited Reviews 11–15 with manifest provenance, boundary, voicing/rest, and note-identity diagnostics; document non-blind-reference limits.
-- Restore an 8 ms repeated-note articulation in sound-model playback and annotation preview; remove passing review samples from the selector and add six focused excerpts for failing transcription gates.
-- Preserve short human-validated interior rests during aggressive audio-transcription cleanup, based on the Review 12 Sun's Warm Embrace excerpt.
-- Add regression baselines from three human-reviewed annotation clips with strict acoustic note-path, register, and full-duration checks; ambiguous same-pitch splits, short unsupported internal gaps, and boundaries remain diagnostic.
-- Add the desktop `cleanAudio` CLI to write a filtered, edge-silenced, normalized mono WAV from local WAV/MP3 without modifying the source.
-- Condition imported annotation audio in memory before transcription: attenuate rumble/hiss, gate low-level noise, silence edge blanks without shifting the timeline, and normalize analysis levels; source playback remains unchanged.
-- Align source and generated spectrogram frames by FFT-window center time, including generated-tile offsets, so audio, playback, and notation overlays share a timeline.
-- Refresh the ten Annotation review clips from current solo-labeled bad-notation/source pairs, remove stale mappings, and include focused low-support excerpts with surrounding audio context and provenance.
-- Retire the temporary annotation usability trial, synthetic clips, and preparation tooling; retain normal review controls and use live feedback instead of formal usability studies.
-- Add a temporary on-device paired annotation review trial with isolated synthetic clips, basic/assisted controls, paused active-time and touch measurements, correction/undo scoring, and copyable CSV results.
-- Retain audio-transcription provenance, support/structural review hints, exact event timing and selected flute length in lossless CLI exports; honor embedded timing and length during desktop review playback.
+- Make the GOT duration regression rest-elastic while keeping note identity checks separate.
+- Record the human-confirmed Sun full-transcription event 21 as RI_M/OTSU despite the differing score note.
+- Keep recording-tuning estimates diagnostic; fitting them did not improve GOT note identity.
+- Add an end-to-end synthetic octave-tracking test with a dominant second harmonic.
+- Add the desktop audio-cleaning CLI and in-memory conditioning for imported recordings.
+- Align source and generated spectrogram frames by FFT-window center time.
+- Retire the temporary annotation usability trial while retaining normal review controls.
 - Bound pitch recovery through unvoiced audio and reject prior-only noise, while preserving brief vibrato/transition gaps without inventing confidence.
-- Regenerate and bundle all three GOT audio transcriptions with the final whole-song playability pass; preserve human reference scores.
-- Prefer simpler audio-transcription fingerings using shared MIDI playability costs and whole-song transposition; preserve melodic intervals, recording timing, and untransposed pitch evidence.
-- Refresh all three GOT audio-transcription bundles with the modulation and period-alias corrections; human-validated scores remain unchanged.
-- Keep continuous vibrato as sustained transcription events and correct spectrally unsupported short period aliases without blanket-removing ornaments; refresh the bundled Sun's Warm Embrace transcription.
-- Remove generated-note gain jumps with smooth level transitions and continuous modulation phase between adjacent notes; preserve attack, release, and repeated-note articulation.
-- Separate annotation playback into audio, generated notation, human notation, and audio-plus-notation choices; hide human options when no reference is provided.
-- Regenerate the three bundled GOT audio-transcription notations with the current pYIN pipeline at 80 BPM and automatic length selection; preserve the human-validated scores.
-- Add offline confidence-masked weak-label audits and deterministic voicing-student ablations with train-only normalization, unchanged retained F0, and separate public/synthetic/local-proxy reports.
-- Add seeded private transcription fixtures using actual app tone models and licensed flute samples, with separate score/performance events, dry-reference uncertainty, effects clocks, and leakage-checked splits.
-- Add private weak-score alignment with multiscale DTW, bounded repeat/edit search, explicit unknown spans, and full-reference timing/coverage trials.
-- Add score-free PESTO/CREPE and fixed-F0 boundary experiments with grouped comparisons, explicit abstentions, and current-exec memory measurements; retain the production transcriber.
-- Add private public-dataset adapters, a raw-acoustic pYIN exporter, and source-time pitch/note evaluation independent of shakuhachi notation.
-- Add a private transcription-corpus inventory CLI with canonical MIDI resolution, provenance-qualified candidate pairs, and leakage-conservative frozen groups.
-- Hide routine annotation status messages, move shakuhachi length to Playback settings, and keep Split and Split at playhead in place of Add boundary.
-- Put Play/Pause, Stop, and Playback settings icons beside Save / Load in the annotation header.
-- Show annotation as one horizontally scrolling, double-height spectrogram band and remove the in-editor legends and instructions.
-- Use the shared song picker for annotation recordings and show separate decoding, transcription, spectrogram, timeline, and playback preparation statuses.
-- Open audio annotation from a song list and group BPM, tracks, and speed in a Playback popup.
-- Let annotation users mark a note as a rest from the Register selector without changing its timing.
-- Keep annotation controls above the scrolling spectrogram and let users hide them to reclaim timeline space.
-- Change annotation playback speed from 0.5× to 1.5× for both source audio and generated tones without retiming edits.
-- Loop the selected annotation span with context and split an event at the playhead, with exact undo.
-- Align the two human-score passes in GOT annotation to each recording’s approximate opening and ending landmarks without changing the audio.
-- Re-enable the three GOT passage checks and the Ueda-ryū Ochiba recording check; distinguish quiet rendered tones from silence and qualify source pitch references.
-- Restore the original pYIN analysis timing across sample rates to fix the Azuma Sun note-count and Shadows rest-count regressions.
-- Route WAV/MP3 imports into the annotation workspace with private resumable drafts, source/generated/review separation, provenance-aware text export, and measured-timing preservation when using reviewed results.
-- Add focused annotation-event playback, zoom, exact-millisecond boundary editing, explicit rests, and bounded undo/redo; keep the prior generated spectrogram visible during recomputation.
-- Verify the REIROH scale fixture by hash and separate ambiguous automatic length selection from the known-1.8 labeled-note regression.
-
-- Preserve source and generated-tone pitch while changing annotation playback speed.
-- Add explicit source, reviewed-note, and comparison audition to the annotation review queue; keep tone-only timeline seeking available without source audio.
-- Document the private local evaluation corpus's reuse limits and coverage gaps.
-- Correct source-time mapping and sample-rate-scaled frame geometry in pYIN event diagnostics; label raw detector evidence and provisional score alignment explicitly.
-- Improve primary and secondary action-card text/icon contrast across light and dark themes to at least 4.5:1.
-- Add keyboard- and screen-reader-accessible annotation timeline selection and edit, split, and merge actions.
-- Replace marker-only GOT annotation with a landscape spectrogram editor, pYIN note timeline editing, source playback controls, scrubbing, and synchronized generated-tone comparison. Edits are session-local and leave bundled notation unchanged.
-- Give the annotation spectrogram a black background, bright red/blue track colors, and bright green overlap.
-- Merge short meri-only pitch shifts into the following longer tone and filter short register excursions bracketed by notes in the same register.
-- Reduce bounded-vibrato pitch fragmentation and choose flute length from decoded or supported pYIN candidates.
-- Scale transcription windows and hops with source sample rate, honor pYIN analysis timestamps, and consume final partial grouping frames.
-- Report pYIN candidate score and supported-pitch coverage separately, surface ambiguous length inference, and remove the uncalibrated 80% transcription-score exit gate.
 - Retain raw pYIN F0 contours alongside quantized transcription labels and overlay periodicity support in GOT annotation for manual gesture review.
-- Keep per-event acoustic F0 separate from ambiguous pitch-table identities, mark ambiguous annotation events, and expose candidates for manual review without inferring fingering.
-- Share pitch-fit, fingering/meri, register and transition scoring between MIDI import and audio transcription; retain ambiguous candidates for manual review.
-- Add test-only event-level transcription metrics for GOT event-count, relative-pitch, duration, and onset diagnostics.
-- Validate the REIROH 1.8 basic-scale crop against its full six-event pitch sequence and provisional per-event timing targets.
-- Preserve detected rests and short pitch events by default, expose aggressive cleanup explicitly, and flag low-support pitch events for review in the notation editor.
-- Reject prior-only pYIN noise candidates while retaining acoustically weak pitches supported by a stable four-frame candidate run.
-- Add test-only event-level pYIN candidate uncertainty and RMS diagnostics for the labeled 1.8 scale and provisional GOT alignments.
-- Add a test-only pYIN harmonic-candidate diagnostic for provisional GOT passage alignments; no scoring changes without held-out evidence.
-- Add test-only raw-audio pYIN candidate-mass alignment for GOT passage selection with per-tune pitch shift and event-level boundary diagnostics; no production boundary adjustment was supported.
-- Add test-only local pYIN transition-likelihood boundary estimates for GOT score events; event matches remain sparse and no production timing correction was supported.
-- Regenerate the three imported GOT audio-transcription notations with the current pYIN pipeline and short meri/register-artifact filtering at 80 BPM; human-validated score targets remain unchanged.
-
-- Export the play-along notation as a PNG using its selected notation layout and settings.
 
 - Document notation metadata headers, multiline JSON quoting, metadata preservation and overrides, and CLI metadata options.
+- Remove retired dataset/teacher research and non-GOT review-audio history; retain GOT transcription evidence and general validation needs.
 - Document sixteenth-note duration units, tempo-to-millisecond playback timing, rests, and breath-shortened note sounds.
-- Document the Azuma-ryū recording comparison and its lead-in/window-metric limits, ten-recording diagnostics, supported-range edge tolerance, and remaining accuracy limits.
-- Document desktop WAV/MP3 and MIDI CLI output, descriptive pYIN metric semantics and exit behavior, and deterministic MIDI track selection.
 - Document bundled song metadata, title/version grouping, song-menu details, and catalog/school filters.
 - Document numeric starting-volume prefixes, per-note fade/crescendo parsing and export, conversion behavior, and linear playback ramps.
 - Document desktop notation-file playback, supported flute lengths, and the default 1.8 shaku length.
@@ -188,7 +124,6 @@
 - Guard expected-note pitch transitions against reusing the previous buffered audio window.
 
 - Honor `--disable-volume` during audio transcription so volume dynamics are skipped before note finalization.
-- Add a local transcription regression using a speech-trimmed segment of the longer REIROH basic-scale recording; its audio fixture remains gitignored.
 
 - Record provisional GOT audio-to-score passage offsets and validation limits.
 - Add temporary GOT audio annotation UI with half-speed source playback and timed note, atari, and vibrato markers.
@@ -196,7 +131,6 @@
 - Use the shared local Android debug signing identity for trusted GitHub Actions APK builds without committing the keystore.
 
 - Add deterministic tone-generator roundtrips for ten bundled MIDI tracks, disabling MIDI volume transcription and merging repeated identical notes before synthesis; cover repeated-note Atari articulation.
-- Retire the redundant unscored Azuma recording tests. Remaining recording diagnostics use pYIN; GOT checks continue to compare against unchanged human-validated score targets, skip Lament, and report timing, note-count, and relative-pitch agreement.
 
 - Correct strong-accent tempo aliases: the 180 BPM regression fixture had been estimated at 45 BPM; faster subdivision selection now estimates 182 BPM and separates it from the transcription's 120 BPM limit.
 
@@ -279,20 +213,11 @@
 - Add San-ya, Asuka Reibo, and Taki Ochi as Taizan-ha solo recordings in the annotation tool.
 - Expand the annotation spectrogram and overlay automatic and human notation in separate lanes.
 - Add versioned annotation copy/paste with exact millisecond timing, selectable audio/generated playback, and 1/64-note boundary shifts.
-- Improve offline transcription of deep downward meri notes using the Review 11 labeled audio fixture; retain tighter non-meri and upward-pitch tolerances.
 
-- Map brief three-pitch bend overshoots to the central written pitch and cover the Review 13 Shadows excerpt with a regression.
 
-- Correct REIROH sample labels and regressions so the voice/music intro is leading REST, not an unsupported RE_M pickup.
 
-- Replace Kojo's unsynchronized full-song timing gate with human-labeled Review 15 event boundaries; merge same-pitch RE segments when onset evidence is unclear.
-
-- Record the available user-edited Review 01–03 and 11–15 annotations as a limited development reference; explicitly exclude blind-ground-truth and held-out accuracy claims.
-- Add a source-timed annotation review queue with replay, event navigation, corrections, confirm/defer decisions, and explicit separation of pYIN support, acoustic F0, and pitch-table alternatives; independent-label evaluation remains open.
-- Add three source-timed Shadows annotation excerpts covering four unresolved extra-REST candidates; labels remain pending human review.
 - Add deterministic audio-to-notation roundtrip diagnostics for both tone generators across flute lengths, registers, meri, repeats, rests, and varied durations.
 - Start the sound model's first audible note at its target pitch to eliminate a short leading pitch transient while preserving later smooth transitions.
-- Keep only the three GOT recordings in the annotation picker; move transcription-review sample metadata into test fixtures.
 
 - List every saved audio-annotation draft separately from bundled recordings, with its last-updated date and review progress, so older reviews can be resumed.
 - Separate timeline-only notation text from versioned full-review backups; restore review data only when the source audio fingerprint matches, including across identical-file reimports.
@@ -305,4 +230,4 @@
 - Preserve short MIDI melodies and repeated-pitch attacks by default; make repeat simplification and flute-length fit explicit, previewable import choices.
 - Prevent delayed release tails from shifting note/rest boundaries or splitting same-pitch events in audio transcription.
 - Preserve pitch-bend and vibrato curves when MIDI lossless exports suppress volume data, and expose `-Plossless=true` on the Gradle task.
-- Document Source Wiki review and audit workflows, improve README category navigation, and resolve documentation audit findings.
+- Keep the generated notation catalog bundled while excluding raw MIDI sources from app packages.

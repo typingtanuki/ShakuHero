@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Export score-free pretrained acoustic teachers on their centered source clock.
+"""Export the PESTO pretrained acoustic teacher on its centered source clock.
 
 CPU only, four Torch threads by default. Thresholds are predeclared, not fitted:
-PESTO confidence >= 0.5; CREPE periodicity >= 0.21 (upstream speech example).
-Both additionally require centered 64 ms source-audio RMS >= -60 dBFS.
+PESTO confidence >= 0.5 and centered 64 ms source-audio RMS >= -60 dBFS.
 These are operational abstention rules, not calibrated probabilities.
 """
 
@@ -21,12 +20,9 @@ from transcription_inventory import sha256
 from transcription_resources import process_peak_rss_bytes
 
 PESTO_HASH = "16c32e06ddd950e3e4866dfa3c7f8a87c4988f8adf43e57977b189f031f26f3e"
-THRESHOLDS = {"pesto": 0.5, "crepe": 0.21}
+THRESHOLDS = {"pesto": 0.5}
 REPO = Path(__file__).resolve().parents[1]
-SOURCES = {
-    "pesto": "https://github.com/SonyCSLParis/pesto",
-    "crepe": "https://github.com/maxrmorrison/torchcrepe",
-}
+SOURCES = {"pesto": "https://github.com/SonyCSLParis/pesto"}
 
 
 def verify_audio(record):
@@ -131,43 +127,35 @@ def safe_pesto(torch, checkpoint):
 
 
 def load_teacher(teacher, threads):
+    if teacher != "pesto":
+        raise ValueError("Only PESTO is supported")
     import torch
 
     torch.set_num_threads(threads)
     torch.set_num_interop_threads(1)
     torch.manual_seed(0)
-    if teacher == "pesto":
-        import pesto
-        package = pesto
-        checkpoint = Path(pesto.__file__).parent / "weights" / "mir-1k_g7.ckpt"
-        model = safe_pesto(torch, checkpoint)
-    else:
-        import torchcrepe
-        package = torchcrepe
-        checkpoint = Path(torchcrepe.__file__).parent / "assets" / "full.pth"
-        torchcrepe.load.model("cpu", "full")
-        model = torchcrepe.infer.model
+    import pesto
+    package = pesto
+    checkpoint = Path(pesto.__file__).parent / "weights" / "mir-1k_g7.ckpt"
+    model = safe_pesto(torch, checkpoint)
     metadata = {
-        "teacher": teacher, "model": "mir-1k_g7" if teacher == "pesto" else "full",
+        "teacher": teacher, "model": "mir-1k_g7",
         "checkpoint_sha256": sha256(checkpoint), "checkpoint_file": checkpoint.name,
         "source": SOURCES[teacher], "device": "cpu", "torch_threads": threads,
-        "package_version": importlib.metadata.version("pesto-pitch" if teacher == "pesto" else "torchcrepe"),
+        "package_version": importlib.metadata.version("pesto-pitch"),
         "torch_version": torch.__version__,
         "dependencies": {name: importlib.metadata.version(name) for name in
                          ("torchaudio", "numpy", "scipy", "soundfile")},
-        "license": "LGPL-3.0" if teacher == "pesto" else "MIT",
-        "license_source": SOURCES[teacher] + ("/blob/master/LICENSE.md" if teacher == "pesto" else "/blob/master/LICENSE"),
+        "license": "LGPL-3.0",
+        "license_source": SOURCES[teacher] + "/blob/master/LICENSE.md",
         "checkpoint_license_note": "Bundled upstream weights; repository license stated, no separately verified checkpoint grant.",
-        "checkpoint_loading": ("Pinned bundled bytes; weights_only=True with inspected OmegaConf data-class allowlist; no unsafe fallback or arbitrary checkpoint path."
-                               if teacher == "pesto" else "Installed torchcrepe loader; PyTorch restricted weights-only loading, no unsafe override."),
-        "training_datasets_reported": ["MIR-1K"] if teacher == "pesto" else
-            ["MIR-1K", "Bach10", "RWC-Synth", "MedleyDB", "MDB-STEM-Synth", "NSynth"],
-        "training_source": (SOURCES[teacher] if teacher == "pesto" else "https://github.com/marl/crepe") + "/blob/master/README.md",
-        "training_overlap": "GuitarSet is not listed in upstream training datasets; omission is not proof of no recording/performer overlap. MIR-1K overlaps both teachers; Bach10, MedleyDB and NSynth overlap CREPE training.",
-        "decoder": "alwa" if teacher == "pesto" else "weighted_argmax; no Viterbi",
+        "checkpoint_loading": "Pinned bundled bytes; weights_only=True with inspected OmegaConf data-class allowlist; no unsafe fallback or arbitrary checkpoint path.",
+        "training_datasets_reported": ["MIR-1K"],
+        "training_source": SOURCES[teacher] + "/blob/master/README.md",
+        "decoder": "alwa",
         "confidence_threshold": THRESHOLDS[teacher], "silence_rms_dbfs": -60,
         "silence_window_s": 0.064, "silence_edge_policy": "clip window to source, no padded samples",
-        "threshold_policy": "Predeclared, not fitted to reference labels; PESTO 0.5 operational cutoff; CREPE 0.21 upstream speech example, no smoothing.",
+        "threshold_policy": "Predeclared, not fitted to reference labels; PESTO 0.5 operational cutoff.",
         "clock": "Native centered frames starting at zero; integer native hop near 10 ms; centers >= source duration trimmed; no score warp.",
         "rss_caveat": "Linux current-exec VmHWM KiB, includes imports/model/setup and previous records; unavailable elsewhere. Not inherited pre-exec ru_maxrss, per-record allocation or device memory.",
         "inference_inputs": "SHA256-verified source mono waveform and sample rate only; no reference labels/scores",
@@ -177,24 +165,11 @@ def load_teacher(teacher, threads):
     }
     return torch, package, model, metadata
 
-
 def predict(torch, package, model, teacher, audio, sample_rate):
     tensor = torch.from_numpy(audio)
     with torch.inference_mode():
-        if teacher == "pesto":
-            pitch, conf, _ = model(tensor, sr=sample_rate, convert_to_freq=True, return_activations=False)
-            hop, clock_rate = int(10.0 * sample_rate / 1000 + 0.5), sample_rate
-        else:
-            # Explicit 16k resampling avoids torchcrepe's source-hop integer
-            # truncation (e.g. 22050 Hz -> 159 rather than 160 native samples).
-            tensor = tensor.unsqueeze(0)
-            if sample_rate != 16000:
-                tensor = package.resample(tensor, sample_rate)
-            pitch, conf = package.predict(tensor, 16000, hop_length=160,
-                fmin=50.0, fmax=2006.0, model="full",
-                decoder=package.decode.weighted_argmax, return_periodicity=True,
-                batch_size=256, device="cpu", pad=True)
-            hop, clock_rate = 160, 16000
+        pitch, conf, _ = model(tensor, sr=sample_rate, convert_to_freq=True, return_activations=False)
+        hop, clock_rate = int(10.0 * sample_rate / 1000 + 0.5), sample_rate
     return pitch.reshape(-1).cpu().tolist(), conf.reshape(-1).cpu().tolist(), hop, clock_rate
 
 
@@ -248,7 +223,7 @@ def run(manifest, teacher, output, threads=4):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--manifest", required=True, type=Path)
-    parser.add_argument("--teacher", required=True, choices=("pesto", "crepe"))
+    parser.add_argument("--teacher", required=True, choices=("pesto",))
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--threads", type=int, default=4)
     args = parser.parse_args()

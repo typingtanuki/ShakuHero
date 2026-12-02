@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Prepare private acoustic-reference JSONL from already downloaded public datasets.
+"""Prepare private acoustic-reference JSONL for permission-gated datasets.
 
 No downloads, pitch inference, score alignment, or shakuhachi mapping are performed.
-GuitarSet emits six independent hex-pickup channels, never a microphone/mix track.
 Restricted datasets require an explicit frozen composer/family split map; see --help.
 """
 
@@ -20,14 +19,6 @@ import wave
 
 SPLITS = ("train", "validation", "test")
 REPO = Path(__file__).resolve().parents[1]
-NSYNTH_SOURCE = "https://magenta.tensorflow.org/datasets/nsynth"
-GUITARSET_SOURCE = "https://zenodo.org/records/3371780"
-GUITARSET_DEFECTS = {
-    "04_BN3-154-E_comp": "https://github.com/marl/GuitarSet/issues/5: +0.409s annotation delay",
-    "04_Jazz1-200-B_comp": "https://github.com/marl/GuitarSet/issues/5: +0.309s annotation delay",
-    "02_Funk2-119-G_comp": "https://github.com/marl/GuitarSet/issues/4: duplicated note",
-}
-STRINGS = ("E2", "A2", "D3", "G3", "B3", "E4")
 
 
 def sha256(path):
@@ -143,205 +134,10 @@ def select_recordings(candidates, args):
 
 
 def provenance(paths):
-    return [{"path": str(require_file(path)), "sha256": sha256(path)} for path in paths]
-
-
-def nsynth(args):
-    root = args.root
-    directories = []
-    for name, split in (("train", "train"), ("valid", "validation"), ("test", "test")):
-        directory = root / f"nsynth-{name}"
-        if directory.is_dir():
-            directories.append((directory, split))
-    if not directories:
-        match = re.fullmatch(r"nsynth-(train|valid|test)", root.name)
-        if not match:
-            raise ValueError("NSynth root must contain nsynth-{train,valid,test}, or name one such directory")
-        directories = [(root, "validation" if match[1] == "valid" else match[1])]
-    candidates, instrument_splits, exclusions = [], {}, []
-    for directory, split in directories:
-        metadata_path = require_file(directory / "examples.json")
-        metadata = load_json(metadata_path)
-        if not isinstance(metadata, dict) or not metadata:
-            raise ValueError(f"{metadata_path}: expected nonempty object keyed by note ID")
-        metadata_hash = sha256(metadata_path)
-        for identity, item in metadata.items():
-            if not re.fullmatch(r"[A-Za-z0-9_#-]+", identity) or not isinstance(item, dict):
-                raise ValueError(f"{metadata_path}: malformed note ID/metadata")
-            instrument = item.get("instrument_str")
-            if not isinstance(instrument, str) or not instrument:
-                raise ValueError(f"{identity}: missing instrument_str")
-            if instrument_splits.setdefault(instrument, split) != split:
-                raise ValueError(f"NSynth official instrument crosses splits: {instrument}")
-            if item.get("note_str", identity) != identity:
-                raise ValueError(f"{identity}: note_str mismatch")
-            pitch = midi_hz(item["pitch"])
-            audio = directory / "audio" / f"{identity}.wav"
-            if args.max_recordings is not None and not audio.is_file():
-                exclusions.append({"id": identity, "reason": "exploratory subset: audio not downloaded", "path": str(audio)})
-                continue
-            candidates.append({"id": identity, "split": split, "instrument": instrument,
-                               "audio": audio, "pitch": pitch,
-                               "metadata": metadata_path, "metadata_hash": metadata_hash, "item": item})
-    output = []
-    for item in select_recordings(candidates, args):
-        info = audio_info(item["audio"], 1)
-        if info["sample_rate"] != 16000 or abs(info["duration_s"] - 4.0) > 1 / 16000:
-            raise ValueError(f"{item['audio']}: expected official NSynth 4s/16kHz audio")
-        refs = reference(None, None, "unavailable; synthesis command interval is diagnostic only", info["duration_s"])
-        row = record("nsynth", item["id"], item["split"], f"nsynth:instrument:{item['instrument']}",
-                     item["audio"], refs, args, NSYNTH_SOURCE, "2017-04-05-jsonwav", "CC-BY-4.0")
-        row.update(nominal_pitch_hz=item["pitch"],
-                   command_interval={"onset_s": 0.0, "offset_s": 3.0, "timing": "synthesis_command_not_acoustic"},
-                   grouping_keys=[row["group"]],
-                   annotations=[{"path": str(item["metadata"]), "sha256": item["metadata_hash"]}],
-                   label_limitations=["No annotated acoustic F0, voicing, onset or release; nominal MIDI pitch is not gold.",
-                                      "Sample-library tuning, multiphonics, duplicate velocities and release tails may differ from commands."],
-                   qualities=item["item"].get("qualities_str"))
-        output.append(row)
-    return output, exclusions
-
-
-def jams_events(annotation):
-    data = annotation.get("data")
-    if isinstance(data, list):
-        return data
-    if isinstance(data, dict) and all(key in data for key in ("time", "duration", "value")):
-        lengths = {len(data[key]) for key in ("time", "duration", "value")}
-        if len(lengths) != 1:
-            raise ValueError("JAMS column lengths differ")
-        return [dict(zip(("time", "duration", "value"), values))
-                for values in zip(data["time"], data["duration"], data["value"])]
-    raise ValueError("Malformed JAMS data (expected rows or column arrays)")
-
-
-def guitar_references(path, duration):
-    jam = load_json(path)
-    annotations = jam.get("annotations")
-    if not isinstance(annotations, list):
-        raise ValueError(f"{path}: missing JAMS annotations")
-    indexed = {}
-    for annotation in annotations:
-        namespace = annotation.get("namespace")
-        if namespace not in ("pitch_contour", "note_midi"):
-            continue
-        source = str(annotation.get("annotation_metadata", {}).get("data_source"))
-        if source not in {str(index) for index in range(6)}:
-            raise ValueError(f"{path}: missing/invalid string data_source")
-        key = (namespace, int(source))
-        if key in indexed:
-            raise ValueError(f"{path}: duplicate string annotation {key}")
-        indexed[key] = jams_events(annotation)
-    refs = []
-    for channel in range(6):
-        if ("pitch_contour", channel) not in indexed or ("note_midi", channel) not in indexed:
-            raise ValueError(f"{path}: missing reference for string {channel}")
-        frames = []
-        for event in indexed[("pitch_contour", channel)]:
-            value = event["value"]
-            frequency = number(value["frequency"], "GuitarSet F0")
-            voiced = value["voiced"]
-            if voiced not in (True, False, 0, 1):
-                raise ValueError("GuitarSet voiced must be boolean")
-            frames.append({"time_s": number(event["time"], "GuitarSet timestamp"),
-                           "hz": frequency if voiced and frequency > 0 else None})
-        notes = []
-        for event in indexed[("note_midi", channel)]:
-            onset = number(event["time"], "GuitarSet onset")
-            notes.append({"onset_s": onset, "offset_s": onset + number(event["duration"], "GuitarSet duration"),
-                          "hz": midi_hz(event["value"])})
-        # Sparse contour omissions are unknown, not manufactured unvoiced labels.
-        refs.append(reference(frames if frames else None, notes, "dataset_audio_annotation", duration))
-    return refs
-
-
-def decode_channel(audio, destination, channel, ffmpeg="ffmpeg"):
-    destination = private_path(destination)
-    if destination.exists():
-        raise ValueError(f"Refusing to overwrite cached audio: {destination}")
-    destination.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-n", "-i", str(audio),
-                    "-map", "0:a:0", "-af", f"pan=mono|c0=c{channel}", "-c:a", "pcm_s24le",
-                    str(destination)], check=True, capture_output=True, text=True)
-    os.chmod(destination, 0o600)
-    return destination
-
-
-def guitarset(args):
-    annotation_root = args.annotations_root or args.root
-    audio_root = args.audio_root or args.root
-    paths = sorted(annotation_root.rglob("*.jams"))
-    if not paths:
-        raise ValueError(f"{annotation_root}: no GuitarSet JAMS found")
-    if args.cache is None:
-        raise ValueError("GuitarSet requires --cache outside the repository")
-    cache = private_path(args.cache)
-    candidates, exclusions, seen = [], [], set()
-    for path in paths:
-        identity = path.stem
-        if identity in seen:
-            raise ValueError(f"Duplicate GuitarSet recording {identity}")
-        seen.add(identity)
-        match = re.fullmatch(r"(0[0-5])_(BN|Jazz|Rock|SS|Funk)([123])-\d+-[^_]+_(comp|solo)", identity)
-        if not match:
-            raise ValueError(f"Unrecognized GuitarSet recording ID: {identity}")
-        performer, style = match[1], match[2]
-        split = "train" if performer in ("00", "01", "02", "03") else "validation" if performer == "04" else "test"
-        # Freeze broad repertoire-family ownership before selecting any subset.
-        # Pool progression, key, tempo and comp/solo variants within each style.
-        composition_split = "test" if style == "Funk" else "validation" if style == "Jazz" else "train"
-        if identity in GUITARSET_DEFECTS:
-            exclusions.append({"id": identity, "reason": GUITARSET_DEFECTS[identity]})
-            continue
-        if split != composition_split:
-            exclusions.append({"id": identity, "reason": "performer/composition split conflict", "performer_split": split,
-                               "composition_split": composition_split})
-            continue
-        candidates.append({"id": identity, "split": split, "performer": performer,
-                           "composition": style, "jams": path})
-    audio_paths = {}
-    for path in audio_root.rglob("*.wav"):
-        audio_paths.setdefault(path.name, []).append(path)
-    if args.max_recordings is not None:
-        available = []
-        for item in candidates:
-            if any(audio_paths.get(item["id"] + suffix) for suffix in ("_hex_cln.wav", "_hex.wav")):
-                available.append(item)
-            else:
-                exclusions.append({"id": item["id"], "reason": "exploratory subset: six-channel hex audio not downloaded"})
-        candidates = available
-    output = []
-    for item in select_recordings(candidates, args):
-        matches = audio_paths.get(item["id"] + "_hex_cln.wav", [])
-        variant = "debleeded_hex"
-        if not matches:
-            matches = audio_paths.get(item["id"] + "_hex.wav", [])
-            variant = "original_hex"
-        if len(matches) != 1:
-            raise ValueError(f"{item['id']}: require exactly one six-channel hex file, never mic/mix")
-        audio = matches[0]
-        info = audio_info(audio, 6)
-        refs = guitar_references(item["jams"], info["duration_s"])
-        origin = provenance([audio, item["jams"]])
-        for channel in range(6):
-            target = cache / f"{item['id']}-{origin[0]['sha256'][:16]}-string{channel}.wav"
-            decoded = decode_channel(audio, target, channel, args.ffmpeg)
-            decoded_info = audio_info(decoded, 1)
-            if decoded_info["sample_rate"] != info["sample_rate"] or abs(decoded_info["duration_s"] - info["duration_s"]) > 1 / info["sample_rate"]:
-                raise ValueError("Channel decoding changed sample rate or duration")
-            group = f"guitarset:composition:{item['composition']}"
-            row = record("guitarset", f"{item['id']}:string{channel}", item["split"], group, decoded,
-                         refs[channel], args, GUITARSET_SOURCE, "1.1.0", "CC-BY-4.0")
-            row.update(recording_id=item["id"], performer=item["performer"], composition=item["composition"],
-                       grouping_keys=[group, f"guitarset:performer:{item['performer']}"],
-                       channel_index=channel, string=STRINGS[channel], audio_variant=variant,
-                       original_audio=str(audio.resolve()), annotations=origin,
-                       label_limitations=["Audio-derived pitch/note annotations, not perfect manual labels; hex crosstalk remains possible.",
-                                          "Only supplied contour timestamps scored; sparse omissions are unknown, not unvoiced.",
-                                          "Known issue #4/#5 recordings excluded; no silent annotation shifts or note merging."],
-                       split_policy="performer-v1; family Funk=test,Jazz=validation,BN/Rock/SS=train; conflicts excluded")
-            output.append(row)
-    return output, exclusions
+    return [
+        {"path": str(require_file(path)), "sha256": sha256(path)}
+        for path in paths
+    ]
 
 
 def text_rows(path, columns):
@@ -552,21 +348,17 @@ def parser():
         epilog="Frozen --groups format: {\"piece ID\": {\"composer\": \"canonical name\", \"family\": \"composition family\", \"split\": \"test\"}}.\n"
                "URMP keys are piece abbreviations (e.g. Jupiter); Bach10 keys are full piece IDs.\n"
                "A composer or piece family cannot cross splits. Use one canonical composer name across datasets.\n"
-               "GuitarSet retains performer 00..03/train,04/validation,05/test only when repertoire-family\n"
-               "ownership agrees (BN/Rock/SS=train,Jazz=validation,Funk=test); conflicts/known defects excluded.\n"
-               "--max-recordings selects sorted locally available eligible source recordings (6 strings/GuitarSet,4 parts/Bach10),\n"
+               "--max-recordings selects sorted locally available eligible source recordings (4 parts/Bach10),\n"
                "marks every record exploratory_subset=true, and never changes frozen group ownership.")
-    result.add_argument("--dataset", required=True, choices=("nsynth", "guitarset", "urmp", "bach10"))
+    result.add_argument("--dataset", required=True, choices=("urmp", "bach10"))
     result.add_argument("--root", required=True, type=Path, help="Already extracted dataset root; no acquisition is performed")
-    result.add_argument("--audio-root", type=Path, help="Optional separate audio root (not used by NSynth)")
-    result.add_argument("--annotations-root", type=Path, help="Optional separate annotation root (not used by NSynth)")
+    result.add_argument("--audio-root", type=Path, help="Optional separate audio root; defaults to --root")
+    result.add_argument("--annotations-root", type=Path, help="Optional separate reference root; defaults to --root")
     result.add_argument("--split", nargs="+", choices=SPLITS, default=list(SPLITS))
     result.add_argument("--output", required=True, type=Path, help="New private JSONL outside repository; refuses overwrite")
-    result.add_argument("--cache", type=Path, help="Private GuitarSet channel cache outside repository; refuses existing channel files")
     result.add_argument("--max-recordings", type=int, help="Optional deterministic exploratory source-recording limit")
-    result.add_argument("--ffmpeg", default="ffmpeg", help="Channel decoder executable")
     result.add_argument("--permission-confirmed", action="store_true", help="Required for URMP/Bach10; does not infer a license")
-    result.add_argument("--version", help="Required exact URMP/Bach10 version; permissive versions are pinned")
+    result.add_argument("--version", help="Required exact URMP/Bach10 version")
     result.add_argument("--source", help="Required URMP/Bach10 source/terms URL")
     result.add_argument("--license", help="Required applicable URMP/Bach10 license/permission description")
     result.add_argument("--groups", type=Path, help="Required URMP/Bach10 frozen composer/family split JSON")
@@ -585,9 +377,7 @@ def main(argv=None):
             raise ValueError(f"Refusing to overwrite manifest: {output}")
         if args.max_recordings is not None and args.max_recordings <= 0:
             raise ValueError("--max-recordings must be positive")
-        if args.dataset in ("nsynth", "guitarset") and (args.version or args.source or args.license):
-            raise ValueError("NSynth/GuitarSet version, source and CC-BY-4.0 license are pinned; overrides are not accepted")
-        records, exclusions = {"nsynth": nsynth, "guitarset": guitarset, "urmp": urmp, "bach10": bach10}[args.dataset](args)
+        records, exclusions = {"urmp": urmp, "bach10": bach10}[args.dataset](args)
         for row in records:
             if args.max_recordings is not None:
                 row["subset_selection"] = {"policy": "sorted locally available eligible source-recording ID", "max_recordings": args.max_recordings}

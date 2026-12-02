@@ -1,13 +1,8 @@
-import contextlib
-import io
 import json
 from pathlib import Path
-import shutil
 import struct
-import subprocess
 import tempfile
 import unittest
-from unittest import mock
 import wave
 
 import transcription_datasets as datasets
@@ -50,181 +45,17 @@ class DatasetAdaptersTest(unittest.TestCase):
             stream.writeframes(sample * int(rate * duration))
         return path
 
-    def jams(self, path, columnar=False):
-        annotations = []
-        # Deliberately reverse annotations: channel identity comes from data_source,
-        # not annotation order, contour event order, or consecutive note pitch.
-        for channel in reversed(range(6)):
-            frames = [{"time": 0.023, "duration": 0.01,
-                       "value": {"frequency": 100.5 + channel, "voiced": True}},
-                      {"time": 0.033, "duration": 0.01,
-                       "value": {"frequency": 0, "voiced": False}}]
-            notes = [{"time": 0.1, "duration": 0.2, "value": 60 + channel},
-                     {"time": 0.4, "duration": 0.2, "value": 60 + channel}]
-            for namespace, events in (("pitch_contour", frames), ("note_midi", notes)):
-                if columnar:
-                    events = {key: [event[key] for event in events] for key in ("time", "duration", "value")}
-                annotations.append({"namespace": namespace, "annotation_metadata": {"data_source": str(channel)},
-                                    "data": events})
-        return self.json_file(path, {"annotations": annotations, "file_metadata": {"duration": 1}})
-
-    def nsynth_fixture(self, split="test", instrument="flute_acoustic_001", pitch=69):
-        directory = self.root / f"nsynth-{split}"
-        identity = f"{instrument}-069-100"
-        self.json_file(directory / "examples.json", {identity: {"instrument_str": instrument,
-                       "pitch": pitch, "note_str": identity, "qualities_str": ["long_release"]}})
-        self.wav(directory / "audio" / f"{identity}.wav", rate=16000, duration=4)
-        return directory, identity
-
-    def test_nsynth_nominal_pitch_and_command_interval_are_never_gold(self):
-        directory, identity = self.nsynth_fixture()
-        rows, excluded = datasets.nsynth(self.args("nsynth", root=directory))
-        self.assertEqual(excluded, [])
-        self.assertEqual(len(rows), 1)
-        row = rows[0]
-        self.assertEqual(row["id"], f"nsynth:{identity}")
-        self.assertIsNone(row["reference"]["frames"])
-        self.assertIsNone(row["reference"]["notes"])
-        self.assertEqual(row["nominal_pitch_hz"], 440)
-        self.assertEqual(row["command_interval"], {"onset_s": 0, "offset_s": 3,
-                                                "timing": "synthesis_command_not_acoustic"})
-        self.assertEqual(row["license"], "CC-BY-4.0")
-        self.assertEqual(row["source"], datasets.NSYNTH_SOURCE)
-        self.assertEqual(row["audio_sha256"], datasets.sha256(row["audio"]))
-        self.assertEqual(row["annotations"][0]["sha256"], datasets.sha256(directory / "examples.json"))
-
-    def test_nsynth_instrument_cannot_cross_official_splits_even_with_limit(self):
-        self.nsynth_fixture("train")
-        self.nsynth_fixture("test")
-        with self.assertRaisesRegex(ValueError, "instrument crosses splits"):
-            datasets.nsynth(self.args("nsynth", max_recordings=1))
-
-    def test_nsynth_valid_directory_keeps_official_validation_split(self):
-        self.nsynth_fixture("valid")
-        rows, _ = datasets.nsynth(self.args("nsynth", split=["validation"]))
-        self.assertEqual(rows[0]["split"], "validation")
-        self.assertIn("instrument:flute_acoustic_001", rows[0]["group"])
-
-    def test_missing_nsynth_audio_does_not_generate_nominal_reference(self):
-        directory, _ = self.nsynth_fixture()
-        next((directory / "audio").iterdir()).unlink()
-        with self.assertRaisesRegex(ValueError, "Missing required input"):
-            datasets.nsynth(self.args("nsynth"))
-
     def test_duplicate_json_metadata_keys_are_not_silently_overwritten(self):
         path = self.root / "duplicate.json"
         path.write_text('{"same": 1, "same": 2}')
         with self.assertRaisesRegex(ValueError, "duplicate JSON key"):
             datasets.load_json(path)
 
-    def test_guitar_repeated_same_string_pitch_remains_two_notes(self):
-        path = self.jams(self.root / "recording.jams")
-        refs = datasets.guitar_references(path, 1)
-        self.assertEqual(len(refs), 6)
-        notes = refs[0]["notes"]
-        self.assertEqual(len(notes), 2)
-        self.assertEqual([note["onset_s"] for note in notes], [0.1, 0.4])
-        self.assertEqual(notes[0]["hz"], notes[1]["hz"])
-        self.assertAlmostEqual(notes[0]["offset_s"], 0.3)
-
-    def test_guitar_timestamps_and_actual_f0_are_not_nominal_notes(self):
-        path = self.jams(self.root / "recording.jams", columnar=True)
-        refs = datasets.guitar_references(path, 1)
-        self.assertEqual(refs[5]["frames"], [{"time_s": 0.023, "hz": 105.5}, {"time_s": 0.033, "hz": None}])
-        self.assertNotAlmostEqual(refs[5]["frames"][0]["hz"], refs[5]["notes"][0]["hz"])
-        self.assertEqual(len(refs[5]["frames"]), 2)  # No invented silence at omitted timestamps.
-
-    def test_missing_guitar_string_reference_fails(self):
-        path = self.jams(self.root / "recording.jams")
-        jam = json.loads(path.read_text())
-        jam["annotations"].pop()
-        self.json_file(path, jam)
-        with self.assertRaisesRegex(ValueError, "missing reference for string"):
-            datasets.guitar_references(path, 1)
-
-    def test_duplicate_guitar_string_annotation_fails(self):
-        path = self.jams(self.root / "recording.jams")
-        jam = json.loads(path.read_text())
-        jam["annotations"].append(jam["annotations"][0])
-        self.json_file(path, jam)
-        with self.assertRaisesRegex(ValueError, "duplicate string annotation"):
-            datasets.guitar_references(path, 1)
-
-    def test_empty_contour_is_unknown_not_fabricated_silence(self):
-        path = self.jams(self.root / "recording.jams")
-        jam = json.loads(path.read_text())
-        jam["annotations"][0]["data"] = []
-        self.json_file(path, jam)
-        self.assertIsNone(datasets.guitar_references(path, 1)[5]["frames"])
-
     def test_invalid_reference_times_and_nan_fail(self):
         for frames in ([{"time_s": 0.1, "hz": 100}, {"time_s": 0.1, "hz": None}],
                        [{"time_s": float("nan"), "hz": 100}], [{"time_s": 2, "hz": 100}]):
             with self.subTest(frames=frames), self.assertRaises(ValueError):
                 datasets.reference(frames, [], "test", 1)
-
-    def test_guitar_mix_is_not_accepted_as_monophonic_source(self):
-        identity = "05_Funk1-114-Ab_solo"
-        self.jams(self.root / f"{identity}.jams")
-        self.wav(self.root / f"{identity}_mix.wav")
-        with self.assertRaisesRegex(ValueError, "six-channel hex file, never mic/mix"):
-            datasets.guitarset(self.args("guitarset", cache=self.root / "cache"))
-
-    def test_guitar_hex_must_have_six_channels(self):
-        identity = "05_Funk1-114-Ab_solo"
-        self.jams(self.root / f"{identity}.jams")
-        self.wav(self.root / f"{identity}_hex_cln.wav", channels=1)
-        with self.assertRaisesRegex(ValueError, "expected 6 channels"):
-            datasets.guitarset(self.args("guitarset", cache=self.root / "cache"))
-
-    def test_guitar_group_quadrants_are_disjoint_and_conflicts_reported(self):
-        accepted = ["00_Rock1-100-C_comp", "03_SS3-100-C_solo", "04_Jazz2-100-C_comp", "05_Funk1-100-C_solo"]
-        conflicting = ["00_Funk1-100-C_comp", "04_Rock1-100-C_comp", "05_Jazz2-100-C_solo"]
-        for identity in accepted + conflicting + ["04_BN3-154-E_comp", "02_Funk2-119-G_comp"]:
-            self.jams(self.root / f"{identity}.jams")
-        # Selection is intercepted before decoding; no fixture can hide mix acceptance.
-        original = datasets.select_recordings
-        selected = []
-
-        def capture(candidates, args):
-            selected.extend(original(candidates, args))
-            return []
-
-        with mock.patch.object(datasets, "select_recordings", side_effect=capture):
-            rows, excluded = datasets.guitarset(self.args("guitarset", cache=self.root / "cache"))
-        self.assertEqual(rows, [])
-        self.assertEqual({item["id"] for item in selected}, set(accepted))
-        self.assertEqual({item["id"] for item in excluded}, set(conflicting + ["04_BN3-154-E_comp", "02_Funk2-119-G_comp"]))
-        for key in ("performer", "composition"):
-            ownership = {}
-            for item in selected:
-                self.assertEqual(ownership.setdefault(item[key], item["split"]), item["split"])
-        self.assertTrue(any("issues/5" in item["reason"] for item in excluded))
-        self.assertTrue(any("issues/4" in item["reason"] for item in excluded))
-
-    @unittest.skipUnless(shutil.which("ffmpeg"), "ffmpeg not installed")
-    def test_guitar_real_channel_decode_preserves_channel_index_and_timestamp(self):
-        identity = "05_Funk1-114-Ab_solo"
-        self.jams(self.root / f"{identity}.jams")
-        self.wav(self.root / f"{identity}_hex_cln.wav", channels=6)
-        self.wav(self.root / f"{identity}_hex.wav", channels=6)
-        rows, excluded = datasets.guitarset(self.args("guitarset", cache=self.root / "cache", split=["test"], max_recordings=1))
-        self.assertEqual(excluded, [])
-        self.assertEqual(len(rows), 6)
-        for channel, row in enumerate(rows):
-            decoded = subprocess.run(["ffmpeg", "-v", "error", "-i", row["audio"], "-f", "s16le", "-"],
-                                     check=True, capture_output=True).stdout
-            self.assertEqual(struct.unpack("<h", decoded[:2])[0], (channel + 1) * 1000)
-            self.assertEqual(row["channel_index"], channel)
-            self.assertEqual(row["audio_variant"], "debleeded_hex")
-            self.assertEqual(row["reference"]["frames"][0]["time_s"], 0.023)
-            self.assertEqual(row["reference"]["frames"][0]["hz"], 100.5 + channel)
-            self.assertEqual(row["duration_s"], 1)
-            self.assertEqual(row["sample_rate"], 1000)
-            self.assertTrue(row["exploratory_subset"])
-            self.assertEqual(Path(row["audio"]).stat().st_mode & 0o777, 0o600)
-        with self.assertRaisesRegex(ValueError, "overwrite cached audio"):
-            datasets.guitarset(self.args("guitarset", cache=self.root / "cache", split=["test"], max_recordings=1))
 
     def test_urmp_supplied_frame_centers_and_onset_duration_are_preserved(self):
         f0 = self.root / "F0s.txt"
@@ -327,63 +158,8 @@ class DatasetAdaptersTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate normalized"):
             datasets.save_manifest([{"id": "same"}, {"id": "same"}], self.root / "duplicate.jsonl")
 
-    def test_subset_limit_is_deterministic_and_keeps_frozen_split(self):
-        candidates = [{"id": identity, "split": split} for identity, split in
-                      (("z", "test"), ("a", "train"), ("b", "test"))]
-        args = self.args("nsynth", split=["test"], max_recordings=1)
-        self.assertEqual(datasets.select_recordings(candidates, args), [{"id": "b", "split": "test"}])
-        self.assertEqual(datasets.select_recordings(list(reversed(candidates)), args), [{"id": "b", "split": "test"}])
 
-    def test_cli_writes_exploratory_marker_and_pinned_metadata(self):
-        self.nsynth_fixture()
-        target = self.root / "subset.jsonl"
-        with contextlib.redirect_stderr(io.StringIO()) as stderr:
-            datasets.main(["--dataset", "nsynth", "--root", str(self.root), "--split", "test",
-                           "--max-recordings", "1", "--output", str(target)])
-        row = json.loads(target.read_text())
-        self.assertTrue(row["exploratory_subset"])
-        self.assertEqual(row["subset_selection"]["max_recordings"], 1)
-        self.assertEqual(row["split"], "test")
-        self.assertEqual(row["version"], "2017-04-05-jsonwav")
-        self.assertEqual(json.loads(stderr.getvalue())["manifest_sha256"], datasets.sha256(target))
 
-    def test_exploratory_nsynth_subset_reports_undownloaded_audio(self):
-        directory, identity = self.nsynth_fixture()
-        metadata_path = directory / "examples.json"
-        metadata = json.loads(metadata_path.read_text())
-        metadata["bass_acoustic_000-060-100"] = {
-            "instrument_str": "bass_acoustic_000", "pitch": 60}
-        self.json_file(metadata_path, metadata)
-        rows, excluded = datasets.nsynth(self.args("nsynth", max_recordings=1))
-        self.assertEqual([row["id"] for row in rows], [f"nsynth:{identity}"])
-        self.assertEqual(excluded[0]["id"], "bass_acoustic_000-060-100")
-        self.assertIn("not downloaded", excluded[0]["reason"])
-        with self.assertRaisesRegex(ValueError, "Missing required input"):
-            datasets.nsynth(self.args("nsynth"))
-
-    def test_exploratory_guitar_subset_selects_only_locally_available_hex(self):
-        for identity in ("05_Funk1-100-C_comp", "05_Funk1-100-C_solo"):
-            self.jams(self.root / f"{identity}.jams")
-        self.wav(self.root / "05_Funk1-100-C_solo_hex_cln.wav", channels=6)
-        selected = []
-        original = datasets.select_recordings
-
-        def capture(candidates, args):
-            selected.extend(original(candidates, args))
-            return []
-
-        with mock.patch.object(datasets, "select_recordings", side_effect=capture):
-            _, excluded = datasets.guitarset(self.args("guitarset", cache=self.root / "cache", max_recordings=1))
-        self.assertEqual([item["id"] for item in selected], ["05_Funk1-100-C_solo"])
-        self.assertEqual(excluded[0]["id"], "05_Funk1-100-C_comp")
-        self.assertIn("not downloaded", excluded[0]["reason"])
-
-    def test_cli_rejects_pinned_overrides_and_nonpositive_limit(self):
-        for extra in (["--version", "different"], ["--max-recordings", "0"]):
-            with self.subTest(extra=extra), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
-                datasets.main(["--dataset", "nsynth", "--root", str(self.root),
-                               "--output", str(self.root / "output.jsonl"), *extra])
-            self.assertEqual(error.exception.code, 2)
 
 
 if __name__ == "__main__":

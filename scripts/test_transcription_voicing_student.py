@@ -123,7 +123,7 @@ class SourceAcousticsTest(unittest.TestCase):
         baseline = features_from_audio(audio, rate, [frame])
         changed = audio.copy()
         changed[:rate // 4] = 0.9
-        enriched = dict(frame, score_pitch=69, crepe_hz=100, reference_voiced=False)
+        enriched = dict(frame, score_pitch=69, reference_voiced=False)
         actual = features_from_audio(changed, rate, [enriched])
         np.testing.assert_array_equal(baseline["values"], actual["values"])
         self.assertEqual(actual["feature_names"], FEATURE_NAMES)
