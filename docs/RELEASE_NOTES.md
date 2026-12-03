@@ -1,6 +1,7 @@
 # Release notes
 ## Unreleased
 
+- Retire unused external acoustic research and weak-label tooling while retaining generic pYIN diagnostics.
 - Keep volume ramps at their attained level through tone release; Atari now triggers only for explicit repeated-note articulations.
 - Drive guide playback, tone-only annotation progress, rests, seeks, speed changes, loops, and pause/resume from the PCM sample clock.
 - Report unavailable audio-output initialization in practice and stop the notation-playback CLI with a nonzero status instead of silently succeeding.

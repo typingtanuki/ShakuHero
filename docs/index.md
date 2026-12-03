@@ -51,7 +51,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Command-line interfaces](reference/cli.md) — desktop audio/MIDI transcription, notation playback, catalog generation, and developer tools.
 - [Audio channel selection](reference/cli/audio-channel-selection.md) — choose mix, left, or right channels for desktop transcription and cleaning.
 - [Offline audio transcription](reference/cli/offline-pyin-transcription.md) — pYIN file-analysis behavior, tuning diagnostics, and short-event handling.
-- [PESTO acoustic ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoding with PESTO pitch evidence and controlled diagnostics.
+- [Acoustic transcription ablations](reference/cli/acoustic-transcription-ablations.md) — compare fixed-pitch boundary decoding and controlled diagnostics.
 - [Audio-to-notation conversion](reference/audio-to-notation-conversion.md) — pYIN candidates, flute-length fit, tempo, note grouping, and artifact filters.
 - [WAV formats and stereo channel selection](reference/audio-to-notation-conversion/wav-formats-and-stereo-channels.md) — PCM24/extensible support and source-clock-preserving analysis.
 - [Data models](reference/data-models.md) — song, recording, and preference data.
