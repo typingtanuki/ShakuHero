@@ -27,3 +27,9 @@ Shared tests and style checks:
 ./gradlew :composeApp:desktopTest --no-daemon --rerun
 ./gradlew ktlintCheck
 ```
+
+## License
+
+ShakuHero source code is released under the MIT License; see [LICENSE](LICENSE). Copyright (c) 2026 Clerc Mathias.
+
+Third-party assets, recordings, notation, model files, and dependencies are not relicensed by this notice and remain subject to their own terms.
