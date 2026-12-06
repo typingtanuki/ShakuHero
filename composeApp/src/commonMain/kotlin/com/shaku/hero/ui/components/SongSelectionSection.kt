@@ -59,8 +59,10 @@ import com.shaku.hero.data.SongSource
 import com.shaku.hero.data.matchesSearchQuery
 import com.shaku.hero.ui.toClipEntry
 import com.shaku.hero.viewmodel.DifficultyFilters
-import io.github.vinceglb.filekit.compose.rememberFilePickerLauncher
-import io.github.vinceglb.filekit.core.PickerType
+import io.github.vinceglb.filekit.dialogs.FileKitType
+import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
+import io.github.vinceglb.filekit.name
+import io.github.vinceglb.filekit.path
 import kotlinx.coroutines.launch
 
 internal enum class SongSourceFilter(
@@ -470,9 +472,9 @@ fun songImportSection(
   var selectedTab by remember { mutableStateOf(SongImportTab.STRING) }
   val launcher =
     rememberFilePickerLauncher(
-      type = PickerType.File(extensions = listOf("mid", "midi", "wav", "mp3")),
+      type = FileKitType.File("mid", "midi", "wav", "mp3"),
       onResult = { file ->
-        file?.path?.let { path -> onImportFile(path, file.name) }
+        if (file != null) onImportFile(file.path, file.name)
       },
     )
 

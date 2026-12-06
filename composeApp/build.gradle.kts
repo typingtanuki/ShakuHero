@@ -15,10 +15,12 @@ plugins {
   alias(libs.plugins.kotlin.serialization)
 }
 
-val screeningCliRuntime by configurations.creating {
-  isCanBeConsumed = false
-  isCanBeResolved = true
-}
+val sdkVersions = libs.versions.android
+val screeningCliRuntime =
+  configurations.create("screeningCliRuntime") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+  }
 
 dependencies {
   add(screeningCliRuntime.name, libs.onnxruntime)
@@ -39,8 +41,13 @@ ktlint {
 kotlin {
   android {
     namespace = "com.shaku.hero.shared"
-    compileSdk = 37
-    minSdk = 24
+    compileSdk {
+      version =
+        release(sdkVersions.compileSdk.get().toInt()) {
+          minorApiLevel = sdkVersions.compileSdkMinor.get().toInt()
+        }
+    }
+    minSdk = sdkVersions.minSdk.get().toInt()
     withHostTest {}
     androidResources {
       enable = true
@@ -61,7 +68,7 @@ kotlin {
   }
 
   sourceSets {
-    val commonMain by getting {
+    getByName("commonMain") {
       dependencies {
         implementation(libs.compose.runtime)
         implementation(libs.compose.foundation)
@@ -79,27 +86,22 @@ kotlin {
       }
     }
 
-    val jvmMain by creating {
-      dependsOn(commonMain)
-      dependencies {
-        implementation("javazoom:jlayer:1.0.1")
+    val jvmMain =
+      create("jvmMain") {
+        dependsOn(getByName("commonMain"))
+        dependencies {
+          implementation("javazoom:jlayer:1.0.1")
+        }
       }
-    }
 
-    val commonTest by getting {
+    getByName("commonTest") {
       dependencies {
         implementation(kotlin("test"))
         implementation(libs.compose.ui.test)
       }
     }
 
-    val desktopTest by getting {
-      dependencies {
-        implementation(compose.desktop.currentOs)
-      }
-    }
-
-    val androidMain by getting {
+    getByName("androidMain") {
       dependencies {
         implementation(libs.androidx.datastore.preferences)
         implementation(libs.androidx.core.ktx)
@@ -107,10 +109,9 @@ kotlin {
       }
     }
 
-    val desktopMain by getting {
+    getByName("desktopMain") {
       dependsOn(jvmMain)
       dependencies {
-        implementation(compose.desktop.currentOs)
         implementation(libs.kotlinx.coroutines.swing)
         compileOnly(libs.onnxruntime)
       }
@@ -135,6 +136,7 @@ compose.desktop {
 
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
+      modules("jdk.security.auth")
       packageName = "ShakuHero"
       packageVersion = "1.0.0"
 

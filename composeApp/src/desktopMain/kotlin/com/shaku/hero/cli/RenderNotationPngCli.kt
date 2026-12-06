@@ -10,15 +10,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.InternalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.scene.CanvasLayersComposeScene
-import androidx.compose.ui.scene.ComposeScene
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.renderComposeScene
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.shaku.hero.data.ShakuhachiNote
@@ -31,9 +26,8 @@ import com.shaku.hero.ui.components.CardType
 import com.shaku.hero.ui.components.NotationScale
 import com.shaku.hero.ui.components.NoteColumnCard
 import com.shaku.hero.ui.theme.ShakuHeroTheme
-import java.awt.image.BufferedImage
+import org.jetbrains.skia.EncodedImageFormat
 import java.io.File
-import javax.imageio.ImageIO
 import kotlin.system.exitProcess
 
 object RenderNotationPngCli {
@@ -127,7 +121,6 @@ object RenderNotationPngCli {
     return 1
   }
 
-  @OptIn(InternalComposeUiApi::class)
   private fun render(
     notes: List<ShakuhachiNoteWithRegister>,
     preset: NotationPreset,
@@ -147,10 +140,8 @@ object RenderNotationPngCli {
       OUTER_PADDING * 2 +
         rows.sumOf { row -> row.maxOf { column -> column.size } * CARD_HEIGHT } +
         (rows.size - 1) * CARD_GAP
-    val bitmap = ImageBitmap(canvasWidth, canvasHeight)
-    val scene = createScene(canvasWidth, canvasHeight)
-    try {
-      scene.setContent {
+    val image =
+      renderComposeScene(canvasWidth, canvasHeight) {
         ShakuHeroTheme(darkTheme = false) {
           NotationScale(settings) {
             Box(Modifier.fillMaxSize().background(Color.White)) {
@@ -213,31 +204,10 @@ object RenderNotationPngCli {
           }
         }
       }
-      scene.render(Canvas(bitmap), System.nanoTime())
-      writeBitmap(bitmap, outputFile)
-    } finally {
-      scene.close()
+    image.use { rendered ->
+      checkNotNull(rendered.encodeToData(EncodedImageFormat.PNG)) { "Could not encode notation as PNG." }.use { png ->
+        outputFile.writeBytes(png.bytes)
+      }
     }
-  }
-
-  @OptIn(InternalComposeUiApi::class)
-  private fun createScene(
-    width: Int,
-    height: Int,
-  ): ComposeScene =
-    CanvasLayersComposeScene(
-      layoutDirection = LayoutDirection.Ltr,
-      size = IntSize(width, height),
-    )
-
-  private fun writeBitmap(
-    bitmap: ImageBitmap,
-    outputFile: File,
-  ) {
-    val pixels = IntArray(bitmap.width * bitmap.height)
-    bitmap.readPixels(pixels)
-    val image = BufferedImage(bitmap.width, bitmap.height, BufferedImage.TYPE_INT_ARGB)
-    image.setRGB(0, 0, bitmap.width, bitmap.height, pixels, 0, bitmap.width)
-    check(ImageIO.write(image, "png", outputFile)) { "No PNG image writer is available." }
   }
 }

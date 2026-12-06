@@ -8,6 +8,7 @@ plugins {
 }
 
 val bundledSongAssets = layout.buildDirectory.dir("generated/bundled-song-assets")
+val sdkVersions = libs.versions.android
 
 extensions.configure<ApplicationExtension> {
   namespace = "com.shaku.hero"
@@ -18,16 +19,19 @@ extensions.configure<ApplicationExtension> {
     noCompress += "wav"
   }
   compileSdk {
-    version = release(37)
+    version =
+      release(sdkVersions.compileSdk.get().toInt()) {
+        minorApiLevel = sdkVersions.compileSdkMinor.get().toInt()
+      }
   }
 
   defaultConfig {
     applicationId = "com.shaku.hero"
     minSdk {
-      version = release(24)
+      version = release(sdkVersions.minSdk.get().toInt())
     }
     targetSdk {
-      version = release(37)
+      version = release(sdkVersions.targetSdk.get().toInt())
     }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = 1

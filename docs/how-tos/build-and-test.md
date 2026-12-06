@@ -17,7 +17,7 @@ Build the Android and desktop targets, run the shared desktop test suite, or ins
 ## Prerequisites
 
 - JDK 25.
-- Android SDK tooling for Android builds and device installation.
+- Android SDK Platform 37.1 (`sdkmanager "platforms;android-37.1"`) for Android builds.
 - A connected Android device or running emulator for `:androidApp:installDebug`; verify it with `adb devices`.
 
 ## Build the app

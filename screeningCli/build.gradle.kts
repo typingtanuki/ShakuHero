@@ -15,9 +15,19 @@ kotlin {
 dependencies {
   implementation(project(":composeApp"))
   implementation(libs.kotlinx.serialization.json)
-  implementation("com.microsoft.onnxruntime:onnxruntime:1.32.0")
+  implementation(libs.onnxruntime)
 
   testImplementation(kotlin("test"))
+
+  modules {
+    // JetBrains publishes forwarding jars with the same filenames as the AndroidX implementations.
+    module("org.jetbrains.compose.runtime:runtime-desktop") {
+      replacedBy("androidx.compose.runtime:runtime-desktop")
+    }
+    module("org.jetbrains.compose.runtime:runtime-saveable-desktop") {
+      replacedBy("androidx.compose.runtime:runtime-saveable-desktop")
+    }
+  }
 }
 
 tasks.test {
