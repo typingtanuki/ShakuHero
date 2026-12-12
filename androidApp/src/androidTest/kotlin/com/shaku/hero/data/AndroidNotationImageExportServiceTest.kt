@@ -63,7 +63,7 @@ class AndroidNotationImageExportServiceTest {
           null,
         )?.use { cursor ->
           assertTrue(cursor.moveToFirst())
-          assertEquals("${Environment.DIRECTORY_PICTURES}/Shaku Hero/", cursor.getString(0))
+          assertEquals("${Environment.DIRECTORY_PICTURES}/ShakuHero/", cursor.getString(0))
         }
 
       val savedBitmap =

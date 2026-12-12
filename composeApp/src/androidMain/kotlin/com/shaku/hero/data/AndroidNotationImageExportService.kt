@@ -27,7 +27,7 @@ class AndroidNotationImageExportService(
           put(MediaStore.Images.Media.DISPLAY_NAME, "${safeFileName(title)}.png")
           put(MediaStore.Images.Media.MIME_TYPE, "image/png")
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/Shaku Hero")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "${Environment.DIRECTORY_PICTURES}/ShakuHero")
             put(MediaStore.Images.Media.IS_PENDING, 1)
           }
         }

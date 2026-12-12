@@ -22,14 +22,14 @@ class AndroidMidiExportService(
           put(MediaStore.Audio.Media.DISPLAY_NAME, "${safeMidiFileName(title)}.mid")
           put(MediaStore.Audio.Media.MIME_TYPE, "audio/midi")
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Shaku Hero")
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/ShakuHero")
             put(MediaStore.Audio.Media.IS_PENDING, 1)
           }
         }
       val resolver = context.contentResolver
       val midiUri =
         resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
-          ?: error("Could not create the MIDI file in Music/Shaku Hero.")
+          ?: error("Could not create the MIDI file in Music/ShakuHero.")
       try {
         val output = resolver.openOutputStream(midiUri) ?: error("Could not open the MIDI file for writing.")
         output.use { it.write(midiBytes) }

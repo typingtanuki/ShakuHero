@@ -2,7 +2,7 @@
 
 id: "feature-midi-export"
 title: "MIDI export"
-revision: 2
+revision: 4
 trailingNewlines: 0
 description: "Explains how selected songs are mapped to Standard MIDI Files, including timing, pitch, expression, save destinations, and export limits."
 quadrant: explanation
@@ -16,7 +16,7 @@ The song playback action menu exports the selected song as a Standard MIDI File 
 
 ## Timing and metadata
 
-The file contains tempo and time-signature metadata, including their changes. MIDI-imported score-grid positions and gaps are preserved. When a song has measured note durations and no tempo map, measured milliseconds determine note starts and durations at the exported base tempo; notes without measurements use their sixteenth-note duration. This keeps audio-transcription timing available without making MIDI a required transcription intermediate.
+The file contains tempo and time-signature metadata, including their changes. MIDI-imported score-grid positions and gaps are preserved. When a song has measured note durations and no tempo map, measured milliseconds determine note starts and durations at the exported base tempo; notes without measurements use their sixteenth-note duration. This preserves measured timing when present without requiring a separate MIDI conversion step.
 
 ## Expression and limits
 
@@ -24,4 +24,4 @@ Note attack and release strength map to MIDI velocities. Volume, expression, bri
 
 ## Saving
 
-On desktop, Export MIDI opens a file chooser; canceling it creates no file. Android saves through shared Music storage, using Music/Shaku Hero on Android 10 and newer. Save and encoding failures are reported in the playback screen.
+On desktop, Export MIDI opens a file chooser; canceling it creates no file. Android saves through shared Music storage, using Music/ShakuHero on Android 10 and newer. Save and encoding failures are reported in the playback screen.
