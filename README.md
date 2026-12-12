@@ -21,6 +21,32 @@ Prerequisites: JDK 25 and Android SDK tooling for Android builds.
 ./gradlew assemble
 ```
 
+## Build CLI tools, APK, and sync notation resources
+
+Build a single CLI JAR, selected tools, or all six:
+
+```bash
+./scripts/build_cli.sh transcribe
+./scripts/build_cli.sh transcribe play-notation
+./scripts/build_cli.sh all
+```
+
+Supported CLI names: `transcribe`, `play-notation`, `render-notation-png`, `screen-audio`, `acoustic-evidence`, and `synthetic-phrase`.
+
+Build the Android debug APK independently:
+
+```bash
+./scripts/build_apk.sh
+```
+
+Sync app-ready notation text from a ShakuFinder export directory independently:
+
+```bash
+./scripts/sync_shaku_finder_resources.sh /path/to/shaku-finder/export
+```
+
+The sync copies or updates top-level `.txt` files in `composeApp/src/commonMain/resources/midi/import/` and preserves destination-only files.
+
 Shared tests and style checks:
 
 ```bash

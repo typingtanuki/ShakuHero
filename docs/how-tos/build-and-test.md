@@ -2,7 +2,7 @@
 
 id: "build-and-test"
 title: "How to build and test ShakuHero"
-revision: 2
+revision: 4
 trailingNewlines: 0
 description: "Build Android and desktop targets, run shared tests and style checks, or install a debug build on a connected Android device."
 quadrant: how_to
@@ -41,6 +41,38 @@ Build the Android and desktop targets, run the shared desktop test suite, or ins
    ```
 
 A successful Gradle task ends with `BUILD SUCCESSFUL`. `installDebug` installs the app; start it from the device launcher or with Android tooling.
+
+## Build individual CLI tools
+
+Run `scripts/build_cli.sh` with one or more tool names to build only those standalone desktop JARs. `all` builds all six tools.
+
+```bash
+./scripts/build_cli.sh transcribe
+./scripts/build_cli.sh transcribe screen-audio
+./scripts/build_cli.sh all
+```
+
+Supported names are `transcribe`, `play-notation`, `render-notation-png`, `screen-audio`, `acoustic-evidence`, and `synthetic-phrase`. JARs are written under `composeApp/build/libs/`. The script resolves the repository root, so it can be run from any working directory.
+
+## Build the Android APK
+
+Build the debug APK independently with:
+
+```bash
+./scripts/build_apk.sh
+```
+
+The output is `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
+
+## Sync ShakuFinder notation resources
+
+Pass the directory containing ShakuFinder's app-ready transformed notation text files:
+
+```bash
+./scripts/sync_shaku_finder_resources.sh /path/to/shaku-finder/export
+```
+
+The script copies or updates top-level `.txt` files into `composeApp/src/commonMain/resources/midi/import/`. It does not copy MIDI/audio files, delete destination-only files, or build an APK/JAR. Run the desired build script separately after syncing.
 
 ## Run tests and style checks
 
