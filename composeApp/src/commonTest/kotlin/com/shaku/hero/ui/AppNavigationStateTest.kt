@@ -12,24 +12,22 @@ import kotlin.test.assertNull
 class AppNavigationStateTest {
   @Test
   fun removedRouteReturnsToMainMenuWithoutStalePayload() {
-    val previous =
-      AppNavigationState(
-        currentRoute = AppRoute.ANNOTATION,
-        initialSong = ShakuhachiSong("old-song", "Old song", emptyList()),
-        initialAudioDraftId = "old-draft",
-        backStack = listOf(AppRoute.TOOLS),
-      )
-    val saved = previous.toSaveableState().toMutableList()
-    saved[0] = "RETIRED_TOOL"
+    val saved = AppNavigationState().toSaveableState().toMutableList()
+    saved[0] = "ANNOTATION"
+    saved.add("old-draft")
 
     assertEquals(AppNavigationState(), restoreAppNavigationState(saved))
   }
 
   @Test
   fun removedBackStackEntriesDoNotBreakBackNavigation() {
-    val previous = AppNavigationState(currentRoute = AppRoute.ANNOTATION)
+    val previous =
+      AppNavigationState(
+        currentRoute = AppRoute.IMPORT,
+        backStack = listOf(AppRoute.MAIN_MENU, AppRoute.TOOLS),
+      )
     val saved = previous.toSaveableState().toMutableList()
-    saved[2] = "MAIN_MENU,RETIRED_TOOL,TOOLS"
+    saved[2] = "MAIN_MENU,ANNOTATION,ANNOTATION_SELECTION,TOOLS"
 
     val restored = restoreAppNavigationState(saved)
     assertEquals(listOf(AppRoute.MAIN_MENU, AppRoute.TOOLS), restored.backStack)
@@ -64,41 +62,6 @@ class AppNavigationStateTest {
     val toolsState = importState.back()
     assertEquals(AppRoute.TOOLS, toolsState.currentRoute)
     assertNull(toolsState.initialSong)
-  }
-
-  @Test
-  fun importedAudioDraftPayloadSurvivesStateRestoreAndClearsOnBack() {
-    val state =
-      AppNavigationState()
-        .navigateTo(AppRoute.TOOLS, initialSong = null)
-        .navigateTo(AppRoute.IMPORT, initialSong = null)
-        .navigateTo(
-          route = AppRoute.ANNOTATION,
-          initialSong = null,
-          initialAudioDraftId = "draft_local",
-        )
-
-    val restored = restoreAppNavigationState(state.toSaveableState())
-
-    assertEquals("draft_local", restored.initialAudioDraftId)
-    assertEquals(AppRoute.IMPORT, restored.back().currentRoute)
-    assertNull(restored.back().initialAudioDraftId)
-  }
-
-  @Test
-  fun bundledAnnotationReturnsToTheSongListAfterRestore() {
-    val song = ShakuhachiSong(id = "shadows-in-the-fog", title = "Shadows", notes = emptyList())
-    val state =
-      AppNavigationState()
-        .navigateTo(AppRoute.TOOLS)
-        .navigateTo(AppRoute.ANNOTATION_SELECTION)
-        .navigateTo(AppRoute.ANNOTATION, initialSong = song)
-    val restored = restoreAppNavigationState(state.toSaveableState())
-
-    assertEquals(song, restored.initialSong)
-    assertEquals(AppRoute.ANNOTATION_SELECTION, restored.back().currentRoute)
-    assertNull(restored.back().initialSong)
-    assertEquals(AppRoute.TOOLS, restored.back().back().currentRoute)
   }
 
   @Test

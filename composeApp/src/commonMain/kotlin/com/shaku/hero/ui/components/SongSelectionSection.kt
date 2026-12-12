@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.data.MidiNoteSimplificationMode
 import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiTrackCandidate
@@ -463,7 +462,6 @@ fun songImportSection(
   onImportSongString: () -> Unit,
   onImportFile: (String, String) -> Unit,
   onLengthChanged: (ShakuhachiLength) -> Unit,
-  onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
   onMidiNoteSimplificationModeChanged: (MidiNoteSimplificationMode) -> Unit,
   onMidiPitchFitModeChanged: (MidiPitchFitMode) -> Unit,
   onUseCustomRange: (Boolean) -> Unit,
@@ -472,7 +470,7 @@ fun songImportSection(
   var selectedTab by remember { mutableStateOf(SongImportTab.STRING) }
   val launcher =
     rememberFilePickerLauncher(
-      type = FileKitType.File("mid", "midi", "wav", "mp3"),
+      type = FileKitType.File("mid", "midi"),
       onResult = { file ->
         if (file != null) onImportFile(file.path, file.name)
       },
@@ -511,8 +509,6 @@ fun songImportSection(
           onPreviewTrack = onPreviewMidiTrack,
           selectedLength = uiState.selectedLength,
           onLengthChanged = onLengthChanged,
-          lengthSelectionMode = uiState.lengthSelectionMode,
-          onLengthModeChanged = onLengthModeChanged,
           midiNoteSimplificationMode = uiState.midiNoteSimplificationMode,
           onMidiNoteSimplificationModeChanged = onMidiNoteSimplificationModeChanged,
           midiPitchFitMode = uiState.midiPitchFitMode,
@@ -588,8 +584,6 @@ private fun importFileTab(
   onPreviewTrack: (MidiTrackCandidate) -> Unit,
   selectedLength: ShakuhachiLength,
   onLengthChanged: (ShakuhachiLength) -> Unit,
-  lengthSelectionMode: TranscriptionLengthMode,
-  onLengthModeChanged: (TranscriptionLengthMode) -> Unit,
   midiNoteSimplificationMode: MidiNoteSimplificationMode,
   onMidiNoteSimplificationModeChanged: (MidiNoteSimplificationMode) -> Unit,
   midiPitchFitMode: MidiPitchFitMode,
@@ -615,17 +609,6 @@ private fun importFileTab(
       LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
       Spacer(modifier = Modifier.height(8.dp))
     }
-
-    HeroDropdown(
-      label = "Audio length selection",
-      options = TranscriptionLengthMode.entries,
-      selected = lengthSelectionMode,
-      onSelected = onLengthModeChanged,
-      modifier = Modifier.fillMaxWidth(),
-      optionToText = { mode ->
-        if (mode == TranscriptionLengthMode.KNOWN_LENGTH) "Use selected length" else "Detect automatically"
-      },
-    )
 
     ShakuhachiLengthSelector(
       selectedLength = selectedLength,

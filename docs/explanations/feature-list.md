@@ -2,7 +2,7 @@
 
 id: "feature-list"
 title: "Feature list"
-revision: 3
+revision: 5
 trailingNewlines: 0
 description: "Index of ShakuHero features with links to detailed explanations."
 quadrant: explanation
@@ -24,7 +24,7 @@ This index lists capabilities present in the current Android and desktop applica
 ## Music and notation
 
 - [Notation views](features/notation.md) — supported practice-oriented notation displays and text input.
-- [Song import and transcription](features/song-import.md) — MIDI, WAV/MP3, and notation-string workflows.
+- [Song import and transcription](features/song-import.md) — app MIDI/notation imports and the desktop WAV/MP3 transcription CLI.
 - [Saved songs and sharing](features/saved-songs.md) — local saved-song management and notation-text sharing.
 - [Notation image export](feature-notation-image-export.md) — export the current play-along notation as a PNG using the selected notation layout.
-- [MIDI export](feature-midi-export.md) — export selected songs and audio-derived transcriptions with timing and supported expression.
+- [MIDI export](feature-midi-export.md) — export selected songs with timing and supported expression.

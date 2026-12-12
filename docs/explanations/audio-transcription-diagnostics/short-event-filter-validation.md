@@ -2,13 +2,13 @@
 
 id: "short-event-filter-validation"
 title: "Short-event filter validation"
-revision: 3
+revision: 5
 trailingNewlines: 0
 ---
 
 # Short-event filter validation
 
-Tests use explicit score-event labels and tone-rendered fixtures; counts below are controlled regression cases, not results from GOT recordings. The three GOT source WAVs are available under the repository root at `media/test_data/` and are referenced as `../media/test_data/` when Gradle runs from `composeApp/`. No per-event-class GOT attribution is reported here.
+Tests use explicit score-event labels and tone-rendered fixtures; counts below are controlled regression cases, not results from GOT recordings. The source WAVs used for the archived GOT reports have been removed; no per-event-class GOT attribution is reported here.
 
 | Event class | Input events | Output events | Result |
 |---|---:|---:|---|

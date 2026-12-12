@@ -2,7 +2,7 @@
 
 id: "held-out-regression-protocol"
 title: "Held-out regression protocol"
-revision: 5
+revision: 7
 trailingNewlines: 0
 ---
 
@@ -10,7 +10,7 @@ trailingNewlines: 0
 
 `BundledMidiToneRoundTripTest` uses a fixed seed to select compatible bundled MIDI tracks, synthesizes them with the app sound model, and evaluates the generated audio with pYIN. Its recorded baseline is event F1 77.8%, pitch-count absolute delta 96, first-note-relative cents match 87.3%, mean duration error 40.9%, and mean onset error 352 ms. Each metric has a separate regression allowance; a gain in one cannot offset a regression in another. This is a deterministic renderer/transcriber baseline, not independent ground truth for instrument recordings.
 
-The three tracked GOT WAVs have human-validated notation. Score-backed checks compare one selected passage from each longer recording; passage selection and alignment are not independently verified, and Lament contains rain and thunder. At 80 BPM the recorded comparisons report:
+Historical score-backed comparisons used three formerly bundled GOT WAVs and human-validated notation. The source recordings and file-backed regression tests have been removed; the reported comparisons below are archived and cannot be rerun from this checkout. They covered one selected passage from each longer recording; passage selection and alignment were not independently verified, and Lament contained rain and thunder. At 80 BPM the recorded comparisons reported:
 
 | Recording | Selected length | Exact pitch-runs matched | Pitch coverage | Pitch match | Longest source-pitched / rendered-unpitched gap |
 |---|---:|---:|---:|---:|---:|

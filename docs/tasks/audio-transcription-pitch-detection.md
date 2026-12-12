@@ -5,7 +5,7 @@ This page records current evidence limits for offline WAV/MP3 transcription. Bea
 ## Current validation evidence
 
 - The offline path produces a monophonic shakuhachi-like transcription using pYIN-style pitch candidates, event grouping, and tempo estimation.
-- Three bundled GOT recordings have human-validated notation. Regression checks compare selected passages only; passage selection and audio-score alignment are not independently verified.
+- Historical reports measured three bundled GOT recordings against selected human-validated passages. The recordings and file-backed regression tests have been removed, so those real-recording metrics are not reproducible from the current repository.
 - Deterministic MIDI-to-tone roundtrips separately check the app sound model and transcriber. They do not establish accuracy on real performances.
 - Detector support, pitch-match rates, and selected-passage metrics are diagnostics, not calibrated probabilities or held-out accuracy claims.
 
@@ -13,7 +13,7 @@ This page records current evidence limits for offline WAV/MP3 transcription. Bea
 
 - The transcriber does not separate overlapping instruments or infer a complete tempo map.
 - Vibrato, meri, overtones, rests, re-articulations, background sound, and recording conditions can affect pitch and event boundaries.
-- Selected passage offsets and score targets do not provide independent onset/release ground truth. The GOT comparisons should remain diagnostic.
+- Archived GOT comparisons remain diagnostic only; the repository no longer includes the source audio or independent onset/release ground truth.
 - Measured event milliseconds are retained, but written sixteenth-note durations are approximate and cannot represent every performance timing nuance.
 
 ## Evaluation requirements

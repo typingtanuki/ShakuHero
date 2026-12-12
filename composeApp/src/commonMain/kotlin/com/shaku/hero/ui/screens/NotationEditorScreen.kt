@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.Button
-import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,7 +20,6 @@ fun NotationEditorScreen(
   uiState: SongPlaybackUiState,
   notationText: String,
   errorMessage: String?,
-  transcriptionLengthWarning: String?,
   onNotationTextChanged: (String) -> Unit,
   onBack: () -> Unit,
   onUseNotation: () -> Unit,
@@ -37,14 +35,6 @@ fun NotationEditorScreen(
         }
       },
     )
-    if (transcriptionLengthWarning != null) {
-      Text(
-        transcriptionLengthWarning,
-        color = MaterialTheme.colors.error,
-        style = MaterialTheme.typography.caption,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-      )
-    }
 
     NotationTextInput(
       value = notationText,

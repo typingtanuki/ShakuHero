@@ -11,15 +11,12 @@ import com.shaku.hero.audio.SampleClockTonePlayer
 import com.shaku.hero.audio.SongToneStyle
 import com.shaku.hero.audio.TONE_OUTPUT_FAILURE_TITLE
 import com.shaku.hero.audio.TonePlayer
-import com.shaku.hero.audio.TranscriptionLengthMode
 import com.shaku.hero.audio.elapsedMillisecondsSince
 import com.shaku.hero.audio.playNoteWithExpressionCurve
 import com.shaku.hero.audio.samplesForDurationMs
 import com.shaku.hero.audio.toneOutputFailureMessage
 import com.shaku.hero.audio.withPhraseBreathPauses
-import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
-import com.shaku.hero.data.AudioAnnotationDraft
 import com.shaku.hero.data.CustomPitchRange
 import com.shaku.hero.data.InstrumentPitchCalibration
 import com.shaku.hero.data.KskPitchCalibration
@@ -147,12 +144,9 @@ private fun centsDifference(
 data class HeroUiState(
   val showSongSelection: Boolean = true,
   val showSongPlayback: Boolean = false,
-  val showAnnotationWorkspace: Boolean = false,
   val showNotationEditor: Boolean = false,
   val notationPreviewNotes: List<ShakuhachiNoteWithRegister> = emptyList(),
   val notationEditorError: String? = null,
-  val transcriptionLengthWarning: String? = null,
-  val annotationDraftId: String? = null,
   override val availableSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongs: List<ShakuhachiSong> = emptyList(),
   override val savedSongLoadIssues: List<SavedSongLoadIssue> = emptyList(),
@@ -173,7 +167,6 @@ data class HeroUiState(
   override val lastDetectedPitch: Pair<String, Float>? = null,
   override val pitchProximity: Float = 0.0f,
   override val selectedLength: ShakuhachiLength = ShakuhachiLength.L_1_8,
-  override val lengthSelectionMode: TranscriptionLengthMode = TranscriptionLengthMode.KNOWN_LENGTH,
   override val customPitchRange: CustomPitchRange? = null,
   val tozanPitchCalibration: TozanPitchCalibration = TozanPitchCalibration(),
   val kskPitchCalibration: KskPitchCalibration = KskPitchCalibration(),
@@ -246,7 +239,6 @@ class HeroViewModel(
   },
   private val recoveryWaitScale: Float = 1f,
   private val performanceTakeStorage: PerformanceTakeStorage? = null,
-  private val annotationDraftStorage: AnnotationDraftStorage? = null,
 ) : ViewModel() {
   private val _uiState = MutableStateFlow(HeroUiState())
   val uiState: StateFlow<HeroUiState> = _uiState.asStateFlow()
@@ -1095,10 +1087,6 @@ class HeroViewModel(
     importFile(filePath, displayName)
   }
 
-  fun setLengthSelectionMode(mode: TranscriptionLengthMode) {
-    _uiState.update { it.copy(lengthSelectionMode = mode) }
-  }
-
   fun setPieceLearningMode(enabled: Boolean) {
     val resumeMatching = !enabled && isRecoveringMistake && _uiState.value.isMicrophoneEnabled
     if (!enabled && isRecoveringMistake) cancelMistakeRecovery(resumeMatching = false)
@@ -1805,12 +1793,7 @@ class HeroViewModel(
         selectedSong = null,
         notationPreviewNotes = emptyList(),
         notationEditorError = null,
-        transcriptionLengthWarning = null,
       )
-  }
-
-  fun closeAnnotationWorkspace() {
-    _uiState.value = _uiState.value.copy(showAnnotationWorkspace = false, annotationDraftId = null)
   }
 
   fun useNotationEditorSong() {
@@ -2010,52 +1993,11 @@ class HeroViewModel(
                 )
               }
             }
-          } else if (extension == "wav" || extension == "mp3") {
-            val state = _uiState.value
-            val storage = annotationDraftStorage ?: error("Audio review is unavailable on this platform.")
-            val source =
-              withContext(Dispatchers.IO) {
-                storage.copyRecording(filePath, displayName).also { copiedSource ->
-                  storage.save(
-                    AudioAnnotationDraft(
-                      id = copiedSource.id,
-                      title = copiedSource.title,
-                      audioPath = copiedSource.audioPath,
-                      sourceFingerprint = copiedSource.sourceFingerprint,
-                      sourceAudioPath = copiedSource.sourceAudioPath,
-                      durationMs = 0L,
-                      leadingSilenceMs = 0L,
-                      generatedSongBpm = 80,
-                      length = state.selectedLength,
-                      preferredLength = state.selectedLength,
-                      lengthSelectionMode = state.lengthSelectionMode,
-                      resolvedLength =
-                        if (state.lengthSelectionMode == TranscriptionLengthMode.KNOWN_LENGTH) {
-                          state.selectedLength
-                        } else {
-                          null
-                        },
-                      generatedEvents = emptyList(),
-                      reviewedEvents = emptyList(),
-                      pitchContour = emptyList(),
-                      updatedAtEpochMs = 0L,
-                    ),
-                  )
-                }
-              }
-            currentCoroutineContext().ensureActive()
-            _uiState.update {
-              it.copy(
-                showAnnotationWorkspace = true,
-                annotationDraftId = source.id,
-                isImportingFile = false,
-              )
-            }
           } else {
             _uiState.update { it.copy(isImportingFile = false) }
             showError(
               "Import Error",
-              "Unsupported file: $displayName. Choose a MIDI (.mid/.midi), WAV, or MP3 file.",
+              "Unsupported file: $displayName. Choose a MIDI (.mid/.midi) file.",
             )
           }
         } catch (e: CancellationException) {

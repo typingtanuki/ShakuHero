@@ -26,7 +26,7 @@ import org.koin.compose.viewmodel.koinViewModel
 fun ImportScreen(
   onBack: () -> Unit,
   onSongReady: (ShakuhachiSong) -> Unit,
-  onReviewTranscription: (String?) -> Unit,
+  onOpenNotationEditor: () -> Unit,
   viewModel: HeroViewModel = koinViewModel<HeroViewModel>(),
 ) {
   val uiState by viewModel.uiState.collectAsState()
@@ -34,7 +34,6 @@ fun ImportScreen(
 
   LaunchedEffect(Unit) {
     when {
-      uiState.showAnnotationWorkspace -> viewModel.closeAnnotationWorkspace()
       uiState.showNotationEditor -> viewModel.closeNotationEditor()
       uiState.showSongPlayback -> viewModel.backToSelection()
     }
@@ -42,16 +41,13 @@ fun ImportScreen(
   }
   LaunchedEffect(
     prepared,
-    uiState.showAnnotationWorkspace,
-    uiState.annotationDraftId,
     uiState.showNotationEditor,
     uiState.showSongPlayback,
     uiState.selectedSong?.id,
   ) {
     if (!prepared) return@LaunchedEffect
     when {
-      uiState.showAnnotationWorkspace -> uiState.annotationDraftId?.let(onReviewTranscription)
-      uiState.showNotationEditor -> onReviewTranscription(null)
+      uiState.showNotationEditor -> onOpenNotationEditor()
       uiState.showSongPlayback -> uiState.selectedSong?.let(onSongReady)
     }
   }
@@ -88,7 +84,6 @@ fun ImportScreen(
         onImportSongString = viewModel::importSongString,
         onImportFile = viewModel::importFile,
         onLengthChanged = viewModel::setLength,
-        onLengthModeChanged = viewModel::setLengthSelectionMode,
         onMidiNoteSimplificationModeChanged = viewModel::setMidiNoteSimplificationMode,
         onMidiPitchFitModeChanged = viewModel::setMidiPitchFitMode,
         onUseCustomRange = viewModel::useCustomRange,

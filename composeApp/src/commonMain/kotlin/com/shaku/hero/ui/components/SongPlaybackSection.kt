@@ -378,7 +378,6 @@ fun SongPlaybackSection(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text("This saves the notation to your song library.")
-          Text("It does not save the original audio or its separate audio-annotation draft.")
           OutlinedTextField(
             value = saveSongTitle,
             onValueChange = { title -> saveSongTitle = title },

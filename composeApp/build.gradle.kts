@@ -157,20 +157,6 @@ compose.desktop {
 val generatedBundledSongs = layout.buildDirectory.dir("generated/bundled-songs")
 
 val generatedImportedNotationIndex = layout.buildDirectory.dir("generated/imported-notation-index")
-val generatedAnnotationAudio = layout.buildDirectory.dir("generated/annotation-audio")
-
-tasks.register<Sync>("copyAnnotationAudio") {
-  val recordings =
-    listOf(
-      "GOT-Lament-of-the-Storm.wav",
-      "GOT-Shadows-In-The-Fog.wav",
-      "GOT-The-Suns-Warm-Embrace.wav",
-    )
-  from(recordings.map { recording -> rootProject.file("media/test_data/$recording") }) {
-    into("annotation-audio")
-  }
-  into(generatedAnnotationAudio)
-}
 
 tasks.register<JavaExec>("generateImportedNotationIndex") {
   group = "build"
@@ -214,11 +200,10 @@ tasks.register<JavaExec>("generateBundledSongs") {
 }
 
 tasks.named<ProcessResources>("desktopProcessResources") {
-  dependsOn("generateBundledSongs", "generateImportedNotationIndex", "copyAnnotationAudio")
+  dependsOn("generateBundledSongs", "generateImportedNotationIndex")
   exclude("midi/*.mid")
   from(generatedBundledSongs)
   from(generatedImportedNotationIndex)
-  from(generatedAnnotationAudio)
 }
 
 tasks.matching { it.name == "processAndroidMainJavaRes" }.configureEach {

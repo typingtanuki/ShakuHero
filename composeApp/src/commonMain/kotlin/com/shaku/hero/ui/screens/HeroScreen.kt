@@ -134,7 +134,6 @@ fun HeroScreen(
             notationText = uiState.songStringInput,
             errorMessage = uiState.notationEditorError,
             onNotationTextChanged = viewModel::setSongStringInput,
-            transcriptionLengthWarning = uiState.transcriptionLengthWarning,
             onBack = viewModel::closeNotationEditor,
             onUseNotation = viewModel::useNotationEditorSong,
           )

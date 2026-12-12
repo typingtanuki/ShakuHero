@@ -71,7 +71,6 @@ class SongImportSectionTest {
                 )
             },
             onLengthChanged = {},
-            onLengthModeChanged = {},
             onMidiNoteSimplificationModeChanged = { mode -> simplificationModes.add(mode) },
             onMidiPitchFitModeChanged = { mode -> pitchFitModes.add(mode) },
             onUseCustomRange = {},

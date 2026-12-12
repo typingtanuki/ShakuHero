@@ -9,8 +9,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import com.shaku.hero.ui.screens.AnnotationScreen
-import com.shaku.hero.ui.screens.AnnotationSongSelectionScreen
 import com.shaku.hero.ui.screens.BeginnerCourseScreen
 import com.shaku.hero.ui.screens.ChallengeScreen
 import com.shaku.hero.ui.screens.HeroScreen
@@ -34,8 +32,6 @@ enum class AppRoute {
   CHALLENGE,
   SETTINGS,
   BEGINNER_COURSE,
-  ANNOTATION,
-  ANNOTATION_SELECTION,
 }
 
 /**
@@ -90,9 +86,6 @@ fun commonNavigation() {
           onOpenTuner = {
             navigationState = navigationState.navigateTo(AppRoute.TUNER, initialSong = null)
           },
-          onOpenAnnotation = {
-            navigationState = navigationState.navigateTo(AppRoute.ANNOTATION_SELECTION, initialSong = null)
-          },
           onOpenImport = {
             navigationState = navigationState.navigateTo(AppRoute.IMPORT, initialSong = null)
           },
@@ -144,46 +137,12 @@ fun commonNavigation() {
                 initialSong = song,
               )
           },
-          onReviewTranscription = { draftId ->
-            navigationState =
-              if (draftId == null) {
-                navigationState.navigateTo(
-                  route = AppRoute.HERO,
-                  selectedPlayMode = PlayMode.PLAY_ALONG,
-                  initialSong = null,
-                )
-              } else {
-                navigationState.navigateTo(
-                  route = AppRoute.ANNOTATION,
-                  initialSong = null,
-                  initialAudioDraftId = draftId,
-                )
-              }
-          },
-        )
-
-      AppRoute.ANNOTATION_SELECTION ->
-        AnnotationSongSelectionScreen(
-          onBack = { navigationState = navigationState.back() },
-          onSelectSong = { song ->
-            navigationState = navigationState.navigateTo(AppRoute.ANNOTATION, initialSong = song, initialAudioDraftId = null)
-          },
-          onResumeDraft = { draftId ->
-            navigationState = navigationState.navigateTo(AppRoute.ANNOTATION, initialSong = null, initialAudioDraftId = draftId)
-          },
-        )
-
-      AppRoute.ANNOTATION ->
-        AnnotationScreen(
-          initialSong = navigationState.initialSong,
-          initialDraftId = navigationState.initialAudioDraftId,
-          onBack = { navigationState = navigationState.back() },
-          onUseReviewedResult = { song ->
+          onOpenNotationEditor = {
             navigationState =
               navigationState.navigateTo(
-                route = AppRoute.PLAY_MODE_SELECTION,
+                route = AppRoute.HERO,
                 selectedPlayMode = PlayMode.PLAY_ALONG,
-                initialSong = song,
+                initialSong = null,
               )
           },
         )

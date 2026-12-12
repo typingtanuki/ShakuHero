@@ -2,7 +2,7 @@
 
 id: "ui-reference"
 title: "UI reference"
-revision: 55
+revision: 69
 trailingNewlines: 0
 description: "Current ShakuHero screens, modes, tools, imports, and user-visible behavior across practice and settings."
 quadrant: reference
@@ -14,13 +14,12 @@ This page describes user-facing screens and controls currently present in ShakuH
 
 ## Main menu
 
-The home screen has exactly three primary actions: **Play**, **Tools**, and **Settings**. **Play** opens a mode chooser with **Listen**, **Training**, **Play Along**, **Challenge**, and **Learn**. Listen opens the song playback screen without microphone pitch matching controls. Training opens Play Along with Piece Learning enabled. Play Along opens the ordinary Hero experience with Piece Learning initially off. Challenge opens Challenge Mode; Learn opens the beginner course. **Tools** opens the tuner, audio annotation editor, and song import tools. Settings continues to open the existing settings screen.
+The home screen has exactly three primary actions: **Play**, **Tools**, and **Settings**. **Play** opens a mode chooser with **Listen**, **Training**, **Play Along**, **Challenge**, and **Learn**. Listen opens the song playback screen without microphone pitch matching controls. Training opens Play Along with Piece Learning enabled. Play Along opens the ordinary Hero experience with Piece Learning initially off. Challenge opens Challenge Mode; Learn opens the beginner course. **Tools** opens the tuner and MIDI/notation import tools. Settings continues to open the existing settings screen.
 
 ## Tools
 
 - **Tuner** opens the existing real-time pitch and calibration screen.
-- **Annotation** opens the song selection list, then the spectrogram and note-annotation editor for the chosen recording.
-- **Import** opens the **String** and **File** import workflows. String accepts notation text and shows a live notation preview. File accepts MIDI, WAV, and MP3; MIDI import shows ranked track/channel candidates, instrument rationale, pitch-fit score, and recommended flute length. The file workflow lets users preserve repeated attacks or merge touching repeats, and choose best fit across flute lengths or the selected Shakuhachi Length; changing an option re-converts the current file. Preview a candidate before choosing **Use track**; skipped tracks show their reasons. File processing shows progress, and failed MIDI imports clear previous results and distinguish invalid files, unsupported formats, and no suitable tracks. For details, see [Selecting imported MIDI tracks](ui-reference/midi-track-selection-and-audition.md). WAV/MP3 import transcribes the audio and opens the notation review editor. The file workflow offers **Use selected length** and **Detect automatically** modes beside the Shakuhachi Length and custom-tuning-range controls. Automatic length ambiguity is shown in notation review. After importing notation text or selecting a MIDI track, the app returns to the Play mode chooser so the imported song can be opened in Listen, Training, Play Along, or Challenge. Audio transcription opens the review editor in Play Along; **Use notation** opens the reviewed song for playback.
+- **Import** opens the **String** and **File** workflows. String accepts notation text and shows a live preview. File accepts MIDI only and shows ranked track/channel candidates, instrument rationale, pitch-fit score, and recommended flute length. Users can preserve repeated attacks or merge touching repeats, choose MIDI flute-fit options, and preview a candidate before **Use track**. Skipped tracks show their reasons; failed imports distinguish invalid files, unsupported formats, and no suitable tracks. See [Selecting imported MIDI tracks](ui-reference/midi-track-selection-and-audition.md).
 
 ## Tuner
 
@@ -41,14 +40,13 @@ The home screen has exactly three primary actions: **Play**, **Tools**, and **Se
 - Song rows show available school, catalog, artist, and century metadata. The generic `Traditional / Anonymous` artist attribution is omitted from the row. Metadata is not inferred when it is unknown.
 - The filter menu contains the existing difficulty checkboxes for meri, dai-meri, Kan, and dai-kan notes, plus multi-select **Catalog** and **School** checkboxes when values are available. Catalog and school selections combine as filters; multiple selections within one category match any selected value. These filters preserve the source and text-search controls.
 - Search matches title, Japanese title, artist, catalog, school, and century.
-- String and file imports are no longer tabs in the mode song selector. Use **Tools > Import**; text input and preview, MIDI re-attack handling and flute-fit choices with candidate audition, audio length selection, and custom-range controls are described under [Tools](#tools).
-- Imported WAV/MP3 audio opens the notation review editor before playback. The **Use notation** action opens the resulting song for practice.
+- MIDI and notation-text imports are centralized under **Tools > Import**; text preview, MIDI re-attack handling, candidate audition, flute-fit choices, and custom-range controls are described under [Tools](#tools).
 
 Bundled English/Japanese titles, catalogs, centuries, and artist/composer metadata come from the build-time song catalog. School labels are included only where the catalog identifies them; see [Data models](data-models.md).
 
 ### Notation review
 
-After importing WAV/MP3 audio from **Tools > Import**, the review screen places editable string notation in the upper third and a live notation preview in the lower two-thirds. **Use notation** opens the resulting song for practice. The **String** import tab provides the same live preview while entering notation and loads valid input into the Play mode chooser.
+The **String** import tab provides a live preview while entering notation and loads valid input into the Play mode chooser.
 
 ### Playback
 
@@ -70,7 +68,7 @@ The course lists prerequisite-ordered lessons with objectives, instructions, and
 
 ## Challenge Mode
 
-Challenge uses the dynamic practice layout and the same song catalog selection as other playback modes. String and File imports are centralized under **Tools > Import**; after choosing an imported notation string or MIDI track, choose Challenge from the Play mode chooser. Audio transcription opens the review editor before practice. Challenge playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
+Challenge uses the dynamic practice layout and the same song catalog selection as other playback modes. String and File imports are centralized under **Tools > Import**; after choosing an imported notation string or MIDI track, choose Challenge from the Play mode chooser. Challenge playback includes a countdown/lead-in and its own progress/accuracy feedback. Its **Song settings** cog appears in the page toolbar during both song selection and playback and opens the length and tempo controls; notation remains fixed to the dynamic challenge layout. The time-signature marker is hidden in the current screen; this does not alter the stored meter.
 
 ## Settings
 

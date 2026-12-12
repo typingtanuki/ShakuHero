@@ -13,11 +13,8 @@ val sdkVersions = libs.versions.android
 extensions.configure<ApplicationExtension> {
   namespace = "com.shaku.hero"
   sourceSets.getByName("main").assets.setSrcDirs(
-    listOf(bundledSongAssets, project(":composeApp").layout.buildDirectory.dir("generated/annotation-audio")),
+    listOf(bundledSongAssets),
   )
-  androidResources {
-    noCompress += "wav"
-  }
   compileSdk {
     version =
       release(sdkVersions.compileSdk.get().toInt()) {
@@ -76,6 +73,5 @@ tasks.register<Copy>("copyBundledSongCatalogToAndroidAssets") {
 }
 
 tasks.named("preBuild") {
-  dependsOn(":composeApp:copyAnnotationAudio")
   dependsOn("copyBundledSongCatalogToAndroidAssets")
 }

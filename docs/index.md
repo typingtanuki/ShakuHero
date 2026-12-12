@@ -12,7 +12,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## How-to guides
 
-- [Import a file or notation string](how-tos/import-midi-songs.md) — choose a MIDI, WAV, or MP3 file, or load notation text.
+- [Import a MIDI file or notation string](how-tos/import-midi-songs.md) — import MIDI files or load notation text.
 - [Adjust a practice session](how-tos/use-advanced-practice-features.md) — use tempo, notation, filters, and Challenge mode.
 - [Record and replay a performance](how-tos/record-and-replay-take.md) — capture, replay, mix, and remove a local take.
 - [Build and test ShakuHero](how-tos/build-and-test.md) — build Android and desktop targets, run tests, check style, and install a debug build.
@@ -24,12 +24,12 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 - [UI reference](reference/ui-reference.md) — screens, controls, and their purpose.
 - [Selecting imported MIDI tracks](reference/ui-reference/midi-track-selection-and-audition.md) — compare ranked MIDI candidates, audition converted tracks, and choose a practice version.
-- [Saving songs and audio drafts](reference/ui-reference/saving-songs-and-audio-drafts.md) — save notation to the local library independently of audio drafts.
+- [Saving songs to the library](reference/ui-reference/saving-songs-to-library.md) — save notation to the local library independently of playback recordings.
 - [Import and lesson navigation](reference/ui-reference/navigation-history.md) — return to the originating route and restore song payloads after activity recreation.
 - [Custom preset and shared notation appearance](reference/ui-reference/notation-settings-scope.md) — separate Custom notation styles from font and size shared across presets.
-- [Notation entry and preview](reference/ui-reference/notation-entry-preview.md) — shared text entry and non-interactive previews in import and review.
+- [Notation entry and preview](reference/ui-reference/notation-entry-preview.md) — text entry, validation, and previews in import and notation editing.
 - [Shared instrument selectors](reference/ui-reference/shared-instrument-controls.md) — standard length, range, and notation preset choices across screens.
-- [Labeled toggle controls](reference/ui-reference/labeled-toggle-controls.md) — one accessible target for annotation, course completion, and song setting toggles.
+- [Labeled toggle controls](reference/ui-reference/labeled-toggle-controls.md) — accessible course-completion and song-setting toggles.
 - [MIDI export](reference/ui-reference/midi-export.md) — export selected songs as MIDI; Android uses Music storage.
 - [Playback action during countdown](reference/ui-reference/countdown-playback-action.md) — pause controls cancel a pending countdown in Play Along and Challenge.
 - [Shared countdown and calibration dialogs](reference/ui-reference/shared-countdown-calibration.md) — countdown overlays and Tozan/KSK calibration controls.
@@ -39,11 +39,8 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 - [Play Along controls](reference/ui-reference/play-along-controls.md) — standard playback without take, loop, or Piece Learning controls.
 - [Shared page headers](reference/ui-reference/shared-page-headers.md) — consistent arrow/title navigation with optional subtitles and actions.
 - [Play and Tools action cards](reference/ui-reference/selection-action-cards.md) — large colorful icon buttons for mode and tool choices.
-- [Annotation generation progress](reference/ui-reference/annotation-generation-progress.md) — percentage progress for source and generated spectrograms.
-- [Responsive screen layouts](reference/ui-reference/responsive-layouts.md) — scrollable main menu, adaptive settings panes, and wrapping annotation actions.
+- [Responsive screen layouts](reference/ui-reference/responsive-layouts.md) — scrollable main menu, adaptive settings panes, and wrapping action rows.
 - [Tuner notation selection](reference/ui-reference/tuner-notation-selection.md) — choose the note and register style displayed in tuner mode.
-- [Audio annotation editor](reference/got-audio-annotation.md) — pYIN spectrogram/timeline controls and session-only editing.
-- [Android TalkBack validation](reference/got-audio-annotation/android-talkback-validation.md) — Android 16 accessibility labels and annotation actions checked on device.
 - [Repository map](reference/repository-map.md) — module, source-set, and root-directory responsibilities.
 - [Third-party assets](reference/third-party-assets.md) — attribution and usage terms for bundled assets.
 - [Dependencies](reference/dependencies.md) — direct libraries and dependency-version source.
@@ -76,12 +73,12 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Explanations
 
-- [Audio transcription diagnostics](explanations/audio-transcription-diagnostics.md) — evidence, multi-recording measurements, and validation limits.
-- [Tempo estimation validation](explanations/audio-transcription-diagnostics/tempo-estimation-validation.md) — raw detector estimates, applied BPM, accent aliases, and evidence limits.
-- [Held-out regression protocol](explanations/audio-transcription-diagnostics/held-out-regression-protocol.md) — fixed-seed metrics and gates for MIDI, GOT, scale, and artifact cases.
-- [GOT pYIN relative-pitch probe](explanations/audio-transcription-diagnostics/got-pyin-relative-pitch-probe.md) — exploratory pitch-candidate evidence and its limits.
-- [GOT sixteenth-grid feature diagnostic](explanations/audio-transcription-diagnostics/got-sixteenth-grid-feature-diagnostic.md) — note-event feature comparisons against human-validated passages.
-- [Short-event filter validation](explanations/audio-transcription-diagnostics/short-event-filter-validation.md) — controlled regression examples for transient filtering.
+- [Audio transcription diagnostics](explanations/audio-transcription-diagnostics.md) — historical evidence from formerly bundled recordings and current validation limits.
+- [Tempo estimation validation](explanations/audio-transcription-diagnostics/tempo-estimation-validation.md) — archived real-recording tempo estimates and current evidence limits.
+- [Held-out regression protocol](explanations/audio-transcription-diagnostics/held-out-regression-protocol.md) — historical metrics and current MIDI/synthetic regression scope; GOT recordings are no longer bundled.
+- [GOT pYIN relative-pitch probe](explanations/audio-transcription-diagnostics/got-pyin-relative-pitch-probe.md) — archived pitch-candidate analysis of recordings no longer in the repository.
+- [GOT sixteenth-grid feature diagnostic](explanations/audio-transcription-diagnostics/got-sixteenth-grid-feature-diagnostic.md) — archived note-event comparisons against human-validated passages.
+- [Short-event filter validation](explanations/audio-transcription-diagnostics/short-event-filter-validation.md) — controlled synthetic regression examples for transient filtering.
 - [Accompanied-recording assessment](explanations/audio-transcription-diagnostics/accompanied-recording-assessment.md) — monophonic transcription scope and evidence required before considering source separation.
 - [Offline transcription architecture](explanations/architecture/offline-audio-transcription.md) — pYIN candidate extraction and note grouping.
 - [Architecture](explanations/architecture.md) — system boundaries, shared components, and data flows.
@@ -93,7 +90,7 @@ ShakuHero is a multiplatform shakuhachi practice app for Android and desktop. Th
 
 ## Investigations
 
-- [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — provisional score-grid offsets and their validation limits.
+- [GOT audio-to-score alignment candidates](investigations/got-audio-score-alignment.md) — archived provisional score-grid offsets; source recordings are no longer included.
 
 ## Work trackers
 

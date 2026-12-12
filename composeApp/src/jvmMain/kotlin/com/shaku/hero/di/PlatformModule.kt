@@ -1,16 +1,12 @@
 package com.shaku.hero.di
 
 import com.shaku.hero.DesktopAudioCapture
-import com.shaku.hero.audio.AnnotationAudioPlayer
-import com.shaku.hero.audio.AnnotationAudioPlayerJvm
 import com.shaku.hero.audio.AudioCapture
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.TonePlayerJvm
-import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.AppPreferences
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.BeginnerCourseProgressStorage
-import com.shaku.hero.data.JvmAnnotationDraftStorage
 import com.shaku.hero.data.JvmAppPreferences
 import com.shaku.hero.data.JvmAudioFileReader
 import com.shaku.hero.data.JvmBeginnerCourseProgressStorage
@@ -37,7 +33,6 @@ actual fun platformModule(): Module =
     single<NotationSettingsRepository> { JvmNotationSettingsRepository() }
     single<SavedSongStorage> { JvmSavedSongStorage() }
     single<BeginnerCourseProgressStorage> { JvmBeginnerCourseProgressStorage() }
-    single<AnnotationDraftStorage> { JvmAnnotationDraftStorage() }
     single<PerformanceTakeStorage> { JvmPerformanceTakeStorage() }
     single<NotationImageExportService> { JvmNotationImageExportService() }
     single<MidiExportService> { JvmMidiExportService() }
@@ -45,6 +40,5 @@ actual fun platformModule(): Module =
     single<MidiResourceReader> { JvmMidiResourceReader() }
     single<AudioCapture> { DesktopAudioCapture() }
     single<TonePlayer> { TonePlayerJvm() }
-    single<AnnotationAudioPlayer> { AnnotationAudioPlayerJvm() }
     single<AudioFileReader> { JvmAudioFileReader() }
   }

@@ -5,12 +5,10 @@ import com.shaku.hero.audio.GoertzelNoteDetector
 import com.shaku.hero.audio.PitchDetector
 import com.shaku.hero.audio.TonePlayer
 import com.shaku.hero.audio.YinPitchDetector
-import com.shaku.hero.data.AnnotationDraftStorage
 import com.shaku.hero.data.MidiParser
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiSongDatabase
-import com.shaku.hero.viewmodel.AnnotationViewModel
 import com.shaku.hero.viewmodel.BeginnerCourseViewModel
 import com.shaku.hero.viewmodel.ChallengeViewModel
 import com.shaku.hero.viewmodel.HeroViewModel
@@ -45,14 +43,12 @@ val commonModule =
         get(),
         tonePlayer = getOrNull(),
         performanceTakeStorage = getOrNull(),
-        annotationDraftStorage = getOrNull<AnnotationDraftStorage>(),
       )
     }
     factory { ChallengeViewModel(get(), get(), get(), get(), get(), get(), getOrNull<TonePlayer>()) }
     factory { TunerViewModel(get(), get(), get()) }
     factory { SettingsViewModel(get()) }
     factory { BeginnerCourseViewModel(get()) }
-    factory { AnnotationViewModel(get(), get(), get(), get(), get()) }
   }
 
 expect fun platformModule(): Module

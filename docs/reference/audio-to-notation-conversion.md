@@ -2,15 +2,15 @@
 
 id: "audio-to-notation-conversion"
 title: "Audio-to-notation conversion"
-revision: 40
+revision: 47
 trailingNewlines: 0
-description: "Current behavior and limits of offline audio-to-notation transcription."
+description: "Current behavior and limits of desktop WAV/MP3 transcription through the CLI."
 quadrant: reference
 ---
 
 # Audio-to-notation conversion
 
-This reference describes the current offline WAV/MP3 transcription path. The goal is to map a monophonic shakuhachi-like recording to ShakuHero note identities, registers, measured event durations, and a tempo estimate. It is not a polyphonic source-separation system or a score recognizer. Real-time tuner input continues to use YIN; file transcription analyzes the full recording with the offline probabilistic-YIN implementation.
+This reference describes the desktop CLI’s offline WAV/MP3 transcription path; the app has no audio import or review editor. The goal is to map a monophonic shakuhachi-like recording to ShakuHero note identities, registers, measured event durations, and a tempo estimate. It is not a polyphonic source-separation system or a score recognizer. Real-time tuner input continues to use YIN; file transcription analyzes the full recording with the offline probabilistic-YIN implementation.
 
 ## Input and analysis flow
 
@@ -27,13 +27,13 @@ This is ShakuHero's pYIN-style probabilistic YIN implementation, not a call to a
 
 ## Selecting the shakuhachi length
 
-File transcription can use either a known length or automatic inference. The Tools > Import UI defaults to **Use selected length**, which evaluates only the selected flute's pitch table; **Detect automatically** compares all supported lengths. The desktop transcription CLI defaults to automatic inference. Its `--length <ShakuhachiLength>` option fixes a known length, while `--auto-length` explicitly selects automatic inference.
+File transcription can use either a known flute length or automatic inference. The desktop CLI defaults to automatic inference. Its `--length <ShakuhachiLength>` option fixes a known length, while `--auto-length` explicitly selects automatic inference.
 
 For automatic inference, each supported length is evaluated against its complete pitch/register table, including meri and dai-meri identities. Every frame above the recovery RMS threshold contributes at most one match: the highest-probability pYIN candidate within 80 cents of a supported pitch. Stable per-length recording-tuning estimates are retained for diagnostics but are not used to shift this scoring tolerance. Lengths rank first by matched-frame count, then by mean absolute pitch error.
 
 The transcriber retains alternative lengths when they are within one percent of the best matched-frame count (at least one frame) and within 15 cents of the best mean pitch error. When more than one length is plausible, the requested length is used only as a display fallback if it is among those candidates; otherwise the best-scoring length is shown. The result marks the selection ambiguous and keeps each candidate's tuning estimate, but withholds a single recording-tuning estimate. Identical or insufficient pitch evidence cannot establish the physical flute length.
 
-The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. Recording-tuning estimates are diagnostic only and do not affect length scoring or note classification. Applying the estimate during length scoring increased GOT Shadows from 26 to 44 events (outside the 24–40 gate); these are not held-out instrument-length results. Ambiguities remain visible rather than being hidden by the preferred length.
+The match count is frame-based, not a count of distinct note events. Recording-tuning estimates are computed from stable non-meri matches, requiring at least three distinct non-meri pitches with at least four candidate frames each, offsets within ±40 cents, and median offsets agreeing within 15 cents. Recording-tuning estimates are diagnostic only and do not affect length scoring or note classification. Applying the estimate during length scoring historically increased the now-removed GOT Shadows recording from 26 to 44 events (outside the 24–40 gate); this archived diagnostic is not a held-out instrument-length result and cannot be reproduced from this repository. Ambiguities remain visible rather than being hidden by the preferred length.
 
 ## Supported pitch choice and meri mapping
 
@@ -55,9 +55,9 @@ The tempo detector accumulates 10 ms RMS envelope frames and uses positive RMS i
 
 The estimate is a single initial BPM for this transcription result. It does not infer a full tempo map from expressive rubato. The detector's confidence is onset-envelope periodicity, not score accuracy.
 
-## Continuous F0 contour and annotation review
+## Frame-level F0 contour data
 
-`AudioTranscription` retains the Viterbi-selected pYIN fundamental frequency at each analysis-window center before period-alias correction, supported-note promotion and modulation stabilization. The annotation editor overlays this raw contour on the source spectrogram while keeping automatic transcription labels and human reference labels in separate lanes. The contour is not quantized to note-table semitones; gaps remain visible as breaks. Line opacity reflects pYIN periodicity support, not probability of correctness. This lets reviewers inspect bends, vibrato, attacks, and low-energy gaps without the app asserting gesture labels. Existing human-validated GOT scores do not annotate sub-note gestures and cannot validate automatic gesture segmentation.
+`AudioTranscription` retains the Viterbi-selected pYIN fundamental frequency at each analysis-window center before period-alias correction, supported-note promotion, and modulation stabilization. The contour is an in-memory diagnostic; it is not exported in lossless song text, and the app no longer has a spectrogram or annotation editor. Gaps remain visible, and pYIN support is not a probability of correctness. Historical GOT scores do not annotate sub-note gestures and cannot validate automatic gesture segmentation.
 
 ## Note boundaries and duration values
 
@@ -105,7 +105,7 @@ Desktop notation playback uses embedded measured note/rest durations and leading
 - Some note identity ambiguity is unavoidable when two register/note combinations share nearly the same pitch, or when an overtone is stronger than the fundamental.
 - The generated sixteenth-grid notation is an approximation. Measured milliseconds are retained separately; the selected BPM does not prove that every onset lies on a rigid grid.
 
-For pitch identity ambiguity and manual review, see [Acoustic pitch and notation identity](audio-to-notation-conversion/pitch-identity-ambiguity.md).
+For pitch-identity ambiguity and diagnostic alternatives, see [Acoustic pitch and notation identity](audio-to-notation-conversion/pitch-identity-ambiguity.md).
 
 For short three-pitch bends, see [Short pitch-bend crossings](audio-to-notation-conversion/pitch-bend-crossings.md).
 

@@ -2,9 +2,9 @@
 
 id: "architecture"
 title: "ShakuHero architecture"
-revision: 16
+revision: 20
 trailingNewlines: 0
-description: "Application components, platform boundaries and normal audio import, annotation and playback data flows."
+description: "Application components, platform boundaries, MIDI and notation imports, desktop audio-transcription CLI, and playback data flows."
 quadrant: explanation
 ---
 
@@ -93,7 +93,7 @@ Hero recording attaches a sample observer to the existing `AudioCapture` stream,
 ### Song inputs and sharing
 
 - Bundled MIDI resources are converted by the `generateBundledSongs` build task into a serialized song catalog; runtime selection loads that catalog. User-selected MIDI files are parsed and converted at runtime.
-- WAV/MP3 imports are streamed through the platform `AudioFileReader` and analyzed by `FluteTranscriptionEngine`; transcription opens in a notation review editor before practice.
+- Desktop WAV/MP3 transcription runs through the `transcribe` CLI, using the JVM `AudioFileReader` and `FluteTranscriptionEngine`; audio import and review are not available in the app UI.
 - Manual notation text is parsed by `SongNotationParser`; valid text can be loaded into the normal song-selection and playback path.
 - User-saved songs are stored through `SavedSongStorage`. Sharing uses a versioned notation-text representation; Android opens the native chooser and desktop copies the text to the system clipboard.
 

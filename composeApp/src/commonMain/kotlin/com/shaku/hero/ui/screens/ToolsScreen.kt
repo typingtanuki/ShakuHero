@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.runtime.Composable
@@ -23,7 +22,6 @@ import com.shaku.hero.ui.components.PageHeader
 fun ToolsScreen(
   onBack: () -> Unit,
   onOpenTuner: () -> Unit,
-  onOpenAnnotation: () -> Unit,
   onOpenImport: () -> Unit,
 ) {
   Column(
@@ -41,14 +39,6 @@ fun ToolsScreen(
         onClick = onOpenTuner,
         backgroundColor = MaterialTheme.colors.secondary,
         contentColor = MaterialTheme.colors.onSecondary,
-        modifier = Modifier.fillMaxWidth(),
-      )
-      ActionCardButton(
-        title = "Annotation",
-        icon = Icons.Default.Edit,
-        onClick = onOpenAnnotation,
-        backgroundColor = MaterialTheme.colors.primary,
-        contentColor = MaterialTheme.colors.onPrimary,
         modifier = Modifier.fillMaxWidth(),
       )
       Text("Import", style = MaterialTheme.typography.h6)

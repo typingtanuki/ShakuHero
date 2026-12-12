@@ -2,7 +2,7 @@
 
 ## Scope
 
-This report records provisional passage offsets for the three GOT recordings with human-validated score targets. The score files were not modified. The WAVs are 129.87 s (Lament), 177.91 s (Shadows), and 154.93 s (Sun), while the matched notation passages contain 164, 187, and 236 sixteenth-note cells respectively. The recordings therefore cannot be compared end-to-end against the shorter score excerpts.
+This is an archived report from the three GOT recordings formerly stored in the repository. Their WAV files and file-backed regression tests have been removed; the measurements below cannot be reproduced from the current checkout. The score files were not modified. The WAVs were 129.87 s (Lament), 177.91 s (Shadows), and 154.93 s (Sun), while the matched notation passages contain 164, 187, and 236 sixteenth-note cells respectively. The recordings therefore could not be compared end-to-end against the shorter score excerpts.
 
 ## Candidate alignment results
 
@@ -89,27 +89,10 @@ After passage selection, a second diagnostic scans each distinct adjacent score 
 
 Generated-event matching again requires relative pitch within 100 cents and onset within four sixteenths of the selected transition; onset errors are conditional on that window. Compared with direct candidate-mass passage alignment, this method did not improve correspondence counts or timing errors. Its local boundary estimates shifted from the rigid grid by roughly 1–2 sixteenths, but that may reflect score/audio timing differences as well as detector boundaries. No production onset/release change is justified by these conditional pYIN estimates.
 
-Reproduce the pYIN alignment diagnostic with the desktop test command under Reproduction; it uses the three tracked GOT WAV fixtures.
+These pYIN alignment diagnostics are archived results from formerly tracked GOT WAVs. The recordings and file-backed tests have been removed, so the results cannot be reproduced from the current checkout.
 
 
-
-The diagnostic is test-only and does not alter transcription output or human-validated scores. Reproduce with:
-
-```bash
-./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.PyinEventUncertaintyDiagnosticTest" --no-daemon --rerun
-```
-
-## Reproduction
-
-From the repository root, with the tracked GOT WAV fixtures present under `media/test_data/`:
-
-```bash
-./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.*.gotTranscriptionSixteenthGridFeatureDiagnostic" --no-daemon --rerun --info
-```
-
-The diagnostic passed on 2026-11-10. The aligned offsets and error counts above are its observed output; no transcription algorithm changed for this report.
-
-## Source-verified Sun corrections (2026-11-22)
+## Source-verified Sun corrections (2026-11-22; archived)
 
 User review identified sustained vibrato misread as alternating meri/dai-meri notes and a short false low-register note at a high-register transition. These checks use fixed source-time windows, not score alignment or output note numbers that change after correction.
 
@@ -122,10 +105,5 @@ Supported-anchor interpolation excludes brief low-periodicity recovery detours b
 
 The false low period is not simply an octave error: it can explain simultaneous third/fourth harmonics even when the fundamental and lower harmonics are absent. Recovery requires a short, high-flanked excursion, a strong coherent upper spectral component, very weak lower components and clear dominance over competing non-octave components. Ambiguous cases remain unchanged. A spectral-only replacement receives zero pYIN probability/periodicity rather than invented confidence.
 
-`SunRecordingTranscriptionTest` checks the original private WAV with SHA-256 `8192d6a06d4b419c75be018a44ab3b766b00553ce6c489dc1aee029335dcf833`. All 89 relevant transcription/helper/window/roundtrip tests, including the full source regression, passed with no skips. New deterministic controls cover genuine short low notes, stronger upper harmonics, ambiguous mixtures, independent reattacks, nearby held pitches, grace notes and unvoiced gaps. No score-guided key shift or blanket meri/short-event filtering was added. This is a targeted user-reviewed regression, not a complete independently labelled performance corpus.
+The former `SunRecordingTranscriptionTest` checked the private source recording and related regression cases. The recording and file-backed test have since been removed; the observations above are historical and cannot be reproduced from this repository.
 
-Reproduce with the private source present:
-
-```bash
-./gradlew :composeApp:desktopTest --tests "com.shaku.hero.audio.SunRecordingTranscriptionTest"
-```

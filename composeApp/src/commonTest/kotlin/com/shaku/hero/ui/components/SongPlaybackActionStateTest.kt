@@ -27,12 +27,12 @@ class SongPlaybackActionStateTest {
 
   @OptIn(ExperimentalTestApi::class)
   @Test
-  fun playbackSaveActionExplainsThatAudioDraftIsSeparate() =
+  fun playbackSaveActionExplainsItSavesNotation() =
     runComposeUiTest {
       val song =
         ShakuhachiSong(
           id = "reviewed_audio",
-          title = "Imported audio review",
+          title = "Imported notation",
           notes =
             listOf(
               ShakuhachiNoteWithRegister(
@@ -74,7 +74,7 @@ class SongPlaybackActionStateTest {
       assertTrue(losslessCopyRequested)
       onNodeWithContentDescription("Song actions").performClick()
       onNodeWithText("Save song to library").performClick()
-      onNodeWithText("does not save the original audio", substring = true).assertExists()
+      onNodeWithText("This saves the notation to your song library.").assertExists()
       onNodeWithText("Song title").assertExists()
       onNodeWithText("Save song").performClick()
 
