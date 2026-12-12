@@ -1,6 +1,10 @@
 # Release notes
 ## Unreleased
 
+- Run the build, test, and lint checks and the Android APK build manually from the GitHub Actions tab; pushes and pull requests no longer start workflows.
+- Use the ShakuHero name for the Android app label and exported Music/Pictures folders.
+- Add independent scripts to build selected CLI JARs or the APK and sync ShakuFinder notation resources.
+- Remove the in-app audio annotation editor and draft storage, and remove the bundled GOT WAV recordings. Keep WAV/MP3 transcription available through the desktop CLI.
 - Retire unused external acoustic research and weak-label tooling while retaining generic pYIN diagnostics.
 - Keep volume ramps at their attained level through tone release; Atari now triggers only for explicit repeated-note articulations.
 - Drive guide playback, tone-only annotation progress, rests, seeks, speed changes, loops, and pause/resume from the PCM sample clock.
