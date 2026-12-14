@@ -1,6 +1,7 @@
-build
-composeApp/build
-.gradle
+# Gradle and Kotlin project caches and build outputs
+build/
+.gradle/
+.kotlin/
 local.properties
 composeApp/src/androidMain/assets/midi
 androidApp/src/main/assets/midi/
@@ -10,7 +11,6 @@ composeApp/src/commonMain/composeResources/drawable/logo.png
 .idea/caches
 How to shakuhachi*.pdf
 screenshots
-.kotlin/errors
 __pycache__
 
 # Beads / Dolt files (added by bd init)
