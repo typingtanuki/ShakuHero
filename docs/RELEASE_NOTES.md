@@ -1,6 +1,7 @@
 # Release notes
 ## Unreleased
 
+- Stop including the Iwamoto lesson scan in the repository; retain its bibliographic citation and the Classic notation font.
 - Run the build, test, and lint checks and the Android APK build manually from the GitHub Actions tab; pushes and pull requests no longer start workflows.
 - Use the ShakuHero name for the Android app label and exported Music/Pictures folders.
 - Add independent scripts to build selected CLI JARs or the APK and sync ShakuFinder notation resources.
