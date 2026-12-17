@@ -51,6 +51,8 @@ Eligible tracks are retained as separate candidates, ordered by instrument famil
 
 MIDI conversion can retain velocity and selected expression data. The `disableVolume` CLI option omits starting-volume and fade/crescendo transcription; it does not disable every independent MIDI control such as pitch bend or vibrato. See [notation text syntax](shakuhachi-notation.md#text-input-grammar) for which dynamics can be represented in the text format.
 
+For guide playback, a zero MIDI release velocity uses the normal release envelope. Low positive velocities can lengthen the release, but its nominal duration is capped at 300 ms so it cannot ring for seconds through a rest.
+
 The result is a playable monophonic approximation, not preservation of source instrument fingerings, all polyphonic parts, or arbitrary MIDI expression. For WAV/MP3-to-notation behavior, see [offline audio-to-notation conversion](audio-to-notation-conversion.md).
 
 ## Time signature and measures

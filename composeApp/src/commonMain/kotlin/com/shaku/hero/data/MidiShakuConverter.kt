@@ -890,7 +890,13 @@ class MidiShakuConverter(
               },
             volume = if (transcribeVolumeDynamics) currentMidi.velocity else 1f,
             attackStrength = if (transcribeVolumeDynamics) currentMidi.velocity else 1f,
-            releaseStrength = currentMidi.releaseVelocity,
+            // Zero is common even when the MIDI source supplies no release dynamics.
+            releaseStrength =
+              if (currentMidi.releaseVelocity == 0f) {
+                DEFAULT_MIDI_RELEASE_STRENGTH
+              } else {
+                currentMidi.releaseVelocity.coerceAtLeast(MIN_MIDI_RELEASE_STRENGTH)
+              },
             decay = initialExpression?.decay ?: currentMidi.decay,
             pitchBend = initialExpression?.pitchBend ?: currentMidi.pitchBend,
             expression =
@@ -953,6 +959,8 @@ class MidiShakuConverter(
   companion object {
     const val BUNDLED_SONGS_RESOURCE = "bundled-songs.json"
     const val IMPORTED_NOTATION_INDEX_RESOURCE = "imported-notation-index.json"
+    private const val DEFAULT_MIDI_RELEASE_STRENGTH = 0.5f
+    private const val MIN_MIDI_RELEASE_STRENGTH = 0.25f // 300 ms nominal envelope release.
 
     fun computeSongComplexity(notes: List<ShakuhachiNoteWithRegister?>): Int {
       if (notes.isEmpty()) return 0

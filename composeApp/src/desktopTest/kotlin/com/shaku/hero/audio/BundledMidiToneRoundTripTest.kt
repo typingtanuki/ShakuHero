@@ -189,7 +189,7 @@ class BundledMidiToneRoundTripTest {
           }
         EvaluationEvent(
           pitchCents = frequency?.let { pitchHz -> 1200.0 * ln(pitchHz) / LN_TWO },
-          durationMs = note.measuredDurationMs?.toDouble() ?: note.noteDuration * SIXTEENTH_MS_PER_BPM / bpm,
+          durationMs = (note.measuredDurationMs ?: gridDurationMs(note.noteDuration, bpm)).toDouble(),
         )
       }
 

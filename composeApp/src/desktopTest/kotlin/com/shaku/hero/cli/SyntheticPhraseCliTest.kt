@@ -109,13 +109,22 @@ class SyntheticPhraseCliTest {
   @Test
   fun harmonicReferencesFollowSmoothedOscillatorAndNaturalReleaseNotCommandOffset() {
     val rate = 8_000
-    val event = SyntheticPhraseCli.Event(0.02, 0.15, 880.0)
+    val event = SyntheticPhraseCli.Event(0.025, 0.15, 660.0, bend_end_cents = 600.0)
     val request = SyntheticPhraseCli.Request("harmonic", "harmonic", rate, 0.3, listOf(event), "/unused.wav")
     val rendered = SyntheticPhraseCli.render(request)
+    val onset = (event.onset_s * rate).roundToInt()
+    val offset = (event.offset_s * rate).roundToInt()
+
+    fun commandedFrequency(sample: Int): Float {
+      val elapsed = sample.coerceAtMost(offset - 1) - onset
+      val bend = event.bend_end_cents * elapsed / (offset - onset)
+      return (event.hz * 2.0.pow(bend / 1200.0)).toFloat()
+    }
+
     val independent = ShakuhachiSoundModel(rate.toFloat())
     var frameIndex = 2
-    for (sample in 160 until 2_400) {
-      independent.nextSample(880f, if (sample < 1200) 1f else 0f, 0.5f)
+    for (sample in onset until rendered.samples.size) {
+      independent.nextSample(commandedFrequency(sample), if (sample < offset) 1f else 0f, 0.5f)
       if (frameIndex < rendered.frames.size && sample == (rendered.frames[frameIndex].time_s * rate).roundToInt()) {
         val frame = rendered.frames[frameIndex]
         if (independent.renderedEnvelope > 0f) {
@@ -126,12 +135,20 @@ class SyntheticPhraseCliTest {
         frameIndex++
       }
     }
-    assertTrue(assertNotNull(rendered.frames[2].hz) < 880.0)
+
+    // The first sounding sample starts at the command pitch; later bend changes are smoothed.
+    assertEquals(event.hz, rendered.frames[2].hz)
+    val bendingFrame = rendered.frames[10]
+    val bentHz = assertNotNull(bendingFrame.hz)
+    assertTrue(bentHz > event.hz)
+    assertTrue(bentHz < commandedFrequency((bendingFrame.time_s * rate).roundToInt()))
+
+    // Release from full pressure lasts about 80 ms, so the 225 ms center is still voiced.
     assertNotNull(rendered.frames[15].hz)
-    assertNotNull(rendered.frames[21].hz)
-    assertNull(rendered.frames[24].hz)
-    assertTrue(rendered.samples.sliceArray(1_250..1_700).any { abs(it) > 0.01f })
-    assertTrue(rendered.samples.sliceArray(1_900..2_399).all { it == 0f })
+    assertNotNull(rendered.frames[22].hz)
+    assertNull(rendered.frames[23].hz)
+    assertTrue((1_250..1_700).any { abs(rendered.samples[it]) > 0.01f })
+    assertTrue((1_900 until rendered.samples.size).all { rendered.samples[it] == 0f })
   }
 
   @Test

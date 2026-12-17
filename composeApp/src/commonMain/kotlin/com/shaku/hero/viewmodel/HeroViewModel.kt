@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1917,12 +1918,13 @@ class HeroViewModel(
   }
 
   fun stopMidiPreview() {
+    val previousState =
+      _uiState.getAndUpdate { state ->
+        if (state.previewingMidiTrackId != null) state.copy(previewingMidiTrackId = null) else state
+      }
     midiPreviewJob?.cancel()
     midiPreviewJob = null
-    tonePlayer?.stopTone()
-    _uiState.update { state ->
-      if (state.previewingMidiTrackId != null) state.copy(previewingMidiTrackId = null) else state
-    }
+    if (previousState.previewingMidiTrackId != null) tonePlayer?.stopTone()
   }
 
   fun importFile(

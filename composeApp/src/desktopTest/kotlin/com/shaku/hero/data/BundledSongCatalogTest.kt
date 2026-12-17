@@ -64,15 +64,14 @@ class BundledSongCatalogTest {
     assertEquals(kojoNoTsuki.artist, importedNotation.artist)
 
     val yuuyakeVersions = packagedSongs.filter { it.title == "Yuuyake Koyake" }
-    assertEquals(3, yuuyakeVersions.size)
-    assertEquals(
-      listOf("Modern", "Folk songs", "Modern"),
-      yuuyakeVersions.map { it.catalog },
-    )
-    assertEquals(
-      listOf("Shin Kusakawa / Uryū Takano", "Traditional / Anonymous", "Shin Kusakawa"),
-      yuuyakeVersions.map { it.artist },
-    )
+    val yuuyakeStrings = yuuyakeVersions.single { it.versionLabel?.contains("String Ensemble 1") == true }
+    assertEquals("夕焼け小焼け - ストリングス 1", yuuyakeStrings.japaneseTitle)
+    assertEquals("Folk songs", yuuyakeStrings.catalog)
+    assertEquals("Traditional / Anonymous", yuuyakeStrings.artist)
+    val yuuyakeGuitar = yuuyakeVersions.single { it.versionLabel?.contains("Nylon String Guitar") == true }
+    assertEquals("夕焼け小焼け - ナイロン弦ギター", yuuyakeGuitar.japaneseTitle)
+    assertEquals("Modern", yuuyakeGuitar.catalog)
+    assertEquals("Shin Kusakawa / Uryū Takano", yuuyakeGuitar.artist)
     val kokirikoVersions = packagedSongs.filter { it.title == "Kokiriko Bushi" }
     assertEquals(listOf("こきりこ節 - ハーモニカ 1", "こきりこ節 - ハーモニカ 2"), kokirikoVersions.map { it.japaneseTitle })
     val duplicateTitleGroups = packagedSongs.groupBy { it.title }.values.filter { it.size > 1 }

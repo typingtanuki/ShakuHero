@@ -338,9 +338,10 @@ class MidiTrackPlaybackTest {
           while (tonePlayer.tones.isEmpty()) delay(5)
         }
         assertEquals(song.id, viewModel.uiState.value.previewingMidiTrackId)
+        val stopCount = tonePlayer.stopCount
         viewModel.stopMidiPreview()
         assertEquals(null, viewModel.uiState.value.previewingMidiTrackId)
-        assertTrue(tonePlayer.stopCount > 0)
+        assertEquals(stopCount + 1, tonePlayer.stopCount)
       } finally {
         viewModel.cleanup()
       }

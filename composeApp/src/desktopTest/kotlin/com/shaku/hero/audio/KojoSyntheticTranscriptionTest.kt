@@ -2,6 +2,7 @@ package com.shaku.hero.audio
 
 import com.shaku.hero.data.JvmMidiResourceReader
 import com.shaku.hero.data.MidiParser
+import com.shaku.hero.data.MidiPitchFitMode
 import com.shaku.hero.data.MidiShakuConverter
 import com.shaku.hero.data.ShakuhachiLength
 import com.shaku.hero.data.ShakuhachiNote
@@ -13,9 +14,10 @@ import kotlin.test.assertTrue
 class KojoSyntheticTranscriptionTest {
   @Test
   fun generatedKojoNotesAreDetectedExactlyAtStandardOnePointEightPitches() {
+    val length = ShakuhachiLength.L_1_8
     val song =
       MidiShakuConverter(MidiParser(JvmMidiResourceReader()))
-        .processFile("Kojo No Tsuki.mid")
+        .processImportedFile("Kojo No Tsuki.mid", pitchFitMode = MidiPitchFitMode.SELECTED_LENGTH, selectedLength = length)
         .candidates
         .firstOrNull()
         ?.song
@@ -24,23 +26,17 @@ class KojoSyntheticTranscriptionTest {
     val sampleRate = 22050
     val bpm = 60
     val expected = collapseRepeatedNotes(song.notes)
-    val samples = renderSong(song.notes, sampleRate, bpm)
+    val samples = ToneGeneratorTestRenderer.renderNotes(song.notes, length, bpm, sampleRate)
     val detected =
       FluteTranscriptionEngine().transcribe(
         samples,
         sampleRate,
-        FluteTranscriptionEngine.TranscriptionConfig(ShakuhachiLength.L_1_8, bpm),
+        FluteTranscriptionEngine.TranscriptionConfig(length, bpm),
       )
     val actual = collapseRepeatedNotes(detected)
 
     assertEquals(expected, actual, "Synthetic Kojo note sequence should be detected without pitch errors")
   }
-
-  private fun renderSong(
-    notes: List<ShakuhachiNoteWithRegister>,
-    sampleRate: Int,
-    bpm: Int,
-  ): FloatArray = ToneGeneratorTestRenderer.renderNotes(notes, ShakuhachiLength.L_1_8, bpm, sampleRate)
 
   private fun collapseRepeatedNotes(notes: List<ShakuhachiNoteWithRegister>): List<NotePitch> =
     notes

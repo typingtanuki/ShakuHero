@@ -305,6 +305,19 @@ class MidiShakuConverterTest {
   }
 
   @Test
+  fun midiReleaseVelocityUsesDefaultOrBoundedPlaybackRelease() {
+    val notes =
+      listOf(0f, 1f / 127f, 0.75f).mapIndexed { index, releaseVelocity ->
+        MidiNote(midiNumber = 62 + index, startTimeMs = index * 500L, durationMs = 500, releaseVelocity = releaseVelocity)
+      }
+
+    val converted = converter.convertMidiToShakuhachiNotes(notes, 120f)
+
+    assertNull(converted.error)
+    assertEquals(listOf(0.5f, 0.25f, 0.75f), converted.notes.map { it.releaseStrength })
+  }
+
+  @Test
   fun overlappingNoteSelectionUsesPitchBendDistance() {
     val midiPitches = listOf(62, 64, 65, 67, 69, 72, 74, 74, 72, 69, 67)
     val overlappingLine =
