@@ -2,9 +2,9 @@
 
 id: "build-and-test"
 title: "How to build and test ShakuHero"
-revision: 4
+revision: 7
 trailingNewlines: 0
-description: "Build Android and desktop targets, run shared tests and style checks, or install a debug build on a connected Android device."
+description: "Build Android and desktop releases, run the pre-commit quality gate, or install a debug build."
 quadrant: how_to
 ---
 
@@ -12,35 +12,23 @@ quadrant: how_to
 
 ## Goal
 
-Build the Android and desktop targets, run the shared desktop test suite, or install a debug build on a connected Android device.
+Build Android and desktop releases and run the same quality gate used by the manual GitHub Actions workflow.
 
 ## Prerequisites
 
-- JDK 25.
-- Android SDK Platform 37.1 (`sdkmanager "platforms;android-37.1"`) for Android builds.
-- A connected Android device or running emulator for `:androidApp:installDebug`; verify it with `adb devices`.
+- JDK 25 and Android SDK Platform 37.1 (`sdkmanager "platforms;android-37.1"`).
+- Native desktop packaging tools for the host OS, including `fakeroot` on Linux for the `.deb` installer.
+- A connected Android device or running emulator for `do_test`, `do_pr`, and debug installation. Check `adb devices`.
 
 ## Build the app
 
-1. From the repository root, build all configured targets:
+```bash
+./gradlew do_build
+```
 
-   ```bash
-   ./gradlew assemble
-   ```
+The task builds the unsigned Android release APK, the desktop release installer for the current operating system, and the CLI distributions. Build the `.deb`, `.msi`, and `.dmg` installers on Linux, Windows, and macOS respectively; Compose does not cross-package them. Use `gradlew.bat` on Windows. A build does not install the app.
 
-2. To run the desktop app, use:
-
-   ```bash
-   ./gradlew :composeApp:run
-   ```
-
-3. To install the Android debug app on the connected device or emulator, use:
-
-   ```bash
-   ./gradlew :androidApp:installDebug
-   ```
-
-A successful Gradle task ends with `BUILD SUCCESSFUL`. `installDebug` installs the app; start it from the device launcher or with Android tooling.
+To start the desktop app, run `./gradlew :composeApp:run`. To install a debug build on a connected Android device or emulator, run `./gradlew :androidApp:installDebug`.
 
 ## Build individual CLI tools
 
@@ -76,33 +64,17 @@ The script copies or updates top-level `.txt` files into `composeApp/src/commonM
 
 ## Run tests and style checks
 
-1. Run the full desktop test suite:
+```bash
+./gradlew do_test
+./gradlew do_lint
+./gradlew do_pr
+```
 
-   ```bash
-   ./gradlew :composeApp:desktopTest --no-daemon --rerun --info
-   ```
+- `do_test` runs shared JVM tests on desktop and Android, desktop UI and view-model tests, Android instrumentation, and screening CLI tests. Instrumentation installs a debug app and test APK on the connected device or emulator.
+- `do_lint` runs ktlint on shared, platform, test, and Gradle Kotlin code. It also runs Android lint on debug and release with dependency and test-source checks; Android lint warnings fail the gate.
+- `do_pr` runs `do_build`, `do_test`, and `do_lint` in order. Run it successfully after your final edit and before every commit. Check for `BUILD SUCCESSFUL`; if a phase fails, fix it and run `do_pr` again.
 
-2. To run one test class, replace the class name with its fully qualified test class:
-
-   ```bash
-   ./gradlew :composeApp:desktopTest --tests "com.shaku.hero.viewmodel.HeroViewModelTest"
-   ```
-
-3. Check Kotlin formatting and style:
-
-   ```bash
-   ./gradlew ktlintCheck
-   ```
-
-4. Apply formatting only when you intend to modify source files:
-
-   ```bash
-   ./gradlew ktlintFormat
-   ```
-
-## Verify the result
-
-Confirm the requested Gradle tasks report `BUILD SUCCESSFUL`. For Android installation, confirm the target appears as `device` in `adb devices` before running `installDebug`. A build does not deploy to an Android device unless the install task is run.
+Use `./gradlew ktlintFormat` only when you intend to modify source files, then re-run the lint gate.
 
 ## Troubleshooting
 

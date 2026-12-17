@@ -1,5 +1,6 @@
 package com.shaku.hero.screening
 
+import com.shaku.hero.data.AudioChannelSelection
 import com.shaku.hero.data.AudioFileReader
 import com.shaku.hero.data.AudioStreamInfo
 import kotlinx.serialization.json.Json
@@ -131,6 +132,7 @@ class ScreeningCliTest {
       path: String,
       onInfo: (AudioStreamInfo) -> Unit,
       onSamples: (FloatArray) -> Unit,
+      channelSelection: AudioChannelSelection,
     ) {
       failure?.let { throw it }
       onInfo(AudioStreamInfo(sampleRate = 16_000, channels = 1, durationMs = 960L))

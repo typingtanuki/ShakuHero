@@ -49,6 +49,13 @@ extensions.configure<ApplicationExtension> {
     sourceCompatibility = JavaVersion.VERSION_25
     targetCompatibility = JavaVersion.VERSION_25
   }
+
+  lint {
+    abortOnError = true
+    warningsAsErrors = true
+    checkDependencies = true
+    checkTestSources = true
+  }
 }
 
 dependencies {
@@ -61,7 +68,7 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.koin.android)
   androidTestImplementation(libs.androidx.test.ext.junit)
-  androidTestImplementation("androidx.test:runner:1.7.0")
+  androidTestImplementation(libs.androidx.test.runner)
 }
 
 tasks.register<Copy>("copyBundledSongCatalogToAndroidAssets") {

@@ -26,15 +26,32 @@ dependencies {
   add(screeningCliRuntime.name, libs.onnxruntime)
 }
 
-tasks.withType<Test> {
-  testLogging {
-    showStandardStreams = true
+abstract class ProguardLibraryRules : DefaultTask() {
+  @get:Classpath
+  abstract val libraries: ConfigurableFileCollection
+
+  @get:OutputFile
+  abstract val outputFile: RegularFileProperty
+
+  @TaskAction
+  fun writeRules() {
+    outputFile.get().asFile.writeText(
+      libraries.joinToString(separator = "\n", postfix = "\n") { library ->
+        "-libraryjars \"${library.invariantSeparatorsPath}\""
+      },
+    )
   }
 }
 
-ktlint {
-  filter {
-    exclude("**/build/**/*")
+val desktopProguardLibraries =
+  tasks.register<ProguardLibraryRules>("writeDesktopProguardLibraryRules") {
+    libraries.from(screeningCliRuntime)
+    outputFile.set(layout.buildDirectory.file("generated/proguard/desktop-libraries.pro"))
+  }
+
+tasks.withType<Test> {
+  testLogging {
+    showStandardStreams = true
   }
 }
 
@@ -97,6 +114,11 @@ kotlin {
     getByName("commonTest") {
       dependencies {
         implementation(kotlin("test"))
+      }
+    }
+
+    getByName("desktopTest") {
+      dependencies {
         implementation(libs.compose.ui.test)
       }
     }
@@ -133,6 +155,11 @@ tasks.configureEach {
 compose.desktop {
   application {
     mainClass = "com.shaku.hero.MainKt"
+
+    buildTypes.release.proguard {
+      // ONNX is required to analyze the screening CLI classes, not to run the desktop app.
+      configurationFiles.from(desktopProguardLibraries.flatMap { it.outputFile })
+    }
 
     nativeDistributions {
       targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)

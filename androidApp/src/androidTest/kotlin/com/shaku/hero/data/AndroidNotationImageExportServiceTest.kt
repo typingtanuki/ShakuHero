@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.graphics.get
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -71,8 +72,8 @@ class AndroidNotationImageExportServiceTest {
       try {
         assertEquals(2, savedBitmap.width)
         assertEquals(1, savedBitmap.height)
-        assertEquals(Color.RED, savedBitmap.getPixel(0, 0))
-        assertEquals(Color.GREEN, savedBitmap.getPixel(1, 0))
+        assertEquals(Color.RED, savedBitmap[0, 0])
+        assertEquals(Color.GREEN, savedBitmap[1, 0])
       } finally {
         savedBitmap.recycle()
       }

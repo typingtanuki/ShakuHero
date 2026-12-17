@@ -2,26 +2,21 @@
 
 ## Commands
 
-### Build & Run
-* **Full Build**: `./gradlew assemble`
-* **Desktop App**: `./gradlew :composeApp:run`
-* **Android App**: `./gradlew :androidApp:installDebug`
+Use the root quality-gate tasks instead of default Gradle build, test, and lint targets:
 
-### Testing
-* **All Tests**: `./gradlew :composeApp:desktopTest --no-daemon --rerun --info`
-* **Single Test**: `./gradlew :composeApp:desktopTest --tests "com.shaku.hero.viewmodel.HeroViewModelTest"`
-* **Verification**: Run tests after every change to critical logic (notation, pitch, audio).
+| Command | Purpose |
+|---|---|
+| `./gradlew do_build` | Build the Android release APK, the desktop release installer for this host OS, and CLI distributions. |
+| `./gradlew do_test` | Run desktop, Android host and instrumentation, and CLI tests. Connect an Android device or start an emulator first. |
+| `./gradlew do_lint` | Enforce Kotlin style across all modules and run strict Android lint on debug and release. |
+| `./gradlew do_pr` | Run `do_build`, `do_test`, and `do_lint` in order. Must pass on the final changes before any commit. |
 
-### Linting & Formatting
-* **Check Style**: `./gradlew ktlintCheck`
-* **Fix Style**: `./gradlew ktlintFormat`
-* **Conventions**: ktlint is enforced; 2-space indentation is standard.
+Desktop launch (`./gradlew :composeApp:run`), Android debug deployment (`./gradlew :androidApp:installDebug`), and intentional formatting (`./gradlew ktlintFormat`) are separate operations, not quality gates. Kotlin uses two-space indentation.
 
 ## Work tracking and completion
 
-- Before starting a unit of work, check `docs/tasks/roadmap.md`. Add the work there if it is not already tracked; keep the entry concise and scoped to the requested change.
-- Do not remove an existing roadmap item until its work is complete. On completion, run the relevant tests, `./gradlew ktlintCheck`, and update the relevant documentation (including roadmap changes). Then remove the completed item from the roadmap and add a concise entry to the project's release notes, if a release-notes file exists; if none exists, create or use the project's established release-notes location.
-- Do not commit unless the user asks. When explicitly asked, make the requested commit even if checks fail or cannot run; report exact outcomes and blockers, and never claim completion while required checks are failing or blocked.
+- Use Beads to track work. Update relevant documentation and release notes when behavior changes.
+- Do not commit unless the user asks. Even when asked, do not commit if `./gradlew do_pr` fails or cannot run. Report the failing phase and blocker instead.
 
 ## Strategy
 
@@ -109,10 +104,7 @@
 * Call tools in parallel when operations are independent (e.g., searching multiple directories).
 
 ### Verification Loop
-1. Implement change.
-2. Run relevant tests: `./gradlew :composeApp:desktopTest --tests "package.ClassName"`.
-3. Run linting: `./gradlew ktlintCheck`.
-4. Ensure build succeeds: `./gradlew assemble`.
+Use `do_build`, `do_test`, or `do_lint` for the applicable phase during development. Run `./gradlew do_pr` after the last edit and before every commit.
 
 ## Project Context
 

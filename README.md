@@ -17,8 +17,8 @@ Prerequisites: JDK 25 and Android SDK tooling for Android builds.
 # Android (device/emulator configured)
 ./gradlew :androidApp:installDebug
 
-# Build all configured targets
-./gradlew assemble
+# Build Android and host desktop releases, plus CLI distributions
+./gradlew do_build
 ```
 
 ## Build CLI tools, APK, and sync notation resources
@@ -47,12 +47,15 @@ Sync app-ready notation text from a ShakuFinder export directory independently:
 
 The sync copies or updates top-level `.txt` files in `composeApp/src/commonMain/resources/midi/import/` and preserves destination-only files.
 
-Shared tests and style checks:
+## Quality checks
 
 ```bash
-./gradlew :composeApp:desktopTest --no-daemon --rerun
-./gradlew ktlintCheck
+./gradlew do_test  # Requires a connected Android device or running emulator
+./gradlew do_lint
+./gradlew do_pr    # Required before committing: build, test, lint
 ```
+
+See [Build and test](docs/how-tos/build-and-test.md) for platform requirements and release outputs.
 
 ## License
 

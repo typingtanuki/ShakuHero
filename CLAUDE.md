@@ -60,13 +60,7 @@ This protocol applies when ending a Beads implementation workflow. It is subordi
 
 ## Build & Test
 
-_Add your build and test commands here_
-
-```bash
-# Example:
-# npm install
-# npm test
-```
+Use the root Gradle quality gates from `AGENTS.md`: `./gradlew do_build`, `./gradlew do_test`, and `./gradlew do_lint`. Run `./gradlew do_pr` after the final edit and before every commit. Do not commit unless the full gate passes. Android instrumentation requires a connected device or running emulator.
 
 ## Architecture Overview
 

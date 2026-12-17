@@ -14,6 +14,7 @@ androidx-coreKtx = "1.19.1"
 androidx-material = "1.14.0"
 junit = "4.13.2"
 androidx-testExtJunit = "1.3.0"
+androidx-testRunner = "1.7.0"
 androidx-espressoCore = "3.7.0"
 filekit = "0.17.1"
 koin = "4.2.2"
@@ -62,6 +63,7 @@ filekit-compose = { module = "io.github.vinceglb:filekit-dialogs-compose", versi
 # Testing
 junit = { group = "junit", name = "junit", version.ref = "junit" }
 androidx-test-ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "androidx-testExtJunit" }
+androidx-test-runner = { group = "androidx.test", name = "runner", version.ref = "androidx-testRunner" }
 androidx-espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "androidx-espressoCore" }
 
 [plugins]
