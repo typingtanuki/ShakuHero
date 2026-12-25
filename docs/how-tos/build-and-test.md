@@ -2,7 +2,7 @@
 
 id: "build-and-test"
 title: "How to build and test ShakuHero"
-revision: 7
+revision: 8
 trailingNewlines: 0
 description: "Build Android and desktop releases, run the pre-commit quality gate, or install a debug build."
 quadrant: how_to

@@ -9,6 +9,15 @@ plugins {
 
 val bundledSongAssets = layout.buildDirectory.dir("generated/bundled-song-assets")
 val sdkVersions = libs.versions.android
+val releaseSigningProperties =
+  listOf("releaseStoreFile", "releaseStorePassword", "releaseKeyAlias", "releaseKeyPassword")
+    .associateWith { propertyName -> providers.gradleProperty(propertyName).orNull }
+val releaseSigningConfigured = releaseSigningProperties.values.all { !it.isNullOrBlank() }
+require(
+  releaseSigningProperties.values.none { !it.isNullOrBlank() } || releaseSigningConfigured,
+) {
+  "Configure all release signing Gradle properties together or leave all of them unset."
+}
 
 extensions.configure<ApplicationExtension> {
   namespace = "com.shaku.hero"
@@ -35,8 +44,23 @@ extensions.configure<ApplicationExtension> {
     versionName = "1.0"
   }
 
+  if (releaseSigningConfigured) {
+    signingConfigs {
+      create("release") {
+        storeFile = rootProject.file(requireNotNull(releaseSigningProperties["releaseStoreFile"]))
+        storeType = "JKS"
+        storePassword = requireNotNull(releaseSigningProperties["releaseStorePassword"])
+        keyAlias = requireNotNull(releaseSigningProperties["releaseKeyAlias"])
+        keyPassword = requireNotNull(releaseSigningProperties["releaseKeyPassword"])
+      }
+    }
+  }
+
   buildTypes {
     release {
+      if (releaseSigningConfigured) {
+        signingConfig = signingConfigs.getByName("release")
+      }
       isMinifyEnabled = false
       proguardFiles(
         getDefaultProguardFile("proguard-android-optimize.txt"),

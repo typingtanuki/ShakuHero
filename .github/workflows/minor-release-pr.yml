@@ -1,0 +1,208 @@
+name: Prepare signed minor release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prepare-release-pr:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      base: ${{ github.ref_name }}
+      branch: ${{ steps.bump.outputs.branch }}
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Check out selected base branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Bump Android minor version
+        id: bump
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          path = Path("androidApp/build.gradle.kts")
+          contents = path.read_text()
+          version_pattern = re.compile(
+              r'^(?P<prefix>[ \t]*versionName[ \t]*=[ \t]*")'
+              r'(?P<version>\d+\.\d+(?:\.\d+)?)(?P<suffix>")[ \t]*$',
+              re.MULTILINE,
+          )
+          code_pattern = re.compile(
+              r'^(?P<prefix>[ \t]*versionCode[ \t]*=[ \t]*)(?P<code>\d+)[ \t]*$',
+              re.MULTILINE,
+          )
+          versions = list(version_pattern.finditer(contents))
+          codes = list(code_pattern.finditer(contents))
+          if len(versions) != 1 or len(codes) != 1:
+              raise SystemExit(
+                  "Expected exactly one numeric versionName and versionCode in androidApp/build.gradle.kts"
+              )
+
+          current = versions[0].group("version")
+          parts = current.split(".")
+          next_version = f"{parts[0]}.{int(parts[1]) + 1}"
+          if len(parts) == 3:
+              next_version += ".0"
+          next_code = int(codes[0].group("code")) + 1
+          updated = version_pattern.sub(
+              lambda match: f'{match.group("prefix")}{next_version}{match.group("suffix")}',
+              contents,
+              count=1,
+          )
+          updated = code_pattern.sub(
+              lambda match: f'{match.group("prefix")}{next_code}',
+              updated,
+              count=1,
+          )
+          path.write_text(updated)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"version={next_version}\n")
+              output.write(f"version_code={next_code}\n")
+              output.write(f"branch=automation/minor-v{next_version}\n")
+          PY
+
+      - name: Create or update minor-version pull request
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: ${{ github.ref_name }}
+          branch: ${{ steps.bump.outputs.branch }}
+          add-paths: androidApp/build.gradle.kts
+          commit-message: "chore(release): bump Android version to ${{ steps.bump.outputs.version }}"
+          title: "chore(release): prepare v${{ steps.bump.outputs.version }}"
+          body: |
+            Bumps the Android `versionName` and `versionCode` for the next minor release.
+
+            This workflow builds and uploads a signed APK from this PR branch. Open the workflow run's **Artifacts** section to download it.
+
+  build-signed-apk:
+    needs: prepare-release-pr
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the generated pull-request branch
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare-release-pr.outputs.branch }}
+          fetch-depth: 0
+
+      - name: Verify the release branch only changes version fields
+        env:
+          BASE_BRANCH: ${{ needs.prepare-release-pr.outputs.base }}
+        run: |
+          git fetch origin "$BASE_BRANCH"
+          python3 - <<'PY'
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          base = f"origin/{os.environ['BASE_BRANCH']}"
+          changed = subprocess.check_output(
+              ["git", "diff", "--name-only", f"{base}...HEAD"], text=True
+          ).splitlines()
+          if changed != ["androidApp/build.gradle.kts"]:
+              raise SystemExit(f"Refusing to sign branch with unexpected changed paths: {changed}")
+
+          base_contents = subprocess.check_output(
+              ["git", "show", f"{base}:androidApp/build.gradle.kts"], text=True
+          )
+          branch_contents = Path("androidApp/build.gradle.kts").read_text()
+          version_pattern = re.compile(
+              r'^(?P<prefix>[ \t]*versionName[ \t]*=[ \t]*")'
+              r'(?P<version>\d+\.\d+(?:\.\d+)?)(?P<suffix>")[ \t]*$',
+              re.MULTILINE,
+          )
+          code_pattern = re.compile(
+              r'^(?P<prefix>[ \t]*versionCode[ \t]*=[ \t]*)(?P<code>\d+)[ \t]*$',
+              re.MULTILINE,
+          )
+
+          def values(contents):
+              versions = list(version_pattern.finditer(contents))
+              codes = list(code_pattern.finditer(contents))
+              if len(versions) != 1 or len(codes) != 1:
+                  raise SystemExit("Expected one versionName and versionCode in Android Gradle config")
+              return versions[0].group("version"), int(codes[0].group("code"))
+
+          old_version, old_code = values(base_contents)
+          new_version, new_code = values(branch_contents)
+          parts = old_version.split(".")
+          expected_version = f"{parts[0]}.{int(parts[1]) + 1}"
+          if len(parts) == 3:
+              expected_version += ".0"
+          if (new_version, new_code) != (expected_version, old_code + 1):
+              raise SystemExit("Release branch does not contain the expected minor version and code bump")
+
+          def normalize(contents):
+              contents = version_pattern.sub(r'\g<prefix><version>\g<suffix>', contents, count=1)
+              return code_pattern.sub(r'\g<prefix><code>', contents, count=1)
+
+          if normalize(base_contents) != normalize(branch_contents):
+              raise SystemExit("Release branch contains changes beyond versionName and versionCode")
+          PY
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android compile platform
+        run: sdkmanager "platforms;android-37.1"
+
+      - name: Decode Android release signing keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Configure the ANDROID_KEYSTORE_BASE64 repository secret}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Configure the ANDROID_KEYSTORE_PASSWORD repository secret}"
+          : "${ANDROID_KEY_ALIAS:?Configure the ANDROID_KEY_ALIAS repository secret}"
+          : "${ANDROID_KEY_PASSWORD:?Configure the ANDROID_KEY_PASSWORD repository secret}"
+          keystore="$RUNNER_TEMP/shakuhero-release.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          printf 'ORG_GRADLE_PROJECT_releaseStoreFile=%s\n' "$keystore" >> "$GITHUB_ENV"
+
+      - name: Build and verify signed release APK
+        env:
+          ORG_GRADLE_PROJECT_releaseStorePassword: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_releaseKeyAlias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_releaseKeyPassword: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          ./gradlew :androidApp:assembleRelease --no-daemon
+          apk=androidApp/build/outputs/apk/release/androidApp-release.apk
+          test -s "$apk"
+          apksigner="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$apksigner"
+          "$apksigner" verify --verbose "$apk"
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: shakuhero-v${{ needs.prepare-release-pr.outputs.version }}-signed-apk
+          path: androidApp/build/outputs/apk/release/androidApp-release.apk
+          if-no-files-found: error
+          retention-days: 30

@@ -1,6 +1,7 @@
 # Release notes
 ## Unreleased
 
+- Add a manual GitHub Actions flow that opens a minor-version PR and uploads a signed Android APK from its branch.
 - Prevent zero or very low MIDI note-off velocities from producing multi-second tails over written rests.
 - Fix the swapped string and guitar labels and credits for Yuuyake Koyake. Stopping an inactive MIDI preview no longer stops unrelated playback.
 - Add `do_build`, `do_test`, `do_lint`, and the ordered pre-commit `do_pr` quality gate for Android and desktop.
