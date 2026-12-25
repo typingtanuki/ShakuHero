@@ -40,8 +40,8 @@ extensions.configure<ApplicationExtension> {
       version = release(sdkVersions.targetSdk.get().toInt())
     }
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-    versionCode = 1
-    versionName = "1.0"
+    versionCode = 2
+    versionName = "1.1"
   }
 
   if (releaseSigningConfigured) {
